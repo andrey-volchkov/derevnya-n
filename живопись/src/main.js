@@ -17,7 +17,7 @@ let broken = ''; renderer.debug.onShaderError = (gl, program, vs, fs) => { const
 canvas.addEventListener('webglcontextlost', () => { if (SHOT) return; document.body.classList.remove('ready'); fail('Видеокарта сбросила картинку. Закрой другие тяжёлые вкладки и обнови страницу.') })
 
 // «Плавно» для ноутбука: чёткость сама подстраивается. «Красиво»: полная чёткость экрана.
-const MODES = { smooth: { maxPixels: 2.3e6, minScale: .55, adapt: true }, beauty: { maxPixels: 9e6, minScale: 1, adapt: false } }
+const MODES = { smooth: { maxPixels: 3.2e6, minScale: .55, adapt: true }, beauty: { maxPixels: 9e6, minScale: 1, adapt: false } }
 const app = window.app = { T, U, renderer, scene, camera, key: 'smooth', mode: MODES.smooth, tris: 0, lush: 1, meter: new Meter(renderer.getContext()), tuner: new Tuner(), fly: null }
 app.setMode = k => { app.mode = MODES[k]; app.key = k; thin(1) }
 const thin = v => { if (v !== app.lush) { app.lush = v; app.view.thin(v) } }
