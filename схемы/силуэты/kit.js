@@ -19,4 +19,17 @@ const H={
 };
 const head=(x,y,parts,{r=0,dir=1,s=1,c=I}={})=>at(x,y,s,parts.map(p=>H[p](c)).join(''),r,dir);
 const foot=(x,y,dir=1,s=1,c=I)=>at(x,y,s,D('M-10 0q0-13 12-13h12q14 2 15 13Z',c),0,dir);
-module.exports={I,W,L,cut,D,O,G,at,H,head,foot};
+// добавлено для 1849 и 1861 годов
+const LIT='#ffe3a0';
+H.hair=(c=I)=>D('M-24 8C-32 -24 -14 -36 4 -34C20 -32 28 -20 24 -8L6 -14C-8 -12 -12 0 -10 14Z',c);
+H.kartuz=(c=I)=>D('M-25 -13Q-42 -27 -32 -37Q-6 -47 24 -41Q42 -35 36 -23L26 -13Z',c)+D('M-26 -14H26V-2Q0 -8 -26 -1Z',c)+D('M18 -8Q38 -8 46 3Q34 7 18 1Z',c);
+H.long=(c=I)=>D('M-12 10C-14 34 0 60 18 58C28 46 26 22 20 10Q4 22 -12 10Z',c);
+H.brim=(c=I)=>D('M-58 -21Q0 -5 60 -25Q42 -35 26 -37C24 -57 14 -65 0 -63C-14 -63 -24 -53 -24 -35Q-44 -31 -58 -21Z',c);
+// край лица, на который падает свет
+H.lit=()=>D('M8 -23C17 -19 22 -11 21 0L27 7L20 11C19 19 12 25 4 25C11 12 13 -8 8 -23Z',LIT);
+// фонарь: 0,0 это верх кольца, низ на y=74
+const lamp=(x,y,A,s=1)=>at(x,y,s,`<path d="M-12 12a12 12 0 0 1 24 0" fill="none" stroke="${A}" stroke-width="4"/>`+D('M-18 14h36l5 10h-46Z',A)+`<path d="M-21 26h42l-4 40h-34Z" fill="#fff3cf" stroke="${A}" stroke-width="5"/>`+D('M0 34c8 10 8 18 0 24c-8-6-8-14 0-24Z',A)+D('M-22 66h44v8h-44Z',A));
+const glow=(id,x,y,r,o=1)=>`<radialGradient id="${id}"><stop offset="0" stop-color="#ffd97a" stop-opacity="${o}"/><stop offset=".45" stop-color="#ffd97a" stop-opacity="${.55*o}"/><stop offset="1" stop-color="#ffd97a" stop-opacity="0"/></radialGradient><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${id})"/>`;
+const whistle=(x,y,A,{s=1,r=0,dir=1}={})=>at(x,y,s,D('M-24 -2L-2 -10Q16 -16 20 -4Q22 10 6 14Q-8 16 -16 6Z',A)+D('M16 -12l10-6l-2 14Z',A),r,dir);
+const apple=(x,y,r=10,A='#8c2f2a')=>O(x,y,r,A)+L([[x-1,y-r+1],[x+2,y-r-6]],3,A);
+module.exports={I,W,L,cut,D,O,G,at,H,head,foot,lamp,glow,whistle,apple,LIT};
