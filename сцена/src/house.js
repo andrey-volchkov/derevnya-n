@@ -39,8 +39,9 @@ void main() {
   // рельеф фактуры
   vec2 du1 = dFdx(vUv), du2 = dFdy(vUv); vec3 b2 = cross(dp2, N), b1 = cross(N, dp1), Tn = b2 * du1.x + b1 * du2.x, Bn = b2 * du1.y + b1 * du2.y; float im = inversesqrt(max(max(dot(Tn, Tn), dot(Bn, Bn)), 1e-20));
   vec2 nm = nr.xy * 2. - 1.; vec3 Nb = normalize(Tn * im * nm.x + Bn * im * nm.y + N * sqrt(max(1. - dot(nm, nm), .04)));
-  float nl = dot(Nb, uSunDir), vis = nl > 0. && dot(Ng, uSunDir) > -.15 ? sunSoft(vP, Ng) : 0.; float metal = vK.w / 255.;
-  vec3 E = uSunCol * (max(nl, 0.) * vis) + max(skyLight(Nb), 0.) * vC0.a; vec3 c = alb * E * ((1. - metal) / PI);
+  float nl = dot(Nb, uSunDir), vis = nl > 0. && dot(Ng, uSunDir) > -.15 ? sunSoft(vP, Ng) : 0.; float metal = vK.w / 255., occ = vC0.a;
+  if (l0 == 6) { float fr = smoothstep(10., 50., length(toEye)); alb = mix(alb, vec3(.60, .42, .155), .55 * fr); vis = mix(vis, max(vis, .62), fr); occ = mix(occ, max(occ, .75), fr); }      // подкладка под соломой: издали просветы не должны чернеть
+  vec3 E = uSunCol * (max(nl, 0.) * vis) + max(skyLight(Nb), 0.) * occ; vec3 c = alb * E * ((1. - metal) / PI);
   // блеск: стекло, краска, железо, позолота
   if (rough < .62 || metal > .1) {
     vec3 H = normalize(V + uSunDir), F0 = mix(vec3(.045), alb, metal); float a = rough * rough, nh = max(dot(Nb, H), 0.), d = nh * nh * (a * a - 1.) + 1., nv = max(dot(Nb, V), .02), k = (rough + 1.) * (rough + 1.) / 8.;

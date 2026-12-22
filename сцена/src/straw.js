@@ -24,7 +24,7 @@ void main() {
   float w = .0062 * b.y * sc * uWide.x; w = max(w, uPx * distance(P, uEye) * .55); float ro = b.z; vec3 side = Y * cos(ro) + Z * sin(ro); P += M * side * (w * position.y);
   gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.); vP = P;
 #ifndef DEPTH
-  vN = normalize(M * (Z * cos(ro) - Y * sin(ro) + X * .12));
+  ro *= 1. - .55 * smoothstep(14., 60., distance(P, uEye)); vN = normalize(M * (Z * cos(ro) - Y * sin(ro) + X * .12));      // издали соломины светятся ровнее
   // цвет: общий на пучок, лёгкий разнобой между соломинами, корни темнее, местами солома посерела
   float r = fract(iS.w * 7.31 + iP.x * 3.7 + iP.z * 5.1), h = r * 4.; int j = min(int(h), 3); vec3 col = mix(uRamp[j], uRamp[j + 1], h - float(j)); col = mix(col, vec3(.2747, .2542, .1878), iS.z * .55) * (.86 + .28 * b.w); vC = col;
   float over = smoothstep(-.035, .03, a.y + b.x * x); vA = vec4(t, iS.y * mix(.42, 1., smoothstep(0., .75, t)) * mix(.55, 1., over), over, 1.);
@@ -42,9 +42,9 @@ void main() {
 }`
 
 let table = null; const cache = new Map()
-export function strawMaterial (n, spread = 1) {
-  const key = n + '/' + spread; if (cache.has(key)) return cache.get(key); table = table || strawTable()
-  const ramp = [[.791, .565, .202], [.672, .445, .127], [.521, .361, .133], [.337, .279, .162], [.871, .651, .291]].map(c => new T.Vector3(c[0] * 1.42, c[1] * 1.24, c[2] * 1.08))
+export function strawMaterial (n, spread = 1, tint = 1) {
+  const key = n + '/' + spread + '/' + tint; if (cache.has(key)) return cache.get(key); table = table || strawTable()
+  const ramp = [[.791, .565, .202], [.672, .445, .127], [.521, .361, .133], [.337, .279, .162], [.871, .651, .291]].map(c => new T.Vector3(c[0] * 1.42 * tint, c[1] * 1.24 * tint, c[2] * 1.08 * tint))
   const m = material(VERT, FRAG, { uniforms: { uStraw: { value: table }, uRamp: { value: ramp }, uWide: { value: new T.Vector2(Math.pow(FULL / n, .72), spread) } } }); cache.set(key, m); return m
 }
 

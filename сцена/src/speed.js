@@ -4,10 +4,10 @@ import * as T from 'three'
 export class Meter {
   constructor (gl) { this.gl = gl; this.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.queue = []; this.ms = 16; this.gpu = 0; this.last = 0; this.log = null; const i = gl.getExtension('WEBGL_debug_renderer_info'); this.card = i ? String(gl.getParameter(i.UNMASKED_RENDERER_WEBGL)) : '' }
 
-  // короткое имя видеокарты: из «ANGLE (AMD, AMD Radeon(TM) 840M ... Direct3D11 ...)» остаётся «AMD Radeon(TM) 840M»
-  get name () { const m = /ANGLE \([^,]*,\s*([^,]*?)(?:\s*\(0x[0-9A-Fa-f]+\))?(?:\s+Direct3D.*|\s+OpenGL.*|\s+Vulkan.*)?[,)]/.exec(this.card); return (m ? m[1] : this.card).replace(/\s+/g, ' ').trim() || 'неизвестна' }
+  // короткое имя видеокарты: из «ANGLE (AMD, AMD Radeon(TM) 840M Graphics (0x1234) Direct3D11 ..., D3D11)» остаётся «AMD Radeon(TM) 840M Graphics»
+  get name () { const inner = /^ANGLE \((.*)\)/.exec(this.card); const part = inner ? (inner[1].split(',')[1] || inner[1]) : this.card.split(',')[0]; return part.replace(/\(0x[0-9A-Fa-f]+\)/g, '').replace(/\s(Direct3D|OpenGL|D3D)\S*.*$/, '').replace(/^\s*ANGLE Metal Renderer:\s*/, '').replace(/\s+/g, ' ').trim() || 'неизвестна' }
 
-  tick (now) { const d = now - this.last; this.last = now; if (d > 0 && d < 1000) { this.ms += (d - this.ms) * 0.06; if (this.log) this.log.push(d) } return Math.min(Math.max(d, 0), 100) / 1000 }
+  tick (now) { const d = now - this.last; this.last = now; if (d > 0 && d < 5000) { this.ms += (Math.min(d, 1000) - this.ms) * 0.06; if (this.log) this.log.push(d) } return Math.min(Math.max(d, 0), 100) / 1000 }
 
   begin () { this.q = null; if (this.ext && this.queue.length < 8) { this.q = this.gl.createQuery(); this.gl.beginQuery(this.ext.TIME_ELAPSED_EXT, this.q) } }
   end () {
@@ -30,7 +30,7 @@ export class Tuner {
 
 // ---------------------------------------------------------------- проверка
 const PARTS = [['smooth', false], ['smooth', true], ['beauty', false], ['beauty', true]]
-const LAP = 8; const WARM = 2.2
+const TIME = { lap: 8, warm: 2.2, most: 26 }      // секунд на облёт, на разгон и предел на одну часть
 const wait = () => new Promise(r => requestAnimationFrame(r)); const mean = a => a.reduce((x, y) => x + y, 0) / Math.max(a.length, 1)
 const V = (x, y, z) => new T.Vector3(x, z, -y)
 const eyes = new T.CatmullRomCurve3([V(18.5, -32, 13.2), V(17, -20, 5), V(9, -12, 2.4), V(-3, -11, 2.2), V(-17, -12, 4.5), V(-27, 2, 9), V(-14, -20, 12), V(6, -31, 13.4), V(18.5, -32, 13.2)], false, 'centripetal')
@@ -39,11 +39,12 @@ const looks = new T.CatmullRomCurve3([V(5, -3, 7.9), V(2, 2, 4), V(-2, 0, 2.2), 
 export async function flight (app, { stage, stopped }) {
   const out = []; const cam = app.camera; const was = { key: app.key, forty: app.forty }
   for (let i = 0; i < PARTS.length; i++) {
-    const [mode, forty] = PARTS[i]; stage(i, mode, forty, 0); await wait(); await wait(); app.setMode(mode); app.setForty(forty); app.tuner.reset(); app.resize(); let t = 0; let last = performance.now(); const sharp = []; const grass = []
-    app.fly = () => { const k = Math.min(Math.max(t - WARM, 0) / LAP, 1); eyes.getPoint(k, cam.position); const h = app.land.height(cam.position.x, cam.position.z) + 1.6; if (cam.position.y < h) cam.position.y = h; cam.lookAt(looks.getPoint(k)); cam.updateMatrixWorld() }
-    while (t < WARM + LAP) {
-      await wait(); if (stopped()) break; const now = performance.now(); t += Math.min((now - last) / 1000, 0.25); last = now; stage(i, mode, forty, Math.max(0, t - WARM) / LAP)
-      if (t > WARM) { if (!app.meter.log) { app.meter.log = []; app.meter.gpuLog = [] } sharp.push(app.tuner.scale); grass.push(app.tuner.grass) }
+    const [mode, forty] = PARTS[i]; stage(i, mode, forty, 0); await wait(); await wait(); app.setMode(mode); app.setForty(forty); app.tuner.reset(); app.resize(); let t = 0; let last = performance.now(); const from = last; const { warm, lap } = { ...TIME, ...app.testTime }; const sharp = []; const grass = []
+    app.fly = () => { const k = Math.min(Math.max(t - warm, 0) / lap, 1); eyes.getPoint(k, cam.position); const h = app.land.height(cam.position.x, cam.position.z) + 1.6; if (cam.position.y < h) cam.position.y = h; cam.lookAt(looks.getPoint(k)); cam.updateMatrixWorld() }
+    while (t < warm + lap) {
+      await wait(); if (stopped()) break; const now = performance.now(); t += Math.min((now - last) / 1000, 0.25); last = now; stage(i, mode, forty, Math.max(0, t - warm) / lap)
+      if (now - from > TIME.most * 1000 && app.meter.log && app.meter.log.length > 20) break
+      if (t > warm) { if (!app.meter.log) { app.meter.log = []; app.meter.gpuLog = [] } sharp.push(app.tuner.scale); grass.push(app.tuner.grass) }
     }
     const f = (app.meter.log || []).slice().sort((a, b) => a - b); const g = app.meter.gpuLog || []; app.meter.log = app.meter.gpuLog = null; if (stopped()) break
     out.push({ mode, forty, fps: 1000 / mean(f), low: 1000 / (f[Math.floor(f.length * 0.95)] || 1000), gpu: g.length ? mean(g) : 0, sharp: mean(sharp), grass: mean(grass), w: app.renderer.domElement.width, h: app.renderer.domElement.height, frames: f.length })

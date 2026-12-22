@@ -2,7 +2,7 @@
 import * as T from 'three'
 import { solidGeometry, solidMaterial } from './house.js'
 import { strawGeometry, strawMaterial } from './straw.js'
-import { leafGeometry, leafMaterial, plantGeometry, plantMaterial, farTrees } from './trees.js'
+import { leafGeometry, leafMaterial, plantGeometry, plantMaterial, appleGeometry, farTrees } from './trees.js'
 import { FULL } from './modes.js'
 
 const M4 = T.Matrix4
@@ -47,6 +47,7 @@ export class World {
       const M = place(r); const m = r.m; const its = []
       if (r.tree) {
         its.push(this.crowd(m + '.w', () => [{ geo: solidGeometry(this.p.plants, m + '.w0'), mat: this.solid, upto: 22 }, { geo: solidGeometry(this.p.plants, m + '.w1'), mat: this.solid, upto: 90 }], 12).add(M))
+        if (m.startsWith('apple')) its.push(this.crowd(m + '.a', () => [{ geo: appleGeometry(this.p.plants, m), mat: plantMaterial(), upto: 64 }], 25).add(M))
         const me = new T.Mesh(leafGeometry(this.p.plants, m, 1), leafMaterial(this.p.plants, m, 1)); me.matrixAutoUpdate = false; me.matrix.copy(M); me.matrixWorldAutoUpdate = false; me.matrixWorld.copy(M); me.frustumCulled = false; me.renderOrder = 30; this.group.add(me)
         const s = me.geometry.boundingSphere; const it = { me, name: m, c: s.center.clone().applyMatrix4(M), r: s.radius * r.sc, on: true, row: r }; this.crowns.push(it); its.push(it)
       } else if (['sun', 'mallow', 'cabbage', 'pumpkin'].includes(m)) {
@@ -71,7 +72,8 @@ export class World {
     let tris = 0; const k = mode.solid; for (const c of this.crowds.values()) tris += c.update(eye, fr, k, shadow ? 0 : -1)
     for (const r of this.roofs) {
       let L = null; if (r.on && (!fr || fr.intersectsSphere(sphere.set(r.c, r.r)))) { const d = r.c.distanceTo(eye) - r.r * .8; L = shadow ? FULL.straw : mode.straw.find(l => d < l.upto) }
-      r.me.visible = !!L; if (L) { r.me.geometry = strawGeometry(r.pk, r.name, L); r.me.material = strawMaterial(L.n); tris += r.me.geometry.instanceCount * r.me.geometry.index.count / 3 }
+      r.me.visible = !!L; if (L) { const stack = r.name === 'stack.straw'; if (stack) L = { ...L, n: Math.min(26, L.n * 3), share: 1 };      // пучков в стоге мало, соломин в них можно больше
+        r.me.geometry = strawGeometry(r.pk, r.name, L); r.me.material = strawMaterial(L.n, 1, stack ? 0.80 : 1); tris += r.me.geometry.instanceCount * r.me.geometry.index.count / 3 }
     }
     this.far.reset(this.forest)
     for (const t of this.crowns) {

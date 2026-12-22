@@ -5,6 +5,8 @@ import { data, tex } from './load.js'
 
 export const CX = 2; export const CY = 8          // середина карт (в метрах исходной сцены: x вправо, y на север)
 export const ZONE = { value: new T.Vector4(0, 0, 1, 0) }   // «сорок дворов»: где поля уступают место выгону
+export const BALD = { value: Array.from({ length: 6 }, () => new T.Vector3(0, 0, -1)) }      // и где зарастают места спрятанных соседних изб
+export const ZONE_GLSL = 'uniform vec4 uZone; uniform vec3 uBald[6]; float bald(vec2 p) { float m = 0.; for (int i = 0; i < 6; i++) if (uBald[i].z > 0.) m = max(m, 1. - smoothstep(uBald[i].z * .78, uBald[i].z, distance(p, uBald[i].xy))); return m; }\n'
 
 const VERT = /* glsl */`
 in vec3 position, normal; out vec3 vP, vN;
@@ -17,19 +19,19 @@ vec3 turfAt(vec2 p, float mixer) { vec3 a = texture(uTurf, p * .4167).rgb, b = t
 vec3 grassTint(float hue, float dry) { return mix(mix(vec3(.105, .196, .020), vec3(.262, .338, .042), hue), vec3(.372, .325, .062), dry * .55); }
 `
 
-const FRAG = CARPET + /* glsl */`
+const FRAG = CARPET + ZONE_GLSL + /* glsl */`
 in vec3 vP, vN; out vec4 o;
-uniform sampler2D uGn, uGm, uGf, uGk; uniform vec4 uZone;
+uniform sampler2D uGn, uGm, uGf, uGk;
 void main() {
   vec2 b = vec2(vP.x, -vP.z) - vec2(${CX}., ${CY}.); float en = max(abs(b.x), abs(b.y)), wn = 1. - smoothstep(57., 63., en), wm = 1. - smoothstep(392., 414., en), d = distance(vP, uEye);
   vec3 c = texture(uGf, b / 6656. + .5).rgb; if (wm > 0.) c = mix(c, texture(uGm, b / 832. + .5).rgb, wm); vec3 k = vec3(0., 1., .75); if (wn > 0.) { vec2 u = b / 128. + .5; c = mix(c, texture(uGn, u).rgb, wn); k = mix(k, texture(uGk, u).rgb, wn); }
   vec2 p = vP.xz; vec3 w1 = texture(uWear, p * .43).rgb, w2 = texture(uWear, p * 1.31 + .37).rgb, w3 = texture(uWear, p * .041).rgb, w4 = texture(uWear, p * 4.7).rgb;
-  float zone = uZone.w * (1. - smoothstep(uZone.z * .86, uZone.z, distance(vP.xz, uZone.xy))) * smoothstep(34., 44., en); k.b = mix(k.b, .8, zone);
+  float zone = uZone.w * (1. - smoothstep(uZone.z * .86, uZone.z, distance(vP.xz, uZone.xy))) * smoothstep(34., 44., en); if (uZone.w > .5 && en < 60.) zone = max(zone, bald(vP.xz)); k.gb = mix(k.gb, vec2(1., .8), zone);
   vec3 tf = turfAt(p, smoothstep(.40, .60, w3.g)); float dry = smoothstep(.54, .76, texture(uWear, p * .021).b);
   // голая земля: комки, пыль, камешки
   float g = .5 * (w1.r + w2.g), g2 = w4.g; vec3 soil = mix(c, c * vec3(.147, .122, .095), g * .75) * (.50 + .52 * g2) * vec3(1., 1.03, 1.10);
   // трава: у края тропы пятнами, гуще в глубине
-  float lush = smoothstep(.0, .30, k.b * 4.5 + tf.b * .9 - 1.0 + (w2.r - .5) * .5) * max(wn, zone), near = 1. - smoothstep(10., 60., d), far = 1. - max(wn, zone); vec3 ga = grassTint(tf.g, dry) * (tf.r * mix(1.24, .60, near)) * (.86 + .28 * w1.b);
+  float rim = smoothstep(.03, .40, k.b); float lush = smoothstep(.0, .30, k.b * 4.5 + tf.b * .9 - 1.45 + (w2.r - .5) * .5) * max(wn, zone), near = 1. - smoothstep(10., 60., d), far = 1. - max(wn, zone); vec3 ga = grassTint(tf.g, dry) * (tf.r * mix(1.24, .60, near)) * (.86 + .28 * w1.b) * mix(1., mix(.40, 1., rim), near * wn) * mix(.72, 1.10, smoothstep(.34, .68, textureLod(uWear, p * .10, 3.).g)); soil *= 1. - .55 * smoothstep(.0, .22, k.b) * (.35 + .65 * near) * wn;
   float veg = smoothstep(.0, .05, c.g - c.r * .98) * (1. - smoothstep(.6, .9, c.b / max(c.g, .01))); vec3 det = mix(vec3(1.), vec3(tf.r * 1.9) * mix(vec3(1.), vec3(1.55, 1.42, .95), veg), .85 * far * smoothstep(.02, .10, c.g - c.r * .72)); c = mix(soil * det, ga, lush);
   vec3 N = normalize(vN); float bs = .55 * (1. - smoothstep(10., 60., d)) * (1. - lush); N = normalize(N + vec3((w2.r - .5) + (w4.r - .5) * .8, 0., (w2.b - .5) + (w4.b - .5) * .8) * bs);
   float nl = max(dot(N, uSunDir), 0.); vec3 E = uSunCol * (nl * sunSoft(vP, vec3(0., 1., 0.))) + max(skyLight(N), 0.) * (k.g * mix(1., .72, lush));
@@ -59,7 +61,7 @@ export class Land {
     for (let a = 0; a < na; a++) for (let j = 0; j < nr - 1; j++) { const A = base + a * nr + j; const B = base + ((a + 1) % na) * nr + j; idx.push(A, B, B + 1, A, B + 1, A + 1) }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); g.setIndex(new T.BufferAttribute(new Uint32Array(idx), 1)); g.computeVertexNormals()
     const N = g.attributes.normal; for (let i = 0; i < N.count; i++) if (N.getY(i) < 0) N.setXYZ(i, -N.getX(i), -N.getY(i), -N.getZ(i))
-    const o = { srgb: true, wrap: T.ClampToEdgeWrapping }; this.uniforms = { uGn: { value: tex(maps.near, o) }, uGm: { value: tex(maps.mid, o) }, uGf: { value: tex(maps.far, { ...o, wrap: T.MirroredRepeatWrapping }) }, uGk: { value: tex(maps.mask, { wrap: T.ClampToEdgeWrapping }) }, uZone: ZONE, uTurf: { value: tex(maps.turf, { aniso: 8 }) } }
+    const o = { srgb: true, wrap: T.ClampToEdgeWrapping }; this.uniforms = { uGn: { value: tex(maps.near, o) }, uGm: { value: tex(maps.mid, o) }, uGf: { value: tex(maps.far, { ...o, wrap: T.MirroredRepeatWrapping }) }, uGk: { value: tex(maps.mask, { wrap: T.ClampToEdgeWrapping }) }, uZone: ZONE, uBald: BALD, uTurf: { value: tex(maps.turf, { aniso: 8 }) } }
     this.mesh = new T.Mesh(g, material(VERT, FRAG, { uniforms: this.uniforms })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 50
   }
 
@@ -74,7 +76,9 @@ export class Land {
   // Тело хлебов: поверхность чуть ниже колосьев, к краю поля спускается до земли. Из неё торчат сами колосья.
   crops () {
     const [n, st] = this.pk.head.crop_grid; const k = this.pk.arr('crop'); const half = n * st / 2; const H = [0, 1.35, 0.8, 1.35]; const group = new T.Group(); const C = 55
-    const at = (i, j) => i < 0 || j < 0 || i >= n || j >= n ? 0 : k[j * n + i]; const mat = material(CROP_V, CROP_F, { uniforms: { uZone: ZONE } })
+    const steep = (i, j) => { const x = CX - half + i * st; const y = CY - half + j * st; const h = [this.height(x, -y), this.height(x + st, -y), this.height(x, -y - st), this.height(x + st, -y - st)]; return Math.max(...h) - Math.min(...h) > st * 0.7 }      // на обрыве хлеб не растёт
+    const grow = new Uint8Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (k[j * n + i] && !steep(i, j)) grow[j * n + i] = k[j * n + i]
+    const at = (i, j) => i < 0 || j < 0 || i >= n || j >= n ? 0 : grow[j * n + i]; const mat = material(CROP_V, CROP_F, { uniforms: { uZone: ZONE } })
     for (let cj = 0; cj < n; cj += C) for (let ci = 0; ci < n; ci += C) {
       const p = []; const a = []; const idx = []; const id = new Map(); const vert = (i, j, kind) => {
         const key = (j * (n + 1) + i) * 4 + kind; if (id.has(key)) return id.get(key); const x = CX - half + i * st; const y = CY - half + j * st; const full = at(i, j) === kind && at(i - 1, j) === kind && at(i, j - 1) === kind && at(i - 1, j - 1) === kind; let sum = 0; for (let b = -2; b < 2; b++) for (let c = -2; c < 2; c++) if (at(i + c, j + b) === kind) sum++

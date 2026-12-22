@@ -1,5 +1,5 @@
 // «Сорок дворов»: тот же двор ещё 39 раз, все видны с точки «Дорога». Проверка самого тяжёлого случая, а не план деревни.
-import { ZONE } from './land.js'
+import { ZONE, BALD } from './land.js'
 
 export const MEADOW = { x: 26, z: -118, r: 212 }      // здесь поля на время проверки становятся выгоном
 const EYE = [18.5, -32, 13.2]; const AIM = Math.atan2(4.94 - 18.5, -2.92 + 32); const MID = [-3, 6]
@@ -25,6 +25,7 @@ function places (land, n) {
 }
 
 export function fortyRows (land, rows) {
+  rows.filter(r => /^izba\d/.test(r.m) && Math.hypot(r.x, r.y - 8) < 56).slice(0, 6).forEach((r, i) => BALD.value[i].set(r.x, -r.y, 9.5))
   const src = rows.filter(mine); const H = (x, y) => land.height(x, -y); const out = []
   const P = places(land, 39); P.forEach(([px, py, a], i) => {
     const c = Math.cos(a); const s = Math.sin(a); const turn = (x, y) => [px + (x - MID[0]) * c - (y - MID[1]) * s, py + (x - MID[0]) * s + (y - MID[1]) * c]

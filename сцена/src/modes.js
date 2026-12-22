@@ -4,7 +4,7 @@ export const MODES = {
   smooth: {
     name: 'Плавно', taps: 4, maxPixels: 2.3e6, minScale: 0.6, adapt: true, solid: 1,
     grass: { d0: 180, from: 6, pow: 1.26, far: 130, blades: 8, segs: 0, wide: 1.2, spread: 0.95, px: 0.8 },
-    straw: [{ upto: 16, n: 12, seg: 2, share: 1 }, { upto: 40, n: 6, seg: 1, share: 1 }, { upto: 95, n: 4, seg: 1, share: 0.5 }, { upto: 170, n: 3, seg: 1, share: 0.22 }],
+    straw: [{ upto: 16, n: 13, seg: 2, share: 1 }, { upto: 40, n: 9, seg: 1, share: 1 }, { upto: 95, n: 5, seg: 1, share: 0.6 }, { upto: 170, n: 3, seg: 1, share: 0.25 }],
     leaves: [{ upto: 16, share: 1, fine: true }, { upto: 24, share: 1 }, { upto: 48, share: 0.75 }, { upto: 80, share: 0.5 }, { upto: 130, share: 0.24 }], flowers: 26
   },
   beauty: {
