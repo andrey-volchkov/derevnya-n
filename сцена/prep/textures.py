@@ -39,7 +39,7 @@ def wood(c1, c2, c3, seed, crack=.40, knots=6, dark='#1c130c'):
     for _ in range(knots):     # сучки: волокно огибает их
         a, b, q = r.random(), r.random(), r.uniform(.016, .034); du = (U - a + .5) % 1 - .5; dv = (V - b + .5) % 1 - .5; d = np.hypot(du * 2.4 / 1.5, dv * .8) / q
         v = v + np.sign(dv) * .020 * np.exp(-(d / 2.2) ** 2) * (1 - np.exp(-(np.abs(dv) * .8 / q) ** 2)); kn = np.maximum(kn, np.exp(-d ** 4)); ring = ring + np.exp(-(d / 1.7) ** 2) * np.sin(d * 9)
-    g = fb(8, 31, 6, .62, seed, u, v) + .05 * ring; fine = fb(16, 256, 2, .5, seed + 2, u, v); cr = np.clip((fb(3, 60, 3, .5, seed + 3, u, v) - (crack - .07)) / .09, 0, 1)
+    g = fb(8, 31, 6, .62, seed, u, v, .085) + .04 * ring; fine = fb(16, 256, 2, .5, seed + 2, u, v); cr = np.clip((fb(3, 60, 3, .5, seed + 3, u, v, .085) - (crack - .07)) / .09, 0, 1)
     c = ramp(g + .10 * (fine - .5), [(.28, c1), (.52, c2), (.78, c3)]); c = c * cr[..., None] + lin(dark) * (1 - cr[..., None]); c = c * (1 - .72 * kn[..., None])
     h = .0016 * g + .0030 * cr + .0010 * fine - .0010 * kn; return c, normal(h, 2.4, .8), .86 + .14 * cr
 

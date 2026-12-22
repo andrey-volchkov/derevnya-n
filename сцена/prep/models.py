@@ -41,17 +41,29 @@ def fix_uv(m):
     m['uv'] = uv; return m
 
 
-def finish(pk, name, mb, rays=96, extra=None, gz=None, cull=True):
-    m = fix_uv(arrays(mb)); op, oi = m['p'], m['i']
+def refine(m, op, oi, tol, diff=.2, passes=4):
+    """крупные грани, у которых свет в середине не такой, как по углам, делим на четыре"""
+    for _ in range(passes):
+        p, n, tri = m['p'], m['n'], m['i']; a, b, c = p[tri[:, 0]], p[tri[:, 1]], p[tri[:, 2]]; e = np.stack([np.linalg.norm(a - b, axis=1), np.linalg.norm(b - c, axis=1), np.linalg.norm(c - a, axis=1)], 1).max(1); big = np.flatnonzero(e > tol)
+        if not len(big): break
+        cen = p[tri[big]].mean(1); nc = lib.nrm(n[tri[big]].mean(1)); _, fc = occlusion(cen, nc, op, oi, 64); vi, inv = np.unique(tri[big], return_inverse=True); _, fv = occlusion(p[vi], n[vi], op, oi, 64); fv = fv[inv.reshape(-1, 3)]
+        cut = big[np.abs(fc - fv.mean(1)) > diff]
+        if not len(cut): break
+        keep = np.ones(len(tri), bool); keep[cut] = False; T = tri[cut]; E = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]); E.sort(1); u, ie = np.unique(E, axis=0, return_inverse=True); ie = ie.ravel(); k = len(cut); N = len(p); mid = N + ie.reshape(3, k).T
+        for q in ('p', 'n', 'uv', 'var', 'col'): v = (m[q][u[:, 0]] + m[q][u[:, 1]]) / 2; m[q] = np.concatenate([m[q], lib.nrm(v) if q == 'n' else v])
+        m['mat'] = np.concatenate([m['mat'], m['mat'][u[:, 0]]]); m['i'] = np.concatenate([tri[keep], np.stack([T[:, 0], mid[:, 0], mid[:, 2]], 1), np.stack([mid[:, 0], T[:, 1], mid[:, 1]], 1), np.stack([mid[:, 2], mid[:, 1], T[:, 2]], 1), mid])
+    return m
+
+
+def finish(pk, name, mb, rays=96, extra=None, cull=True, tol=.45, diff=.2):
+    m = fix_uv(arrays(mb)); op, oi = m['p'].copy(), m['i'].copy()
     if extra is not None: op = np.concatenate([op, extra[0]]); oi = np.concatenate([oi, extra[1] + len(m['p'])])
-    p = m['p'].copy()
-    if gz is not None: g = gz(p[:, 0], p[:, 1]); q = p.copy(); q[:, 2] -= g; op2 = op.copy(); op2[:len(p), 2] -= g; ao, free = occlusion(q, m['n'], op2, oi, rays)
-    else: ao, free = occlusion(p, m['n'], op, oi, rays)
-    if cull:   # чего никто никогда не увидит, выкидываем
-        ok = (free[m['i']] > 0).any(1); m['i'] = m['i'][ok]; used = np.unique(m['i']); back = np.zeros(len(p), int); back[used] = np.arange(len(used)); m['i'] = back[m['i']]
+    if cull:   # часть граней в исходнике вывернута внутрь: смотрим из середины грани, с какой стороны открыто небо
+        tri = m['i']; w = np.array([(1, 1, 1), (4, 1, 1), (1, 4, 1), (1, 1, 4)], float); w /= w.sum(1, keepdims=True); C = np.einsum('kj,tjx->tkx', w, m['p'][tri]).reshape(-1, 3); nn = np.repeat(lib.nrm(m['n'][tri].mean(1)), 4, 0)
+        g1 = occlusion(C, nn, op, oi, 32)[1].reshape(-1, 4).mean(1); g2 = occlusion(C, -nn, op, oi, 32)[1].reshape(-1, 4).mean(1); bad = np.unique(tri[g2 > g1 * 1.6 + .04]); m['n'][bad] *= -1; m['i'] = tri[(g1 > 0) | (g2 > 0)]   # чего никто никогда не увидит, выкидываем
+        m = refine(m, op, oi, tol, diff); used = np.unique(m['i']); back = np.zeros(len(m['p']), int); back[used] = np.arange(len(used)); m['i'] = back[m['i']]
         for k in ('p', 'n', 'uv', 'var', 'col', 'mat'): m[k] = m[k][used]
-        ao = ao[used]
-    pack_mesh(pk, name, m, ao); return m
+    ao, _ = occlusion(m['p'], m['n'], op, oi, rays); pack_mesh(pk, name, m, ao); return m
 
 
 def quat(X, Y, Z):
@@ -77,7 +89,7 @@ def pack_straw(pk, name, straw, solid, at=(0, 0)):
     """пучки в случайном порядке: вдали можно рисовать только первую часть списка"""
     P, E, S = straw; X, Y, Z = euler_axes(E); o = np.random.default_rng(5).permutation(len(P)); P, X, Y, Z, S = P[o], X[o], Y[o], Z[o], S[o]
     n = Z + X * .15; ao, _ = occlusion(P + Z * .04 + X * .30, n, solid['p'], solid['i'], 48)
-    pt = np.clip((fbm((P[:, 0] + at[0]) * .9 + 3, (P[:, 1] + at[1]) * .9 + P[:, 2] * .7, 3, 17) - .50) / .16, 0, 1)
+    pt = np.clip((fbm((P[:, 0] + at[0]) * .34 + 3, (P[:, 1] + at[1]) * .34 + P[:, 2] * .3, 3, 17) - .54) / .20, 0, 1)
     pk.add(name + '.p', to_three(P).astype('<f4'), 3); pk.add(name + '.q', np.round(np.clip(quat(to_three(X), to_three(Y), to_three(Z)), -1, 1) * 32767).astype('<i2'), 4, True)
     pk.add(name + '.s', np.c_[u8(S / 2), u8(ao), u8(pt), np.random.default_rng(6).integers(0, 256, len(P), np.uint8)], 4, True); print(f'  {name}: пучков соломы {len(P):,d}', flush=True)
 
@@ -88,7 +100,7 @@ def house(pk, name, make, levels=(0, 1, 2), at=(0, 0)):
         for k in 'prs': A.STRAW[k].clear()
         mb = A.MB()
         with detail(l): make(mb, l)
-        st = take_straw(); m = finish(pk, f'{name}.{l}', mb, 96 if l == 0 else 48)
+        st = take_straw(); m = finish(pk, f'{name}.{l}', mb, 96 if l == 0 else 48, tol=(.30, .60, .9)[l], diff=(.2, .3, .36)[l])
         if l == levels[0]: pack_straw(pk, name + '.straw', st, m, at)
 
 
@@ -105,6 +117,30 @@ def wattle(seed, seg, sides, step):
     return mb
 
 
+def small(pk):
+    """горшки, ульи, бельё на верёвке, придорожный крест, снопы на телеге, суслоны"""
+    g = A.mi['grey']; r = np.random.default_rng(8)
+    for k in range(4): mb = A.MB(); A.pot(mb, np.diag([1., 1, -1, 1]) @ lib.place(0, 0, -.24), 1., k); finish(pk, f'pot{k}', mb, 48)
+    mb = A.MB(); mb.cyl((0, 0, 0), (0, 0, .95), .27, .25, 12, A.mi['wood'], A.mi['end']); mb.lathe([(.44, .92), (.02, 1.42)], 12, A.mi['thatch']); mb.box((.02, -.27, .55), (.12, .03, .05), A.mi['dark']); finish(pk, 'hive', mb, 48)
+    mb = A.MB(); dx, dy = 5.2, 1.1; t = np.linspace(0, 1, 12)      # верёвка: от (0, 0) до (5.2, 1.1)
+    for px, py in ((0, 0), (dx, dy)): mb.cyl((px, py, -.2), (px, py, 2.1), .05, .04, 7, g)
+    mb.tube(np.stack([dx * t, dy * t, 2 - .18 * np.sin(math.pi * t)], 1), .01, 4, g)
+    for k, (t0, w_, col, hh) in enumerate(((.05, .20, '#f2ede2', 1.15), (.28, .13, '#b7372c', .8), (.44, .22, '#efe8da', 1.25), (.70, .11, '#35507f', .85), (.84, .12, '#f0eadc', .7))): u, v = np.meshgrid(np.linspace(t0, t0 + w_, 12), np.linspace(0, 1, 10), indexing='ij'); wv = .10 * np.sin(u * 40 + k) * v; mb.grid(np.stack([dx * u - .2 * wv, dy * u + wv, 2 - .18 * np.sin(math.pi * u) - v * hh], -1), A.mi['painted'], col=col)
+    finish(pk, 'line', mb, 48, cull=False); mb = A.MB(); mb.box((0, 0, 1.25), (.15, .13, 2.5), g); mb.box((0, 0, 1.75), (1.0, .1, .13), g); mb.box((0, 0, 1.1), (.6, .1, .1), g, rot=(0, .3, 0))
+    for sg in (-1, 1): mb.box((sg * .30, 0, 2.42), (.78, .5, .05), g, rot=(0, sg * .62, 0))
+    finish(pk, 'cross', mb, 48)
+    rye = [lib.lin(c) for c in ('#d9a83f', '#e3b752', '#c9963a', '#efca6a')]
+    def tint(o):
+        for i, V in enumerate(o.V): z = V[:, 2]; o.C[i] = np.clip(np.outer(.55 + .55 * np.clip(z / 1.1, 0, 1), rye[i % 4]), 0, 1); o.mats[i][:] = A.mi['painted']
+        return o
+    mb = A.MB(); S = [tint(A.sheaf(i)) for i in range(3)]        # снопы на телеге
+    for l in range(3):
+        for i in range(6):
+            for j in range(3): e = (r.normal(0, .1), math.pi / 2 + r.normal(0, .15), r.normal(0, .25)); X, Y, Z = euler_axes(np.array([e])); T_ = np.eye(4); T_[:3, :3] = np.stack([X[0], Y[0], Z[0]], 1) * r.uniform(.8, 1.); T_[:3, 3] = (-1.1 + .42 * i, -.32 + .32 * j, .85 + .30 * l); mb.merge(S[r.integers(3)], T_)
+    finish(pk, 'load', mb, 32, cull=False)
+    finish(pk, 'suslon.0', tint(A.suslon(0)), 32, cull=False); mb = A.MB(); mb.lathe([(.58, 0), (.34, .62), (.40, 1.02), (.50, 1.12), (.34, 1.45), (.10, 1.86), (0, 1.88)], 9, A.mi['painted'], col=rye[0]); finish(pk, 'suslon.2', mb, 32, cull=False)
+
+
 def main(part):
     pk = Pack(); lib.R = A.R = np.random.default_rng(11)
     if part == 'izba':
@@ -115,9 +151,10 @@ def main(part):
     if part == 'yard':
         house(pk, 'barn', lambda m, l: A.barn(m, I4, seed=5, dens=70)); house(pk, 'barn1', lambda m, l: A.barn(m, I4, L=6.5, W=4.4, seed=40, dens=42), (1, 2)); house(pk, 'stack', lambda m, l: A.stack(m, I4, 2.1, 3.7, 95), (0,))
         for n, f in (('well', A.well), ('cart', A.cart), ('church', lambda m, M: A.church(m, M)), ('mill', lambda m, M: A.mill(m, M, .35))):
-            mb = A.MB(); f(mb, I4); finish(pk, n, mb, 64)
+            mb = A.MB(); f(mb, I4); finish(pk, n, mb, 64, tol=.9 if n in ('church', 'mill') else .3, diff=.26)
         for s in range(3):
             for l, (seg, sd, st) in enumerate(((21, 6, 1), (9, 4, 1), (4, 3, 2))): finish(pk, f'wattle{s}.{l}', wattle(s, seg, sd, st), 64 if l == 0 else 32, cull=False)
+    if part == 'small': small(pk)
     pk.save(f'{part}.bin')
 
 

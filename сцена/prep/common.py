@@ -36,7 +36,7 @@ MATS = {
     'thatch': (STRAW, '#ffffff', 0, '#ffffff', SOLID, .95, 0), 'skirt': (STRAW, '#e8d8b0', 0, '#ffffff', SOLID, .95, 0),
     'iron': (NOISE, '#4b4540', 0, '#ffffff', SOLID, .5, .6), 'plaster': (PLASTER, '#f2ece0', 0, '#ffffff', SOLID, .9, 0),
     'roofgreen': (NOISE, '#4b7a63', 0, '#ffffff', SOLID, .45, 0), 'gold': (NOISE, '#d9a441', 0, '#ffffff', SOLID, .28, 1),
-    'bark': (GREY, '#8a7a68', 0, '#ffffff', SOLID, .95, 0), 'char': (GREY, '#2a2320', 0, '#ffffff', SOLID, .95, 0),
+    'bark': (GREY, '#b09c86', 0, '#ffffff', SOLID, .95, 0), 'char': (GREY, '#2a2320', 0, '#ffffff', SOLID, .95, 0),
     'copper': (NOISE, '#b5652f', 0, '#ffffff', SOLID, .3, .9),
 }
 

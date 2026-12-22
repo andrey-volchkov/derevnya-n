@@ -49,6 +49,8 @@ def layout():
     def put(m, x, y, rz=0., sc=1., dz=0., **k): rows.append(dict(m=m, x=round(float(x), 3), y=round(float(y), 3), z=round(H(x, y) + dz, 3), rz=round(float(rz), 4), sc=round(float(sc), 3), **{**dict(с=1898), **k}))
     put('izba', 0, 0, .03); put('barn', -7.5, 14.5, .06); put('stack', 7.2, 14.8); put('well', -9.6, -5.6, .25); put('cart', 14.3, 1.6, 1.78)
     for x, y, rz, k in W.L['houses']: put(f'izba{k + 1}', x, y, rz); put('barn1', x - math.sin(rz) * 7.6 - math.cos(rz) * 3, y + math.cos(rz) * 7.6 - math.sin(rz) * 3, rz + .1)
+    put('load', 14.3, 1.6, 1.78); put('line', -12.8, 4.3); put('cross', -19.5, -9.2, .2)
+    for x, y in ((-16.5, 8.2), (-14.6, 9.4), (-17.6, 10.6), (-13.6, 7.4)): put('hive', x, y)
     cx, cy, cs, cr = W.L['church']; put('church', cx, cy, cr, cs, -.15)
     for x, y, s, f, a in W.L['mills']: put('mill', x, y, f, s)
     fp = [(p, 1) for p in FENCE]
@@ -63,6 +65,9 @@ def layout():
                 rows.append(dict(m='fence', x=round(x, 3), y=round(y, 3), z=round(z, 3), rz=round(a, 4), rx=round(float(r.normal(0, .03)), 4), ry=round(-math.atan2(ze - z, l / n), 4), sx=round(l / n / 1.98, 4), sz=round(float(r.uniform(.94, 1.06)), 3), v=int(r.integers(0, 3)), own=own, с=1898)); tops.append((x + .24 * math.cos(a), y + .24 * math.sin(a), z))
     for k, i in enumerate((0, 2, 3, 6, 8, 23, 25)):
         if i < len(tops): x, y, z = tops[i]; rows.append(dict(m='pot', x=round(x, 3), y=round(y, 3), z=round(z + 1.42, 3), rz=0., sc=1.15, v=k % 4, с=1898))
+    # суслоны рядами на жнивье, как в исходной сцене, но по всему кругу
+    gx, gy = np.meshgrid(np.arange(-230, 230, 5.2), np.arange(-230, 330, 6.4), indexing='ij'); gx = gx.ravel() + r.normal(0, .25, gx.size); gy = gy.ravel() + r.normal(0, .25, gy.size); gz, _ = W.ground(gx, gy); m = W.m; k = (m['field'] > .8) & (m['kind'] == 'stub') & (np.abs(m['f'] - .5) < .3) & (m['road'] > 3) & free(gx, gy)
+    for x, y, z in zip(gx[k], gy[k], gz[k]): rows.append(dict(m='suslon', x=round(float(x), 2), y=round(float(y), 2), z=round(float(z), 2), rz=round(float(r.random() * 6.28), 2), sc=round(float(r.uniform(1., 1.2)), 2), с=1898))
     # деревья: те же места, что в исходной сцене
     r = np.random.default_rng(31)
     def T(kind, seed, x, y, sc=1., rz=None): put(f'{kind}{seed}', x, y, r.random() * math.tau if rz is None else rz, sc, -.05, tree=1)
@@ -92,6 +97,13 @@ def forest():
     P = np.array(out[:5200]); z = W.height(P[:, 0], P[:, 1]) - .3; return np.c_[P[:, 0], z, -P[:, 1], P[:, 2], P[:, 3], P[:, 4]].astype('<f4')
 
 
+def crops():
+    """хлеба вблизи: сплошное тело поля, чтобы между колосьями не просвечивала земля"""
+    st = 1.; n = 440; g = (np.arange(n) + .5) * st - n * st / 2; X, Y = np.meshgrid(C0[0] + g, C0[1] + g); z, _ = W.ground(X, Y); m = W.m; fld = m['field'] > .5; HT = dict(rye=1.35, oat=.8, hemp=1.35); k = np.zeros(X.shape, np.uint8); h = np.zeros(X.shape)
+    for a, b in HT.items(): q = (m['kind'] == a) & fld & (m['bnd'] > .85) & (m['ravine'] < .2) & (m['road'] > 2.6) & free(X, Y); k[q] = KIND[a]; h[q] = b
+    return k, h, n, st
+
+
 def main():
     from concurrent.futures import ProcessPoolExecutor
     rows = layout()
@@ -109,7 +121,7 @@ def main():
     for nm in COVER: q = R['c', nm]; pk.add('cover_' + nm, np.dstack([q[1], q[2] * 25, q[3], (q[5] * 255).astype(np.uint8)]), 4)
     for nm, (size, n) in dict(near=(128., 257), mid=(832., 417)).items(): g = np.linspace(-size / 2, size / 2, n); X, Y = np.meshgrid(C0[0] + g, C0[1] + g); pk.add('h_' + nm, W.height(X, Y).astype('<f4'), 1)
     na, nr = 288, 84; th = np.arange(na) / na * math.tau; rb = 64 / np.maximum(np.abs(np.sin(th)), np.abs(np.cos(th))); t = np.linspace(0, 1, nr); Q = (rb * .985)[:, None] * (3300 / (rb * .985)[:, None]) ** t; X = C0[0] + Q * np.sin(th)[:, None]; Y = C0[1] + Q * np.cos(th)[:, None]; pk.add('polar', np.stack([X, W.height(X, Y) - .06 * (t < 1e-6), -Y], -1).astype('<f4'), 3)
-    pk.add('forest', trees, 6); pk.meta('polar_dim', [na, nr]); pk.meta('center', list(C0)); pk.meta('maps', {k: v[0] for k, v in MAPS.items()}); pk.meta('covers', {k: list(v) for k, v in COVER.items()}); pk.meta('heights', dict(near=[128., 257], mid=[832., 417])); pk.meta('road', W.L['road']); pk.meta('rows', rows); pk.save('land.bin'); print('предметов', len(rows), 'карты', [round(os.path.getsize(os.path.join(OUT, f)) / 1e6, 2) for f in ('ground_near.jpg', 'ground_mid.jpg', 'ground_far.jpg', 'ground_mask.jpg')], 'МБ')
+    k, h, n, st = crops(); pk.add('crop', k, 1); pk.meta('crop_grid', [n, st]); pk.add('forest', trees, 6); pk.meta('polar_dim', [na, nr]); pk.meta('center', list(C0)); pk.meta('maps', {k: v[0] for k, v in MAPS.items()}); pk.meta('covers', {k: list(v) for k, v in COVER.items()}); pk.meta('heights', dict(near=[128., 257], mid=[832., 417])); pk.meta('road', W.L['road']); pk.meta('rows', rows); pk.save('land.bin'); print('предметов', len(rows), 'карты', [round(os.path.getsize(os.path.join(OUT, f)) / 1e6, 2) for f in ('ground_near.jpg', 'ground_mid.jpg', 'ground_far.jpg', 'ground_mask.jpg')], 'МБ')
 
 
 if __name__ == '__main__': main()
