@@ -22,4 +22,6 @@ for i, p in enumerate(J["smoke"]):
     t = np.clip((y0 - Y) / hh, 0, 1); mk = (Y < y0) & (Y > y0 - hh) & (np.abs(X - x0) < 2.2 * hh); cx = x0 + hh * (.10 * t + .95 * t ** 1.7) + s * .35 * np.sin(t * 7 + i * 2) * t; w = s * (.20 + 1.55 * t ** .9); u = (X - cx) / w
     al = np.zeros((H, W), np.float32); nz = fbm(u[mk] * 1.1 + i * 9, t[mk] * 7.5 - i * 3, 4, 3 + i); al[mk] = np.exp(-u[mk] ** 2 * 1.3) * (1 - t[mk]) ** 1.25 * sm(.25, .7, nz) * .55 * sm(0, .05, t[mk]); al *= (z > dd - 3); im = im * (1 - al[..., None]) + col * al[..., None]
 g = np.exp(-(((np.degrees(a) + 90) / 40) ** 2)) * np.exp(-np.maximum(e + .02, 0) / .16); im = im + (srgb("#ffd890") * (g * .14)[..., None])
+dull = {"god1933": .82, "god1942": .8, "god1943": .5}.get(name)
+if dull: lum = (im @ np.array([.21, .72, .07], np.float32))[..., None]; im = (lum + (im - lum) * dull) * np.array([.96, .97, 1.], np.float32) * (.86 + .14 * dull)
 save(grade(im.astype(np.float32), 1.10, 1.06, .025, .18), out)
