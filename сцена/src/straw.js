@@ -36,7 +36,7 @@ in vec3 vP, vN; in vec4 vA; flat in vec3 vC; out vec4 o;
 void main() {
   vec3 V = normalize(uEye - vP), N = normalize(vN); N = dot(N, V) < 0. ? -N : N; float nl = dot(N, uSunDir), vis = sunSoft(vP, N * .4);
   vec3 col = mix(vC, vec3(.0116, .0152, .0052), (1. - smoothstep(0., .5, vA.x)) * .42);
-  vec3 E = uSunCol * (vis * (max(nl, 0.) * .80 + max(-nl, 0.) * .30 + .06)) + (max(skyLight(N), 0.) * .70 + max(skyLight(-N), 0.) * .30) * (vA.y * .82);
+  float fr = smoothstep(14., 60., distance(vP, uEye)), dp = mix(mix(.50, 1., smoothstep(0., .62, vA.x)) * mix(.70, 1., vA.z), .97, .62 * fr); vec3 E = uSunCol * (vis * dp * (max(nl, 0.) * 1.50 + max(-nl, 0.) * .42 + .10)) + (max(skyLight(N), 0.) * .70 + max(skyLight(-N), 0.) * .30) * (vA.y * vA.y * mix(.36, .62, fr));
   vec3 H = normalize(V + uSunDir); float g = pow(max(dot(N, H), 0.), 24.) * .05;
   o = vec4(air(tone(col * E / PI + uSunCol * (g * vis)), vP), 1.);
 }`
@@ -44,7 +44,7 @@ void main() {
 let table = null; const cache = new Map()
 export function strawMaterial (n, spread = 1) {
   const key = n + '/' + spread; if (cache.has(key)) return cache.get(key); table = table || strawTable()
-  const ramp = [[.791, .565, .202], [.672, .445, .127], [.521, .361, .133], [.337, .279, .162], [.871, .651, .291]].map(c => new T.Vector3(c[0] * 1.20, c[1] * 1.02, c[2] * .84))
+  const ramp = [[.791, .565, .202], [.672, .445, .127], [.521, .361, .133], [.337, .279, .162], [.871, .651, .291]].map(c => new T.Vector3(c[0] * 1.42, c[1] * 1.24, c[2] * 1.08))
   const m = material(VERT, FRAG, { uniforms: { uStraw: { value: table }, uRamp: { value: ramp }, uWide: { value: new T.Vector2(Math.pow(FULL / n, .72), spread) } } }); cache.set(key, m); return m
 }
 

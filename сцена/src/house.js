@@ -31,11 +31,11 @@ void main() {
   vec3 alb = texture(uMatA, vec3(u0, float(l0))).rgb * vC0.rgb; vec3 nr = texture(uMatN, vec3(u0, float(l0))).rgb;
   vec3 wear = texture(uWear, vec2(vO.x + vO.z, vO.y + .37 * (vO.x - vO.z)) * .5 + vSeed).rgb; wear.rg = .5 + (wear.rg - .5) * .56; float rough = vK.z / 255. * nr.z;
   if (vC1.a > .001) {
-    vec2 u1 = vUv * TS[l1]; float m = l1 == 2 ? 1. - smoothstep(.53, .60, wear.r + vC1.a - .5) : smoothstep(vC1.a - .05, vC1.a + .04, wear.g);
+    vec2 u1 = vUv * TS[l1]; float m = l1 == 2 ? 1. - smoothstep(.580, .665, wear.r + vC1.a - .5) : smoothstep(vC1.a - .05, vC1.a + .04, wear.g);
     vec3 a1 = texture(uMatA, vec3(u1, float(l1))).rgb * vC1.rgb, n1 = texture(uMatN, vec3(u1, float(l1))).rgb;
     alb = mix(alb * .92, a1, m) * (1. - .55 * m * (1. - m)); nr.xy = mix(nr.xy, l1 == 2 ? mix(nr.xy, n1.xy, .6) : n1.xy, m); rough = mix(.9, vK.z / 255. * n1.z, m);
   }
-  alb *= .90 + .22 * wear.b;
+  alb *= .90 + .22 * wear.b; alb = alb * .95 + .020 * vec3(1., 1., 1.05);
   // рельеф фактуры
   vec2 du1 = dFdx(vUv), du2 = dFdy(vUv); vec3 b2 = cross(dp2, N), b1 = cross(N, dp1), Tn = b2 * du1.x + b1 * du2.x, Bn = b2 * du1.y + b1 * du2.y; float im = inversesqrt(max(max(dot(Tn, Tn), dot(Bn, Bn)), 1e-20));
   vec2 nm = nr.xy * 2. - 1.; vec3 Nb = normalize(Tn * im * nm.x + Bn * im * nm.y + N * sqrt(max(1. - dot(nm, nm), .04)));

@@ -40,12 +40,12 @@ def sh9(env, ground):
 # порядок множителей совпадает с тем, что читает браузер: 1, y, z, x, xy, yz, 3zz-1, xz, xx-yy
 def sky(W, H, r0, r1):
     c = lambda h: np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]); v = (np.arange(r0, r1) + .5) / H; el = (-3 + 93 * v ** 1.6)[:, None] * np.ones((1, W)); az = ((np.arange(W) + .5) / W * 360 - 180)[None] * np.ones((r1 - r0, 1))   # 0: север, вправо восток
-    ds = (az - SUN_AZ + 540) % 360 - 180; t = sm(-1, 13, el)[..., None]; c0, c1, c2, c3 = c('#f6e3c4'), c('#cfdbe0'), c('#86aecb'), c('#5f90b8'); B = np.where(t < .4, c0 + (c1 - c0) * (t / .4), c1 + (c2 - c1) * ((t - .4) / .6)); B = B + (c3 - B) * (sm(12, 60, el) * .8)[..., None]
+    ds = (az - SUN_AZ + 540) % 360 - 180; t = sm(-1, 13, el)[..., None]; c0, c1, c2, c3 = c('#f6e3c4'), c('#d3dee1'), c('#94b7cf'), c('#6f9bbf'); B = np.where(t < .4, c0 + (c1 - c0) * (t / .4), c1 + (c2 - c1) * ((t - .4) / .6)); B = B + (c3 - B) * (sm(12, 60, el) * .8)[..., None]
     glow = .50 * np.exp(-(ds / 82) ** 2) * np.exp(-np.maximum(el, 0) / 8.) + .55 * np.exp(-(ds / 34) ** 2) * np.exp(-np.maximum(el, 0) / 22.); B = B + (c('#ffe2a8') - B) * np.clip(glow, 0, .92)[..., None]
     core = np.exp(-np.hypot(ds * np.cos(np.radians(el)), el - SUN_EL) / 7.); B = B + (c('#fff4d8') - B) * np.clip(core * 1.05, 0, 1)[..., None]
-    a, e = np.radians(az), np.radians(np.maximum(el, -.4)); q = np.cos(e) / (np.sin(e) + .085); X, Y = q * np.sin(a), q * np.cos(a); sa = math.radians(SUN_AZ); k = 1.05
-    den = lambda x, y: fbm(x * k + 40 + 1.1 * (fbm(x * .7 + 9, y * .7, 3, 77) - .5), y * k + 40, 7, 5, .55); D = den(X, Y); D2 = den(X + .11 * math.sin(sa), Y + .11 * math.cos(sa))
-    al = sm(.505, .645, D) * sm(-.4, 2.2, el) * (1 - .35 * sm(45, 85, el)); near = np.exp(-(ds / 50) ** 2); lit = np.clip(.62 + (D - D2) * 5.0 + .25 * near * (1 - sm(.58, .72, D)), 0, 1)[..., None]
+    a, e = np.radians(az), np.radians(np.maximum(el, -.4)); q = np.cos(e) / (np.sin(e) + .20); X, Y = q * np.sin(a), q * np.cos(a); sa = math.radians(SUN_AZ); k = 1.35
+    den = lambda x, y: fbm(x * k + 40 + 1.1 * (fbm(x * .7 + 9, y * .7, 3, 77) - .5), y * k + 40, 7, 5, .50); D = den(X, Y); D2 = den(X + .11 * math.sin(sa), Y + .11 * math.cos(sa))
+    al = sm(.50, .665, D) ** .85 * sm(-.4, 2.2, el) * (1 - .35 * sm(45, 85, el)); near = np.exp(-(ds / 50) ** 2); lit = np.clip(.62 + (D - D2) * 4.0 + .25 * near * (1 - sm(.58, .72, D)), 0, 1)[..., None]
     C = c('#b9b8bf') * (1 - lit) + c('#fff6e4') * lit; C = C + (c('#ffe9bd') - C) * (near * .35)[..., None]; return B * (1 - al[..., None]) + C * al[..., None]
 
 

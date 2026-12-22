@@ -7,9 +7,9 @@ in vec3 position; in vec3 iC, iU, iV, iN; in vec2 iA; uniform vec4 uLeaf; unifor
 void main() {
   vec3 c = iC * uLeaf.x, u = iU * uLeaf.y * uLeaf.z, v = iV * uLeaf.y * uLeaf.z; mat3 M = mat3(modelMatrix); vec4 C = modelMatrix * vec4(c, 1.); float ph = dot(C.xyz, vec3(.7, .4, .9));
   vec3 sway = vec3(.6, .15, .8) * (sin(uTime * 1.3 + ph * .35) * .035 + sin(uTime * 3.1 + ph * 2.7) * .012) * (uWind * clamp(c.y * .25, 0., 1.5));
-  vec3 P = C.xyz + M * (u * position.x + v * position.y) + sway; gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.);
+  vec3 P = C.xyz + M * (u * position.x + v * position.y + normalize(cross(u, v)) * (position.z * length(v))) + sway; gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.);
 #ifndef DEPTH
-  vec3 V = normalize(uEye - P), nl = normalize(M * cross(iU, iV)), nc = normalize(M * iN); nl = dot(nl, nc) < 0. ? -nl : nl; vec3 N = normalize(nl + nc * .55); float s = dot(N, V) < 0. ? -1. : 1.; float d = dot(N, uSunDir) * s; float vis = sunAt(C.xyz + nc * .10);
+  vec3 V = normalize(uEye - P), nl = normalize(M * cross(iU, iV)), nc = normalize(M * iN); nl = dot(nl, nc) < 0. ? -nl : nl; nl = normalize(nl - M * v / max(length(v), 1e-4) * (position.y * abs(position.z) * 2.6)); vec3 N = normalize(nl + nc * .55); float s = dot(N, V) < 0. ? -1. : 1.; float d = dot(N, uSunDir) * s; float vis = sunAt(C.xyz + nc * .10);
   float x = clamp(iA.x, 0., 1.); vec3 col = x < uStops.y ? mix(uRamp[0], uRamp[1], x / uStops.y) : x < uStops.z ? mix(uRamp[1], uRamp[2], (x - uStops.y) / (uStops.z - uStops.y)) : mix(uRamp[2], uRamp[3], (x - uStops.z) / (1. - uStops.z));
   vec3 E = uSunCol * (vis * (max(d, 0.) * .58 + max(-d, 0.) * .42)) + (max(skyLight(N * s), 0.) * .58 + max(skyLight(-N * s), 0.) * .42) * (iA.y * .95 + .05); vec3 H = normalize(V + uSunDir); float g = pow(max(dot(N * s, H), 0.), 10.) * .035;
   vC = air(tone(col * E / PI + uSunCol * (g * vis)), P);
@@ -18,6 +18,8 @@ void main() {
 const FLAT_F = 'in vec3 vC; out vec4 o; void main() { o = vec4(vC, 1.); }'
 
 const quad = { p: new T.BufferAttribute(new Float32Array([-1, 0, 0, 0, -1, 0, 1, 0, 0, 0, 1, 0]), 3), i: new T.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1) }
+// вблизи лист настоящей формы, с заломом по жилке
+const leaf6 = { p: new T.BufferAttribute(new Float32Array([-1, 0, 0, -0.42, -0.66, 0.16, -0.42, 0.66, 0.16, 0.30, -0.74, 0.16, 0.30, 0.74, 0.16, 1.08, 0, -0.10]), 3), i: new T.BufferAttribute(new Uint16Array([0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4]), 1) }
 const cache = new Map()
 
 export function leafMaterial (pk, name, grow) {
@@ -25,9 +27,9 @@ export function leafMaterial (pk, name, grow) {
   const m = material(LEAF_V, FLAT_F, { uniforms: { uLeaf: { value: new T.Vector4(L.ps, L.us, grow, 0) }, uRamp: { value: r.map(x => new T.Vector3(...x[1])) }, uStops: { value: new T.Vector4(...r.map(x => x[0])) } } }); cache.set(key, m); return m
 }
 
-export function leafGeometry (pk, name, share) {
-  const key = name + '/g/' + share; if (cache.has(key)) return cache.get(key); const at = name + '/a'; if (!cache.has(at)) cache.set(at, { iC: pk.inst(name + '.lc'), iU: pk.inst(name + '.lu'), iV: pk.inst(name + '.lv'), iN: pk.inst(name + '.ln'), iA: pk.inst(name + '.la') })
-  const g = new T.InstancedBufferGeometry(); g.setAttribute('position', quad.p); g.setIndex(quad.i); for (const [k, a] of Object.entries(cache.get(at))) g.setAttribute(k, a)
+export function leafGeometry (pk, name, share, fine = false) {
+  const key = name + '/g/' + share + fine; const Q = fine ? leaf6 : quad; if (cache.has(key)) return cache.get(key); const at = name + '/a'; if (!cache.has(at)) cache.set(at, { iC: pk.inst(name + '.lc'), iU: pk.inst(name + '.lu'), iV: pk.inst(name + '.lv'), iN: pk.inst(name + '.ln'), iA: pk.inst(name + '.la') })
+  const g = new T.InstancedBufferGeometry(); g.setAttribute('position', Q.p); g.setIndex(Q.i); for (const [k, a] of Object.entries(cache.get(at))) g.setAttribute(k, a)
   const L = pk.head[name + '.leaf']; g.instanceCount = Math.ceil(L.n * share); const h = pk.head.impostors.rows.find(r => r.name === name).size; g.boundingSphere = new T.Sphere(new T.Vector3(0, h * .5, 0), h * .62); g.boundingBox = new T.Box3(new T.Vector3(-h * .55, 0, -h * .55), new T.Vector3(h * .55, h, h * .55)); cache.set(key, g); return g
 }
 
@@ -43,8 +45,8 @@ const FAR_F = /* glsl */`
 in vec2 vUv; in vec3 vP; flat in vec3 vK; flat in vec2 vY; out vec4 o; uniform sampler2D uTa, uTn; uniform float uRows;
 void main() {
   vec2 u = clamp(vUv, .012, .988), g = vec2(1. / 8., 1. / uRows), dx = dFdx(vUv) * g, dy = dFdy(vUv) * g; vec2 a = (vec2(vK.x, vK.z) + u) * g, b = (vec2(mod(vK.x + 1., 8.), vK.z) + u) * g; float f = smoothstep(.25, .75, vK.y);
-  vec4 ca = textureGrad(uTa, a, dx, dy), cb = textureGrad(uTa, b, dx, dy); float al = mix(ca.a, cb.a, f); if (al < .08) discard; vec3 col = toLin(mix(ca.rgb, cb.rgb, f)); vec4 n4 = mix(textureGrad(uTn, a, dx, dy), textureGrad(uTn, b, dx, dy), f); vec3 n = normalize(n4.xyz * 2. - 1. + 1e-4);
-  n = vec3(n.x * vY.x + n.z * vY.y, n.y, -n.x * vY.y + n.z * vY.x); float d = dot(n, uSunDir), ao = n4.w; vec3 E = uSunCol * (max(d * .62 + .16, 0.) * smoothstep(.10, .75, ao)) + max(skyLight(n), 0.) * (ao * .80);
+  vec4 ca = textureGrad(uTa, a, dx, dy), cb = textureGrad(uTa, b, dx, dy); float al = mix(ca.a, cb.a, f); if (al < .08) discard; vec2 gr = (vUv + vK.xz * .37) * 3.1; float lf = texture(uWear, gr).r; al *= .55 + .9 * lf; vec3 col = toLin(mix(ca.rgb, cb.rgb, f)) * (.16 + .98 * lf) * vec3(.94, .92, .90); vec4 n4 = mix(textureGrad(uTn, a, dx, dy), textureGrad(uTn, b, dx, dy), f); vec3 n = normalize(n4.xyz * 2. - 1. + 1e-4);
+  n = vec3(n.x * vY.x + n.z * vY.y, n.y, -n.x * vY.y + n.z * vY.x); float d = dot(n, uSunDir), ao = n4.w; vec3 E = uSunCol * (max(d * .40 + .20, 0.) * smoothstep(.20, .85, ao)) + max(skyLight(n), 0.) * (ao * .80);
   o = vec4(air(tone(col * E / PI), vP), clamp((al - .42) / max(fwidth(al), .02) + .5, 0., 1.)); if (o.a < .02) discard;
 }`
 
@@ -52,7 +54,7 @@ export function farTrees (pk, texA, texN, capacity) {
   const I = pk.head.impostors; const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3])
   const p = new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4); const r = new T.InstancedBufferAttribute(new Float32Array(capacity * 2), 2); g.setAttribute('iP', p); g.setAttribute('iR', r); g.instanceCount = 0
   const size = I.rows.map(x => x.size); while (size.length < 8) size.push(1)
-  const m = material(FAR_V, FAR_F, { uniforms: { uTa: { value: texA }, uTn: { value: texN }, uRows: { value: I.rows.length }, uSize: { value: size } }, alphaToCoverage: true }); const mesh = new T.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 60; mesh.userData.noShadow = true
+  const m = material(FAR_V, FAR_F, { uniforms: { uTa: { value: texA }, uTn: { value: texN }, uRows: { value: I.rows.length }, uSize: { value: size } }, alphaToCoverage: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor }); const mesh = new T.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 60; mesh.userData.noShadow = true
   const row = Object.fromEntries(I.rows.map((x, i) => [x.name, i])); let n = 0
   return { mesh, row, size, reset (k = 0) { n = k }, put (x, y, z, sc, yaw, kind) { if (n >= capacity) return; p.setXYZW(n, x, y, z, sc); r.setXY(n, yaw, kind); n++ }, commit () { g.instanceCount = n; p.needsUpdate = r.needsUpdate = true }, get count () { return n } }
 }

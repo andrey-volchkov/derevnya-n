@@ -10,31 +10,32 @@ const VERT = /* glsl */`
 in vec3 position, normal; out vec3 vP, vN;
 void main() { vP = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`
 
-const FRAG = /* glsl */`
+// Травяной ковёр: фактура «трава сверху», одна и та же для земли под травинками и для дальних склонов.
+export const CARPET = /* glsl */`
+uniform sampler2D uTurf;
+vec3 turfAt(vec2 p, float mixer) { vec3 a = texture(uTurf, p * .4167).rgb, b = texture(uTurf, vec2(p.y * .81 - p.x * .59, p.x * .81 + p.y * .59) * .271 + .37).rgb; return mix(a, b, mixer); }
+vec3 grassTint(float hue, float dry) { return mix(mix(vec3(.105, .196, .020), vec3(.262, .338, .042), hue), vec3(.372, .325, .062), dry * .55); }
+`
+
+const FRAG = CARPET + /* glsl */`
 in vec3 vP, vN; out vec4 o;
-#ifdef TURF
-in float vH;
-#endif
-uniform sampler2D uGn, uGm, uGf, uGk; uniform vec4 uZone; uniform float uCarpet;
+uniform sampler2D uGn, uGm, uGf, uGk; uniform vec4 uZone;
 void main() {
   vec2 b = vec2(vP.x, -vP.z) - vec2(${CX}., ${CY}.); float en = max(abs(b.x), abs(b.y)), wn = 1. - smoothstep(57., 63., en), wm = 1. - smoothstep(392., 414., en), d = distance(vP, uEye);
   vec3 c = texture(uGf, b / 6656. + .5).rgb; if (wm > 0.) c = mix(c, texture(uGm, b / 832. + .5).rgb, wm); vec3 k = vec3(0., 1., .75); if (wn > 0.) { vec2 u = b / 128. + .5; c = mix(c, texture(uGn, u).rgb, wn); k = mix(k, texture(uGk, u).rgb, wn); }
   vec2 p = vP.xz; vec3 w1 = texture(uWear, p * .43).rgb, w2 = texture(uWear, p * 1.31 + .37).rgb, w3 = texture(uWear, p * .041).rgb, w4 = texture(uWear, p * 4.7).rgb;
-  float zone = uZone.w * (1. - smoothstep(uZone.z * .86, uZone.z, distance(vP.xz, uZone.xy))) * smoothstep(34., 44., en); c = mix(c, mix(vec3(.108, .174, .031), vec3(.266, .254, .058), w3.r) * (.72 + .5 * w1.g), zone); k.b = mix(k.b, .8, zone);
-  float g = .5 * (w1.r + w2.g), g2 = w4.g; c = mix(c, c * vec3(.147, .122, .095), g * .75) * (.72 + .7 * g2);
-  // под густой травой земли не видно: вместо неё нижний ярус самой травы, темнее верхушек
-  float lush = smoothstep(.02, .15, k.b) * max(wn, zone), near = 1. - smoothstep(14., 80., d); vec3 ga = mix(vec3(.150, .222, .040), vec3(.330, .300, .080), smoothstep(.46, .64, texture(uWear, p * .021).b) * .62) * (.62 + .55 * w1.r) * (.80 + .4 * w4.r); c = mix(c, ga * mix(.86, .50, near), lush * uCarpet);
-#ifdef TURF
-  c = ga * mix(.92, .55, near) * mix(.26, 1., vH);
-#endif
-  vec3 N = normalize(vN); float bs = .55 * (1. - smoothstep(10., 60., d)) * (1. - k.b * .7); N = normalize(N + vec3(dFdx(1.), 0., 0.) + vec3((w2.r - .5) + (w4.r - .5) * .8, 0., (w2.b - .5) + (w4.b - .5) * .8) * bs);
-  float nl = max(dot(N, uSunDir), 0.); vec3 E = uSunCol * (nl * sunSoft(vP, vec3(0., 1., 0.))) + max(skyLight(N), 0.) * k.g;
+  float zone = uZone.w * (1. - smoothstep(uZone.z * .86, uZone.z, distance(vP.xz, uZone.xy))) * smoothstep(34., 44., en); k.b = mix(k.b, .8, zone);
+  vec3 tf = turfAt(p, smoothstep(.40, .60, w3.g)); float dry = smoothstep(.54, .76, texture(uWear, p * .021).b);
+  // голая земля: комки, пыль, камешки
+  float g = .5 * (w1.r + w2.g), g2 = w4.g; vec3 soil = mix(c, c * vec3(.147, .122, .095), g * .75) * (.50 + .52 * g2) * vec3(1., 1.03, 1.10);
+  // трава: у края тропы пятнами, гуще в глубине
+  float lush = smoothstep(.0, .30, k.b * 4.5 + tf.b * .9 - 1.0 + (w2.r - .5) * .5) * max(wn, zone), near = 1. - smoothstep(10., 60., d), far = 1. - max(wn, zone); vec3 ga = grassTint(tf.g, dry) * (tf.r * mix(1.24, .60, near)) * (.86 + .28 * w1.b);
+  float veg = smoothstep(.0, .05, c.g - c.r * .98) * (1. - smoothstep(.6, .9, c.b / max(c.g, .01))); vec3 det = mix(vec3(1.), vec3(tf.r * 1.9) * mix(vec3(1.), vec3(1.55, 1.42, .95), veg), .85 * far * smoothstep(.02, .10, c.g - c.r * .72)); c = mix(soil * det, ga, lush);
+  vec3 N = normalize(vN); float bs = .55 * (1. - smoothstep(10., 60., d)) * (1. - lush); N = normalize(N + vec3((w2.r - .5) + (w4.r - .5) * .8, 0., (w2.b - .5) + (w4.b - .5) * .8) * bs);
+  float nl = max(dot(N, uSunDir), 0.); vec3 E = uSunCol * (nl * sunSoft(vP, vec3(0., 1., 0.))) + max(skyLight(N), 0.) * (k.g * mix(1., .72, lush));
   o = vec4(air(tone(c * E / PI), vP), 1.);
 }`
 
-const TURF_V = /* glsl */`
-in vec3 position; in float aH; out vec3 vP, vN; out float vH;
-void main() { float k = smoothstep(7., 24., distance(position, uEye)); vP = position + vec3(0., aH * mix(.0, 1., k) - .02, 0.); vH = mix(1., smoothstep(0., .22, aH), k); vN = vec3(0., 1., 0.); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`
 const CROP_V = /* glsl */`
 in vec3 position; in vec2 aK; out vec3 vP; out float vH; flat out int vK;
 void main() { vP = position; vH = aK.y; vK = int(aK.x + .5); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`
@@ -58,7 +59,7 @@ export class Land {
     for (let a = 0; a < na; a++) for (let j = 0; j < nr - 1; j++) { const A = base + a * nr + j; const B = base + ((a + 1) % na) * nr + j; idx.push(A, B, B + 1, A, B + 1, A + 1) }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); g.setIndex(new T.BufferAttribute(new Uint32Array(idx), 1)); g.computeVertexNormals()
     const N = g.attributes.normal; for (let i = 0; i < N.count; i++) if (N.getY(i) < 0) N.setXYZ(i, -N.getX(i), -N.getY(i), -N.getZ(i))
-    const o = { srgb: true, wrap: T.ClampToEdgeWrapping }; this.uniforms = { uGn: { value: tex(maps.near, o) }, uGm: { value: tex(maps.mid, o) }, uGf: { value: tex(maps.far, { ...o, wrap: T.MirroredRepeatWrapping }) }, uGk: { value: tex(maps.mask, { wrap: T.ClampToEdgeWrapping }) }, uZone: ZONE, uCarpet: { value: 1 } }
+    const o = { srgb: true, wrap: T.ClampToEdgeWrapping }; this.uniforms = { uGn: { value: tex(maps.near, o) }, uGm: { value: tex(maps.mid, o) }, uGf: { value: tex(maps.far, { ...o, wrap: T.MirroredRepeatWrapping }) }, uGk: { value: tex(maps.mask, { wrap: T.ClampToEdgeWrapping }) }, uZone: ZONE, uTurf: { value: tex(maps.turf, { aniso: 8 }) } }
     this.mesh = new T.Mesh(g, material(VERT, FRAG, { uniforms: this.uniforms })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 50
   }
 
@@ -69,20 +70,6 @@ export class Land {
 
   // высота земли; z браузера: на юг
   height (x, z) { const y = -z; return Math.max(Math.abs(x - CX), Math.abs(y - CY)) < this.s / 2 - 0.5 ? this.grid(this.hn, this.n, this.s, x, y) : this.grid(this.hm, this.nm, this.sm, x, y) }
-
-  // Дёрн: нижний ярус травы вокруг двора. Поднимается над тропой, вплотную к камере опускается, там хватает самих травинок.
-  turf () {
-    const c = this.pk.arr('cover_near'); const st = .25; const R = 60; const n = R * 2 / st; const C = 40; const group = new T.Group(); const N = n + 1; const rel = new Float32Array(N * N)
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const u = Math.floor((i * st - R + 64) / 128 * 1024); const v = Math.floor((j * st - R + 64) / 128 * 1024); const o = (v * 1024 + u) * 4; const g = c[o + 1] === 0 ? Math.min(1, c[o] / 255 * 5) : 0; rel[j * N + i] = g > .25 ? .17 * (.65 + .9 * c[o + 2] / 255) * Math.min(1, (g - .25) * 2) * (.8 + .4 * Math.abs(Math.sin(i * 12.9898 + j * 78.233) * 43758.5453 % 1)) : 0 }
-    const mat = material(TURF_V, FRAG, { uniforms: this.uniforms, defines: { TURF: 1 } })
-    for (let cj = 0; cj < n; cj += C) for (let ci = 0; ci < n; ci += C) {
-      const p = []; const a = []; const idx = []; const id = new Map(); const vert = (i, j) => { const key = j * N + i; let q = id.get(key); if (q === undefined) { q = p.length / 3; const x = CX - R + i * st; const y = CY - R + j * st; p.push(x, this.height(x, -y), -y); a.push(rel[key]); id.set(key, q) } return q }
-      for (let j = cj; j < cj + C; j++) for (let i = ci; i < ci + C; i++) { const k = j * N + i; const s = (rel[k] > 0) + (rel[k + 1] > 0) + (rel[k + N] > 0) + (rel[k + N + 1] > 0); if (!s) continue; const A = vert(i, j); const B = vert(i + 1, j); const D = vert(i + 1, j + 1); const E = vert(i, j + 1); if (Math.abs(rel[k] - rel[k + N + 1]) < Math.abs(rel[k + 1] - rel[k + N])) idx.push(A, B, D, A, D, E); else idx.push(A, B, E, B, D, E) }
-      if (!idx.length) continue; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('aH', new T.BufferAttribute(new Float32Array(a), 1)); g.setIndex(new T.BufferAttribute(new Uint16Array(idx), 1)); g.computeBoundingSphere()
-      const m = new T.Mesh(g, mat); m.renderOrder = 46; m.matrixAutoUpdate = false; m.userData.noShadow = true; group.add(m)
-    }
-    return group
-  }
 
   // Тело хлебов: поверхность чуть ниже колосьев, к краю поля спускается до земли. Из неё торчат сами колосья.
   crops () {

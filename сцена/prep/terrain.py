@@ -91,6 +91,7 @@ def layout():
 def forest():
     """рощи и лес на гребнях: то же правило, что в исходнике, но по всему кругу"""
     r = np.random.default_rng(32); out = []
+    for i in range(26): a = r.random() * math.tau; out.append((-62 + 34 * math.cos(a) * r.uniform(.8, 1.3), 212 + 22 * math.sin(a), r.uniform(1.3, 2.), r.random() * math.tau, 6))   # роща за церковью
     while len(out) < 5200:
         n = 20000; d = r.uniform(150, 1500, n); a = r.uniform(0, math.tau, n); x, y = 16 + d * np.sin(a), -30 + d * np.cos(a); k = fbm(x * .006, y * .006, 3, 61) > .60 - .06 * sm(500, 1400, d); k &= np.hypot(x - 2, y - 40) > 120
         for q in np.flatnonzero(k): out.append((x[q], y[q], r.uniform(1.2, 2.1), r.random() * math.tau, 6 if r.random() < .6 else 2))

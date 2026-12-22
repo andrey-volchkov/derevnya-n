@@ -27,11 +27,11 @@ def srgb8(c):
 # имя: (нижний слой, цвет, верхний слой, цвет, износ 0..1 или SOLID, шероховатость, металл)
 MATS = {
     'wood': (WOOD, '#ffffff', 0, '#ffffff', SOLID, .82, 0), 'grey': (GREY, '#ffffff', 0, '#ffffff', SOLID, .86, 0),
-    'end': (END, '#b98f5c', 0, '#ffffff', SOLID, .9, 0), 'white': (WOOD, '#b9a48c', LIME, '#efe8d8', .50, .9, 0),
+    'end': (END, '#b98f5c', 0, '#ffffff', SOLID, .9, 0), 'white': (GREY, '#e0cdb0', LIME, '#efe8d8', .50, .9, 0),
     'dark': (NOISE, '#120d09', 0, '#ffffff', SOLID, .95, 0), 'clay': (PLASTER, '#a98c66', 0, '#ffffff', SOLID, .95, 0),
     'brick': (PLASTER, '#ddd3c0', 0, '#ffffff', SOLID, .9, 0), 'soot': (NOISE, '#1a1614', 0, '#ffffff', SOLID, .95, 0),
-    'blue': (GREY, '#a8a090', GRAIN, '#2f6f9e', .38, .55, 0), 'cream': (GREY, '#a8a090', GRAIN, '#f0e6cf', .36, .55, 0),
-    'ochre': (GREY, '#a8a090', GRAIN, '#b0632c', .40, .55, 0), 'green': (GREY, '#a8a090', GRAIN, '#3f7359', .40, .55, 0),
+    'blue': (GREY, '#efe4d2', GRAIN, '#2f6f9e', .38, .55, 0), 'cream': (GREY, '#efe4d2', GRAIN, '#f0e6cf', .36, .55, 0),
+    'ochre': (GREY, '#efe4d2', GRAIN, '#b0632c', .40, .55, 0), 'green': (GREY, '#efe4d2', GRAIN, '#3f7359', .40, .55, 0),
     'glass': (NOISE, '#0b1318', 0, '#ffffff', SOLID, .06, 0), 'painted': (NOISE, None, 0, '#ffffff', SOLID, .85, 0),
     'thatch': (STRAW, '#ffffff', 0, '#ffffff', SOLID, .95, 0), 'skirt': (STRAW, '#e8d8b0', 0, '#ffffff', SOLID, .95, 0),
     'iron': (NOISE, '#4b4540', 0, '#ffffff', SOLID, .5, .6), 'plaster': (PLASTER, '#f2ece0', 0, '#ffffff', SOLID, .9, 0),

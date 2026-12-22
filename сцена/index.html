@@ -2,11 +2,45 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Деревня N</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2f6f9e">
+  <meta name="description" content="Двор русской деревни в 1898 году. Живая сцена, которую можно обойти.">
+  <title>Деревня N, 1898 год</title>
 </head>
 <body>
-  <canvas id="view"></canvas>
+  <canvas id="view" tabindex="0" aria-label="Двор деревни в 1898 году. Стрелки двигают камеру, мышь поворачивает."></canvas>
+
+  <div id="load" role="status" aria-live="polite">
+    <svg viewBox="-110 -112 220 126" aria-hidden="true"><path class="board" d="M-104 6A104 104 0 0 1 104 6Z"/><g id="sun"></g></svg>
+    <p id="loadName">Деревня N</p>
+    <p id="loadNote">Собираем двор 1898 года</p>
+  </div>
+
+  <main id="ui" hidden>
+    <header><h1>Деревня N</h1><p>1898 год</p></header>
+    <p id="rate" title="Сколько кадров в секунду показывает этот компьютер"></p>
+    <p id="hint">Тяни мышью, чтобы осмотреться. Колесо приближает, правая кнопка и стрелки двигают.</p>
+    <nav id="points" aria-label="Точки с лучшими видами"></nav>
+    <div id="tools">
+      <div id="modes" role="radiogroup" aria-label="Качество картинки">
+        <button type="button" role="radio" data-mode="smooth">Плавно</button><button type="button" role="radio" data-mode="beauty">Красиво</button>
+      </div>
+      <button type="button" id="forty" aria-pressed="false">Сорок дворов</button>
+      <button type="button" id="test">Проверить скорость</button>
+    </div>
+  </main>
+
+  <section id="run" hidden aria-live="polite">
+    <p id="runText"></p><div id="runBar"><i></i></div><button type="button" id="runStop">Остановить</button>
+  </section>
+
+  <dialog id="result" aria-labelledby="resultHead">
+    <h2 id="resultHead">Скорость на этом компьютере</h2>
+    <table><thead><tr><td></td><th scope="col">Один двор</th><th scope="col">Сорок дворов</th></tr></thead><tbody id="resultBody"></tbody></table>
+    <p id="resultNote">Кадров в секунду, в скобках худшие места облёта. Для плавной картинки нужно от 30.</p>
+    <textarea id="resultLine" readonly rows="5" aria-label="Строка с числами"></textarea>
+    <div id="resultActs"><button type="button" id="copy">Скопировать строку</button><button type="button" id="close">Закрыть</button></div>
+  </dialog>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

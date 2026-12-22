@@ -76,7 +76,7 @@ export class World {
     this.far.reset(this.forest)
     for (const t of this.crowns) {
       let L = null; if (t.on && (!fr || fr.intersectsSphere(sphere.set(t.c, t.r)))) { const d = t.c.distanceTo(eye) - t.r; L = shadow ? FULL.leaves : mode.leaves.find(l => d < l.upto); if (!L) { const w = t.row; this.far.put(w.x, w.z, -w.y, w.sc, w.rz, this.far.row[t.name]) } }
-      t.me.visible = !!L; if (L) { t.me.geometry = leafGeometry(this.p.plants, t.name, L.share); t.me.material = leafMaterial(this.p.plants, t.name, Math.pow(1 / L.share, .5)); tris += t.me.geometry.instanceCount * 2 }
+      t.me.visible = !!L; if (L) { t.me.geometry = leafGeometry(this.p.plants, t.name, L.share, !!L.fine); t.me.material = leafMaterial(this.p.plants, t.name, Math.pow(1 / L.share, .5)); tris += t.me.geometry.instanceCount * t.me.geometry.index.count / 3 }
     }
     this.far.commit(); return tris + this.far.count * 2
   }

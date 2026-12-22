@@ -62,7 +62,7 @@ vec3 tone(vec3 c) { vec3 t = clamp((log2(max(c, vec3(2.44140625e-4))) + 12.) / 1
 
 // дымка: дальнее уходит в цвет неба у горизонта
 vec3 air(vec3 c, vec3 p) {
-  vec3 v = p - uEye; float d = length(v), h = (1. - exp(-max(d - 55., 0.) / 780.)) * .86; if (h < .002) return c;
+  vec3 v = p - uEye; float d = length(v), h = (1. - exp(-max(d - 60., 0.) / 620.)) * .88; if (h < .002) return c;
   vec3 s = textureLod(uSky, vec2(atan(v.x, -v.z) / (2. * PI) + .5, .83), 5.).rgb; return mix(c, mix(uHaze, s, .55), h);
 }
 `

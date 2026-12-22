@@ -1,2 +1,89 @@
-html, body { margin: 0; height: 100%; overflow: hidden; background: #cfdbe0; }
-#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+@import '@fontsource/old-standard-tt/cyrillic-400.css';
+@import '@fontsource/old-standard-tt/latin-400.css';
+@import '@fontsource/golos-text/cyrillic-400.css';
+@import '@fontsource/golos-text/cyrillic-500.css';
+@import '@fontsource/golos-text/latin-400.css';
+@import '@fontsource/golos-text/latin-500.css';
+
+/* Цвета взяты с самой избы: лазурь наличника, побелка, охра двери, тёмное бревно. */
+:root {
+  --azure: #2f6f9e; --lime: #f6eedd; --ochre: #e39a4f; --log: #2a1d12; --shade: rgb(24 16 9 / .74);
+  --book: 'Old Standard TT', 'Times New Roman', serif; --text: 'Golos Text', system-ui, sans-serif; --edge: clamp(14px, 2.2vw, 30px);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #cfdbe0; color: var(--lime); font: 400 15px/1.4 var(--text); }
+[hidden] { display: none !important; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; outline: none; }
+#view.held { cursor: grabbing; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:focus-visible, #view:focus-visible, textarea:focus-visible { outline: 2px solid var(--lime); outline-offset: 4px; }
+#view:focus-visible { outline-offset: -4px; }
+
+/* ---------- загрузка: навершие наличника, лепестки солнца прибывают по мере загрузки */
+#load { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; background: var(--azure); text-align: center; transition: opacity .9s ease, visibility 0s .9s; }
+#load svg { width: min(300px, 62vw); display: block; }
+#load .board { fill: none; stroke: var(--lime); stroke-width: 3; }
+#load g path { fill: var(--lime); opacity: .16; transition: opacity .35s; }
+#load g path.on { opacity: 1; }
+#load g circle { fill: var(--lime); }
+#loadName { margin: 26px 0 0; font: 400 clamp(38px, 6vw, 60px)/1 var(--book); }
+#loadNote { margin: 12px 0 0; max-width: 34ch; }
+.ready #load { opacity: 0; visibility: hidden; }
+
+/* ---------- поверх картинки: низ чуть притемнён, чтобы слова читались на траве */
+#ui::before { content: ''; position: fixed; inset: auto 0 0; height: 168px; background: linear-gradient(transparent, rgb(24 16 9 / .62)); pointer-events: none; }
+#ui, #ui > * { pointer-events: none; }
+#ui button { pointer-events: auto; }
+#ui header { position: fixed; left: var(--edge); top: calc(var(--edge) * .8); color: var(--log); }
+#ui h1 { margin: 0; font: 400 clamp(26px, 3vw, 38px)/1 var(--book); }
+#ui header p { margin: 5px 0 0; font-size: 15px; }
+#rate { position: fixed; right: var(--edge); top: calc(var(--edge) * .8); margin: 0; color: var(--log); text-align: right; font-variant-numeric: tabular-nums; pointer-events: auto; }
+#hint { position: fixed; left: 50%; bottom: 108px; translate: -50% 0; margin: 0; width: max-content; max-width: min(88vw, 60ch); padding: 9px 16px; background: var(--shade); border-radius: 3px; text-align: center; transition: opacity .7s; }
+#hint.gone { opacity: 0; }
+
+#points { position: fixed; left: var(--edge); bottom: calc(var(--edge) * .9); display: flex; gap: clamp(16px, 2.4vw, 34px); font: 400 clamp(21px, 2.1vw, 28px)/1.15 var(--book); }
+#points button { padding: 6px 0 8px; border-bottom: 2px solid transparent; transition: border-color .2s; }
+#points button:hover { border-color: rgb(246 238 221 / .5); }
+#points button[aria-current] { border-color: var(--ochre); }
+
+#tools { position: fixed; right: var(--edge); bottom: calc(var(--edge) * .9 + 4px); display: flex; align-items: center; gap: 22px; }
+#modes { display: flex; border: 1px solid rgb(246 238 221 / .55); border-radius: 3px; }
+#modes button { padding: 8px 14px; }
+#modes button[aria-checked='true'] { background: var(--lime); color: var(--log); }
+#forty { display: flex; align-items: center; gap: 9px; padding: 8px 0; }
+#forty::before { content: ''; width: 15px; height: 15px; border: 1px solid var(--lime); border-radius: 2px; }
+#forty[aria-pressed='true']::before { background: var(--ochre); border-color: var(--ochre); box-shadow: inset 0 0 0 3px var(--log); }
+#test { padding: 9px 16px; background: var(--azure); border-radius: 3px; font-weight: 500; }
+#test:hover, #copy:hover { background: #3a80b3; }
+
+/* ---------- проверка скорости */
+#run { position: fixed; left: 50%; bottom: calc(var(--edge) * 1.2); translate: -50% 0; width: min(92vw, 470px); padding: 14px 18px 16px; background: var(--shade); border-radius: 3px; }
+#run p { margin: 0 0 10px; font-variant-numeric: tabular-nums; }
+#runBar { height: 3px; background: rgb(246 238 221 / .25); }
+#runBar i { display: block; height: 100%; width: 100%; background: var(--ochre); transform: scaleX(0); transform-origin: left; }
+#run button { margin-top: 12px; text-decoration: underline; text-underline-offset: 4px; }
+
+dialog { width: min(94vw, 560px); padding: 26px 28px 24px; border: 0; border-top: 6px solid var(--azure); border-radius: 3px; background: var(--lime); color: var(--log); }
+dialog::backdrop { background: rgb(24 16 9 / .45); }
+dialog h2 { margin: 0 0 16px; font: 400 29px/1.1 var(--book); }
+dialog table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+dialog th { font-weight: 500; text-align: left; padding: 7px 10px 7px 0; }
+dialog td { padding: 7px 10px 7px 0; }
+dialog tbody tr { border-top: 1px solid rgb(42 29 18 / .22); }
+dialog tbody td { font-size: 20px; }
+dialog tbody small { font-size: 15px; }
+#resultNote { margin: 12px 0 16px; }
+dialog textarea { width: 100%; resize: none; padding: 10px 12px; border: 1px solid rgb(42 29 18 / .3); border-radius: 3px; background: #fffaf0; color: inherit; font: 400 14px/1.45 var(--text); }
+#resultActs { display: flex; gap: 20px; align-items: center; margin-top: 14px; }
+#copy { padding: 10px 18px; background: var(--azure); color: var(--lime); border-radius: 3px; font-weight: 500; }
+#close { padding: 10px 0; text-decoration: underline; text-underline-offset: 4px; }
+dialog button:focus-visible, dialog textarea:focus-visible { outline-color: var(--azure); }
+
+@media (max-width: 960px) {
+  #points { bottom: calc(var(--edge) * .9 + 56px); } #tools { left: var(--edge); right: var(--edge); gap: 14px; justify-content: space-between; } #ui::before { height: 230px; } #hint { bottom: 168px; }
+}
+@media (max-width: 560px) {
+  body { font-size: 14px; } #points { justify-content: space-between; right: var(--edge); bottom: calc(var(--edge) * .9 + 102px); font-size: 20px; } #tools { flex-wrap: wrap; row-gap: 10px; } #hint { bottom: 208px; }
+}
+@media (max-height: 460px) { #hint { bottom: 92px; } }
+@media (prefers-reduced-motion: reduce) { #load, #hint, #load g path { transition: none; } }

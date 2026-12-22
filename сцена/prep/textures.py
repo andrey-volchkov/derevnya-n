@@ -55,8 +55,8 @@ def paint():
 
 
 def plaster():
-    a = fb(2, 2, 7, .65, 61); sp = fb(48, 48, 4, .6, 62); st = fb(24, 3, 4, .6, 63); cr = np.clip((fb(6, 6, 6, .68, 64) - .24) / .02, 0, 1)
-    c = ramp(a, [(.42, '#ffffff'), (.75, '#d9cdb6')]) * (.90 + .2 * sp)[..., None] * (.92 + .16 * st)[..., None] * (.75 + .25 * cr)[..., None]; return np.clip(c, 0, 1), normal(.0018 * sp + .0016 * cr + .003 * a, 2., 2.), np.ones_like(a)
+    a = fb(2, 2, 7, .65, 61); sp = fb(48, 48, 4, .6, 62); st = fb(24, 3, 4, .6, 63); cr = np.clip((fb(6, 6, 6, .68, 64) - .20) / .03, 0, 1)
+    c = ramp(a, [(.42, '#ffffff'), (.75, '#ded3bf')]) * (.94 + .12 * sp)[..., None] * (.96 + .08 * st)[..., None] * (.88 + .12 * cr)[..., None]; return np.clip(c, 0, 1), normal(.0018 * sp + .0016 * cr + .003 * a, 2., 2.), np.ones_like(a)
 
 
 def end():
@@ -85,11 +85,33 @@ def grit():
     a = fb(26, 26, 4, .6, 91); b = fb(4, 4, 4, .6, 92); m = (1 - .35 * a) * (.92 + .16 * b) * 1.12; return np.repeat(np.clip(m, 0, 1)[..., None], 3, 2), normal(.0012 * a, 1., 1.), np.ones_like(a)
 
 
+def turf():
+    """трава сверху: тысячи травинок внахлёст, нижние в тени верхних. R: яркость, G: желтизна, B: высота"""
+    q = 2; n = S * q; M = 2.4; k = n / M; r = np.random.default_rng(95); N = 60000; im = np.zeros((n, n, 3), np.float32); im[:] = (.05, .35, 0)
+    K = 2600; g = r.integers(0, K, N); az = r.random(N) * 2 * np.pi; rd = .11 * np.sqrt(r.random(N)); x, y = (r.random(K) * M)[g] + rd * np.cos(az + r.normal(0, .8, N)), (r.random(K) * M)[g] + rd * np.sin(az + r.normal(0, .8, N)); h = (.10 + .34 * r.random(N) ** 1.3) * r.uniform(.45, 1.35, K)[g]; ln = h * r.uniform(.25, 1.0, N); hue = np.clip(r.random(N) * .6 + r.random(K)[g] * .4, 0, 1); lm = r.uniform(.62, 1.12, N) * (.86 + .22 * np.cos(az - 2.3)); w = r.uniform(.0022, .0040, N)
+    t = np.array([0, .3, .6, .85, 1.]); px = x[:, None] + np.cos(az)[:, None] * ln[:, None] * t ** 1.6; py = y[:, None] + np.sin(az)[:, None] * ln[:, None] * t ** 1.6; z = h[:, None] * (t - .22 * t * t); hw = w[:, None] * (1 - t ** 1.7 * .93); sx, sy = -np.sin(az)[:, None], np.cos(az)[:, None]
+    A = np.stack([px - sx * hw, py - sy * hw], -1); B = np.stack([px + sx * hw, py + sy * hw], -1); quad = np.stack([A[:, :-1], B[:, :-1], B[:, 1:], A[:, 1:]], 2).reshape(-1, 4, 2); zm = ((z[:, :-1] + z[:, 1:]) / 2).ravel()
+    c = np.stack([(.06 + .94 * sm(.02, .30, zm)) * np.repeat(lm, 4), np.clip(np.repeat(hue, 4) * .75 + .35 * np.tile((t[:-1] + t[1:]) / 2, N) ** 2, 0, 1), np.clip(zm / .36, 0, 1)], -1); o = np.argsort(zm); quad, c = quad[o] * k, c[o].tolist()
+    for ox in (0, -n, n):
+        for oy in (0, -n, n):
+            Q = quad + (ox, oy); ok = (Q.max(1) > 0).all(1) & (Q.min(1) < n).all(1) if (ox or oy) else np.ones(len(Q), bool)
+            if ox or oy: LATE.extend((i, Q[i]) for i in np.flatnonzero(ok))
+    late = {}; [late.setdefault(i, []).append(p) for i, p in LATE]; fx = 16
+    for i in range(len(quad)):
+        cv2.fillConvexPoly(im, np.round(quad[i] * fx).astype(np.int32), c[i], cv2.LINE_8, 4)
+        for p in late.get(i, ()): cv2.fillConvexPoly(im, np.round(p * fx).astype(np.int32), c[i], cv2.LINE_8, 4)
+    im = cv2.resize(im, (S, S), interpolation=cv2.INTER_AREA); im[..., 0] *= .5 / im[..., 0].mean(); return np.clip(im, 0, 1)
+
+
+LATE = []
+
+
 def main():
+    Image.fromarray(u8(turf())).save(os.path.join(OUT, 'turf.jpg'), quality=88, subsampling=0)
     L = [wood('#5a3b22', '#8f6238', '#b88a55', 11), wood('#574c3f', '#85786a', '#a99e8d', 12, .42, 4, '#1d1915'), lime(), paint(), plaster(), end(), straw(), grit()]
     al = np.concatenate([u8(srgb8(c)) for c, _, _ in L]); nr = np.concatenate([np.dstack([u8(n[..., :2] * .5 + .5), u8(np.clip(r, 0, 1))]) for _, n, r in L])
     Image.fromarray(al).save(os.path.join(OUT, 'mat_a.jpg'), quality=90, subsampling=0); Image.fromarray(nr).save(os.path.join(OUT, 'mat_n.jpg'), quality=92, subsampling=0)
-    w = np.dstack([fb(6, 6, 7, .72, 101), fb(18, 18, 6, .7, 102), fb(2, 2, 6, .6, 103)]); Image.fromarray(u8(w)).save(os.path.join(OUT, 'wear.jpg'), quality=93, subsampling=0)
+    w = np.dstack([fb(10, 10, 7, .84, 101), fb(18, 18, 6, .7, 102), fb(2, 2, 6, .6, 103)]); Image.fromarray(u8(w)).save(os.path.join(OUT, 'wear.jpg'), quality=93, subsampling=0)
     print('фактуры', [round(os.path.getsize(os.path.join(OUT, f)) / 1e6, 2) for f in ('mat_a.jpg', 'mat_n.jpg', 'wear.jpg')], 'МБ')
 
 

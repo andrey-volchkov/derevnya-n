@@ -89,7 +89,7 @@ def pack_straw(pk, name, straw, solid, at=(0, 0)):
     """пучки в случайном порядке: вдали можно рисовать только первую часть списка"""
     P, E, S = straw; X, Y, Z = euler_axes(E); o = np.random.default_rng(5).permutation(len(P)); P, X, Y, Z, S = P[o], X[o], Y[o], Z[o], S[o]
     n = Z + X * .15; ao, _ = occlusion(P + Z * .04 + X * .30, n, solid['p'], solid['i'], 48)
-    pt = np.clip((fbm((P[:, 0] + at[0]) * .34 + 3, (P[:, 1] + at[1]) * .34 + P[:, 2] * .3, 3, 17) - .54) / .20, 0, 1)
+    pt = np.clip((fbm((P[:, 0] + at[0]) * .34 + 3, (P[:, 1] + at[1]) * .34 + P[:, 2] * .3, 3, 17) - .56) / .20, 0, 1) * (.2 if name.startswith('stack') else 1)
     pk.add(name + '.p', to_three(P).astype('<f4'), 3); pk.add(name + '.q', np.round(np.clip(quat(to_three(X), to_three(Y), to_three(Z)), -1, 1) * 32767).astype('<i2'), 4, True)
     pk.add(name + '.s', np.c_[u8(S / 2), u8(ao), u8(pt), np.random.default_rng(6).integers(0, 256, len(P), np.uint8)], 4, True); print(f'  {name}: пучков соломы {len(P):,d}', flush=True)
 
