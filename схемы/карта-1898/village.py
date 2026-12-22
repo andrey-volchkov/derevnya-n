@@ -1,0 +1,472 @@
+"""Большая деревня 1898 года: сцена картинки плюс всё вокруг. Набросок для выбора расстановки, не финальная сцена."""
+import sys, json, time
+import scene as S0
+from scene import *
+from lib import _h
+import assets as A0
+import plan98 as P
+
+INF = 1e6
+RAV = P.RAVINE
+
+
+def pd(x, y, path, reach):
+    """расстояние до линии; дальше reach не считаем"""
+    x = np.asarray(x, float); y = np.asarray(y, float); C = P.dense(path, 8); d = np.full(x.shape, INF); sd = np.full(x.shape, INF)
+    lo, hi = C.min(0) - reach, C.max(0) + reach; m = (x > lo[0]) & (x < hi[0]) & (y > lo[1]) & (y < hi[1])
+    if not m.any(): return d, sd
+    X, Y = x[m], y[m]; D = np.full(X.shape, INF); SD = np.full(X.shape, INF)
+    for a, b in zip(C[:-1], C[1:]):
+        k = (X > min(a[0], b[0]) - reach) & (X < max(a[0], b[0]) + reach) & (Y > min(a[1], b[1]) - reach) & (Y < max(a[1], b[1]) + reach)
+        if not k.any(): continue
+        v = b - a; l = v @ v; xx, yy = X[k], Y[k]; t = np.clip(((xx - a[0]) * v[0] + (yy - a[1]) * v[1]) / l, 0, 1); dx = xx - a[0] - t * v[0]; dy = yy - a[1] - t * v[1]; e = np.hypot(dx, dy); old = D[k]; n = e < old
+        D[k] = np.where(n, e, old); SD[k] = np.where(n, np.sign(v[0] * dy - v[1] * dx) * e, SD[k])
+    d[m] = D; sd[m] = SD; return d, sd
+
+
+class Big(World):
+    def __init__(s):
+        super().__init__("natura", "live"); s.Y = P.yards(); s.new = [h for h in s.Y if not h["old"]]; s.beds_ = []; s.trod = []; s.foot = []; s.terr = []
+        pts = [(h["x"], h["y"], 6.5, 11.5) for h in s.new] + [(*P.INN, 10, 17), (*P.SMITHY, 5, 9)]
+        s.terr = [(x, y, a, b, float(s.raw(np.array([float(x)]), np.array([float(y)]))[0])) for x, y, a, b in pts]
+
+    def raw(s, x, y):
+        z = (fbm(x * .045, y * .045, 4, 3) - .5) * 1.5 * sm(9, 30, np.hypot(x, y)) + (fbm(x * .35, y * .35, 3, 8) - .5) * .16
+        for hx, hy, r, h in s.L["hill"] + [P.EHILL]: z = z + h * np.exp(-(((x - hx) ** 2 + (y - hy) ** 2) / (2 * r * r)) ** 1.15)
+        d = np.hypot(x - 16, y + 30); z = z + sm(120, 900, d) * (fbm(x * .0028 + 4, y * .0028, 4, 21) - .30) * 62 + sm(60, 260, d) * (fbm(x * .011, y * .011, 3, 5) - .5) * 9
+        dv, _ = pd(x, y, P.VALLEY, 80); dv = dv + (fbm(x * .028, y * .028, 3, 14) - .5) * 30 + 9 * sm(-20, -75, x)
+        floor = -7.6 + 2.2 * sm(-70, -150, x) - 1.0 * sm(90, 200, x); k = 1 - sm(13, 53, dv); z = z * (1 - k * sm(-420, -260, x) * sm(420, 260, x)) + floor * k * sm(-420, -260, x) * sm(420, 260, x)
+        return z
+
+    def height(s, x, y):
+        x = np.asarray(x, float); y = np.asarray(y, float); z = s.raw(x, y)
+        for hx, hy, a, b, zc in s.terr:
+            q = np.hypot(x - hx, y - hy); m = q < b
+            if m.any(): t = 1 - sm(a, b, q[m]); z[m] = z[m] * (1 - t) + zc * t
+        bd, bs = pd(x, y, P.BIG, 30); dam = np.exp(-((y + 78) / 24.) ** 2 * .5) * (np.abs(y + 78) < 60); t = (1 - sm(6.5, 15., bd)) * sm(.02, .3, dam); z = z * (1 - t) + np.maximum(z, -3.9) * t   # плотина
+        dr, _ = pd(x, y, RAV, 14); dr = dr + (fbm(x * .35, y * .35, 3, 31) - .5) * 3.2; s_ = 1 - sm(.12 * 7, 7., dr); z = z - 6. * s_ ** .8 * sm(-7.2, -2.5, z)
+        rd, sd = s.lane(x, y); z = z - .10 * (1 - sm(1.2, 2.6, rd)) - .055 * np.exp(-((np.abs(sd) - .74) / .16) ** 2)
+        z = z - .22 * (1 - sm(6., 10., bd)); w = np.abs(bs)
+        for q in (1.0, 2.5, 4.4, 5.9): z = z - .07 * np.exp(-((w - q) / .2) ** 2)
+        return z
+
+    def lane(s, x, y):
+        d = np.full(x.shape, INF); sd = np.full(x.shape, INF)
+        for p in list(P.LANES.values()) + [P.ALLEY]: a, b = pd(x, y, p, 60 if p is P.T0 else 45); m = a < d; d = np.where(m, a, d); sd = np.where(m, b, sd)
+        return d, sd
+
+    def ground(s, x, y):
+        z = s.height(x, y); n1 = fbm(x * .22, y * .22, 5, 41); n2 = fbm(x * 1.7, y * 1.7, 4, 42); n3 = fbm(x * 9, y * 9, 3, 43)
+        G = lin("#5d7431") * (1 - n1[..., None]) + lin("#8d8a44") * n1[..., None]; G = G * (.72 + .5 * n2[..., None])
+        # низина сочнее и темнее, выгон у воды выбит гусями и скотиной
+        dv, _ = pd(x, y, P.VALLEY, 70); wet = (1 - sm(20, 60, dv))[..., None]; G = G * (1 - wet * .45) + lin("#56732f") * (.7 + .5 * n2[..., None]) * wet * .45
+        dirt = lin("#8d7354") * (.75 + .5 * n2[..., None])
+        rd, sd = s.lane(x, y); mr = 1 - sm(1.35, 2.35, rd + (n2 - .5) * 1.5); mid = np.exp(-(sd / .30) ** 2) * sm(.45, .6, n1 + .1)
+        mp = np.zeros(x.shape)
+        for p in s.paths + s.trod: d, _ = pd(x, y, p, 3); mp = np.maximum(mp, 1 - sm(.3, 1.0, d + (n2 - .5) * .9))
+        yard = sm(0, 1.2, np.minimum(np.minimum(x + 12.4, 9.6 - x), np.minimum(y + 4.4, 13.5 - y)) + (n1 - .5) * 3); mp = np.maximum(mp, yard * .72 * sm(.36, .56, n2 * .6 + n1 * .4 + .06))
+        nb = np.zeros(x.shape)
+        for hx, hy, _, _ in s.L["houses"]: nb = np.maximum(nb, 1 - sm(4.5, 8.5, np.hypot(x - hx, y - hy) + (n1 - .5) * 5))
+        for h in s.new:   # у богатых двор выметен, у бедных протоптано пятно, пустой зарос
+            a, b, k = dict(rich=(8.5, 13, .95), mid=(4.5, 9.5, .85), poor=(3, 6.5, .7), old=(2.5, 6, .55), empty=(.5, 3, .3), mavr=(3, 6, .7))[h["kind"]]; c, q = math.cos(h["rz"]), math.sin(h["rz"]); cx, cy = h["x"] - q * 4, h["y"] + c * 4; m = np.hypot(x - cx, y - cy) < 22
+            if m.any(): nb[m] = np.maximum(nb[m], k * (1 - sm(a, b, np.hypot(x[m] - cx, y[m] - cy) + (n1[m] - .5) * 8)))
+        for cx, cy, rr in ((*P.INN, 19), (*P.SMITHY, 9)): nb = np.maximum(nb, .9 * (1 - sm(rr * .6, rr, np.hypot(x - cx, y - cy) + (n1 - .5) * 9)))
+        mp = np.maximum(mp, nb * .75); bd, bs = pd(x, y, P.BIG, 40); mb1 = 1 - sm(5.6, 9.6, bd + (n1 - .5) * 6 + (n2 - .5) * 2)
+        mdirt = np.clip(np.maximum(np.maximum(mr * (1 - .5 * mid), mp), mb1 * np.clip(1.04 - .7 * sm(.56, .68, fbm(x * .16, y * .16, 3, 57)) * sm(.35, .6, n2), 0, 1)), 0, 1)
+        C = G * (1 - mdirt[..., None]) + dirt * mdirt[..., None]; C = C * (1 - .28 * (np.exp(-((np.abs(sd) - .74) / .17) ** 2) * mr)[..., None])
+        for q in (1.0, 2.5, 4.4, 5.9): C = C * (1 - .24 * (np.exp(-((np.abs(bs) - q + (n1 - .5) * .8) / .2) ** 2) * mb1)[..., None])
+        soil = lin("#33271d") * (.7 + .6 * n3[..., None]); mbd = np.zeros(x.shape)
+        x0, x1, y0, y1 = s.beds; mb_ = sm(0, .25, np.minimum(np.minimum(x - x0, x1 - x), np.minimum(y - y0, y1 - y))); fur = .5 + .5 * np.sin((x + .08 * n2) * TAU / .95)
+        z = z + mb_ * .11 * fur; C = C * (1 - mb_[..., None]) + soil * (.7 + .5 * fur[..., None]) * mb_[..., None]; mbd = np.maximum(mbd, mb_)
+        for cx, cy, rz, hu, hv, kind in s.beds_:
+            m = np.hypot(x - cx, y - cy) < math.hypot(hu, hv) + 1
+            if not m.any(): continue
+            c, q = math.cos(rz), math.sin(rz); u = (x[m] - cx) * c + (y[m] - cy) * q; v = -(x[m] - cx) * q + (y[m] - cy) * c; w = sm(0, .5, np.minimum(hu - np.abs(u), hv - np.abs(v)) + (n2[m] - .5) * .8); f = .5 + .5 * np.sin(u * TAU / .95)
+            z[m] += w * .11 * f; col = soil[m] * (.75 + .5 * f[:, None]); C[m] = C[m] * (1 - w[:, None]) + col * w[:, None]; mbd[m] = np.maximum(mbd[m], w)
+        # поля: на картинке как было, вокруг новых дворов подходят прямо к огородам
+        r0, _ = pd(x, y, P.T0, 60); vill = np.minimum(np.minimum(r0, 60), np.hypot(x - 2, y - 2) * .8); mf = sm(34, 38, vill + (n1 - .5) * 6)
+        D = np.minimum(np.minimum(rd - 7, bd - 13), dv - 47 - (n1 - .5) * 12); dr, _ = pd(x, y, RAV, 14); dr = dr + (fbm(x * .35, y * .35, 3, 31) - .5) * 3.2; D = np.minimum(D, dr - 9)
+        for h in s.new: c, q = math.cos(h["rz"]), math.sin(h["rz"]); D = np.minimum(D, np.hypot(x - h["x"] + q * 9, y - h["y"] - c * 9) - (21 if h["kind"] in ("rich", "mid") else 16) - (n1 - .5) * 10)
+        for cx, cy, rr in ((*P.INN, 26), (*P.CEM[:2], 22), (*P.MANOR, 52), (*P.SCHOOL, 13), (*P.GARDEN[:2], 15)): D = np.minimum(D, np.hypot(x - cx, y - cy) - rr)
+        ex = [((-2, -22), 34), ((60, 6), 24), ((56, 70), 20)]
+        for (cx, cy), rr in ex: D = np.minimum(D, np.hypot(x - cx, y - cy) - rr - (n1 - .5) * 14)
+        mf = mf * sm(0, 2.5, D)
+        for hx, hy, r, _ in s.L["hill"][:1]: mf = mf * sm(.62 * r, .74 * r, np.hypot((x - hx) * .8, y - hy) + (n1 - .5) * 2)
+        kind, f, ang = s.crop(x, y); edge = np.minimum(f, 1 - f); w = 14.; bnd = sm(.0, .30 / w * 1.3, edge - .012); K = np.zeros(x.shape + (3,))
+        for k_, c in CROPS.items(): K[kind == k_] = lin(c)
+        row = .5 + .5 * np.sin((x * np.cos(ang) + y * np.sin(ang)) * TAU / 1.1); K = K * (.80 + .22 * row[..., None]) * (.75 + .5 * n2[..., None])
+        K = K * bnd[..., None] + G * .9 * (1 - bnd[..., None]); mf_ = mf[..., None]; C = C * (1 - mf_) + K * mf_
+        # овраг и берег
+        wR = 7.; mv = (1 - sm(.55 * wR, .98 * wR, dr)); st = sm(.10 * wR, .42 * wR, dr) * (1 - sm(.80 * wR, 1.02 * wR, dr)); loam = lin("#b98a54") * (.7 + .6 * n2[..., None]); dark = lin("#2c2119"); t = sm(.70 * wR, .92 * wR, dr)[..., None]; R_ = loam * (1 - t) + dark * t; e = (mv * np.clip(st * 1.5, 0, 1))[..., None]; C = C * (1 - e) + R_ * e
+        pond = (dv < 48) & (x < 96); mud = np.where(pond, 1 - sm(.0, .55, np.abs(z - P.WATER) + (n1 - .5) * .5), 0); mud = np.where(pond & (z < P.WATER), 1., mud); C = C * (1 - mud[..., None]) + lin("#4a3b28") * (.6 + .7 * n2[..., None]) * mud[..., None]
+        s.m = dict(dirt=np.maximum(mdirt, mud), field=mf, beds=mbd, kind=kind, f=f, bnd=bnd, ravine=mv, road=np.minimum(rd, bd - 6), ang=ang, wet=np.where(pond & (z < P.WATER + .05), 1., 0.), dv=dv)
+        return z, np.clip(C, 0, 1)
+
+
+# ------------------------------------------------------------------ новые предметы
+ROOF = [None]; _thatch = A0.thatch
+
+
+def roof(mb, M, L, W, z0, h, over=.65, dens=60, seed=0, **kw):
+    k = ROOF[0]
+    if k is None: return _thatch(mb, M, L, W, z0, h, over=over, dens=dens, seed=seed, **kw)
+    if k == "sag": return _thatch(mb, M, L, W, z0, h * 1.02, over=over * .85, dens=dens * .8, seed=seed, sag=.5, hip=.7, tl=1.1)
+    M = np.asarray(M); a = L / 2 + over; b = W / 2 + over
+    if k == "plank":   # тёсовая двускатная
+        sl = math.hypot(b, h); an = math.atan2(h, b)
+        for sg in (-1, 1):
+            n = int(2 * a / .24)
+            for i in range(n): xx = -a + 2 * a * (i + .5) / n; T = M @ np.array(Matrix.Translation((xx, sg * b / 2, z0 + h / 2)) @ Matrix.Rotation(-sg * an, 4, "X")); mb.box((0, 0, .06 + .03 * (i % 2)), (2 * a / n * .97, sl + .15 + R.normal(0, .05), .05), mi["grey"], M=T)
+            mb.poly([(-W / 2, z0 - .1), (W / 2, z0 - .1), (0, z0 + h * W / 2 / b)], .1, mi["wood"], M=M @ place(sg * (L / 2 - .05), 0, 0, math.pi / 2))
+        mb.box((0, 0, z0 + h + .08), (2 * a + .1, .3, .12), mi["wood"], M=M)
+    else:              # железная вальмовая
+        rx = L / 2 - W / 2 * .8; V = [(-a, -b, z0), (a, -b, z0), (a, b, z0), (-a, b, z0), (-rx, 0, z0 + h * .8), (rx, 0, z0 + h * .8)]
+        mb.add(V, [[0, 1, 5, 4]], mi["painted"], col=k, M=M); mb.add(V, [[2, 3, 4, 5]], mi["painted"], col=k, M=M); mb.add(V, [[1, 2, 5]], mi["painted"], col=k, M=M); mb.add(V, [[3, 0, 4]], mi["painted"], col=k, M=M); mb.box((0, 0, z0 - .06), (2 * a, 2 * b, .1), mi["cream"], M=M)
+        for i in range(int(2 * a / .9)):   # фальцы
+            xx = -a + .45 + i * .9; t = min(1, (a - abs(xx)) / (a - rx))
+            for sg in (-1, 1): mb.cyl((xx, sg * b, z0 + .02), (xx, sg * b * (1 - t), z0 + .02 + h * .8 * t), .022, .022, 4, mi["painted"], col=k, M=M)
+
+
+A0.thatch = roof
+
+
+def shed(mb, M, L=4.2, W=3.2, seed=0):
+    """навес на столбах"""
+    M = np.asarray(M)
+    for x in (-L / 2, 0, L / 2):
+        for y in (-W / 2, W / 2): mb.cyl((x, y, -.3), (x, y, 2.05), .09, .08, 7, mi["grey"], M=M)
+    for i in range(6): mb.box((0, W / 2 + .06, .25 + i * .3), (L, .06, .24), mi["grey"], M=M)
+    roof(mb, M, L, W, 2.05, 1.5, over=.35, dens=30, seed=seed)
+
+
+def cellar(mb, M, seed=0):
+    """погреб: земляной горб под соломой"""
+    roof(mb, np.asarray(M), 2.6, 2.2, .1, 1.7, over=.3, dens=34, seed=seed); mb.box((0, -1.35, .6), (.9, .1, 1.2), mi["grey"], M=np.asarray(M))
+
+
+def poles(mb, path, H, r, gap=.1, rails=3):
+    """изгородь из жердей"""
+    for (ax, ay), (bx, by) in zip(path[:-1], path[1:]):
+        l = math.hypot(bx - ax, by - ay); n = max(int(l / 2.6), 1); Q = [(ax + (bx - ax) * i / n, ay + (by - ay) * i / n) for i in range(n + 1)]
+        for i, (x, y) in enumerate(Q):
+            z = H(x, y); mb.cyl((x, y, z - .3), (x + r.normal(0, .06), y + r.normal(0, .06), z + 1.15), .05, .045, 5, mi["grey"])
+            if i < n and r.random() > gap:
+                x2, y2 = Q[i + 1]; z2 = H(x2, y2)
+                for k in range(rails):
+                    if r.random() > .08: mb.cyl((x, y, z + .3 + k * .33 + r.normal(0, .04)), (x2, y2, z2 + .3 + k * .33 + r.normal(0, .04)), .035, .028, 5, mi["grey"])
+
+
+def cow(c="#7a4a30", graze=True, w="#e8e0d0"):
+    hd = ((.80, 0, 1.12), (1.12, 0, .55)) if graze else ((.80, 0, 1.18), (1.18, 0, 1.38)); h2 = (hd[1], (hd[1][0] + (.10 if graze else .30), 0, hd[1][2] - (.32 if graze else .10)))
+    p = [("c", (-.62, 0, .98), (.55, 0, .98), .34, .32, c), ("e", (-.1, 0, .82), (.42, .30, .28), w), ("c", *hd, .17, .12, c), ("c", *h2, .11, .075, w), ("c", (-.92, 0, 1.12), (-1.0, 0, .45), .03, .035, c), ("e", (-.45, 0, .66), (.12, .1, .1), "#d9a590")]
+    q = np.array(hd[1]); p += [("c", q + [0, sg * .06, .08], q + [.02, sg * .22, .22], .025, .012, "#d9cfb8") for sg in (-1, 1)]
+    for sg in (-1, 1): p += [("c", (.48, sg * .17, .8), (.48, sg * .17, .05), .085, .05, c), ("c", (-.62, sg * .17, .8), (-.64, sg * .17, .05), .10, .05, c)]
+    return sdf(p, .032, .06, .1)
+
+
+def sheep(c="#d9cfbb"): return sdf([("e", (0, 0, .48), (.40, .22, .24), c), ("c", (.36, 0, .56), (.52, 0, .42), .09, .06, "#4b4038")] + [("c", (x, y, .35), (x, y, .03), .045, .035, "#4b4038") for x in (-.22, .22) for y in (-.1, .1)], .028, .05, .08)
+
+
+def verst(mb, M):
+    for i in range(10): mb.box((0, 0, .15 + i * .3), (.24, .24, .3), mi["painted"], col="#1c1a19" if i % 2 else "#f2ecdf", M=M)
+    mb.box((0, -.02, 3.15), (.5, .3, .35), mi["painted"], col="#f2ecdf", M=M)
+
+
+# ------------------------------------------------------------------ сборка
+def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
+    T00 = time.time(); make_mats("live", False); W = Big(); GM = ground_mat(); r = np.random.default_rng(1898)
+    HX, HY = np.arange(-260, 260, .5), np.arange(-260, 300, .5); HG = W.height(*np.meshgrid(HX, HY, indexing="ij"))
+    def H(x, y):
+        u, v = (x + 260) * 2, (y + 260) * 2
+        if not (0 <= u < len(HX) - 1 and 0 <= v < len(HY) - 1): return float(W.height(np.array([float(x)]), np.array([float(y)]))[0])
+        i, j = int(u), int(v); a, b = u - i, v - j; return float((HG[i, j] * (1 - b) + HG[i, j + 1] * b) * (1 - a) + (HG[i + 1, j] * (1 - b) + HG[i + 1, j + 1] * b) * a)
+    at = lambda x, y, rz=0, sc=1., dz=0.: place(x, y, H(x, y) + dz, rz, sc); cd = lambda x, y: math.hypot(x - cam[0], y - cam[1], cam[2] * .7)
+    dn = lambda x, y, base: base * (1.7 if cd(x, y) < 40 else 1.15 if cd(x, y) < 80 else .8 if cd(x, y) < 170 else .55)
+    lanes = [P.dense(p) for p in P.LANES.values()] + [P.dense(P.BIG), P.dense(P.ALLEY)]; lane_d = lambda x, y: min([P.near(x, y, p)[0] for p in lanes[:-2]] + [P.near(x, y, lanes[-2])[0] - 6, P.near(x, y, lanes[-1])[0]])
+    rav = P.dense(RAV); solid = [(h["x"], h["y"], 6.5) for h in W.Y] + [(*P.INN, 11), (*P.SMITHY, 5), (*P.CHURCH, 16)]
+    for hx, hy, rz, k in W.L["houses"]: solid.append((hx - math.sin(rz) * 7.6 - math.cos(rz) * 3, hy + math.cos(rz) * 7.6 - math.sin(rz) * 3, 4.5))
+    def clear(x, y, q, own=None, lane=2.8): return lane_d(x, y) > lane + q * .8 and P.near(x, y, rav)[0] > 8 + q and all(math.hypot(x - a, y - b) > c * .8 + q for a, b, c in solid if (a, b) != own) and H(x, y) > P.WATER + .7
+    B = MB(); TR = {}; SMOKE = [(-1.83, .61, 7.9), (-1.5, 29, 9.2), (22.4, 27, 9.0), (24.6, 9.4, 8.4), (-9, 47, 10.4), (5, 84, 13.), (9.5, 63, 10.)]; FEN = []; POL = []; BEDS = []; STUFF = []
+    def T(kind, seed, x, y, sc=1., rz=None): TR.setdefault((kind, seed), []).append((x, y, H(x, y) - .05, sc, r.random() * TAU if rz is None else rz))
+
+    # ---- картинка: первая изба и девять соседних, как были
+    izba(B, at(0, 0, .03), seed=2, dens=105 if cd(0, 0) < 70 else 60); barn(B, at(-7.5, 14.5, .06), seed=5, dens=60); stack(B, at(7.2, 14.8), 2.1, 3.7, 80 if cd(7, 15) < 70 else 40); well(B, at(-9.6, -5.6, .25))
+    var = [dict(L=10.5, W=5.2, white=True, paint="ochre", shut="blue"), dict(L=9.6, W=5.0, white=False, paint="cream", shut="ochre", wall2="grey"), dict(L=11, W=5.2, white=True, paint="green", shut=None, wall2="grey"), dict(L=9, W=4.9, white=False, paint="blue", shut="cream")]
+    for i, (hx, hy, rz, k) in enumerate(W.L["houses"]):
+        izba(B, at(hx, hy, rz), **var[k], seed=20 + i, dens=dn(hx, hy, 48), detail=1, win=(-3.6, -1.9, -.2) if k in (1, 3) else (-4, -2.2, -.4), porch=i < 4, side_win=True)
+        barn(B, at(hx - math.sin(rz) * 7.6 - math.cos(rz) * 3, hy + math.cos(rz) * 7.6 - math.sin(rz) * 3, rz + .1), L=6.5, W=4.4, seed=40 + i, dens=dn(hx, hy, 36))
+        for j in range(3): a = rz + math.pi / 2 + r.uniform(-.9, .9); q = r.uniform(9, 13); T("apple", 1 + (i + j) % 3, hx + q * math.cos(a), hy + q * math.sin(a), r.uniform(1.1, 1.5))
+
+    print("картинка", round(time.time() - T00, 1), flush=True)
+    # ---- новые дворы, все разные
+    paints = ["blue", "ochre", "cream", "green"]
+    for i, h in enumerate(W.new):
+        x, y, rz, kd = h["x"], h["y"], h["rz"], h["kind"]; c, s = math.cos(rz), math.sin(rz); own = (x, y); loc = lambda u, v: (x + u * c - v * s, y + u * s + v * c); M = at(x, y, rz); D = dn(x, y, 44); near_ = cd(x, y) < 75
+        tilt = np.array(Matrix.Rotation(r.uniform(.03, .065) * r.choice([-1, 1]), 4, "Y") @ Matrix.Rotation(r.uniform(-.03, .03), 4, "X")); smoke = True
+        if kd == "rich":
+            ROOF[0] = ["#6d3b2c", "#4b7a63", None][i % 3]; L = r.uniform(12, 13.5); izba(B, M, L=L, W=6.2, rows=14, white=i % 2 == 0, win=(-L / 2 + 1.3, -L / 2 + 3.1, -L / 2 + 4.9, -L / 2 + 6.7), door=L / 2 - 2.2, roofh=3.3, paint=paints[i % 4], shut=paints[(i + 3) % 4], dens=D * 1.2, seed=60 + i, detail=2 if near_ else 1, wall2="wood")
+        elif kd == "mid":
+            ROOF[0] = "plank" if i % 7 == 3 else None; L = r.uniform(8.2, 11.2); wh = r.random() < .55; izba(B, M, L=L, W=r.uniform(4.7, 5.5), rows=int(r.integers(11, 14)), white=wh, win=(-L / 2 + 1.4, -L / 2 + 3.2) + ((-L / 2 + 5.0,) if L > 9.8 else ()), door=L / 2 - 2.0, roofh=r.uniform(2.9, 3.8), paint=paints[int(r.integers(4))], shut=paints[int(r.integers(4))] if r.random() < .6 else None, dens=D, seed=60 + i, detail=2 if near_ else 1, wall2=["wood", "grey", "white"][int(r.integers(3))], porch=r.random() < .6)
+        elif kd == "mavr":   # белая хата с белой трубой, на отшибе
+            L = 7.4; izba(B, M, L=L, W=4.6, rows=10, white=True, win=(-2.3, -.6), door=1.9, roofh=3.2, side_win=True, paint="green", shut=None, dens=D * 1.2, seed=60 + i, detail=2 if near_ else 1, wall2="white", porch=False)
+        else:
+            ROOF[0] = "sag"; L = r.uniform(6.2, 7.6); izba(B, M @ tilt, L=L, W=r.uniform(4.0, 4.6), rows=int(r.integers(8, 11)), white=False, win=(-L / 2 + 1.5,) + ((-L / 2 + 3.1,) if kd == "old" else ()), door=L / 2 - 1.5, roofh=r.uniform(3.0, 3.6), side_win=kd == "old", paint="cream", shut=None, dens=D, seed=60 + i, detail=1, wall2="grey", porch=False, chim=kd == "old"); smoke = kd == "old"
+            if kd != "poor":   # подпорки у старой стены
+                for q in (-1.8, 0, 1.6): a, b = loc(q, 3.6), loc(q, 2.2); B.cyl((*a, H(*a)), (*b, H(*a) + 1.7), .07, .06, 6, mi["grey"])
+        ROOF[0] = None
+        if smoke: SMOKE.append((*loc(-1.9, .55), H(x, y) + 7.2))
+        # службы
+        def put(fn, u, v, q, *a, **k):
+            for uu, vv in ((u, v), (-u, v), (u * .6, v + 4), (-u * .6, v + 5)):
+                p = loc(uu, vv)
+                if clear(*p, q, own): solid.append((*p, q)); a_ = a[0] if a else 0; fn(B, at(*p, rz + a_), **k); return p
+        if h["plan"] == "L": put(barn, -L / 2 - 1.5, 7.5, 3.4, math.pi / 2 + r.normal(0, .12), L=r.uniform(6, 8), W=4.2, seed=100 + i, dens=D * .8); put(cellar, 6.5, 7, 1.6, r.normal(0, .5), seed=i)
+        if h["plan"] == "U":
+            put(barn, -L / 2 - .5, 9.5, 3.6, math.pi / 2, L=9, W=4.8, seed=100 + i, dens=D * .8); put(barn, 1.5, 16, 4, 0, L=10, W=5, rows=10, seed=130 + i, dens=D * .8); put(shed, L / 2 + .5, 9, 2.6, math.pi / 2, L=6, W=3.4, seed=i)
+            ROOF[0] = "plank"; put(barn, L / 2 + 6, 2, 2.6, 0, L=4.4, W=3.8, seed=i); ROOF[0] = None
+        if h["plan"] == "line": put(barn, L / 2 + 4.6, .6, 3.2, r.normal(0, .06), L=7, W=4.6, seed=100 + i, dens=D * .8); put(shed, -4, 8.5, 2.6, .3, seed=i)
+        if h["plan"] == "apart": put(barn, r.choice([-1, 1]) * r.uniform(5, 8), r.uniform(10, 13), 3.6, r.uniform(-.7, .7), L=r.uniform(6, 8.5), W=4.4, seed=100 + i, dens=D * .8)
+        if h["plan"] == "shed": put(shed, r.choice([-1, 1]) * r.uniform(4, 6), r.uniform(5, 7.5), 2.4, r.uniform(-.5, .5), L=r.uniform(3, 4.6), W=2.8, seed=i)
+        # тропка от крыльца к улице
+        a, g = loc(L / 2 - 2, -3.2), h["gate"]; W.trod.append([a, ((a[0] + g[0]) / 2 + r.normal(0, 1.5), (a[1] + g[1]) / 2 + r.normal(0, 1.5)), g])
+        # земля между дворами
+        side = r.choice([-1, 1]); slots_ = [(side * r.uniform(5, 9), 15.5), (-side * r.uniform(5, 9), 14), (side * r.uniform(12, 15), 4), (-side * r.uniform(12, 15), 5), (0, 24), (side * 10, 26)]; made = []
+        def lot(hu, hv, tries=6):
+            for sc in (1., .75, .55):
+                for u, v in slots_:
+                    p = loc(u, v); q = min(hu, hv) * sc
+                    if clear(*p, q * .9 + .8, own) and all(clear(*loc(u + a * hu * sc, v + b * hv * sc), .4, own) for a in (-1, 1) for b in (-1, 1)): slots_.remove((u, v)); solid.append((*p, max(hu, hv) * sc)); return (*p, rz + r.normal(0, .16), hu * sc, hv * sc)
+        for w in h["ex"].split():
+            n = int(w[-1]) if w[-1].isdigit() else 0; w = w.rstrip("0123456789")
+            if w in ("cabbage", "potato", "hemp", "sun"):
+                q = lot(r.uniform(4.5, 6.5), r.uniform(4, 7.5))
+                if q: W.beds_.append((*q, w)); BEDS.append((*q, w)); made.append(q)
+            if w == "orchard":
+                q = lot(6.5, 6.5) or (*loc(0, 13), rz, 5, 5)
+                for j in range(n + 1): a, b = r.uniform(-1, 1) * q[3], r.uniform(-1, 1) * q[4]; cq, sq = math.cos(q[2]), math.sin(q[2]); T("apple", 1 + j % 3, q[0] + a * cq - b * sq, q[1] + a * sq + b * cq, r.uniform(1.05, 1.7))
+                made.append(q)
+            if w == "stack":
+                q = lot(2.4, 2.4)
+                if q: stack(B, at(q[0], q[1]), r.uniform(1.6, 2.3), r.uniform(2.8, 4.2), D, seed=i + len(solid))
+            if w == "bees":
+                for j in range(4): p = loc(side * 4 + r.normal(0, 2), 19 + r.normal(0, 2)); z = H(*p); B.cyl((*p, z), (*p, z + .95), .27, .25, 10, mi["wood"], mi["end"]); B.lathe([(.44, .92), (.02, 1.42)], 10, mi["thatch"], M=at(*p))
+            if w == "log":
+                p = loc(-side * (L / 2 + 2.2), 1.5); z = H(*p)
+                for j in range(12): B.cyl((*(np.array(loc(-side * (L / 2 + 1.6 + .28 * (j % 5)), .2))), z + .13 + .24 * (j // 5)), (*(np.array(loc(-side * (L / 2 + 1.6 + .28 * (j % 5)), 3.2 + r.normal(0, .3)))), z + .13 + .24 * (j // 5)), .13, .11, 7, mi["wood"], mi["end"])
+            if w in ("laundry", "net"):
+                a, b = loc(side * (L / 2 + 2), 3), loc(side * (L / 2 + 2.6), 9); za, zb = H(*a) + 2, H(*b) + 2
+                for p in (a, b): B.cyl((*p, H(*p)), (*p, H(*p) + 2.1), .05, .04, 7, mi["grey"])
+                for k, (t0, w_, col, hh) in enumerate(((.05, .20, "#f2ede2", 1.15), (.28, .13, "#b7372c", .8), (.44, .22, "#efe8da", 1.25), (.70, .11, "#35507f", .85), (.84, .12, "#f0eadc", .7)) if w == "laundry" else ((.05, .9, "#8a8069", 1.2),)):
+                    u, v = np.meshgrid(np.linspace(t0, t0 + w_, 12), np.linspace(0, 1, 8), indexing="ij"); B.grid(np.stack([a[0] + (b[0] - a[0]) * u + .06 * np.sin(u * 40) * v, a[1] + (b[1] - a[1]) * u, za + (zb - za) * u - .15 * np.sin(math.pi * u) - v * hh], -1), mi["painted"], col=col)
+            if w == "weeds": STUFF.append(("weeds", x, y, 11))
+            if w == "flowers": STUFF.append(("flowers", *loc(0, -4), 3))
+        # изгородь: плетень, жерди или ничего
+        f = {"rich": 1, "mid": 1 if r.random() < .6 else 2, "poor": 2 if r.random() < .5 else 0, "old": 2 if r.random() < .7 else 0, "empty": 0, "mavr": 1}[kd]
+        for q in made:
+            cq, sq = math.cos(q[2]), math.sin(q[2]); a, b = q[3] + .7, q[4] + .7; C4 = [(q[0] + u * cq - v * sq, q[1] + u * sq + v * cq) for u, v in ((-a, -b), (a, -b), (a, b), (-a, b), (-a, -b))]
+            if f == 1: FEN.append(C4)
+            elif f == 2: POL.append((C4, .12 if kd == "mid" else .35))
+        if f == 1:   # палисад к улице
+            for s0, s1 in ((-L / 2 - 1, -L / 2 - 5), (L / 2 + 1, L / 2 + 4.5)):
+                a, b = loc(s0, -2.6), loc(s1, -2.6)
+                if clear(*b, .3, own, 2.2): FEN.append([a, b, loc(s1, 5)] if clear(*loc(s1, 5), .3, own, 2.2) else [a, b])
+        if r.random() < .6 and kd != "empty":
+            p = loc(r.choice([-1, 1]) * (L / 2 + r.uniform(2, 5)), r.uniform(-5, -2))
+            if clear(*p, 1, own, 2.5): T("willow" if r.random() < .6 else "birch", 3 if i % 2 else 4 if r.random() < .5 else 5, *p, r.uniform(.8, 1.25)) if False else TR.setdefault(("willow", 3 + i % 2) if i % 3 else ("birch", 5), []).append((*p, H(*p) - .05, r.uniform(.8, 1.2) if i % 3 else r.uniform(.6, .8), r.random() * TAU))
+    # сад Бровиных у оврага и забор Жердевых к дубу
+    gx_, gy_, ga, gb = P.GARDEN
+    for i in range(6):
+        for j in range(6): x, y = gx_ - ga + 1.6 + i * 3.9 + r.normal(0, .5), gy_ - gb + 1.6 + j * 4.2 + r.normal(0, .5); T("apple", 1 + (i + j) % 3, x, y, r.uniform(1.15, 1.6)) if P.near(x, y, rav)[0] > 9 else None
+    FEN.append([(gx_ + ga, gy_ - gb - 1.5), (gx_ - ga, gy_ - gb - 1.5), (gx_ - ga, gy_ + gb + 1), (gx_ + ga, gy_ + gb + 1)])
+    for (ax, ay), (bx, by) in zip(P.FENCE[:-1], P.FENCE[1:]):
+        l = math.hypot(bx - ax, by - ay); a = math.atan2(by - ay, bx - ax); n = int(l / .21)
+        for i in range(n):
+            t = (i + .5) / n; x, y = ax + (bx - ax) * t, ay + (by - ay) * t; h_ = 1.75 + r.normal(0, .05)
+            if not (-10.6 < x < -10.1): B.box((x, y, H(x, y) + h_ / 2), (.19, .035, h_), mi["grey"], rot=(0, r.normal(0, .015), a))
+        for q in (.45, 1.4): B.box(((ax + bx) / 2, (ay + by) / 2 + .05, (H(ax, ay) + H(bx, by)) / 2 + q), (l, .06, .10), mi["grey"], rot=(0, -math.atan2(H(bx, by) - H(ax, ay), l), a))
+    for y in (P.OAK[1] - 2.2, P.OAK[1] + 2.2): x = P.OAK[0] + 1.; B.box((x, y, H(x, y) + .46), (2., .36, .07), mi["wood"]); [B.box((x + q, y, H(x, y) + .2), (.1, .3, .45), mi["wood"]) for q in (-.7, .7)]
+    for x, y, a in ((66, -4, .4), (56, 47, 1.), (-93, -17, .2), (6, -30, 2.)): well(B, at(x, y, a))
+
+    print("дворы", round(time.time() - T00, 1), flush=True)
+    # ---- постоялый двор, кузница, баня, мостки, мост через овраг
+    d, q = P.near(*P.INN, lanes[-2]); rz = math.atan2(q[0] - P.INN[0], -(q[1] - P.INN[1])); I = at(*P.INN, rz); ROOF[0] = "#7a4433"; izba(B, I, L=17, W=7.2, rows=15, white=True, win=(-7.2, -5.5, -3.8, -2.1, -.4, 1.3), door=4.2, roofh=3.6, paint="blue", shut="blue", dens=30, seed=200, detail=2 if cd(*P.INN) < 80 else 1, wall2="white"); ROOF[0] = None; SMOKE.append((P.INN[0], P.INN[1], H(*P.INN) + 8))
+    c, s = math.cos(rz), math.sin(rz); il = lambda u, v: (P.INN[0] + u * c - v * s, P.INN[1] + u * s + v * c); barn(B, at(*il(-9, 11), rz + math.pi / 2), L=14, W=5.4, rows=10, seed=201, dens=26); shed(B, at(*il(4, 17), rz), 13, 4, 202); FEN.append([il(9.5, -2), il(13, -2), il(13, 18)])
+    d, q = P.near(*P.SMITHY, lanes[-2]); rz = math.atan2(q[0] - P.SMITHY[0], -(q[1] - P.SMITHY[1])); ROOF[0] = "plank"; barn(B, at(*P.SMITHY, rz), L=6, W=4.6, rows=9, seed=203); ROOF[0] = None; B.box((1.6, .6, 4.6), (.8, .8, 2.6), mi["brick"], M=at(*P.SMITHY, rz)); SMOKE.append((*P.SMITHY, H(*P.SMITHY) + 6))
+    barn(B, at(16, -52, .5), L=4.2, W=3.4, rows=8, roofh=2.2, seed=204, dens=36); B.box((1., .4, 3.9), (.45, .45, 1.6), mi["brick"], M=at(16, -52, .5))   # баня
+    zw = P.WATER
+    for (x, y, a, l) in ((5, -57, -1.5, 7), (-33, -63, -1.2, 5)):
+        K = place(x, y, zw + .28, a)
+        for k in range(3): B.box((l / 2, -.36 + .36 * k, 0), (l, .32, .06), mi["grey"], M=K)
+        for u in (.5, l * .5, l - .3):
+            for v in (-.6, .6): B.cyl((u, v, -2), (u, v, .15), .06, .06, 6, mi["grey"], M=K)
+    for x, y, a in ((9.5, -62, .4), (-30, -69, 2.)):   # лодки
+        K = place(x, y, zw - .08, a); u, v = np.meshgrid(np.linspace(-1, 1, 13), np.linspace(-1, 1, 9), indexing="ij"); w = (1 - np.abs(u) ** 2.4) * .55; B.grid(np.stack([u * 1.9, v * w, .42 * np.abs(v) ** 2.2 + .12 * u * u], -1), mi["wood"], M=K); B.box((0, 0, .3), (.25, .95, .04), mi["grey"], M=K)
+    bx, by = P.BRIDGE; T0d = lanes[0]; i0 = np.hypot(T0d[:, 0] - bx, T0d[:, 1] - by).argmin(); v = T0d[min(i0 + 1, len(T0d) - 1)] - T0d[max(i0 - 1, 0)]; a = math.atan2(v[1], v[0]); zb = max(H(bx - 9 * math.cos(a), by - 9 * math.sin(a)), H(bx + 9 * math.cos(a), by + 9 * math.sin(a))) + .12; K = place(bx, by, zb, a)
+    for k in range(76): B.cyl((-9.3 + k * .245, -1.7, 0), (-9.3 + k * .245, 1.7 + r.normal(0, .06), 0), .11, .11, 6, mi["grey"], mi["end"], M=K)
+    for sg in (-1, 1):
+        B.cyl((-9.4, sg * 1.2, -.25), (9.4, sg * 1.2, -.25), .18, .18, 8, mi["wood"], M=K); B.cyl((-9, sg * 1.75, .95), (9, sg * 1.75, .95), .05, .05, 6, mi["grey"], M=K)
+        for u in np.linspace(-9, 9, 8): B.cyl((u, sg * 1.75, -.1), (u, sg * 1.75, 1.0), .055, .05, 6, mi["grey"], M=K)
+        for u in (-3, 3): B.cyl((u, sg * 1.2, -6.5), (u, sg * 1.2, -.2), .15, .13, 8, mi["wood"], M=K)
+
+    # ---- церковь, мельницы, усадьба, кладбище
+    cx, cy, cs, cr = W.L["church"]; church(B, at(cx, cy, cr, cs, -.15))
+    for mx, my, ms, mf, ma_ in W.L["mills"]: mill(B, at(mx, my, 0, ms), ma_, mf)
+    x, y, s_, rz = W.L["manor"]; manor(B, at(x, y, rz, s_))
+    ROOF[0] = "#4b7a63"; barn(B, at(x + 30, y + 14, 1.2), L=13, W=6, rows=11, seed=210); barn(B, at(x - 30, y + 10, -1.), L=15, W=6, rows=11, seed=211); ROOF[0] = None
+    for i in range(6):
+        for j in range(4): u, w = -14 + i * 6.5, 14 + j * 6; T("apple", 1 + (i + j) % 3, x + u * math.cos(rz) - w * math.sin(rz), y + u * math.sin(rz) + w * math.cos(rz), r.uniform(1.3, 1.7))
+    kx, ky, ka, kb = P.CEM; FEN.append([(kx - ka, ky - kb), (kx + ka, ky - kb), (kx + ka, ky + kb), (kx - ka, ky + kb), (kx - ka, ky - kb)])
+    for i in range(64):
+        x, y = kx + r.uniform(-ka + 1.5, ka - 1.5), ky + r.uniform(-kb + 1.5, kb - 1.5); K = at(x, y, r.normal(0, .15)); h_ = r.uniform(1.0, 1.7); K = K @ np.array(Matrix.Rotation(r.normal(0, .07), 4, "Y")); B.box((0, 0, h_ / 2), (.10, .08, h_), mi["grey"], M=K); B.box((0, 0, h_ * .72), (.6, .07, .09), mi["grey"], M=K)
+        if i % 2: B.box((-.2, 0, h_ + .08), (.5, .22, .03), mi["grey"], rot=(0, -.6, 0), M=K); B.box((.2, 0, h_ + .08), (.5, .22, .03), mi["grey"], rot=(0, .6, 0), M=K)
+    for a in (.3, 1.6, 2.9, 4.4): T("birch", 5, kx + 11 * math.cos(a), ky + 7 * math.sin(a), .8)
+
+    # ---- дорога живая: обоз, прохожие, верстовой столб
+    cart(B, at(14.3, 1.6, 1.78)); hv = horse(); add_sdf(B, hv, at(14.0, 4.75, 1.72)); bays = [hv, horse("#8a5a34"), horse("#3b2a20"), horse("#b9a58a")]; LOADS = [(14.3, 1.6, 1.78)]; big = lanes[-2]; ln_ = np.r_[0, np.cumsum(np.hypot(*np.diff(big, axis=0).T))]
+    def road(sv, off):
+        i = min(np.searchsorted(ln_, sv), len(big) - 2); v = big[i + 1] - big[i]; a = math.atan2(v[1], v[0]); return big[i][0] - math.sin(a) * off, big[i][1] + math.cos(a) * off, a
+    s0 = ln_[np.hypot(big[:, 0] - 86, big[:, 1] + 78).argmin()]; men = [person("man", c2=c) for c in ("#a8392b", "#d9d0ba", "#3f5a78", "#6d6458")]; wom = [person("woman", c1=a, c3=b) for a, b in (("#7d2a2a", "#e2b33c"), ("#3b5a45", "#e9e2d2"), ("#2f3a5e", "#c9402f"), ("#5a2f4a", "#f0e8da"))]; kid = person("woman", c1="#8a5a3a", c3="#d9803a", c2="#e6dcc6", res=.02)
+    for i, sv in enumerate((s0 - 40, s0 - 29, s0 - 17, s0 - 5, s0 + 8, s0 + 66, s0 - 118, s0 + 150)):
+        x, y, a = road(sv, 1.8 if i != 5 else -2.2); a += 0 if i != 5 else math.pi; cart(B, at(x, y, a)); add_sdf(B, bays[i % 4], at(x + 3.2 * math.cos(a), y + 3.2 * math.sin(a), a)); LOADS.append((x, y, a)) if i % 2 == 0 else None; add_sdf(B, men[i % 4], at(x + 1.5 * math.cos(a) - 1.4 * math.sin(a), y + 1.5 * math.sin(a) + 1.4 * math.cos(a), a - math.pi / 2 + math.pi))
+    for i, (sv, off) in enumerate(((s0 + 24, -3), (s0 + 25, -4), (s0 + 45, 3), (s0 + 12, -3), (s0 + 13, -4.2), (s0 + 14, -3.2))): x, y, a = road(sv, off); add_sdf(B, (men + wom)[i % 8], at(x, y, a + (math.pi / 2 if i < 3 else -math.pi / 2)))
+    x, y, a = road(s0 - 52, 9); verst(B, at(x, y, a)); add_sdf(B, horse("#8a5a34", graze=True), at(18.6, -9.6, 2.7)); add_sdf(B, horse("#b9a58a", graze=True), at(24, -8, .5))
+    # люди с картинки
+    for ps, kd, x, y, rz, kw in (("yoke", "woman", -5.9, -6.0, .5, dict(c1="#2f3a5e", c3="#b8342a")), ("scythe", "man", 7.6, -5.4, -.5, dict(c2="#a8392b", c3="#2f3a5e")), ("stand", "man", 15.7, 1.0, 1.2, dict(c2="#d9d0ba")), ("stand", "woman", 5.9, -4.4, .9, dict(c1="#7d2a2a", c3="#e2b33c")), ("hug", "woman", 19.2, 11.4, -1.0, dict(c1="#3b5a45", c3="#e9e2d2"))): add_sdf(B, person(kd, pose=ps, **kw), at(x, y, rz))
+    Y = at(-5.9, -6.0, .5); q = np.linspace(-1, 1, 11); B.tube(np.stack([q * .78, np.full(11, .04), 1.50 - .10 * q * q], 1), .024, 6, mi["wood"], M=Y)
+    for sg in (-1, 1): bucket(B, Y @ place(sg * .76, .04, .38), .95)
+    for x, y, rz in ((.3, -6.3, .4), (1.3, -6.9, -.6), (-2.0, -6.2, 1.2), (52, -15, 2), (53, -14.3, 0), (50.5, -16, 1), (4, -50, 3), (2.6, -49, 1)): add_sdf(B, kid, at(x, y, rz), sc=.62)
+    for i, h in enumerate(W.new):   # у каждого двора кто-то занят своим
+        if h["kind"] == "empty": continue
+        c, s = math.cos(h["rz"]), math.sin(h["rz"])
+        for k in range(1 + i % 2):
+            u, v = r.uniform(-6, 7), r.choice([-4.6, -6, 6.5, 12]); p = (h["x"] + u * c - v * s, h["y"] + u * s + v * c)
+            if lane_d(*p) > .5: add_sdf(B, (men if (i + k) % 3 == 0 else wom)[(i + k) % 4], at(*p, r.random() * 6))
+    # скотина и птица
+    cows = [cow(), cow("#3a2a24"), cow("#a8683c", False), cow("#c9b79c")]; sh = [sheep(), sheep("#8f8474"), sheep("#efe7d6")]
+    for i in range(13): p = (r.uniform(-52, -6) if i < 8 else r.uniform(102, 128), r.uniform(-62, -50) if i < 8 else r.uniform(-100, -84)); add_sdf(B, cows[i % 4], at(*p, r.random() * 6)) if H(*p) > zw + .1 and lane_d(*p) > 3 else None
+    for i in range(18): p = (r.normal(33, 5), r.normal(-26, 3)) if i < 9 else (r.normal(-118, 6), r.normal(-62, 3)); add_sdf(B, sh[i % 3], at(*p, r.random() * 6)) if H(*p) > zw + .1 else None
+    gs = [goose(), goose(.2), goose(.08)]
+    for i in range(9): add_sdf(B, gs[i % 3], at(3.6 + r.normal(0, 1.5), -7.9 + r.normal(0, .8), r.normal(2.6, .5)), sc=r.uniform(.9, 1.1))
+    for i in range(16): x, y = r.normal(-4, 5), r.normal(-66, 3); add_sdf(B, gs[i % 3], place(x, y, max(H(x, y), zw - .16), r.random() * 6))
+    for i in range(12): x, y = r.normal(45, 4), r.normal(-13.5, 1.3); add_sdf(B, gs[i % 3], at(x, y, r.random() * 6))
+    hs = [hen(), hen("#e3dac6"), hen("#3a2c26")]
+    for i in range(9): add_sdf(B, hs[i % 3], at(-1.2 + r.normal(0, 1.6), -4.7 + r.normal(0, .45), r.random() * 6))
+    for h in W.new[::2]:
+        for k in range(5): add_sdf(B, hs[k % 3], at(h["x"] + r.normal(0, 5), h["y"] + r.normal(0, 5), r.random() * 6))
+
+    print("люди", round(time.time() - T00, 1), flush=True)
+    # ---- плетни
+    fp = [[(-6.1, -3.5), (-12.6, -4.2), (-21.2, -4.6), (-21.6, 3.4), (-20.6, 12.5), (-12.2, 14.2)], [(-12.6, -4.2), (-12.4, 3.0)], [(6.2, -3.1), (9.3, -2.9)], [(10.9, 1.0), (11.2, 9.0), (9.6, 18.4), (9.8, 18.0)]]
+    for hx, hy, rz, k in W.L["houses"][:6]:
+        c, s_ = math.cos(rz), math.sin(rz); L_ = lambda a, b: (hx + a * c - b * s_, hy + a * s_ + b * c); fp.append([L_(-5.6, -2.9), L_(-9.6, -3.0), L_(-9.8, 9.5)]); fp.append([L_(5.6, -2.6), L_(8.2, -2.6), L_(8.4, 9.0)])
+    Pw = []; Rr = []; Sc = []; tops = []
+    for path in fp + FEN:
+        for (ax, ay), (bx, by) in zip(path[:-1], path[1:]):
+            l = math.hypot(bx - ax, by - ay); n = max(int(round(l / 1.96)), 1); a = math.atan2(by - ay, bx - ax)
+            for i in range(n): x, y = ax + (bx - ax) * i / n, ay + (by - ay) * i / n; z = H(x, y); ze = H(ax + (bx - ax) * (i + 1) / n, ay + (by - ay) * (i + 1) / n); Pw.append((x, y, z)); Rr.append((r.normal(0, .03), -math.atan2(ze - z, l / n), a)); Sc.append((l / n / 1.98, 1, r.uniform(.94, 1.06))); tops.append((x + .24 * math.cos(a), y + .24 * math.sin(a), z))
+    scatter("wattle", Pw, Rr, Sc, [wattle(i).build("w", slots()) for i in range(5)], r.integers(0, 5, len(Pw)))
+    for k, i in enumerate((0, 2, 3, 6, 8, 23, 25)): x, y, z = tops[i]; pot(B, np.array(place(x, y, z + 1.42)) @ np.diag([1, 1, -1, 1]) @ place(0, 0, -.24), 1.15, k)
+    for C4, gap in POL: poles(B, C4, H, r, gap)
+    B.build("buildings", slots()); print("постройки", round(time.time() - T00, 1), flush=True)
+    if STRAW["p"]:
+        Q = np.concatenate(STRAW["p"]); print("straw", len(Q), flush=True); scatter("straw", Q, np.concatenate(STRAW["r"]), np.concatenate(STRAW["s"]), [straw_mesh(seed=i).build("s", [MAT["straw"]]) for i in range(6)], R.integers(0, 6, len(Q)))
+
+    # ---- земля и вода
+    if grid: x0, x1, y0, y1, st = grid; X, Yg = np.meshgrid(np.arange(x0, x1, st), np.arange(y0, y1, st), indexing="ij")
+    else: ww = fov / 2 + (22 if cam[2] > 60 else 5); a = np.linspace(math.radians(az - ww), math.radians(az + ww), 1100); rr = np.geomspace(max(near * .5, 2), 3200, 1000); A_, Q = np.meshgrid(a, rr, indexing="ij"); X = cam[0] + Q * np.sin(A_); Yg = cam[1] + Q * np.cos(A_)
+    Z, C = W.ground(X, Yg); mb = MB(); mb.grid(np.stack([X, Yg, Z], -1), 0, col=C.reshape(-1, 3), flip=not grid); mb.build("ground", [GM]); print("земля", round(time.time() - T00, 1), flush=True)
+    gx, gy = np.arange(-170, 100, 1.), np.arange(-150, -30, 1.); X2, Y2 = np.meshgrid(gx, gy, indexing="ij"); bs = pd(X2, Y2, P.BIG, 300)[1]; dv = pd(X2, Y2, P.VALLEY, 80)[0]; sgn = np.sign(pd(np.array([0.]), np.array([-86.]), P.BIG, 300)[1][0]); ok = (np.sign(bs) == sgn) & (dv < 50)
+    I = np.arange(X2.size).reshape(X2.shape); F = np.stack([I[:-1, :-1], I[1:, :-1], I[1:, 1:], I[:-1, 1:]], -1)[ok[:-1, :-1]]; w = MB(); w.add(np.stack([X2.ravel(), Y2.ravel(), np.full(X2.size, zw)], 1), F, 0)
+    t = NT("water"); p = t.pos(); g = t.noise(t.mp(p, (1, 1.6, 1)), 1.1, 4, .55); w.build("water", [t.out(t.pb("#16211c", .045, t.bump(g, .10, .03), spec=.5))])
+
+    # ---- деревья
+    T("oak", 2, *P.OAK, 1.15, .4)
+    for i, (x, y) in enumerate(((-15.5, 5.6), (-18.6, 7.4), (-10.6, 8.2), (-14.8, 12.4), (-18.9, 11.8), (-9.8, 11.2))): T("apple", 1 + i % 3, x, y, r.uniform(1.15, 1.45))
+    for x, y, sc in ((28.5, 1.0, 1.1), (19.8, 18.8, 1.2), (3.5, 39, 1.2), (-14, 57, 1.4), (-37, 40, 1.6), (-42, 46, 1.4), (-33, 46, 1.5), (-4, 74, 1.5), (14, 78, 1.4), (30, 42, 1.4)): T("willow", 3 if x > 0 else 4, x, y, sc)
+    for a in (.3, 1.4, 2.5, 3.6, 4.4, 5.4): T("birch", 5, cx + 15 * math.cos(a) - 4, cy + 12 * math.sin(a), .8)
+    for i in range(46):   # ракиты вокруг пруда и по ручью
+        x = r.uniform(-150, 210); q = P.near(x, -84, P.dense(P.VALLEY))[1]; y = q[1] + r.choice([-1, 1]) * r.uniform(29, 40)
+        if x > 94: y = q[1] + r.normal(0, 7)
+        if H(x, y) > (zw + .15 if x < 94 else -20) and lane_d(x, y) > 4 and all(math.hypot(x - a, y - b) > c + 4 for a, b, c in solid): T("willow", 3 + i % 2, x, y, r.uniform(1.0, 1.7))
+    for i in range(int(ln_[-1] / 13)):   # большая дорога обсажена, но с прорехами
+        for sg in (-1, 1):
+            x, y, a = road(i * 13 + r.uniform(-2, 2), sg * r.uniform(11.5, 13.5))
+            if r.random() < .62 and abs(y + 78) > 34 and all(math.hypot(x - a_, y - b_) > c_ + 5 for a_, b_, c_ in solid) and P.near(x, y, lanes[2])[0] > 7: T("willow" if r.random() < .7 else "birch", 3 + i % 2, x, y, r.uniform(1.0, 1.5)) if r.random() < .75 else T("birch", 5, x, y, r.uniform(.7, 1.0))
+    al = lanes[-1]; la = np.r_[0, np.cumsum(np.hypot(*np.diff(al, axis=0).T))]
+    for i in range(int(la[-1] / 9)):
+        j = min(np.searchsorted(la, i * 9.), len(al) - 2); v = nrm(al[j + 1] - al[j])
+        for sg in (-1, 1): T("oak", 6, al[j][0] - v[1] * sg * 6, al[j][1] + v[0] * sg * 6, r.uniform(.75, .95))
+    for i in range(34): a = r.random() * TAU; T("oak", 6 if i % 3 else 2, -62 + 36 * math.cos(a) * r.uniform(.8, 1.3), 206 + 24 * math.sin(a) + 8, r.uniform(1.2, 1.9))
+    n = 0; rf = np.random.default_rng(9)
+    while n < 2300:   # дальние рощи
+        d = rf.uniform(190, 1500); a = rf.random() * TAU; x, y = 16 + d * math.sin(a), -30 + d * math.cos(a); n += 1
+        if float(fbm(np.array([x * .006]), np.array([y * .006]), 3, 61)[0]) > .60 - .06 * float(sm(500, 1400, d)) and lane_d(x, y) > 25: T("oak", 6 if rf.random() < .6 else 2, x, y, rf.uniform(1.2, 2.1))
+    lm = dict(apple="leaf", oak="leafoak", willow="leafwil", birch="leaf")
+    for (kind, seed), L in TR.items():
+        if (kind, seed) in (("birch", 3), ("birch", 4)): seed = 5
+        w, l, tips = tree(kind, seed); A = np.array(L); rot = np.c_[np.zeros((len(A), 2)), A[:, 4]]
+        scatter(f"tw_{kind}{seed}", A[:, :3], rot, A[:, 3], [w.build("tw", [MAT["bark"]])], np.zeros(len(A), int)); scatter(f"tl_{kind}{seed}", A[:, :3], rot, A[:, 3], [l.build("tl", [MAT[lm[kind]]])], np.zeros(len(A), int))
+        if kind == "apple": scatter(f"ta_{seed}", A[:, :3], rot, A[:, 3], [apples(tips, seed, 130).build("ta", [MAT["painted"]])], np.zeros(len(A), int))
+    print("деревья", sum(map(len, TR.values())), flush=True)
+
+    # ---- травы, огороды, хлеба
+    r = np.random.default_rng(77); foot = [(0, 0, .03, 6.6, 3.6)] + [(hx, hy, rz, 6.2, 3.5) for hx, hy, rz, _ in W.L["houses"]] + [(-7.5, 14.5, .06, 4.6, 3.1)] + [(h["x"], h["y"], h["rz"], 6.4 if h["kind"] in ("rich", "mid") else 4.4, 3.3) for h in W.new] + [(*P.INN, 0, 8, 8)]
+    def free(x, y):
+        ok = np.ones(len(x), bool)
+        for hx, hy, rz, a, b in foot: dx, dy = x - hx, y - hy; u = dx * math.cos(rz) + dy * math.sin(rz); v = -dx * math.sin(rz) + dy * math.cos(rz); ok &= ~((np.abs(u) < a) & (np.abs(v) < b))
+        return ok & (np.hypot(x - 7.2, y - 14.8) > 2.0)
+    if grid: n = int(1500000 * dq); x, y = r.uniform(x0, x1, n), r.uniform(y0, y1, n); far_ = np.full(n, 90.)
+    else: n = int(2600000 * dq); d = near * (far / near) ** r.random(n); ww = fov / 2 + (12 if cam[2] > 60 else 2); a = np.radians(az + r.uniform(-ww, ww, n)); x, y = cam[0] + d * np.sin(a), cam[1] + d * np.cos(a); far_ = np.hypot(d, cam[2])
+    z, C = W.ground(x, y); m = W.m; gf = (1 - np.clip(m["dirt"] * 1.25, 0, 1)) * (1 - m["beds"]) * (1 - m["ravine"] * .8) * (1 - m["wet"]) * free(x, y); gf = gf * np.where(m["field"] > .5, np.where(m["bnd"] < .6, .9, 0), 1.); patch = fbm(x * .5, y * .5, 3, 88)
+    lush = np.zeros(n)
+    for k_, sx, sy, q in STUFF:
+        if k_ == "weeds": lush = np.maximum(lush, 1 - sm(q * .5, q, np.hypot(x - sx, y - sy)))
+    k = r.random(n) < gf * (.45 + .75 * patch); worn = (1 - sm(5, 26, m['road'][k])) * (np.hypot(x[k] - 4, y[k] - 20) > 45); sc = (.65 + .9 * patch[k] + 1.1 * lush[k]) * (1 - .42 * worn * (1 - lush[k])) * r.uniform(.75, 1.3, k.sum()) * (1 + .010 * far_[k])
+    vs = [tuft(26, .24, .10, .0058, .55, i) for i in range(4)] + [tuft(16, .42, .09, .0055, .45, 9)]; dr = [tuft(20, .27, .09, .0055, .6, 20 + i) for i in range(2)]; ob = [v.build("g", [MAT["grass"]]) for v in vs] + [v.build("g", [MAT["dry"]]) for v in dr]; idx = np.where(r.random(k.sum()) < .78 - .4 * (patch[k] < .42), r.integers(0, 5, k.sum()), r.integers(5, 7, k.sum()))
+    print("grass", k.sum(), flush=True); scatter("grass", np.c_[x[k], y[k], z[k]], np.c_[r.normal(0, .12, (k.sum(), 2)), r.random(k.sum()) * TAU], sc, ob, idx)
+    reed = (np.abs(z - zw - .05) < .22) & (m["dv"] < 48) & (x < 84) & (r.random(n) < .75 * sm(.50, .68, fbm(x * .09, y * .09, 3, 71))); c = int(reed.sum()); scatter("reed", np.c_[x[reed], y[reed], z[reed]], np.c_[r.normal(0, .06, (c, 2)), r.random(c) * TAU], r.uniform(.55, 1.35, c) * (1 + .003 * far_[reed]), [tuft(12, 1.05 + .12 * i, .20, .016, .35, 70 + i).build("rd", [MAT["grass" if i % 2 else "hemp" if i == 0 else "oat"]]) for i in range(4)], r.choice([0, 1, 1, 2, 3], c)) if c else None
+    bd_ = (lush > .3) & (r.random(n) < .02) & (gf > .3); f = (r.random(n) < gf * .0065 * (fbm(x * .3, y * .3, 3, 99) > .5)); c = int(f.sum())
+    if c: scatter("flw", np.c_[x[f], y[f], z[f]], np.c_[np.zeros((c, 2)), r.random(c) * TAU], r.uniform(.8, 1.35, c), [flower(kk, i).build("f", [MAT["vleaf"]]) for i, kk in enumerate(("daisy", "daisy", "corn", "poppy", "tansy"))], r.integers(0, 5, c))
+    c = int(bd_.sum())
+    if c: scatter("bur", np.c_[x[bd_], y[bd_], z[bd_]], np.c_[r.normal(0, .1, (c, 2)), r.random(c) * TAU], r.uniform(.7, 1.3, c), [tuft(16, 1.1, .2, .035, .5, 80 + i).build("bu", [MAT["hemp"]]) for i in range(3)], r.integers(0, 3, c))
+    sun = [(-7.2 - i * .62 + r.normal(0, .12), -4.75 - .012 * i + r.normal(0, .16)) for i in range(21)] + [(11.8 + r.normal(0, .2), 2.2 + i * .8) for i in range(7)]; cab = [(W.beds[0] + .5 + i * .95, W.beds[2] + .45 + j * .55) for i in range(8) for j in range(11)]; pot_ = []; hem = []
+    for cx, cy, rz, hu, hv, kd in BEDS:
+        cq, sq = math.cos(rz), math.sin(rz); du, dv = dict(cabbage=(.95, .6), potato=(.95, .45), hemp=(.45, .35), sun=(.95, .8))[kd]; U, V = np.meshgrid(np.arange(-hu + .5, hu - .2, du), np.arange(-hv + .5, hv - .2, dv)); U = U.ravel() + r.normal(0, .06, U.size); V = V.ravel() + r.normal(0, .08, V.size); q = r.random(U.size) < .92; {"cabbage": cab, "potato": pot_, "hemp": hem, "sun": sun}[kd].extend(zip(cx + U[q] * cq - V[q] * sq, cy + U[q] * sq + V[q] * cq))
+        if kd in ("cabbage", "potato"): sun.extend([(cx + (hu + .3) * cq - v * sq, cy + (hu + .3) * sq + v * cq) for v in np.arange(-hv, hv, 1.1) if r.random() < .5])
+    sun = np.array(sun); scatter("sun", np.c_[sun, W.height(sun[:, 0], sun[:, 1])], np.c_[np.zeros((len(sun), 2)), r.normal(.35, .3, len(sun))], r.uniform(.85, 1.2, len(sun)), [flower("sun", i).build("f", [MAT["vleaf"]]) for i in range(5)], r.integers(0, 5, len(sun)))
+    cab = np.array(cab); g = r.random(len(cab)) < .88; zc = W.ground(cab[:, 0], cab[:, 1])[0]
+    for nm, q, kk in (("cab", g, "cabbage"), ("pum", ~g, "pumpkin")): c = int(q.sum()); scatter(nm, np.c_[cab, zc][q], np.c_[np.zeros((c, 2)), r.random(c) * TAU], r.uniform(.85, 1.4, c), [flower(kk, i).build("f", [MAT["vleaf"]]) for i in range(3)], r.integers(0, 3, c))
+    for nm, q, tf in (("pot", pot_, [tuft(14, .42, .16, .03, .7, 50 + i) for i in range(3)]), ("hem", hem, [tuft(16, 1.55, .16, .022, .25, 40 + i) for i in range(3)])):
+        q = np.array(q); c = len(q); scatter(nm, np.c_[q, W.height(q[:, 0], q[:, 1])], np.c_[r.normal(0, .06, (c, 2)), r.random(c) * TAU], r.uniform(.8, 1.25, c), [v.build("c", [MAT["hemp"]]) for v in tf], r.integers(0, 3, c))
+    if not grid:
+        n2 = int(1500000 * dq); d = near * 1.6 * (420 / near / 1.6) ** r.random(n2); a = np.radians(az + r.uniform(-fov / 2, fov / 2, n2)); xs, ys = cam[0] + d * np.sin(a), cam[1] + d * np.cos(a); big_ = 1 + d / 130; zs, _ = W.ground(xs, ys); m = W.m; fld = (m["field"] > .6) & (m["bnd"] > .85) & (m["ravine"] < .2) & free(xs, ys) & (m["road"] > 2.6); kd = m["kind"]
+        for nm, mt, vv, pr in (("rye", "rye", [cereal(13, 1.35, i) for i in range(4)], 1.), ("oat", "oat", [cereal(12, .8, 10 + i, .14) for i in range(3)], .9), ("hemp", "hemp", [tuft(16, 1.35, .16, .022, .25, 40 + i) for i in range(3)], .55), ("potato", "hemp", [tuft(14, .42, .16, .03, .7, 50 + i) for i in range(3)], .5), ("clover", "grass", [tuft(20, .3, .14, .014, .6, 60 + i) for i in range(2)], .8)):
+            k = fld & (kd == nm) & (r.random(n2) < pr); c = int(k.sum())
+            if c: scatter("c_" + nm, np.c_[xs[k], ys[k], zs[k]], np.c_[r.normal(0, .07, (c, 2)) + [.05, .03], r.random(c) * TAU], r.uniform(.85, 1.15, c)[:, None] * np.c_[big_[k], big_[k], np.ones(c)], [v.build("c", [MAT[mt]]) for v in vv], r.integers(0, len(vv), c))
+    # суслоны на жнивье и снопы на возах
+    gx, gy = np.meshgrid(np.arange(-260, 260, 5.2), np.arange(-230, 330, 6.4), indexing="ij"); gx = gx.ravel() + r.normal(0, .25, gx.size); gy = gy.ravel() + r.normal(0, .25, gy.size); gz, _ = W.ground(gx, gy); m = W.m; k = (m["field"] > .8) & (m["kind"] == "stub") & (np.abs(m["f"] - .5) < .3) & free(gx, gy); c = int(k.sum())
+    if c: scatter("sus", np.c_[gx[k], gy[k], gz[k]], np.c_[np.zeros((c, 2)), r.random(c) * TAU], r.uniform(1., 1.2, c), [suslon(i).build("s", [MAT["rye"]]) for i in range(3)], r.integers(0, 3, c))
+    sp = []; ro = []
+    for x, y, a in LOADS: A = at(x, y, a); sp += [(A @ np.array([-1.1 + .42 * i, -.32 + .32 * j, .85 + .30 * l, 1]))[:3] for l in range(3) for i in range(6) for j in range(3)]; ro += [a] * 54
+    c = len(sp); scatter("load", sp, np.c_[r.normal(0, .1, c), np.full(c, math.pi / 2) + r.normal(0, .15, c), np.array(ro) + r.normal(0, .25, c)], r.uniform(.8, 1., c), [sheaf(i).build("s", [MAT["rye"]]) for i in range(3)], r.integers(0, 3, c))
+    return W, SMOKE, H
+
+
+VIEWS = {   # откуда смотрим: место, высота над землёй, азимут, наклон, объектив
+    "kartinka": dict(xy=(18.5, -32), z=13.2, az=-25, pitch=-9.3, lens=30.5),
+    "prud": dict(xy=(12, -158), h=12, az=9, pitch=-5.0, lens=29),
+    "ulica": dict(xy=(33, -19.5), h=2.6, az=62, pitch=-1.0, lens=28),
+    "holm": dict(xy=(-15, 88), h=13, az=157, pitch=-12, lens=28),
+    "doroga": dict(xy=(74, -112), h=3.4, az=1, pitch=-2.5, lens=25),
+    "dub": dict(xy=(-29.5, 8), h=4.5, az=50, pitch=2, lens=24),
+    "ptica": dict(xy=(150, -190), z=95, az=-34, pitch=-21, lens=32),
+}
+if __name__ == "__main__":
+    name, W_, H_, spp, dq = sys.argv[1], *map(int, sys.argv[2:5]), float(sys.argv[5]); opt = json.loads(sys.argv[6]) if len(sys.argv) > 6 else {}
+    t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True)
+    if name == "plan":
+        x0, x1, y0, y1 = -215, 195, -195, 250; W, SM, H = build((0, 0, 260), 0, 90, dq, grid=(x0 - 5, x1 + 5, y0 - 5, y1 + 5, .4)); cam = dict(top=[(x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0])
+    else:
+        v = dict(VIEWS[name], **opt); g = Big(); z = v["z"] if "z" in v else float(g.height(np.array([float(v["xy"][0])]), np.array([float(v["xy"][1])]))[0]) + v["h"]; fov = 2 * math.degrees(math.atan(18 / v["lens"])); high = v.get("h", v.get("z")); cam = dict(loc=(*v["xy"], z), az=v["az"], pitch=v["pitch"], lens=v["lens"]); print("камера", cam, flush=True)
+        W, SM, H = build(cam["loc"], v["az"], fov, dq, near=max(3., min(high * 1.4, 60)), far=v.get("far", 190 if high < 40 else 420))
+    s = bpy.context.scene; json.dump(dict(cam=cam, smoke=[[float(q) for q in p] for p in SM]), open(name + ".json", "w")); bpy.ops.wm.save_as_mainfile(filepath=name + ".blend", compress=False); print("собрано", round(time.time() - t0, 1), flush=True)
