@@ -32,12 +32,13 @@ vec3 skyLight(vec3 n) {
     + uSH[6] * (.315392 * (3. * n.z * n.z - 1.)) + uSH[8] * (.546274 * (n.x * n.x - n.y * n.y));
 }
 
+// Тени читаем через texture(), а не textureLod(): в Windows (Direct3D) второй вариант в вершинах не собирается.
 // видно ли солнце: одна проба, для вершин
 float sunAt(vec3 p) {
   vec3 q = (uShNm * vec4(p + uSunDir * .03, 1.)).xyz; vec2 e = abs(q.xy - .5);
-  if (max(e.x, e.y) < .498) return textureLod(uShN, q, 0.);
+  if (max(e.x, e.y) < .498) return texture(uShN, q);
   q = (uShFm * vec4(p + uSunDir * .30, 1.)).xyz; e = abs(q.xy - .5);
-  return max(e.x, e.y) < .498 ? textureLod(uShF, q, 0.) : 1.;
+  return max(e.x, e.y) < .498 ? texture(uShF, q) : 1.;
 }
 
 // то же с мягким краем, для пикселей
@@ -45,14 +46,14 @@ float sunSoft(vec3 p, vec3 n) {
   vec3 q = (uShNm * vec4(p + n * .022 + uSunDir * .012, 1.)).xyz; vec2 e = abs(q.xy - .5); float s = 0.;
   if (max(e.x, e.y) < .495) {
 #if TAPS > 4
-    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += textureLod(uShN, vec3(q.xy + vec2(x, y) * uShR.xy, q.z), 0.) * (x == 0 || y == 0 ? (x == y ? .2 : .125) : .075);
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += texture(uShN, vec3(q.xy + vec2(x, y) * uShR.xy, q.z)) * (x == 0 || y == 0 ? (x == y ? .2 : .125) : .075);
     return s;
 #else
-    vec2 r = uShR.xy * .7; return .25 * (textureLod(uShN, vec3(q.xy + r, q.z), 0.) + textureLod(uShN, vec3(q.xy - r, q.z), 0.) + textureLod(uShN, vec3(q.xy + vec2(r.x, -r.y), q.z), 0.) + textureLod(uShN, vec3(q.xy + vec2(-r.x, r.y), q.z), 0.));
+    vec2 r = uShR.xy * .7; return .25 * (texture(uShN, vec3(q.xy + r, q.z)) + texture(uShN, vec3(q.xy - r, q.z)) + texture(uShN, vec3(q.xy + vec2(r.x, -r.y), q.z)) + texture(uShN, vec3(q.xy + vec2(-r.x, r.y), q.z)));
 #endif
   }
   q = (uShFm * vec4(p + n * .10 + uSunDir * .16, 1.)).xyz; e = abs(q.xy - .5); if (max(e.x, e.y) > .497) return 1.;
-  vec2 r = uShR.zw * .7; return .25 * (textureLod(uShF, vec3(q.xy + r, q.z), 0.) + textureLod(uShF, vec3(q.xy - r, q.z), 0.) + textureLod(uShF, vec3(q.xy + vec2(r.x, -r.y), q.z), 0.) + textureLod(uShF, vec3(q.xy + vec2(-r.x, r.y), q.z), 0.));
+  vec2 r = uShR.zw * .7; return .25 * (texture(uShF, vec3(q.xy + r, q.z)) + texture(uShF, vec3(q.xy - r, q.z)) + texture(uShF, vec3(q.xy + vec2(r.x, -r.y), q.z)) + texture(uShF, vec3(q.xy + vec2(-r.x, r.y), q.z)));
 }
 
 vec2 skyUv(vec3 d) { float el = degrees(asin(clamp(d.y, -1., 1.))); return vec2(atan(d.x, -d.z) / (2. * PI) + .5, 1. - pow(clamp((el + 3.) / 93., 0., 1.), .625)); }

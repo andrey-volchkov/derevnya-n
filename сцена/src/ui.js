@@ -15,7 +15,7 @@ export function progress () {
 
 const plural = (n, one, two, many) => n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? two : many
 
-export function fail (text) { $('#loadNote').textContent = text }
+export function fail (text, details = '') { $('#loadNote').textContent = text; const d = $('#loadWhy'); d.hidden = !details; d.value = details; d.onfocus = () => d.select() }
 
 export function start (app, rig) {
   const ui = $('#ui'); const points = $('#points'); const mark = key => points.querySelectorAll('button').forEach(b => { if (b.dataset.point === key) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current') })

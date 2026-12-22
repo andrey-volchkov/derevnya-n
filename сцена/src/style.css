@@ -28,6 +28,7 @@ button:focus-visible, #view:focus-visible, textarea:focus-visible { outline: 2px
 #load g circle { fill: var(--lime); }
 #loadName { margin: 26px 0 0; font: 400 clamp(38px, 6vw, 60px)/1 var(--book); }
 #loadNote { margin: 12px 0 0; max-width: 34ch; }
+#loadWhy { margin-top: 18px; width: min(560px, 86vw); padding: 10px 12px; border: 1px solid var(--lime); border-radius: 3px; background: transparent; color: var(--lime); font: 400 14px/1.45 var(--plain, inherit); resize: vertical; }
 .ready #load { opacity: 0; visibility: hidden; }
 
 /* ---------- поверх картинки: низ чуть притемнён, чтобы слова читались на траве */

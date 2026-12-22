@@ -16,10 +16,16 @@ import { start, progress, fail } from './ui.js'
 
 const q = new URLSearchParams(location.search); const SHOT = q.has('shot')
 const canvas = document.querySelector('#view')
-const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false, stencil: false, preserveDrawingBuffer: SHOT })
+const attrs = { antialias: true, powerPreference: 'high-performance', alpha: false, stencil: false, preserveDrawingBuffer: SHOT }; const context = canvas.getContext('webgl2', attrs)
+if (!context) { fail('Браузер не включил трёхмерную графику. Проверь в настройках браузера, что включено аппаратное ускорение, или открой страницу в Chrome или Edge.'); throw new Error('нет WebGL2') }
+const renderer = new T.WebGLRenderer({ canvas, context, ...attrs })
 renderer.outputColorSpace = T.LinearSRGBColorSpace; renderer.toneMapping = T.NoToneMapping; renderer.sortObjects = true; renderer.info.autoReset = false
 const scene = new T.Scene(); const camera = new T.PerspectiveCamera(40, 1, .15, 5200)
 const linear = !!renderer.extensions.get('OES_texture_float_linear'); renderer.extensions.get('EXT_color_buffer_float')
+
+// видеокарта не приняла программу: запоминаем причину, чтобы показать её словами, а не пустым экраном
+let broken = ''; renderer.debug.onShaderError = (gl, program, vs, fs) => { const why = [gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs), gl.getProgramInfoLog(program)].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(); broken = broken || why || 'без объяснений'; console.error('Программа не собралась:', why) }
+canvas.addEventListener('webglcontextlost', () => { if (SHOT) return; document.body.classList.remove('ready'); fail('Видеокарта сбросила картинку. Закрой другие тяжёлые вкладки и обнови страницу.') })
 
 async function load (onProgress) {
   const L = new Loader(29.7e6, onProgress)
@@ -36,7 +42,9 @@ async function boot () {
   const land = app.land = new Land(D.packs.land, D.maps); const world = app.world = new World(D.packs, land, tex(D.ta, { srgb: false, wrap: T.ClampToEdgeWrapping, aniso: 4 }), tex(D.tn, { wrap: T.ClampToEdgeWrapping, aniso: 1 })); app.grass = new Grass(D.packs.land, land, linear); app.rows = D.packs.land.head.rows; app.flowers = new Flowers(D.packs.land, land, D.packs.plants)
   const far = r => /^(izba|barn)\d/.test(r.m) || (r.m === 'fence' && r.own === 0) || r.m === 'suslon'; world.add(app.rows.filter(r => !far(r))); world.add(app.rows.filter(far), 'near'); world.build(); scene.add(land.mesh, land.crops(), world.group, app.flowers.group, app.grass.group, makeSky())
   setMode(q.get('mode') === 'beauty' ? 'beauty' : 'smooth'); sunMaps(); app.rig = new Rig(camera, land, app.rows, D.packs.plants); for (const [k, c] of world.crowds) if (/^(izba|well|line|cross|barn)$|\.w$/.test(k)) for (const it of c.items) app.rig.spikes(c.levels[c.levels.length - 1].geo, it.M); app.rig.jump('road')
-  resize(); addEventListener('resize', resize)
+  resize(); addEventListener('resize', resize); if (SHOT) return
+  // всё тяжёлое, пока висит заставка: собираем программы для видеокарты и рисуем первый кадр
+  await renderer.compileAsync(scene, camera); draw(); if (broken) throw new Error(broken)
 }
 
 export function setMode (k) { app.mode = MODES[k]; app.key = k; app.grass.set(app.mode.grass); app.lush = 1; setTaps(app.mode.taps) }
@@ -78,4 +86,4 @@ function loop (now) {
 app.look = (p, t, fov = 40) => { camera.position.set(p[0], p[2], -p[1]); camera.fov = fov; camera.up.set(0, 1, 0); camera.lookAt(t[0], t[2], -t[1]); camera.updateProjectionMatrix() }
 Object.assign(app, { draw, setMode, setForty, resize, U, T }); window.app = app
 app.ready = boot()
-app.ready.then(() => { document.body.classList.add('ready'); if (SHOT) return; start(app, app.rig); requestAnimationFrame(loop) }).catch(e => { console.error(e); document.body.dataset.error = e.message; fail(renderer.getContext().isContextLost() ? 'Видеокарта не справилась. Закрой другие вкладки и обнови страницу.' : `Не получилось собрать двор: ${e.message}. Обнови страницу.`) })
+app.ready.then(() => { document.body.classList.add('ready'); if (SHOT) return; start(app, app.rig); requestAnimationFrame(loop) }).catch(e => { console.error(e); document.body.dataset.error = e.message; if (broken) fail('Видеокарта не приняла часть рисунка. Скопируй строку ниже и пришли её в ветку «Движок».', `${app.meter.name}: ${broken}`.slice(0, 900)); else fail(`Не получилось собрать двор: ${e.message}. Обнови страницу.`) })
