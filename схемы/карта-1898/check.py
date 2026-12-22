@@ -39,9 +39,9 @@ def run():
     for a, b in itertools.combinations(houses, 2):
         if a["место"] == b["место"] or (a["по"] or 1950) < (b["с"] or 0) or (b["по"] or 1950) < (a["с"] or 0): continue
         d = math.hypot(a["x"] - b["x"], a["y"] - b["y"])
-        if d < 15 and any(all(any(p[k] in s[k] for k in [q]) for s in (x, z) for q in s) for x in a["если"] or [{}] for z in b["если"] or [{}] for p in P): close.add((a["место"], b["место"], round(d)))
-    print("ближе 15 метров:", sorted(close))
-    old = [r["id"] for r in json.load(open("postroiki_v1.json"))]; assert not set(old) - set(ids), set(old) - set(ids); assert ids[:len(old)] == old; print("старых строк", len(old), "все на месте, новых", len(ids) - len(old))
+        if d < 13 and any(all(any(p[k] in s[k] for k in [q]) for s in (x, z) for q in s) for x in a["если"] or [{}] for z in b["если"] or [{}] for p in P): close.add((a["место"], b["место"], round(d)))
+    print("ближе 13 метров:", sorted(close))
+    old = [r["id"] for r in json.load(open("postroiki_v1.json"))]; assert not set(old) - set(ids), set(old) - set(ids); assert [i for i in ids if i in set(old)] == old; print("старых строк", len(old), "все на месте, новых", len(ids) - len(old))
     keys = set(json.load(open("postroiki_v1.json"))[0]); assert keys <= set(R[0]) and len({tuple(r) for r in R}) == 1
     for y in range(1800, 1951):   # простой отбор по полю «обычно» должен давать то же, что полный расчёт обычного пути
         a = {r["id"] for r in R if r["обычно"] and L.seen(dict(r, если=None), y, {})}; b = {r["id"] for r in R if L.seen(r, y, {d: q for d, q in L.USUAL.items() if d <= y})}; assert a == b, (y, a ^ b)

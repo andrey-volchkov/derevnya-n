@@ -5,6 +5,7 @@ from scene import *
 from lib import _h
 import assets as A0
 import plan98 as P
+import usadby as US
 
 INF = 1e6
 RAV = P.RAVINE
@@ -59,7 +60,54 @@ class Big(World):
     def __init__(s):
         super().__init__("natura", "live"); s.L = dict(s.L, houses=[h for h in s.L["houses"] if (h[0], h[1]) in P.OLDROOF and (not YR or OLDXY[(h[0], h[1])] in PIC)]); s.Y = era_yards(); s.new = [h for h in s.Y if not h["old"]]; s.beds_ = []; s.trod = []; s.foot = []; s.terr = []
         pts = [(h["x"], h["y"], 6.5, 11.5) for h in s.new] + [(*P.INN, 10, 17), (*P.SMITHY, 5, 9)]
+        s.farm = {}; s.mid = []
         s.terr = [(x, y, a, b, float(s.raw(np.array([float(x)]), np.array([float(y)]))[0])) for x, y, a, b in pts]
+
+        if YR: s.settle()
+
+    def settle(s):
+        """участки и хозяйство всех дворов этого года"""
+        home = [h for h in s.new if h["kind"] != "frame"]; fresh = {h["id"] for h in home if h.get("st") in ("srub", "office")}      # новые срубы 1950 года ещё без служб
+        if YR < 1868:   # дворы с картинки стоят так рано по одному: им тоже нужен свой участок
+            for h in s.Y:
+                if h["old"] and h["id"] in PIC and h["id"] != "к1":
+                    _, q = P.near(h["x"], h["y"], P.T0); b = P.OLDROOF[(h["x"], h["y"])][1]; c, n = math.cos(h["rz"]), math.sin(h["rz"]); k = [x for x, y, *_ in P.OLD].index(h["x"]) - 1
+                    h.update(kind="mid", gate=tuple(q), hut=(6., 3.3), keep=True, fixed=[(h["x"] - n * 7.6 - c * 3, h["y"] + c * 7.6 - n * 3, h["rz"] + .1 + (k % 3 - 1) * .22, b[1] / 2 + .3, (1.8 + b[1] * .06) + .3)] if b else []); home.append(h)
+        d = P.dense; circle = lambda x, y, r: [(x, y, r)]; lines = [(d(p), US.LANE) for p in P.LANES.values()] + [(d(P.ALLEY), 5.), (d(P.BIG), US.ROAD), (d(RAV), US.GULLY)]
+        X, Y = np.meshgrid(np.arange(-180., 100, 2), np.arange(-86., -36, 2)); m = s.raw(X, Y) < P.WATER + .75; lines.append((np.c_[X[m], Y[m]], US.SHORE))
+        s.mid = [m_ for m_ in P.MIDDLE0 if m_[-1] >= YR]; lines.append((d(P.SHORE), .8))
+        spots = circle(*P.OAK, 6.5) + circle(-20, -1, 9) + circle(*P.CHURCH, 15) + circle(*P.CEM[:2], 17) + circle(*P.INN, 18) + circle(66, -4, 2.2) + circle(6, -30, 2.2) + circle(56, 47, 2.2)
+        spots += circle(*P.MIDWELL, 4)      # лужайка посередине: колодец встанет сюда в 1801-м
+        spots += [(q["x"], q["y"], 9. if q["вид"] != "общая" else 4.) for q in LST.V if (q["с"] or 0) <= YR <= (q["по"] or 1950) and (q["вид"] != "общая" and q["место"] != "к8" or q["место"] in ("колодец", "крест", "печи", "кузница2", "кузница3", "двор2"))]      # здесь встанут постройки других решений
+        if has("кузница"): spots += circle(*P.SMITHY, 9)
+        if has("баня"): spots += circle(16, -52, 4)
+        if has("школа"): spots += circle(*P.SCHOOL, 12)
+        if has("коровник"): spots += circle(75, 66, 22)
+        if has("сад"): spots += circle(*P.GARDEN[:2], 14)
+        if has("забор"): lines.append((d(P.FENCE), .8))
+        if 1861 <= YR <= 1942 or YR == 1950: spots += [(x, y, max(hu, hv) + 1.5) for kd, x, y, _, hu, hv, _ in P.MIDDLE if YR != 1950 or kd != "orchard"]
+        kin = lambda h: dict(h, kind="srub") if h["id"] in fresh else h
+        s.plot = US.plots([kin(h) for h in s.Y], lines, spots) if home else {}; big = {"к2", "к5", "к9", "в3", "в6", "н5", "ц3", "з7", "о4", "о5", "п1"}
+        for h in home:
+            if US.area(s.plot[h["id"]]) > 60: s.farm[h["id"]] = US.homestead(dict(kin(h), barnyard=h["id"] in big and YR < 1931, others=[q for i, q in s.plot.items() if i != h["id"] and len(q) > 2]), s.plot[h["id"]], YR)
+
+        free = []
+        for kd, x, y, a, hu, hv, t in s.mid:      # дальний огород ставим только там, где он никому не мешает
+            for k in (1, .85, .7):
+                C = [(x + (u * math.cos(a) - v * math.sin(a)), y + (u * math.sin(a) + v * math.cos(a))) for u in np.linspace(-1, 1, 5) * (hu * k + .9) for v in np.linspace(-1, 1, 5) * (hv * k + .9)]
+                if all(float(US.inside(F["poly"], *c)) < -.3 for F in s.farm.values() for c in C): free.append((kd, x, y, a, hu * k, hv * k, t)); break
+        s.mid = free
+
+    def lot(s, x, y):
+        """сколько метров до ближайшего участка, внутри меньше нуля"""
+        d = np.full(np.shape(x), 1e9)
+        for _, cx, cy, _, hu, hv, _ in s.mid: d = np.minimum(d, np.hypot(np.asarray(x) - cx, np.asarray(y) - cy) - max(hu, hv) - 1)
+        for F in s.farm.values(): d = np.minimum(d, -US.inside(F["poly"], x, y))
+        return d
+
+    def busy(s, x, y, gap=1.):
+        """занято ли место сараем, стогом или избой"""
+        return any(US.hit((x, y, 0, gap, gap), b) for F in s.farm.values() for b in F["box"])
 
     def raw(s, x, y):
         z = (fbm(x * .045, y * .045, 4, 3) - .5) * 1.5 * sm(9, 30, np.hypot(x, y)) + (fbm(x * .35, y * .35, 3, 8) - .5) * .16
@@ -104,12 +152,19 @@ class Big(World):
         rd, sd = s.lane(x, y); mr = 1 - sm(1.35, 2.35, rd + (n2 - .5) * 1.5); mid = np.exp(-(sd / .30) ** 2) * sm(.45, .6, n1 + .1)
         mp = np.zeros(x.shape)
         for p in s.paths + s.trod: d, _ = pd(x, y, p, 3); mp = np.maximum(mp, 1 - sm(.3, 1.0, d + (n2 - .5) * .9))
+        for p in ([P.SHORE] + (P.GREEN if YR < 1838 else P.GREEN[:1]) if s.farm else []): d, _ = pd(x, y, p, 3); mp = np.maximum(mp, .85 * (1 - sm(.5, 1.3, d + (n2 - .5) * 1.1)))
+        for F in s.farm.values():
+            for p in F["paths"]: d, _ = pd(x, y, p, 3); mp = np.maximum(mp, 1 - sm(.5, 1.25, d + (n2 - .5) * .9))
         yard = sm(0, 1.2, np.minimum(np.minimum(x + 12.4, 9.6 - x), np.minimum(y + 4.4, 13.5 - y)) + (n1 - .5) * 3); mp = np.maximum(mp, yard * .72 * sm(.36, .56, n2 * .6 + n1 * .4 + .06)) if "к1" in PIC else mp
         nb = np.zeros(x.shape)
         for hx, hy, _, _ in s.L["houses"]: nb = np.maximum(nb, 1 - sm(4.5, 8.5, np.hypot(x - hx, y - hy) + (n1 - .5) * 5))
         for h in s.new:   # у богатых двор выметен, у бедных протоптано пятно, пустой зарос
+            if h["id"] in s.farm: continue
             a, b, k = dict(rich=(8.5, 13, .95), mid=(4.5, 9.5, .85), poor=(3, 6.5, .7), old=(2.5, 6, .55), empty=(.5, 3, .3), mavr=(3, 6, .7), frame=(5, 8, .8))[h["kind"]]; c, q = math.cos(h["rz"]), math.sin(h["rz"]); cx, cy = h["x"] - q * 4, h["y"] + c * 4; m = np.hypot(x - cx, y - cy) < 22
             if m.any(): nb[m] = np.maximum(nb[m], k * (1 - sm(a, b, np.hypot(x[m] - cx, y[m] - cy) + (n1[m] - .5) * 8)))
+        for F in s.farm.values():
+            c = np.mean(F["yard"], 0) if len(F["yard"]) > 2 else (900., 900.); m = np.hypot(x - c[0], y - c[1]) < 32
+            if m.any(): d = US.inside(F["yard"], x[m], y[m]); nb[m] = np.maximum(nb[m], F["worn"] * sm(-.4, 2.2, d + (n1[m] - .5) * 4.5 + (n2[m] - .5) * 1.6))
         for cx, cy, rr in ((*P.INN, 19),) + (((*P.SMITHY, 9),) if has("кузница") else ()): nb = np.maximum(nb, .9 * (1 - sm(rr * .6, rr, np.hypot(x - cx, y - cy) + (n1 - .5) * 9)))
         mp = np.maximum(mp, nb * .75); bd, bs = pd(x, y, P.BIG, 40); mb1 = 1 - sm(5.6, 9.6, bd + (n1 - .5) * 6 + (n2 - .5) * 2)
         mdirt = np.clip(np.maximum(np.maximum(mr * (1 - .5 * mid), mp), mb1 * np.clip(1.04 - .7 * sm(.56, .68, fbm(x * .16, y * .16, 3, 57)) * sm(.35, .6, n2), 0, 1)), 0, 1)
@@ -124,11 +179,12 @@ class Big(World):
             c, q = math.cos(rz), math.sin(rz); u = (x[m] - cx) * c + (y[m] - cy) * q; v = -(x[m] - cx) * q + (y[m] - cy) * c; w = sm(0, .5, np.minimum(hu - np.abs(u), hv - np.abs(v)) + (n2[m] - .5) * .8); f = .5 + .5 * np.sin(u * TAU / .95)
             z[m] += w * .11 * f; col = soil[m] * (.75 + .5 * f[:, None]); C[m] = C[m] * (1 - w[:, None]) + col * w[:, None]; mbd[m] = np.maximum(mbd[m], w)
         # поля: на картинке как было, вокруг новых дворов подходят прямо к огородам
-        r0, _ = pd(x, y, P.T0, 60); vill = np.minimum(np.minimum(r0, 60), np.hypot(x - 2, y - 2) * .8); mf = sm(34, 38, vill + (n1 - .5) * 6)
+        r0, _ = pd(x, y, P.T0, 60); vill = np.minimum(np.minimum(r0, 60), np.hypot(x - 2, y - 2) * .8); mf = sm(34, 38, vill + (n1 - .5) * 6) if not s.farm or YR >= 1868 else np.ones(x.shape)
         D = np.minimum(np.minimum(rd - 7, bd - 13), dv - 47 - (n1 - .5) * 12); dr, _ = pd(x, y, RAV, 14); dr = dr + (fbm(x * .35, y * .35, 3, 31) - .5) * 3.2; D = np.minimum(D, dr - 9)
-        for h in s.new: c, q = math.cos(h["rz"]), math.sin(h["rz"]); D = np.minimum(D, np.hypot(x - h["x"] + q * 9, y - h["y"] - c * 9) - (21 if h["kind"] in ("rich", "mid") else 16) - (n1 - .5) * 10)
+        if s.farm: D = np.minimum(D, s.lot(x, y) - 2.6 - (n1 - .5) * 3)
+        for h in s.new if not s.farm else (): c, q = math.cos(h["rz"]), math.sin(h["rz"]); D = np.minimum(D, np.hypot(x - h["x"] + q * 9, y - h["y"] - c * 9) - (21 if h["kind"] in ("rich", "mid") else 16) - (n1 - .5) * 10)
         for cx, cy, rr in ((*P.INN, 26), (*P.CEM[:2], 22), (*P.MANOR, 52), (*P.SCHOOL, 13), (*P.GARDEN[:2], 15)): D = np.minimum(D, np.hypot(x - cx, y - cy) - rr)
-        ex = [((-2, -22), 34), ((60, 6), 24), ((56, 70), 20)]
+        ex = [((-2, -22), 34), ((60, 6), 24), ((56, 70), 20)] if not s.farm or YR >= 1868 else [((-2, -26), 34), ((-24, 8), 21), ((38, -26), 22), ((72, -30), 14)]
         for (cx, cy), rr in ex: D = np.minimum(D, np.hypot(x - cx, y - cy) - rr - (n1 - .5) * 14)
         mf = mf * sm(0, 2.5, D)
         for hx, hy, r, _ in s.L["hill"][:1]: mf = mf * sm(.62 * r, .74 * r, np.hypot((x - hx) * .8, y - hy) + (n1 - .5) * 2)
@@ -262,9 +318,29 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
     at = lambda x, y, rz=0, sc=1., dz=0.: place(x, y, H(x, y) + dz, rz, sc); cd = lambda x, y: math.hypot(x - cam[0], y - cam[1], cam[2] * .7)
     dn = lambda x, y, base: base * (1.7 if cd(x, y) < 40 else 1.15 if cd(x, y) < 80 else .8 if cd(x, y) < 170 else .55)
     lanes = [P.dense(p) for p in P.LANES.values()] + [P.dense(P.BIG), P.dense(P.ALLEY)]; lane_d = lambda x, y: min([P.near(x, y, p)[0] for p in lanes[:-2]] + [P.near(x, y, lanes[-2])[0] - 6, P.near(x, y, lanes[-1])[0]])
+    for F in W.farm.values(): W.beds_ += F["beds"]
     rav = P.dense(RAV); solid = [(BASE[i]["x"], BASE[i]["y"], 4) for i in OV] + [(h["x"], h["y"], 6.5) for h in W.Y] + [(*P.INN, 11), (*P.SMITHY, 5), (*P.CHURCH, 16)]
     for hx, hy, rz, k in W.L["houses"]: solid.append((hx - math.sin(rz) * 7.6 - math.cos(rz) * 3, hy + math.cos(rz) * 7.6 - math.sin(rz) * 3, 4.5))
     def clear(x, y, q, own=None, lane=2.8): return lane_d(x, y) > lane + q * .8 and P.near(x, y, rav)[0] > 8 + q and all(math.hypot(x - a, y - b) > c * .8 + q for a, b, c in solid if (a, b) != own) and H(x, y) > P.WATER + .7
+    solid += [(q["at"][0], q["at"][1], q["L"] / 2) for F in W.farm.values() for q in F["serv"]]; inlot = lambda x, y, g=1.: bool(W.farm) and float(W.lot(np.array([float(x)]), np.array([float(y)]))[0]) < g
+    ROOFMIX = [dict(tint="old", hip=.5, sag=.3), dict(tint="moss", hip=.9, sag=.3), dict(tint="std", hip=.3), "plank", dict(tint="new", hip=.7), dict(tint="old", hip=1.2), dict(tint="std", hip=1.1, sag=.25)]
+    def farm(F, hut, D, i):
+        """всё, что стоит на участке: службы под разными крышами, стога, поленница, плетни, жерди, деревья"""
+        q = US.rnd(F["id"], 11); own = json.dumps(hut); mix = [k for k in ROOFMIX if json.dumps(k) != own and not (isinstance(k, dict) and isinstance(hut, dict) and k["tint"] == hut.get("tint"))]; j0 = int(q.integers(len(mix)))
+        for j, o in enumerate(F["serv"]):
+            K = at(*o["at"], o["rz"]); ROOF[0] = mix[(j0 + j * 2 + j // 3) % len(mix)]; kw = dict(seed=300 + i * 9 + j, dens=D * .8)
+            if o["kind"] == "barn": barn(B, K, L=o["L"], W=o["W"], rows=o.get("rows", 8), roofh=q.uniform(2.3, 3.1) + (.7 if o.get("big") else 0), **kw)
+            elif o["kind"] == "crib": ROOF[0] = "plank"; barn(B, K, L=o["L"], W=o["W"], rows=9, roofh=2., **kw)
+            elif o["kind"] == "shed": ROOF[0] = ROOF[0] if ROOF[0] != "plank" else mix[0]; shed(B, K, L=o["L"], W=o["W"], seed=kw["seed"])
+            else: ROOF[0] = dict(tint="moss", hip=.8); cellar(B, K, seed=kw["seed"])
+        ROOF[0] = None
+        for x, y, R_, h_ in F["stacks"]: stack(B, at(x, y), R_, h_, D, seed=int(q.integers(999)))
+        if F["logs"]:
+            x, y, a, l = F["logs"]; K = at(x, y, a)
+            for j in range(9): B.cyl((-l / 2 + q.normal(0, .1), -.45 + .28 * (j % 4) + .14 * (j // 4 % 2), .14 + .24 * (j // 4)), (l / 2 + q.normal(0, .1), -.45 + .28 * (j % 4) + .14 * (j // 4 % 2), .14 + .24 * (j // 4)), .13, .12, 6, mi["wood"], mi["end"], M=K)
+        FEN.extend(F["fence"]); POL.extend((p, .12) for p in F["poles"]); BEDS.extend(F["beds"])
+        for x, y, k in F["trees"]: T("apple" if k == "apple" else "willow", 1 + int(q.integers(3)) if k == "apple" else 3 + int(q.integers(2)), x, y, q.uniform(1., 1.45) if k == "apple" else q.uniform(.6, .85))
+    for i, F in W.farm.items(): F["id"] = i
     B = MB(); TR = {}; SMOKE = [(-1.83, .61, 7.9), (-1.5, 29, 9.2), (22.4, 27, 9.0), (24.6, 9.4, 8.4), (-9, 47, 10.4), (5, 84, 13.), (9.5, 63, 10.)]; FEN = []; POL = []; BEDS = []; STUFF = []
     def T(kind, seed, x, y, sc=1., rz=None): TR.setdefault((kind, seed), []).append((x, y, H(x, y) - .05, sc, r.random() * TAU if rz is None else rz))
 
@@ -283,6 +359,7 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
             if bn[0] == "shed": shed(B, q, L=bn[1], W=3.2, seed=40 + i)
             else: barn(B, q, L=bn[1], W=3.6 + bn[1] * .12, roofh=2.4 + (i % 3) * .4, seed=40 + i, dens=dn(hx, hy, 36))
             ROOF[0] = None
+        if YR and OLDXY[(hx, hy)] in W.farm: farm(W.farm[OLDXY[(hx, hy)]], rf, dn(hx, hy, 44), i); continue
         for j in range(3): a = rz + math.pi / 2 + r.uniform(-.9, .9); q = r.uniform(9, 13); T("apple", 1 + (i + j) % 3, hx + q * math.cos(a), hy + q * math.sin(a), r.uniform(1.1, 1.5))
 
     print("картинка", round(time.time() - T00, 1), flush=True)
@@ -313,6 +390,8 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
         ROOF[0] = None
         if YR and (h["shut"] or YR == 1933 or (YR < 1826 and i % 3)): smoke = False
         if smoke: SMOKE.append((*loc(-1.9, .55), H(x, y) + 7.2))
+        F = W.farm.get(h["id"])
+        if F: farm(F, RF[0], D, i); h = dict(h, plan="", ex=" ".join(w for w in h["ex"].split() if w.rstrip("0123456789") not in ("cabbage", "potato", "hemp", "sun", "orchard", "stack", "log")))
         # службы: крыша не как у избы
         ROOF[0] = RF[1]
         def put(fn, u, v, q, *a, **k):
@@ -328,7 +407,7 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
         if h["plan"] == "shed": put(shed, r.choice([-1, 1]) * r.uniform(4, 6), r.uniform(5, 7.5), 2.4, r.uniform(-.5, .5), L=r.uniform(3, 4.6), W=2.8, seed=i)
         ROOF[0] = None
         # тропка от крыльца к улице
-        a, g = loc(L / 2 - 2, -3.2), h["gate"]; W.trod.append([a, ((a[0] + g[0]) / 2 + r.normal(0, 1.5), (a[1] + g[1]) / 2 + r.normal(0, 1.5)), g])
+        a, g = loc(L / 2 - 2, -3.2), h["gate"]; F or W.trod.append([a, ((a[0] + g[0]) / 2 + r.normal(0, 1.5), (a[1] + g[1]) / 2 + r.normal(0, 1.5)), g])
         # земля между дворами
         side = r.choice([-1, 1]); slots_ = [(side * r.uniform(5, 9), 15.5), (-side * r.uniform(5, 9), 14), (side * r.uniform(12, 15), 4), (-side * r.uniform(12, 15), 5), (0, 24), (side * 10, 26)]; made = []
         def lot(hu, hv, tries=6):
@@ -349,12 +428,20 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
                 q = lot(2.4, 2.4)
                 if q: stack(B, at(q[0], q[1]), r.uniform(1.6, 2.3), r.uniform(2.8, 4.2), D, seed=i + len(solid))
             if w == "bees":
-                for j in range(4): p = loc(side * 4 + r.normal(0, 2), 19 + r.normal(0, 2)); z = H(*p); B.cyl((*p, z), (*p, z + .95), .27, .25, 10, mi["wood"], mi["end"]); B.lathe([(.44, .92), (.02, 1.42)], 10, mi["thatch"], M=at(*p))
+                for j in range(4):
+                    p = next((p for p in (loc(r.uniform(-9, 9), r.uniform(6, 22)) for _ in range(60)) if not F or (US.inside(F["poly"], *p) > 1 and not W.busy(*p, .6))), None) if F else loc(side * 4 + r.normal(0, 2), 19 + r.normal(0, 2))
+                    if p is None: break
+                    z = H(*p); B.cyl((*p, z), (*p, z + .95), .27, .25, 10, mi["wood"], mi["end"]); B.lathe([(.44, .92), (.02, 1.42)], 10, mi["thatch"], M=at(*p))
             if w == "log":
                 p = loc(-side * (L / 2 + 2.2), 1.5); z = H(*p)
                 for j in range(12): B.cyl((*(np.array(loc(-side * (L / 2 + 1.6 + .28 * (j % 5)), .2))), z + .13 + .24 * (j // 5)), (*(np.array(loc(-side * (L / 2 + 1.6 + .28 * (j % 5)), 3.2 + r.normal(0, .3)))), z + .13 + .24 * (j // 5)), .13, .11, 7, mi["wood"], mi["end"])
             if w in ("laundry", "net"):
-                a, b = loc(side * (L / 2 + 2), 3), loc(side * (L / 2 + 2.6), 9); za, zb = H(*a) + 2, H(*b) + 2
+                a, b = loc(side * (L / 2 + 2), 3), loc(side * (L / 2 + 2.6), 9)
+                if F:
+                    ok = lambda a, b: all(US.inside(F["poly"], a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) > .5 and not W.busy(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, .4) for t in (0, .25, .5, .75, 1)); ab = next((q for q in ((loc(u, v), loc(u + 6 * math.cos(t), v + 6 * math.sin(t))) for u, v, t in zip(r.uniform(-10, 10, 200), r.uniform(-5, 14, 200), r.uniform(0, 6.3, 200))) if ok(*q)), None)
+                    if ab is None: continue
+                    a, b = ab
+                za, zb = H(*a) + 2, H(*b) + 2
                 for p in (a, b): B.cyl((*p, H(*p)), (*p, H(*p) + 2.1), .05, .04, 7, mi["grey"])
                 for k, (t0, w_, col, hh) in enumerate(((.05, .20, "#f2ede2", 1.15), (.28, .13, "#b7372c", .8), (.44, .22, "#efe8da", 1.25), (.70, .11, "#35507f", .85), (.84, .12, "#f0eadc", .7)) if w == "laundry" else ((.05, .9, "#8a8069", 1.2),)):
                     u, v = np.meshgrid(np.linspace(t0, t0 + w_, 12), np.linspace(0, 1, 8), indexing="ij"); B.grid(np.stack([a[0] + (b[0] - a[0]) * u + .06 * np.sin(u * 40) * v, a[1] + (b[1] - a[1]) * u, za + (zb - za) * u - .15 * np.sin(math.pi * u) - v * hh], -1), mi["painted"], col=col)
@@ -366,11 +453,11 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
             cq, sq = math.cos(q[2]), math.sin(q[2]); a, b = q[3] + .7, q[4] + .7; C4 = [(q[0] + u * cq - v * sq, q[1] + u * sq + v * cq) for u, v in ((-a, -b), (a, -b), (a, b), (-a, b), (-a, -b))]
             if f == 1: FEN.append(C4)
             elif f == 2: POL.append((C4, .12 if kd == "mid" else .35))
-        if f == 1:   # палисад к улице
+        if f == 1 and not F:   # палисад к улице
             for s0, s1 in ((-L / 2 - 1, -L / 2 - 5), (L / 2 + 1, L / 2 + 4.5)):
                 a, b = loc(s0, -2.6), loc(s1, -2.6)
                 if clear(*b, .3, own, 2.2): FEN.append([a, b, loc(s1, 5)] if clear(*loc(s1, 5), .3, own, 2.2) else [a, b])
-        if r.random() < .6 and kd != "empty":
+        if r.random() < .6 and kd != "empty" and not F:
             p = loc(r.choice([-1, 1]) * (L / 2 + r.uniform(2, 5)), r.uniform(-5, -2))
             if clear(*p, 1, own, 2.5): T("willow" if r.random() < .6 else "birch", 3 if i % 2 else 4 if r.random() < .5 else 5, *p, r.uniform(.8, 1.25)) if False else TR.setdefault(("willow", 3 + i % 2) if i % 3 else ("birch", 5), []).append((*p, H(*p) - .05, r.uniform(.8, 1.2) if i % 3 else r.uniform(.6, .8), r.random() * TAU))
     r = r_main if not YR else np.random.default_rng(1899)
@@ -396,6 +483,7 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
             for j in range(n): u, v = r.uniform(-hu, hu), r.uniform(-hv, hv); T("apple", 1 + j % 3, x + u * cq - v * sq, y + u * sq + v * cq, r.uniform(1.2, 1.9))
         else: W.beds_.append((x, y, a, hu, hv, kd)); BEDS.append((x, y, a, hu, hv, kd))
         C4 = [(x + u * cq - v * sq, y + u * sq + v * cq) for u, v in ((-hu - 1, -hv - 1), (hu + 1, -hv - 1), (hu + 1, hv + 1), (-hu - 1, hv + 1), (-hu - 1, -hv - 1))]; (POL.append((C4, .1)) if kd == "orchard" else FEN.append(C4))
+    for kd, x, y, a, hu, hv, _ in W.mid: W.beds_.append((x, y, a, hu, hv, kd)); BEDS.append((x, y, a, hu, hv, kd)); cq, sq = math.cos(a), math.sin(a); FEN.append([(x + u * cq - v * sq, y + u * sq + v * cq) for u, v in ((-hu - .9, -hv - .9), (hu + .9, -hv - .9), (hu + .9, hv + .9), (-hu - .9, hv + .9), (-hu - .9, -hv - .9))])
     for x, y, a in ((*P.MIDWELL, 2.2), (66, -4, .4), (56, 47, 1.), (-93, -17, .2), (6, -30, 2.)): well(B, at(x, y, a))
 
     print("дворы", round(time.time() - T00, 1), flush=True)
@@ -495,11 +583,15 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
         c, s = math.cos(h["rz"]), math.sin(h["rz"])
         for k in range(1 + i % 2):
             u, v = r.uniform(-6, 7), r.choice([-4.6, -6, 6.5, 12]); p = (h["x"] + u * c - v * s, h["y"] + u * s + v * c)
-            if lane_d(*p) > .5: add_sdf(B, (men if (i + k) % 3 == 0 else wom)[(i + k) % 4], at(*p, r.random() * 6))
+            if lane_d(*p) > .5 and not W.busy(*p, .5): add_sdf(B, (men if (i + k) % 3 == 0 else wom)[(i + k) % 4], at(*p, r.random() * 6))
     # скотина и птица
     cows = [cow(), cow("#3a2a24"), cow("#a8683c", False), cow("#c9b79c")]; sh = [sheep(), sheep("#8f8474"), sheep("#efe7d6")]
     for i in range(int(13 * LIFE)): p = (r.uniform(-52, -6) if i < 8 else r.uniform(102, 128), r.uniform(-62, -50) if i < 8 else r.uniform(-100, -84)); add_sdf(B, cows[i % 4], at(*p, r.random() * 6)) if H(*p) > zw + .1 and lane_d(*p) > 3 else None
-    for i in range(int(18 * LIFE)): p = (r.normal(33, 5), r.normal(-26, 3)) if i < 9 else (r.normal(-118, 6), r.normal(-62, 3)); add_sdf(B, sh[i % 3], at(*p, r.random() * 6)) if H(*p) > zw + .1 else None
+    fold = (-33, 8) if inlot(33, -26, 5) or inlot(33, -42, 3) else (33, -26)
+    for i in range(int(18 * LIFE)): p = (r.normal(fold[0], 5), r.normal(fold[1], 3)) if i < 9 else (r.normal(-118, 6), r.normal(-62, 3)); add_sdf(B, sh[i % 3], at(*p, r.random() * 6)) if H(*p) > zw + .1 else None
+    if W.farm and YR < 1868:      # стадо на лужайке между дубом и рощей, при нём пастух
+        g_ = US.rnd("стадо"); add_sdf(B, men[1], at(-30, 20, 2.4)); add_sdf(B, kid, at(-41, 27, .4), sc=.62)
+        for i in range(17): p = (g_.normal(-37, 6.5), g_.normal(27, 7)); W.busy(*p, 1.5) or P.near(*p, rav)[0] < 11 or inlot(*p, 1.5) or add_sdf(B, cows[i % 4] if i % 3 else sh[i % 2], at(*p, g_.random() * 6))
     gs = [goose(), goose(.2), goose(.08)]
     for i in range(9 if full else 0): add_sdf(B, gs[i % 3], at(3.6 + r.normal(0, 1.5), -7.9 + r.normal(0, .8), r.normal(2.6, .5)), sc=r.uniform(.9, 1.1))
     for i in range(int(16 * LIFE)): x, y = r.normal(-4, 5), r.normal(-66, 3); add_sdf(B, gs[i % 3], place(x, y, max(H(x, y), zw - .16), r.random() * 6))
@@ -507,13 +599,16 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
     hs = [hen(), hen("#e3dac6"), hen("#3a2c26")]
     for i in range(9 if full else 0): add_sdf(B, hs[i % 3], at(-1.2 + r.normal(0, 1.6), -4.7 + r.normal(0, .45), r.random() * 6))
     for h in W.new[::2] if LIFE > .5 else ():
-        for k in range(5): add_sdf(B, hs[k % 3], at(h["x"] + r.normal(0, 5), h["y"] + r.normal(0, 5), r.random() * 6))
+        for k in range(5):
+            p = (h["x"] + r.normal(0, 5), h["y"] + r.normal(0, 5)); W.busy(*p, .3) or add_sdf(B, hs[k % 3], at(*p, r.random() * 6))
 
     print("люди", round(time.time() - T00, 1), flush=True)
     # ---- плетни
     fp = [[(-6.1, -3.5), (-12.6, -4.2), (-21.2, -4.6), (-21.6, 3.4), (-20.6, 12.5), (-12.2, 14.2)], [(-12.6, -4.2), (-12.4, 3.0)], [(6.2, -3.1), (9.3, -2.9)], [(10.9, 1.0), (11.2, 9.0), (9.6, 18.4), (9.8, 18.0)]]
     if "к1" not in PIC: fp = []
+    pic6 = {(hx, hy) for hx, hy, *_ in W.L["houses"][:6]} - {(h["x"], h["y"]) for h in W.Y if h["id"] in W.farm}
     for hx, hy, rz, k in W.L["houses"][:6]:
+        if (hx, hy) not in pic6: continue
         c, s_ = math.cos(rz), math.sin(rz); L_ = lambda a, b: (hx + a * c - b * s_, hy + a * s_ + b * c); fp.append([L_(-5.6, -2.9), L_(-9.6, -3.0), L_(-9.8, 9.5)]); fp.append([L_(5.6, -2.6), L_(8.2, -2.6), L_(8.4, 9.0)])
     Pw = []; Rr = []; Sc = []; tops = []
     for path in fp + FEN:
@@ -539,12 +634,12 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
     # ---- деревья
     T("oak", 2, *P.OAK, 1.15, .4)
     for i, (x, y) in enumerate(() if YR and (YR < 1837 or YR >= 1943) else ((-15.5, 5.6), (-18.6, 7.4), (-10.6, 8.2), (-14.8, 12.4), (-18.9, 11.8), (-9.8, 11.2))): T("apple", 1 + i % 3, x, y, r.uniform(1.15, 1.45))
-    for x, y, sc in ((28.5, 1.0, 1.1), (19.8, 18.8, 1.2), (3.5, 39, 1.2), (-14, 57, 1.4), (-37, 40, 1.6), (-42, 46, 1.4), (-33, 46, 1.5), (-4, 74, 1.5), (14, 78, 1.4), (30, 42, 1.4)): T("willow", 3 if x > 0 else 4, x, y, sc)
+    for x, y, sc in ((28.5, 1.0, 1.1), (19.8, 18.8, 1.2), (3.5, 39, 1.2), (-14, 57, 1.4), (-37, 40, 1.6), (-42, 46, 1.4), (-33, 46, 1.5), (-4, 74, 1.5), (14, 78, 1.4), (30, 42, 1.4)): W.busy(x, y, 2.2) or any(US.hit((x, y, 0, 1, 1), b[:5]) for b in W.beds_) or T("willow", 3 if x > 0 else 4, x, y, sc)
     for a in (.3, 1.4, 2.5, 3.6, 4.4, 5.4): T("birch", 5, cx + 15 * math.cos(a) - 4, cy + 12 * math.sin(a), .8)
     for i in range(46):   # ракиты вокруг пруда и по ручью
         x = r.uniform(-150, 210); q = P.near(x, -84, P.dense(P.VALLEY))[1]; y = q[1] + r.choice([-1, 1]) * r.uniform(29, 40)
         if x > 94: y = q[1] + r.normal(0, 7)
-        if H(x, y) > (zw + .15 if x < 94 else -20) and lane_d(x, y) > 4 and all(math.hypot(x - a, y - b) > c + 4 for a, b, c in solid): T("willow", 3 + i % 2, x, y, r.uniform(1.0, 1.7))
+        if H(x, y) > (zw + .15 if x < 94 else -20) and lane_d(x, y) > 4 and all(math.hypot(x - a, y - b) > c + 4 for a, b, c in solid) and not inlot(x, y, 2.5): T("willow", 3 + i % 2, x, y, r.uniform(1.0, 1.7))
     for i in range(int(ln_[-1] / 13)):   # большая дорога обсажена, но с прорехами
         for sg in (-1, 1):
             x, y, a = road(i * 13 + r.uniform(-2, 2), sg * r.uniform(11.5, 13.5))
@@ -567,7 +662,7 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
     print("деревья", sum(map(len, TR.values())), flush=True)
 
     # ---- травы, огороды, хлеба
-    r = np.random.default_rng(77); foot = ([(0, 0, .03, 6.6, 3.6)] if "к1" in PIC else []) + [(BASE[i]["x"], BASE[i]["y"], BASE[i]["rz"], 2.2, 2.2) for i in OV] + [(hx, hy, rz, 6.2, 3.5) for hx, hy, rz, _ in W.L["houses"]] + [(-7.5, 14.5, .06, 4.6, 3.1)] + [(h["x"], h["y"], h["rz"], 6.4 if h["kind"] in ("rich", "mid") else 4.4, 3.3) for h in W.new] + [(*P.INN, 0, 8, 8)]
+    r = np.random.default_rng(77); foot = ([(0, 0, .03, 6.6, 3.6)] if "к1" in PIC else []) + [(BASE[i]["x"], BASE[i]["y"], BASE[i]["rz"], 2.2, 2.2) for i in OV] + [(hx, hy, rz, 6.2, 3.5) for hx, hy, rz, _ in W.L["houses"]] + [(-7.5, 14.5, .06, 4.6, 3.1)] + [(h["x"], h["y"], h["rz"], 6.4 if h["kind"] in ("rich", "mid") else 4.4, 3.3) for h in W.new] + [(*P.INN, 0, 8, 8)] + [(*q["at"], q["rz"], q["L"] / 2, q["W"] / 2) for F in W.farm.values() for q in F["serv"]]
     def free(x, y):
         ok = np.ones(len(x), bool)
         for hx, hy, rz, a, b in foot: dx, dy = x - hx, y - hy; u = dx * math.cos(rz) + dy * math.sin(rz); v = -dx * math.sin(rz) + dy * math.cos(rz); ok &= ~((np.abs(u) < a) & (np.abs(v) < b))
