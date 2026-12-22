@@ -73,7 +73,7 @@ export class World {
     for (const r of this.roofs) {
       let L = null; if (r.on && (!fr || fr.intersectsSphere(sphere.set(r.c, r.r)))) { const d = r.c.distanceTo(eye) - r.r * .8; L = shadow ? FULL.straw : mode.straw.find(l => d < l.upto) }
       r.me.visible = !!L; if (L) { const stack = r.name === 'stack.straw'; if (stack) L = { ...L, n: Math.min(26, L.n * 3), share: 1 };      // пучков в стоге мало, соломин в них можно больше
-        r.me.geometry = strawGeometry(r.pk, r.name, L); r.me.material = strawMaterial(L.n, 1, stack ? 0.80 : 1); tris += r.me.geometry.instanceCount * r.me.geometry.index.count / 3 }
+        r.me.geometry = strawGeometry(r.pk, r.name, L); r.me.material = strawMaterial(L.n, 1, (L.tint || 1) * (stack ? 0.80 : 1)); tris += r.me.geometry.instanceCount * r.me.geometry.index.count / 3 }
     }
     this.far.reset(this.forest)
     for (const t of this.crowns) {

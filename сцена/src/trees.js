@@ -24,7 +24,7 @@ const cache = new Map()
 
 export function leafMaterial (pk, name, grow) {
   const key = name + '/m/' + grow; if (cache.has(key)) return cache.get(key); const L = pk.head[name + '.leaf']; const r = L.ramp.length === 3 ? [L.ramp[0], L.ramp[1], [(L.ramp[1][0] + 1) / 2, L.ramp[1][1].map((x, i) => (x + L.ramp[2][1][i]) / 2)], L.ramp[2]] : L.ramp
-  const m = material(LEAF_V, FLAT_F, { uniforms: { uLeaf: { value: new T.Vector4(L.ps, L.us, grow, 0) }, uRamp: { value: r.map(x => new T.Vector3(...x[1])) }, uStops: { value: new T.Vector4(...r.map(x => x[0])) }, uTint: { value: /^willow/.test(name) ? new T.Vector3(1, 1, 1) : new T.Vector3(1.10, .97, 1.30) } } }); cache.set(key, m); return m
+  const m = material(LEAF_V, FLAT_F, { uniforms: { uLeaf: { value: new T.Vector4(L.ps, L.us, grow, 0) }, uRamp: { value: r.map(x => new T.Vector3(...x[1])) }, uStops: { value: new T.Vector4(...r.map(x => x[0])) }, uTint: { value: /^willow/.test(name) ? new T.Vector3(.80, .78, .74) : new T.Vector3(.80, .72, .84) } } }); cache.set(key, m); return m
 }
 
 export function leafGeometry (pk, name, share, fine = false) {

@@ -46,8 +46,8 @@ in vec3 vP; in float vH; flat in int vK; out vec4 o; uniform vec4 uZone;
 void main() {
   if (uZone.w > .5 && distance(vP.xz, uZone.xy) < uZone.z * .96) discard;
   float d = distance(vP, uEye); vec3 w1 = texture(uWear, vP.xz * .31).rgb, w2 = texture(uWear, vP.xz * 1.7 + vP.y * .8).rgb, w4 = texture(uWear, vec2(vP.x + vP.z, vP.y * .12) * 3.1).rgb;
-  vec3 a = vK == 1 ? vec3(.64, .315, .030) : vK == 2 ? vec3(.52, .49, .17) : vec3(.062, .148, .034), b = vK == 1 ? vec3(.83, .455, .052) : vK == 2 ? vec3(.68, .62, .27) : vec3(.105, .215, .050);
-  vec3 c = mix(a, b, clamp(w1.g * .7 + w2.r * .8 - .25, 0., 1.)) * (.62 + .76 * w4.r) * mix(.30, 1., smoothstep(0., .95, vH)); float vis = sunSoft(vP + vec3(0., .25, 0.), vec3(0., 1., 0.));
+  vec3 a = vK == 1 ? vec3(.55, .285, .028) : vK == 2 ? vec3(.52, .49, .17) : vec3(.062, .148, .034), b = vK == 1 ? vec3(.72, .410, .050) : vK == 2 ? vec3(.68, .62, .27) : vec3(.105, .215, .050);
+  vec3 c = mix(a, b, clamp(w1.g * .7 + w2.r * .8 - .25, 0., 1.)) * (.55 + .72 * w4.r) * mix(.24, 1., smoothstep(0., .95, vH)) * (.62 + .76 * texture(uWear, vP.xz * vec2(.83, .37)).r) * (.86 + .28 * texture(uWear, vP.xz * .045).b); float vis = sunSoft(vP + vec3(0., .25, 0.), vec3(0., 1., 0.));
   vec3 E = uSunCol * (.50 * vis) + skyLight(vec3(0., 1., 0.)) * .80; o = vec4(air(tone(c * E / PI), vP), 1.);
 }`
 

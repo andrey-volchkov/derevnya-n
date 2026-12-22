@@ -8,7 +8,7 @@ export class Loader {
   constructor (total, onProgress) { this.total = total; this.done = 0; this.onProgress = onProgress }
 
   async bytes (name) {
-    const r = await fetch(BASE + name)
+    const r = await fetch(`${BASE}${name}?v=${__DATA__}`)
     if (!r.ok) throw new Error(`Не загрузился файл ${name}: ответ ${r.status}`)
     const reader = r.body.getReader(); const parts = []
     for (;;) {
