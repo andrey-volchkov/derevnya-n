@@ -26,7 +26,7 @@ void main() {
   } else {
     float an = cv.a * 3.14159; vec2 f = vec2(cos(an), -sin(an)); float row = sin(dot(w, vec2(-f.y, f.x)) * 5.712); vec3 m = mapLod(w, clamp(log2(S) + 1., 0., 5.)); bool field = kind > 0 && kind < 10; vec4 K = uCropA[min(kind, 10)], K2 = uCropB[min(kind, 10)];
     if (field && q.x < K2.a * (K.a < .3 && S < 2. ? smoothstep(-.6, .5, row) * 1.25 : 1.)) {
-      up = true; float tall = K.a * (.72 + .34 * q.z + .34 * sml), h = max(tall * .60, .09 * S); h *= min(1. + .25 * (S - 1.), 2.4); X = vec3(.30 + .35 * (p.x - .5) + .25 * vn(w * .12 + 40.), 1., .2 + .35 * (p.y - .5)); c = mix(K.rgb, K2.rgb, sat(q.y * q.y * .8 + .45 * (big - .4))); wid = (.05 + .03 * q.z) * S; ao = .55 + .45 * q.z; A.y += h * .62; len = h;
+      up = true; float tall = K.a * (.72 + .34 * q.z + .34 * sml), h = max(tall * .60, .17 * S); h *= min(1. + .25 * (S - 1.), 2.4); X = vec3(.30 + .35 * (p.x - .5) + .25 * vn(w * .12 + 40.), 1., .2 + .35 * (p.y - .5)); c = mix(K.rgb, K2.rgb, sat(q.y * q.y * .8 + .45 * (big - .4))); wid = (.05 + .03 * q.z) * S * (1. + .7 * smoothstep(.45, .15, K.a)); ao = .55 + .45 * q.z; A.y += h * .62; len = h;
     } else {
       if (!field && uRing.w < .5 && q.y < .42) { none(); return; }
       c = tune(m) * (.85 + .4 * q.y); float t = vn(w * .05) * 1.6 - .5; vec2 D = vec2(cos(t), sin(t) * .7); if (field) { D = f; if (S < 2.) c *= .84 + .30 * step(0., row); } else if (S < 2.) { vec2 z = vec2(cover(w + vec2(1.1, 0.)).a - cover(w - vec2(1.1, 0.)).a, cover(w + vec2(0., 1.1)).a - cover(w - vec2(0., 1.1)).a); float l = length(z); if (l > .18) D = vec2(-z.y, z.x) / l; }

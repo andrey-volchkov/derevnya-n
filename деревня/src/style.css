@@ -38,18 +38,21 @@ button:focus-visible, #view:focus-visible, textarea:focus-visible { outline: 2px
 #ui header { position: fixed; left: var(--edge); top: calc(var(--edge) * .8); color: var(--log); }
 #ui h1 { margin: 0; font: 400 clamp(26px, 3vw, 38px)/1 var(--book); }
 #ui header p { margin: 5px 0 0; font-size: 15px; }
-#rate { position: fixed; right: var(--edge); top: calc(var(--edge) * .8); margin: 0; color: var(--log); text-align: right; font-variant-numeric: tabular-nums; pointer-events: auto; }
+#rate { position: fixed; right: var(--edge); top: calc(var(--edge) * .8 + 50px); margin: 0; color: var(--log); text-align: right; font-variant-numeric: tabular-nums; pointer-events: auto; }
 #hint { position: fixed; left: 50%; bottom: 108px; translate: -50% 0; margin: 0; width: max-content; max-width: min(88vw, 60ch); padding: 9px 16px; background: var(--shade); border-radius: 3px; text-align: center; transition: opacity .7s; }
 #hint.gone { opacity: 0; }
 
-#points { position: fixed; left: var(--edge); bottom: calc(var(--edge) * .9); display: flex; gap: clamp(16px, 2.4vw, 34px); font: 400 clamp(21px, 2.1vw, 28px)/1.15 var(--book); }
-#points button { padding: 6px 0 8px; border-bottom: 2px solid transparent; transition: border-color .2s; }
+#points { position: fixed; left: var(--edge); right: var(--edge); bottom: calc(var(--edge) * .9); display: flex; flex-wrap: wrap; gap: 0 clamp(16px, 2.4vw, 34px); font: 400 clamp(21px, 2.1vw, 28px)/1.15 var(--book); }
+#points button { white-space: nowrap; padding: 6px 0 8px; border-bottom: 2px solid transparent; transition: border-color .2s; }
 #points button:hover { border-color: rgb(246 238 221 / .5); }
 #points button[aria-current] { border-color: var(--ochre); }
 
-#tools { position: fixed; right: var(--edge); bottom: calc(var(--edge) * .9 + 4px); display: flex; align-items: center; gap: 22px; }
-#modes { display: flex; border: 1px solid rgb(246 238 221 / .55); border-radius: 3px; }
-#modes button { padding: 8px 14px; }
+/* режимы и проверка стоят вверху справа: внизу всю ширину занимают места деревни */
+#tools { position: fixed; right: var(--edge); top: calc(var(--edge) * .8); display: flex; align-items: center; gap: 14px; }
+#modes { display: flex; background: var(--shade); border-radius: 3px; overflow: hidden; }
+#modes button { padding: 9px 15px; }
+#modes button:focus-visible { outline-offset: -4px; }
+#modes button[aria-checked='true']:focus-visible { outline-color: var(--log); }
 #modes button[aria-checked='true'] { background: var(--lime); color: var(--log); }
 #test { padding: 9px 16px; background: var(--azure); border-radius: 3px; font-weight: 500; }
 #test:hover, #copy:hover { background: #3a80b3; }
@@ -77,11 +80,10 @@ dialog textarea { width: 100%; resize: none; padding: 10px 12px; border: 1px sol
 #close { padding: 10px 0; text-decoration: underline; text-underline-offset: 4px; }
 dialog button:focus-visible, dialog textarea:focus-visible { outline-color: var(--azure); }
 
-@media (max-width: 960px) {
-  #points { bottom: calc(var(--edge) * .9 + 56px); } #tools { left: var(--edge); right: var(--edge); gap: 14px; justify-content: space-between; } #ui::before { height: 230px; } #hint { bottom: 168px; }
-}
-@media (max-width: 560px) {
-  body { font-size: 14px; } #points { justify-content: space-between; right: var(--edge); bottom: calc(var(--edge) * .9 + 102px); font-size: 20px; } #tools { flex-wrap: wrap; row-gap: 10px; } #hint { bottom: 208px; }
+@media (max-width: 880px) { #ui::before { height: 230px; } #hint { bottom: 168px; } }
+@media (max-width: 620px) {
+  body { font-size: 14px; } #points { font-size: 20px; } #hint { bottom: 164px; }
+  #tools { top: calc(var(--edge) * .8 + 66px); left: var(--edge); justify-content: space-between; } #rate { top: calc(var(--edge) * .8 + 6px); }
 }
 @media (max-height: 460px) { #hint { bottom: 92px; } }
 @media (prefers-reduced-motion: reduce) { #load, #hint, #load g path { transition: none; } }

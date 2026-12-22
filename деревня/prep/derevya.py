@@ -30,16 +30,16 @@ def normals(V, F):
     return lib.nrm(N)
 
 
-def core(L, k, res):
-    """сгустки листьев -> слитые шары: сквозь крону не должно просвечивать"""
-    cen, lab = kmeans2(L, k, seed=3, minit='++'); lo, hi = L.min(0) - 1, L.max(0) + 1; X = np.stack(np.meshgrid(*[np.arange(lo[i], hi[i], res) for i in range(3)], indexing='ij'), -1); D = None; w = .9 * res * 3
+def core(L, k, res, fine):
+    """сгустки листьев -> слитые шары: сквозь крону не должно просвечивать. Грубая сердцевина чуть меньше подробной, чтобы вдали не съедала мазки листвы"""
+    cen, lab = kmeans2(L, k, seed=3, minit='++'); lo, hi = L.min(0) - 1, L.max(0) + 1; X = np.stack(np.meshgrid(*[np.arange(lo[i], hi[i], res) for i in range(3)], indexing='ij'), -1); D = None; w = .9 * fine * 3
     for i in range(k):
         q = L[lab == i]
         if len(q) < 20: continue
         rad = np.maximum(q.std(0).mean() * .5 + q.std(0) * .5, .1) * 1.6; u = (X - cen[i]) / rad; n = np.linalg.norm(u, axis=-1); d = n * (n - 1) / np.maximum(np.linalg.norm(u / rad, axis=-1), 1e-6)
         if D is None: D = d
         else: h = np.maximum(w - np.abs(D - d), 0) / w; D = np.minimum(D, d) - h * h * w * .25
-    v, f, _, _ = marching_cubes(D, 0, spacing=(res,) * 3); v = v + lo; f = f[:, ::-1]; n = normals(v, f)
+    v, f, _, _ = marching_cubes(D, -.16 * (res - fine), spacing=(res,) * 3); v = v + lo; f = f[:, ::-1]; n = normals(v, f)
     if np.sum(n * (v - L.mean(0))) < 0: f = f[:, ::-1]; n = -n
     return v, f, n
 
@@ -53,6 +53,6 @@ for kind, seed, count, k, res, twig in KINDS:
     m = arrays(limbs(wd, twig)); tone = np.where(m['p'][:, 2] < 2.2, .85, .55)
     pk.add(nm + '.wp', to_three(m['p']).astype('<f4'), 3); pk.add(nm + '.wn', np.c_[s8(to_three(m['n'])), np.zeros(len(m['p']), np.int8)], 4, True); pk.add(nm + '.wa', np.c_[u8(m['var']), u8(tone)], 2, True); pk.add(nm + '.wi', m['i'].astype('<u4' if len(m['p']) > 65535 else '<u2').ravel(), 1)
     pk.add(nm + '.lc', np.c_[np.round(to_three(c) / ps * 32767), np.round(ao * 32767)].astype('<i2'), 4, True); pk.add(nm + '.lu', np.c_[s8(to_three(lib.nrm(u))), s8(var)], 4, True); pk.add(nm + '.ln', np.c_[s8(to_three(n)), np.zeros(len(n), np.int8)], 4, True)
-    for tag, res_ in (('b', res), ('f', res * 2.3)): v, f_, bn = core(L['c'], k, res_); f = f_ if tag == 'b' else f; pk.add(f'{nm}.{tag}p', to_three(v).astype('<f4'), 3); pk.add(f'{nm}.{tag}n', np.c_[s8(to_three(bn)), np.zeros(len(v), np.int8)], 4, True); pk.add(f'{nm}.{tag}i', f_.astype('<u4' if len(v) > 65535 else '<u2').ravel(), 1)
+    for tag, res_ in (('b', res), ('f', res * 2.3)): v, f_, bn = core(L['c'], k, res_, res); f = f_ if tag == 'b' else f; pk.add(f'{nm}.{tag}p', to_three(v).astype('<f4'), 3); pk.add(f'{nm}.{tag}n', np.c_[s8(to_three(bn)), np.zeros(len(v), np.int8)], 4, True); pk.add(f'{nm}.{tag}i', f_.astype('<u4' if len(v) > 65535 else '<u2').ravel(), 1)
     q = lambda a, t: float(np.quantile(a, t)); x, y, z = L['c'].T; info[nm] = dict(ps=ps, n=len(c), all=len(L['c']), wood=len(m['i']), core=len(f), far=len(f_), oval=[(q(x, .001) + q(x, .999)) / 2, (q(z, .001) + q(z, .999)) / 2, -(q(y, .001) + q(y, .999)) / 2, max(q(x, .999) - q(x, .001), q(y, .999) - q(y, .001)) / 2, (q(z, .999) - q(z, .001)) / 2]); print(nm, info[nm], flush=True)
 pk.meta('kinds', info); pk.save('trees.bin')
