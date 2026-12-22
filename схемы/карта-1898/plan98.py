@@ -25,7 +25,21 @@ WATER = -5.5
 EHILL = (88, 62, 34, 5.5)
 
 # дворы с картинки: x, y, поворот
-OLD = [(0, 0, .03), (24, 9.5, -1.75), (22.4, 27, -1.95), (-1.5, 29, 1.2), (17, 45, -2.2), (-9, 47, 1.1), (9.5, 63, -2.0), (-19, 66, 1.2), (5, 84, -1.7), (24, 70, -2.1)]
+OLD = [(0, 0, .03), (24, 9.5, -1.75), (22.4, 27, -1.95), (-1.5, 29, 1.2), (17, 45, -2.2), (-9, 47, 1.1), (9.5, 63, -2.0), (-19, 66, 1.2), (5, 84, -1.7)]
+# крыши и сараи дворов с картинки: соседи не должны повторяться
+OLDROOF = {   # x, y: (крыша, сарай: вид, длина, крыша сарая)
+    (24, 9.5): (dict(tint="new", hip=.25), ("barn", 7.5, dict(tint="old", hip=.9))),
+    (22.4, 27): ("shingle", ("shed", 4.6, dict(tint="old"))),
+    (-1.5, 29): (None, ("barn", 6.5, dict(tint="old"))),
+    (17, 45): ("plank", ("barn", 5.0, dict(tint="moss", hip=.3))),
+    (-9, 47): (dict(tint="old", hip=.7), ("barn", 6.5, None)),
+    (9.5, 63): (dict(tint="moss", hip=1.35, hh=1.18), None),
+    (-19, 66): (dict(tint="new", hip=.95), ("barn", 5.4, "plank")),
+    (5, 84): ("#5c7f6e", ("barn", 4.6, "plank")),                              # дом священника
+}
+# середина между двумя улицами: вместо домов сад, огороды и выгон с колодцем
+MIDDLE = [("orchard", 32, 66, .35, 8, 9, 10), ("potato", 36, 41, -.25, 6, 5, 0), ("orchard", 35, 22, .1, 6, 6, 5), ("cabbage", 27, 87, .5, 5, 4.5, 0)]
+MIDWELL = (30, 53)
 # новые: имя, x, y, улица, как повёрнут (0 лицом, 1 торцом влево, -1 торцом вправо), достаток, двор, что вокруг
 NEW = [
     ("в1", 37, -3, "LE", 0, "mid", "L", "cabbage orchard2 stack"),
@@ -34,7 +48,6 @@ NEW = [
     ("в4", 67, -33, "LE", 0, "old", "shed", "hemp log"),
     ("в5", 90, -13, "LE", -1, "mid", "line", "sun potato stack stack"),
     ("з1", 74, 22, "LN", 1, "mid", "apart", "orchard4 potato"),
-    ("з2", 42, 26, "LN", 0, "poor", "shed", "hemp log weeds"),
     ("з3", 68, 40, "LN", 0, "old", "none", "weeds potato"),
     ("з4", 45, 51, "LN", 1, "mid", "L", "cabbage laundry stack"),
     ("з5", 75, 63, "LN", 0, "rich", "U", "orchard7 bees sun"),
@@ -53,12 +66,24 @@ NEW = [
     ("о5", -126, 18, "LW", 1, "mid", "apart", "potato stack"),
     ("о6", -152, -6, "LW", 0, "poor", "shed", "weeds potato"),
     ("о7", -140, 37, "LW", 0, "mid", "line", "cabbage laundry"),
+    ("д1", 143, 52, "BIG", 0, "mid", "line", "sun potato stack"),
+    ("о8", -172, 78, "LW", 0, "poor", "shed", "hemp log weeds"),
     ("ц1", 18, 137, "T0", 0, "mid", "L", "orchard3 potato"),
     ("ц2", -12, 150, "T0", 1, "poor", "shed", "hemp"),
     ("ц3", 27, 160, "T0", 0, "mid", "apart", "cabbage stack stack"),
     ("п1", 86, -124, "BIG", 0, "mid", "L", "cabbage sun stack"),
     ("п2", 40, -140, "BIG", 1, "old", "shed", "orchard2 potato"),
 ]
+
+
+ROOFS = {
+    "в1": (dict(tint="std", hip=1.3, hh=1.2), dict(tint="old")), "в2": (dict(tint="moss", hip=.7, sag=.5), None), "в3": (dict(tint="new", hip=.8), "plank"), "в4": (dict(tint="old", hip=.5, sag=.55), dict(tint="moss")),
+    "в5": ("shingle", dict(tint="new")), "з1": (dict(tint="new", hip=.3), dict(tint="old")), "з3": (dict(tint="moss", hip=.6, sag=.5), None), "з4": (dict(tint="old", hip=1.2, hh=1.1), "plank"), "з5": ("#6d3b2c", dict(tint="std")),
+    "з6": ("plank", dict(tint="new")), "з7": ("shingle", dict(tint="old")), "з8": (dict(tint="old", hip=.6, sag=.5), None), "з9": (dict(tint="moss", hip=.7, sag=.6), None),
+    "н1": (dict(tint="new", hip=.9), "plank"), "н2": (dict(tint="std", hip=.3), dict(tint="old")), "н3": (dict(tint="moss", hip=.8, sag=.5), None), "н4": (dict(tint="old", hip=.4, sag=.5), dict(tint="std")),
+    "о1": ("shingle", dict(tint="std")), "о2": (dict(tint="new", hip=.9), None), "о3": (dict(tint="old", hip=.6, sag=.5), None), "о4": ("#6d3b2c", dict(tint="new")), "о5": (dict(tint="std", hip=1.2), dict(tint="old")), "о6": (dict(tint="moss", hip=.6, sag=.5), None), "о7": ("plank", dict(tint="std")), "о8": (dict(tint="old", hip=.7, sag=.5), None),
+    "ц1": (dict(tint="new", hip=.9), dict(tint="old")), "ц2": (dict(tint="moss", hip=.7, sag=.5), None), "ц3": ("shingle", dict(tint="new")), "д1": ("plank", dict(tint="old")), "п1": (dict(tint="std", hip=.3), "plank"), "п2": (dict(tint="old", hip=.7, sag=.5), None),
+}
 
 
 def dense(P, n=10):

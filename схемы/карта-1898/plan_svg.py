@@ -27,8 +27,8 @@ for n, x, y, az in PTS:
     u, v = p(x, y); a = math.radians(az); f = [(u + 62 * math.sin(a + d), v - 62 * math.cos(a + d)) for d in np.linspace(-.5, .5, 9)]; out.append(f'<path d="M{u:.1f} {v:.1f}L' + "L".join("%.1f %.1f" % q for q in f) + 'Z" style="fill:#1b3f94;opacity:.42"/>')
     out.append(f'<circle cx="{u:.1f}" cy="{v:.1f}" r="19" style="fill:#1b3f94;stroke:#fff;stroke-width:4"/><text class="n" x="{u:.1f}" y="{v + 9:.1f}" text-anchor="middle">{n}</text>')
 text(-46, 101, "Церковь", "b", "end"); text(-94, 93, "Мельницы", "b", "end"); text(-62, 176, "Усадьба", "b"); text(-52, 141, "Кладбище"); text(-20, 23.5, "Старый дуб", "t", "end"); text(-51.5, 53, "Овраг", "i", rot=72)
-text(-62, -88, "Пруд", "i big"); text(134, -8, "Постоялый двор", "b", "middle"); text(124, -56, "Кузница", "t", "start"); text(-60, -25.5, "Мост", "t", "middle")
-text(158, 106, "Большая дорога", "i", rot=-69); text(173, 236, "на Орёл", "t", "end"); text(12, -190, "на Курск", "t", "end"); text(-7, 121, "Площадь", "t", "end") if False else None
+text(-62, -88, "Пруд", "i big"); text(119, -8, "Постоялый двор", "b", "middle"); text(117, -62, "Кузница", "t"); text(-60, -25.5, "Мост", "t", "middle")
+text(167, 130, "Большая дорога", "i", rot=-69); text(173, 236, "на Орёл", "t", "end"); text(12, -190, "на Курск", "t", "end"); text(-7, 121, "Площадь", "t", "end") if False else None
 text(16, -12.5, "", "r"); text(21, -9.5, "Жердевы", "r", "start"); text(-94, 7, "Бровины", "r", "end"); text(-62, 5, "Сад Бровиных", "t"); text(-79, -57, "Маврины", "r"); text(-139, 60, "Поля", "i"); text(108, 160, "Поля", "i"); text(60, 220, "Липовая аллея", "t")
 u, v = p(-207, -186); out.append(f'<path d="M{u} {v}h{50 * k}" style="stroke:#fff;stroke-width:9"/><path d="M{u} {v}h{50 * k}" style="stroke:#1f2413;stroke-width:4"/><text class="t" x="{u}" y="{v - 12}">50 м</text>')
 b64 = lambda f: base64.b64encode(open(f, "rb").read()).decode(); F = "/home/user/plan/site/fonts/"

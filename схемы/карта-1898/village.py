@@ -26,7 +26,7 @@ def pd(x, y, path, reach):
 
 class Big(World):
     def __init__(s):
-        super().__init__("natura", "live"); s.Y = P.yards(); s.new = [h for h in s.Y if not h["old"]]; s.beds_ = []; s.trod = []; s.foot = []; s.terr = []
+        super().__init__("natura", "live"); s.L = dict(s.L, houses=[h for h in s.L["houses"] if (h[0], h[1]) in P.OLDROOF]); s.Y = P.yards(); s.new = [h for h in s.Y if not h["old"]]; s.beds_ = []; s.trod = []; s.foot = []; s.terr = []
         pts = [(h["x"], h["y"], 6.5, 11.5) for h in s.new] + [(*P.INN, 10, 17), (*P.SMITHY, 5, 9)]
         s.terr = [(x, y, a, b, float(s.raw(np.array([float(x)]), np.array([float(y)]))[0])) for x, y, a, b in pts]
 
@@ -107,8 +107,40 @@ class Big(World):
 ROOF = [None]; _thatch = A0.thatch
 
 
+TINT = ["std"]; TN = []; _straw = A0.add_straw
+for n_ in ("new", "old", "moss"): A0.NAMES.append("thatch_" + n_); mi["thatch_" + n_] = len(A0.NAMES) - 1
+
+
+def straw_(P_, X, N, scale): _straw(P_, X, N, scale); TN.append(np.full(len(P_), ["std", "new", "old", "moss"].index(TINT[0])))
+
+
+A0.add_straw = straw_
+
+
+def tint_mats():
+    for n_, st, base in (("new", ["#e4c883", "#d8b66c", "#cba75e", "#ecd8a0"], ["#64491f", "#ad8a48", "#d3b369"]), ("old", ["#a39a88", "#8c8373", "#6f675a", "#b3a88f"], ["#2f2a24", "#6b6355", "#958b78"]), ("moss", ["#9d9569", "#827f54", "#6f7449", "#a89b70"], ["#34321e", "#696842", "#8f885d"])):
+        t = NT("straw_" + n_); v = t.sep(t.tc(), 1); c = t.ramp(t.rnd(), list(zip((0, .35, .7, 1), st))); c = t.mix(t.ramp(v, [(0., .58), (.5, 0.)]), c, "#1c1a10"); MAT["straw_" + n_] = t.out(t.leafy(c, .28))
+        t = NT("thatch_" + n_); g = t.noise(t.mp(t.tc(), (3, 50, 1)), 2, 5, .65); MAT["thatch_" + n_] = t.out(t.pb(t.ramp(g, list(zip((.25, .5, .8), base))), .95, t.bump(g, .8, .03), spec=.1))
+
+
+def shingle(mb, M, L, W, z0, h, over, seed):
+    """вальмовая крыша из дранки: ряды мелких дощечек"""
+    a = L / 2 + over; b = W / 2 + over; rx = max(L / 2 - W * .3, .4); r = np.random.default_rng(seed); zt = z0 + h; A = [np.array(p, float) for p in ((-a, -b, z0), (a, -b, z0), (a, b, z0), (-a, b, z0))]; q0, q1 = np.array([-rx, 0, zt]), np.array([rx, 0, zt]); pal = np.array([lin(c) for c in ("#6d4a33", "#83593c", "#573b2b", "#94704e", "#7a6350")])
+    for p0, p1, r0, r1 in ((A[0], A[1], q0, q1), (A[1], A[2], q1, q1), (A[2], A[3], q1, q0), (A[3], A[0], q0, q0)):
+        mb.add([p0, p1, r1, r0], [[0, 1, 2, 3]], mi["dark"], M=M); nn = nrm(np.cross(p1 - p0, r0 - p0)); sl = np.linalg.norm((r0 + r1) / 2 - (p0 + p1) / 2); rows = int(sl / .30); V = []; C = []
+        for j in range(rows):
+            t0, t1 = max(j / rows - .012, 0), (j + 1.25) / rows; t1 = min(t1, 1.); s0, e0 = p0 + (r0 - p0) * t0, p1 + (r1 - p1) * t0; s1, e1 = p0 + (r0 - p0) * t1, p1 + (r1 - p1) * t1; ln = np.linalg.norm(e0 - s0); n = max(int(ln / .21), 1); u = np.clip((np.arange(n + 1) + (r.random(n + 1) - .5) * .3) / n, 0, 1); lift = nn * .055; dz = r.normal(0, .02, n)
+            for i in range(n): V += [s0 + (e0 - s0) * (u[i] + .01 / ln) + lift - (r0 - p0) * dz[i] / sl, s0 + (e0 - s0) * (u[i + 1] - .01 / ln) + lift - (r0 - p0) * dz[i] / sl, s1 + (e1 - s1) * u[i + 1] + nn * .02, s1 + (e1 - s1) * u[i] + nn * .02]; C += [pal[r.integers(5)] * r.uniform(.75, 1.2)] * 4
+        mb.add(V, np.arange(len(V)).reshape(-1, 4), mi["painted"], col=np.array(C), M=M)
+    mb.box((0, 0, zt + .05), (2 * rx + .5, .34, .1), mi["wood"], M=M)
+
+
 def roof(mb, M, L, W, z0, h, over=.65, dens=60, seed=0, **kw):
     k = ROOF[0]
+    if k == "shingle": return shingle(mb, np.asarray(M), L, W, z0, h * .92, over, seed)
+    if isinstance(k, dict):
+        tn = k.get("tint", "std"); keep = mi["thatch"]; TINT[0] = tn; mi["thatch"] = mi.get("thatch_" + tn, keep)
+        _thatch(mb, M, L, W, z0, h * k.get("hh", 1), over=over, dens=dens, seed=seed, sag=k.get("sag", .12), hip=k.get("hip", .95)); mi["thatch"] = keep; TINT[0] = "std"; return
     if k is None: return _thatch(mb, M, L, W, z0, h, over=over, dens=dens, seed=seed, **kw)
     if k == "sag": return _thatch(mb, M, L, W, z0, h * 1.02, over=over * .85, dens=dens * .8, seed=seed, sag=.5, hip=.7, tl=1.1)
     M = np.asarray(M); a = L / 2 + over; b = W / 2 + over
@@ -174,7 +206,7 @@ def verst(mb, M):
 
 # ------------------------------------------------------------------ сборка
 def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
-    T00 = time.time(); make_mats("live", False); W = Big(); GM = ground_mat(); r = np.random.default_rng(1898)
+    T00 = time.time(); make_mats("live", False); tint_mats(); W = Big(); GM = ground_mat(); r = np.random.default_rng(1898)
     HX, HY = np.arange(-260, 260, .5), np.arange(-260, 300, .5); HG = W.height(*np.meshgrid(HX, HY, indexing="ij"))
     def H(x, y):
         u, v = (x + 260) * 2, (y + 260) * 2
@@ -193,29 +225,36 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
     izba(B, at(0, 0, .03), seed=2, dens=105 if cd(0, 0) < 70 else 60); barn(B, at(-7.5, 14.5, .06), seed=5, dens=60); stack(B, at(7.2, 14.8), 2.1, 3.7, 80 if cd(7, 15) < 70 else 40); well(B, at(-9.6, -5.6, .25))
     var = [dict(L=10.5, W=5.2, white=True, paint="ochre", shut="blue"), dict(L=9.6, W=5.0, white=False, paint="cream", shut="ochre", wall2="grey"), dict(L=11, W=5.2, white=True, paint="green", shut=None, wall2="grey"), dict(L=9, W=4.9, white=False, paint="blue", shut="cream")]
     for i, (hx, hy, rz, k) in enumerate(W.L["houses"]):
-        izba(B, at(hx, hy, rz), **var[k], seed=20 + i, dens=dn(hx, hy, 48), detail=1, win=(-3.6, -1.9, -.2) if k in (1, 3) else (-4, -2.2, -.4), porch=i < 4, side_win=True)
-        barn(B, at(hx - math.sin(rz) * 7.6 - math.cos(rz) * 3, hy + math.cos(rz) * 7.6 - math.sin(rz) * 3, rz + .1), L=6.5, W=4.4, seed=40 + i, dens=dn(hx, hy, 36))
+        rf, bn = P.OLDROOF[(hx, hy)]; ROOF[0] = rf
+        izba(B, at(hx, hy, rz), **var[k], roofh=3.2 if rf not in ("plank",) else 2.7, seed=20 + i, dens=dn(hx, hy, 48), detail=1, win=(-3.6, -1.9, -.2) if k in (1, 3) else (-4, -2.2, -.4), porch=i < 4, side_win=True)
+        ROOF[0] = None
+        if bn:
+            ROOF[0] = bn[2]; q = at(hx - math.sin(rz) * 7.6 - math.cos(rz) * 3, hy + math.cos(rz) * 7.6 - math.sin(rz) * 3, rz + .1 + (i % 3 - 1) * .22)
+            if bn[0] == "shed": shed(B, q, L=bn[1], W=3.2, seed=40 + i)
+            else: barn(B, q, L=bn[1], W=3.6 + bn[1] * .12, roofh=2.4 + (i % 3) * .4, seed=40 + i, dens=dn(hx, hy, 36))
+            ROOF[0] = None
         for j in range(3): a = rz + math.pi / 2 + r.uniform(-.9, .9); q = r.uniform(9, 13); T("apple", 1 + (i + j) % 3, hx + q * math.cos(a), hy + q * math.sin(a), r.uniform(1.1, 1.5))
 
     print("картинка", round(time.time() - T00, 1), flush=True)
     # ---- новые дворы, все разные
     paints = ["blue", "ochre", "cream", "green"]
     for i, h in enumerate(W.new):
-        x, y, rz, kd = h["x"], h["y"], h["rz"], h["kind"]; c, s = math.cos(rz), math.sin(rz); own = (x, y); loc = lambda u, v: (x + u * c - v * s, y + u * s + v * c); M = at(x, y, rz); D = dn(x, y, 44); near_ = cd(x, y) < 75
+        x, y, rz, kd = h["x"], h["y"], h["rz"], h["kind"]; c, s = math.cos(rz), math.sin(rz); own = (x, y); loc = lambda u, v: (x + u * c - v * s, y + u * s + v * c); M = at(x, y, rz); D = dn(x, y, 44); near_ = cd(x, y) < 75; RF = P.ROOFS[h["id"]]
         tilt = np.array(Matrix.Rotation(r.uniform(.03, .065) * r.choice([-1, 1]), 4, "Y") @ Matrix.Rotation(r.uniform(-.03, .03), 4, "X")); smoke = True
         if kd == "rich":
-            ROOF[0] = ["#6d3b2c", "#4b7a63", None][i % 3]; L = r.uniform(12, 13.5); izba(B, M, L=L, W=6.2, rows=14, white=i % 2 == 0, win=(-L / 2 + 1.3, -L / 2 + 3.1, -L / 2 + 4.9, -L / 2 + 6.7), door=L / 2 - 2.2, roofh=3.3, paint=paints[i % 4], shut=paints[(i + 3) % 4], dens=D * 1.2, seed=60 + i, detail=2 if near_ else 1, wall2="wood")
+            ROOF[0] = RF[0]; L = r.uniform(12, 13.5); izba(B, M, L=L, W=6.2, rows=14, white=i % 2 == 0, win=(-L / 2 + 1.3, -L / 2 + 3.1, -L / 2 + 4.9, -L / 2 + 6.7), door=L / 2 - 2.2, roofh=3.3, paint=paints[i % 4], shut=paints[(i + 3) % 4], dens=D * 1.2, seed=60 + i, detail=2 if near_ else 1, wall2="wood")
         elif kd == "mid":
-            ROOF[0] = "plank" if i % 7 == 3 else None; L = r.uniform(8.2, 11.2); wh = r.random() < .55; izba(B, M, L=L, W=r.uniform(4.7, 5.5), rows=int(r.integers(11, 14)), white=wh, win=(-L / 2 + 1.4, -L / 2 + 3.2) + ((-L / 2 + 5.0,) if L > 9.8 else ()), door=L / 2 - 2.0, roofh=r.uniform(2.9, 3.8), paint=paints[int(r.integers(4))], shut=paints[int(r.integers(4))] if r.random() < .6 else None, dens=D, seed=60 + i, detail=2 if near_ else 1, wall2=["wood", "grey", "white"][int(r.integers(3))], porch=r.random() < .6)
+            ROOF[0] = RF[0]; L = r.uniform(7.8, 11.6); wh = r.random() < .55; izba(B, M, L=L, W=r.uniform(4.7, 5.5), rows=int(r.integers(11, 14)), white=wh, win=(-L / 2 + 1.4, -L / 2 + 3.2) + ((-L / 2 + 5.0,) if L > 9.8 else ()), door=L / 2 - 2.0, roofh=r.uniform(2.9, 3.8), paint=paints[int(r.integers(4))], shut=paints[int(r.integers(4))] if r.random() < .6 else None, dens=D, seed=60 + i, detail=2 if near_ else 1, wall2=["wood", "grey", "white"][int(r.integers(3))], porch=r.random() < .6)
         elif kd == "mavr":   # белая хата с белой трубой, на отшибе
-            L = 7.4; izba(B, M, L=L, W=4.6, rows=10, white=True, win=(-2.3, -.6), door=1.9, roofh=3.2, side_win=True, paint="green", shut=None, dens=D * 1.2, seed=60 + i, detail=2 if near_ else 1, wall2="white", porch=False)
+            ROOF[0] = RF[0]; L = 7.4; izba(B, M, L=L, W=4.6, rows=10, white=True, win=(-2.3, -.6), door=1.9, roofh=3.2, side_win=True, paint="green", shut=None, dens=D * 1.2, seed=60 + i, detail=2 if near_ else 1, wall2="white", porch=False)
         else:
-            ROOF[0] = "sag"; L = r.uniform(6.2, 7.6); izba(B, M @ tilt, L=L, W=r.uniform(4.0, 4.6), rows=int(r.integers(8, 11)), white=False, win=(-L / 2 + 1.5,) + ((-L / 2 + 3.1,) if kd == "old" else ()), door=L / 2 - 1.5, roofh=r.uniform(3.0, 3.6), side_win=kd == "old", paint="cream", shut=None, dens=D, seed=60 + i, detail=1, wall2="grey", porch=False, chim=kd == "old"); smoke = kd == "old"
+            ROOF[0] = RF[0]; L = r.uniform(6.0, 7.8); izba(B, M @ tilt, L=L, W=r.uniform(4.0, 4.6), rows=int(r.integers(8, 11)), white=False, win=(-L / 2 + 1.5,) + ((-L / 2 + 3.1,) if kd == "old" else ()), door=L / 2 - 1.5, roofh=r.uniform(3.0, 3.6), side_win=kd == "old", paint="cream", shut=None, dens=D, seed=60 + i, detail=1, wall2="grey", porch=False, chim=kd == "old"); smoke = kd == "old"
             if kd != "poor":   # подпорки у старой стены
                 for q in (-1.8, 0, 1.6): a, b = loc(q, 3.6), loc(q, 2.2); B.cyl((*a, H(*a)), (*b, H(*a) + 1.7), .07, .06, 6, mi["grey"])
         ROOF[0] = None
         if smoke: SMOKE.append((*loc(-1.9, .55), H(x, y) + 7.2))
-        # службы
+        # службы: крыша не как у избы
+        ROOF[0] = RF[1]
         def put(fn, u, v, q, *a, **k):
             for uu, vv in ((u, v), (-u, v), (u * .6, v + 4), (-u * .6, v + 5)):
                 p = loc(uu, vv)
@@ -223,10 +262,11 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
         if h["plan"] == "L": put(barn, -L / 2 - 1.5, 7.5, 3.4, math.pi / 2 + r.normal(0, .12), L=r.uniform(6, 8), W=4.2, seed=100 + i, dens=D * .8); put(cellar, 6.5, 7, 1.6, r.normal(0, .5), seed=i)
         if h["plan"] == "U":
             put(barn, -L / 2 - .5, 9.5, 3.6, math.pi / 2, L=9, W=4.8, seed=100 + i, dens=D * .8); put(barn, 1.5, 16, 4, 0, L=10, W=5, rows=10, seed=130 + i, dens=D * .8); put(shed, L / 2 + .5, 9, 2.6, math.pi / 2, L=6, W=3.4, seed=i)
-            ROOF[0] = "plank"; put(barn, L / 2 + 6, 2, 2.6, 0, L=4.4, W=3.8, seed=i); ROOF[0] = None
+            ROOF[0] = "plank"; put(barn, L / 2 + 6, 2, 2.6, 0, L=4.4, W=3.8, seed=i); ROOF[0] = RF[1]
         if h["plan"] == "line": put(barn, L / 2 + 4.6, .6, 3.2, r.normal(0, .06), L=7, W=4.6, seed=100 + i, dens=D * .8); put(shed, -4, 8.5, 2.6, .3, seed=i)
         if h["plan"] == "apart": put(barn, r.choice([-1, 1]) * r.uniform(5, 8), r.uniform(10, 13), 3.6, r.uniform(-.7, .7), L=r.uniform(6, 8.5), W=4.4, seed=100 + i, dens=D * .8)
         if h["plan"] == "shed": put(shed, r.choice([-1, 1]) * r.uniform(4, 6), r.uniform(5, 7.5), 2.4, r.uniform(-.5, .5), L=r.uniform(3, 4.6), W=2.8, seed=i)
+        ROOF[0] = None
         # тропка от крыльца к улице
         a, g = loc(L / 2 - 2, -3.2), h["gate"]; W.trod.append([a, ((a[0] + g[0]) / 2 + r.normal(0, 1.5), (a[1] + g[1]) / 2 + r.normal(0, 1.5)), g])
         # земля между дворами
@@ -285,7 +325,13 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
             if not (-10.6 < x < -10.1): B.box((x, y, H(x, y) + h_ / 2), (.19, .035, h_), mi["grey"], rot=(0, r.normal(0, .015), a))
         for q in (.45, 1.4): B.box(((ax + bx) / 2, (ay + by) / 2 + .05, (H(ax, ay) + H(bx, by)) / 2 + q), (l, .06, .10), mi["grey"], rot=(0, -math.atan2(H(bx, by) - H(ax, ay), l), a))
     for y in (P.OAK[1] - 2.2, P.OAK[1] + 2.2): x = P.OAK[0] + 1.; B.box((x, y, H(x, y) + .46), (2., .36, .07), mi["wood"]); [B.box((x + q, y, H(x, y) + .2), (.1, .3, .45), mi["wood"]) for q in (-.7, .7)]
-    for x, y, a in ((66, -4, .4), (56, 47, 1.), (-93, -17, .2), (6, -30, 2.)): well(B, at(x, y, a))
+    for kd, x, y, a, hu, hv, n in P.MIDDLE:
+        cq, sq = math.cos(a), math.sin(a)
+        if kd == "orchard":
+            for j in range(n): u, v = r.uniform(-hu, hu), r.uniform(-hv, hv); T("apple", 1 + j % 3, x + u * cq - v * sq, y + u * sq + v * cq, r.uniform(1.2, 1.9))
+        else: W.beds_.append((x, y, a, hu, hv, kd)); BEDS.append((x, y, a, hu, hv, kd))
+        C4 = [(x + u * cq - v * sq, y + u * sq + v * cq) for u, v in ((-hu - 1, -hv - 1), (hu + 1, -hv - 1), (hu + 1, hv + 1), (-hu - 1, hv + 1), (-hu - 1, -hv - 1))]; (POL.append((C4, .1)) if kd == "orchard" else FEN.append(C4))
+    for x, y, a in ((*P.MIDWELL, 2.2), (66, -4, .4), (56, 47, 1.), (-93, -17, .2), (6, -30, 2.)): well(B, at(x, y, a))
 
     print("дворы", round(time.time() - T00, 1), flush=True)
     # ---- постоялый двор, кузница, баня, мостки, мост через овраг
@@ -369,7 +415,8 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
     for C4, gap in POL: poles(B, C4, H, r, gap)
     B.build("buildings", slots()); print("постройки", round(time.time() - T00, 1), flush=True)
     if STRAW["p"]:
-        Q = np.concatenate(STRAW["p"]); print("straw", len(Q), flush=True); scatter("straw", Q, np.concatenate(STRAW["r"]), np.concatenate(STRAW["s"]), [straw_mesh(seed=i).build("s", [MAT["straw"]]) for i in range(6)], R.integers(0, 6, len(Q)))
+        Q = np.concatenate(STRAW["p"]); print("straw", len(Q), flush=True); RR, SS, TT = np.concatenate(STRAW["r"]), np.concatenate(STRAW["s"]), np.concatenate(TN)
+        for j, nm in enumerate(("straw", "straw_new", "straw_old", "straw_moss")): k = TT == j; c = int(k.sum()); scatter(nm, Q[k], RR[k], SS[k], [straw_mesh(seed=i).build("s", [MAT[nm]]) for i in range(6)], R.integers(0, 6, c)) if c else None
 
     # ---- земля и вода
     if grid: x0, x1, y0, y1, st = grid; X, Yg = np.meshgrid(np.arange(x0, x1, st), np.arange(y0, y1, st), indexing="ij")
@@ -459,6 +506,7 @@ VIEWS = {   # откуда смотрим: место, высота над зе�
     "holm": dict(xy=(-15, 88), h=13, az=157, pitch=-12, lens=28),
     "doroga": dict(xy=(74, -112), h=3.4, az=1, pitch=-2.5, lens=25),
     "dub": dict(xy=(-29.5, 8), h=4.5, az=50, pitch=2, lens=24),
+    "seredina": dict(xy=(98, -62), z=44, az=-40, pitch=-20, lens=34),
     "ptica": dict(xy=(150, -190), z=95, az=-34, pitch=-21, lens=32),
 }
 if __name__ == "__main__":
