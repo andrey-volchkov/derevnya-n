@@ -37,7 +37,7 @@ void main() {
   vec2 toE = normalize(uEye.xz - O.xz + 1e-4); sd = normalize(mix(sd, vec2(-toE.y, toE.x) * (dot(sd, vec2(-toE.y, toE.x)) < 0. ? -1. : 1.), .35 + .45 * smoothstep(8., 45., d)));
   // ветер: порывы идут по выгону, верхушки качаются сильнее
   float gu = sin(dot(p, vec2(.23, .17)) - uTime * 1.15) * .5 + .5, wv = (sin(dot(p, vec2(1.1, .8)) - uTime * 2.3 + r1.x * 2.) * .35 + gu * gu * .9) * uWind; float t2 = t * t; vec2 wi = vec2(.82, .57) * ((wv * .16 + (wild > .5 ? .62 * (.35 + .95 * textureLod(uWear, p * .013, 2.).b) : .05)) * t2 * hh);
-  vec3 P = O + vec3(ro.x + dr.x * pow(t, 1.8) * bn + wi.x, t * hh - .02, ro.y + dr.y * pow(t, 1.8) * bn + wi.y); float w = WK[kind] * sc * uB.x * mix(.4, 1., f) * (1. - pow(t, 1.6) * .92); w += cr * uB.z * WK[kind] * uB.x * (t > .8 && t < .9 ? 1.9 : 0.);
+  vec3 P = O + vec3(ro.x + dr.x * pow(t, 1.8) * bn + wi.x, t * hh - .02, ro.y + dr.y * pow(t, 1.8) * bn + wi.y); float w = WK[kind] * sc * uB.x * (cr > .5 ? .62 : 1.) * mix(.4, 1., f) * (1. - pow(t, 1.6) * .92); w += cr * uB.z * WK[kind] * uB.x * (t > .8 && t < .9 ? 1.9 : 0.);
   w = max(w, uPx * d * uB.w * (1. - t * .85)); P.xz += sd * (w * position.z); gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.);
   // цвет
   float tone1 = textureLod(uWear, p * .083, 1.).r; float r = mix(r1.z, clamp(tone1 * 1.5 - .25 + (r1.z - .5) * .5, 0., .999), kind == 0 ? .35 + .4 * smoothstep(6., 40., d) : 0.) * 3.; int j = min(int(r), 2), q = kind * 5; vec3 col = mix(uCol[q + j], uCol[q + j + 1], r - float(j)); vec2 pw = p * .021; if (kind == 0) col = mix(col, vec3(.397, .327, .084), smoothstep(.54, .76, textureLod(uWear, pw, 2.).b) * .55);

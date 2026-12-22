@@ -29,10 +29,10 @@ void main() {
   float zone = uZone.w * (1. - smoothstep(uZone.z * .86, uZone.z, distance(vP.xz, uZone.xy))) * smoothstep(34., 44., en); if (uZone.w > .5 && en < 60.) zone = max(zone, bald(vP.xz)); k.gb = mix(k.gb, vec2(1., .8), zone);
   vec3 tf = turfAt(p, smoothstep(.40, .60, w3.g)); float dry = smoothstep(.54, .76, texture(uWear, p * .021).b);
   // голая земля: комки, пыль, камешки
-  float g = .5 * (w1.r + w2.g), g2 = w4.g; vec3 soil = mix(c, c * vec3(.147, .122, .095), g * .75) * (.50 + .52 * g2) * vec3(1., 1.03, 1.10);
+  float g = .5 * (w1.r + w2.g), g2 = w4.g; vec3 soil = mix(c, c * vec3(.147, .122, .095), g * .75) * (.50 + .52 * g2) * vec3(1., 1.03, 1.10); soil = mix(c * vec3(2.3, 2.05, 1.85) * (.62 + .55 * g2 + .25 * w1.g), soil, smoothstep(.035, .10, c.r));      // пашня: бурый чернозём, а не чёрная дыра
   // трава: у края тропы пятнами, гуще в глубине
   float rim = smoothstep(.03, .40, k.b); float lush = smoothstep(.0, .30, k.b * 4.5 + tf.b * .9 - 1.45 + (w2.r - .5) * .5) * max(wn, zone), near = 1. - smoothstep(10., 60., d), far = 1. - max(wn, zone); vec3 ga = grassTint(tf.g, dry) * (tf.r * mix(1.24, .60, near)) * (.86 + .28 * w1.b) * mix(1., mix(.40, 1., rim), near * wn) * mix(.72, 1.10, smoothstep(.34, .68, textureLod(uWear, p * .10, 3.).g)); soil *= 1. - .55 * smoothstep(.0, .22, k.b) * (.35 + .65 * near) * wn;
-  float veg = smoothstep(.0, .05, c.g - c.r * .98) * (1. - smoothstep(.6, .9, c.b / max(c.g, .01))); vec3 det = mix(vec3(1.), vec3(tf.r * 1.9) * mix(vec3(1.), vec3(1.55, 1.42, .95), veg), .85 * far * smoothstep(.02, .10, c.g - c.r * .72)); c = mix(soil * det, ga, lush);
+  float veg = smoothstep(.0, .05, c.g - c.r * .98) * (1. - smoothstep(.6, .9, c.b / max(c.g, .01))); vec3 det = mix(vec3(1.), vec3(tf.r * 1.9) * mix(vec3(1.), vec3(1.55, 1.42, .95), veg), .85 * far * (1. - .6 * smoothstep(60., 200., d)) * smoothstep(.02, .10, c.g - c.r * .72)); c = mix(soil * det, ga, lush);
   vec3 N = normalize(vN); float bs = .55 * (1. - smoothstep(10., 60., d)) * (1. - lush); N = normalize(N + vec3((w2.r - .5) + (w4.r - .5) * .8, 0., (w2.b - .5) + (w4.b - .5) * .8) * bs);
   float nl = max(dot(N, uSunDir), 0.); vec3 E = uSunCol * (nl * sunSoft(vP, vec3(0., 1., 0.))) + max(skyLight(N), 0.) * (k.g * mix(1., .72, lush));
   o = vec4(air(tone(c * E / PI), vP), 1.);

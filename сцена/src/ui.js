@@ -13,6 +13,8 @@ export function progress () {
   return f => { list.forEach((p, i) => p.classList.toggle('on', f * PETALS > i + 0.4)); if (f >= 0.999) $('#loadNote').textContent = 'Кладём солому на крыши' }
 }
 
+const plural = (n, one, two, many) => n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? two : many
+
 export function fail (text) { $('#loadNote').textContent = text }
 
 export function start (app, rig) {
@@ -25,7 +27,7 @@ export function start (app, rig) {
   $('#modes').onclick = e => { const m = e.target.dataset.mode; if (m && m !== app.key) { app.setMode(m); app.tuner.reset(); app.resize(); paint() } }
   $('#modes').onkeydown = e => { if (!/^Arrow/.test(e.key)) return; e.preventDefault(); e.stopPropagation(); const o = document.querySelector(`#modes button:not([data-mode=${app.key}])`); o.click(); o.focus() }
   $('#forty').onclick = () => { const b = $('#forty'); b.setAttribute('aria-pressed', !app.forty); soon(() => { app.setForty(!app.forty); paint() }) }
-  paint(); let shown = 0; app.onFrame = now => { if (now - shown < 500) return; shown = now; $('#rate').textContent = `${Math.round(1000 / app.meter.ms)} кадров в секунду` }
+  paint(); let shown = 0; app.onFrame = now => { if (now - shown < 500) return; shown = now; const n = Math.round(1000 / app.meter.ms); $('#rate').textContent = `${n} ${plural(n, 'кадр', 'кадра', 'кадров')} в секунду` }
 
   // проверка скорости
   const run = $('#run'); let stop = false; $('#runStop').onclick = () => { stop = true }

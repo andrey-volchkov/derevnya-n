@@ -1,5 +1,6 @@
 // Камера: свободная, но с границами. Внутри круга можно всё, наружу, под землю, сквозь стены и вплотную к грубым местам нельзя.
 import * as T from 'three'
+import { CX, CY } from './land.js'
 
 const ZX = -1; const ZZ = -5; const ZR = 43            // круг, за который камера не выходит
 const TR = 33                                          // а точка, вокруг которой крутимся, держится ближе к двору
@@ -17,7 +18,7 @@ const v3 = a => new T.Vector3(a[0], a[2], -a[1])
 export class Rig {
   constructor (camera, land, rows, plants) {
     this.cam = camera; this.land = land; this.pos = new T.Vector3(); this.tx = 0; this.tz = 0; this.th = 2; this.goal = { yaw: 0, pitch: 0.3, dist: 30, tx: 0, tz: 0, th: 2 }; this.yaw = 0; this.pitch = 0.3; this.dist = 30
-    this.t = new T.Vector3(); this.keys = new Set(); this.glide = null; this.top = HIGH; this.solids(rows, plants)
+    this.t = new T.Vector3(); this.keys = new Set(); this.glide = null; this.top = HIGH; this.solids(rows, plants); this.fields()
   }
 
   // ---------------------------------------------------------------- куда нельзя
@@ -36,6 +37,15 @@ export class Rig {
     }
   }
 
+  // хлеба вблизи грубые: над ними и рядом с ними камера идёт выше. Сетка: сколько метров до ближайшего поля
+  fields () {
+    const [n, st] = this.land.pk.head.crop_grid; const crop = this.land.pk.arr('crop'); const h = n * st / 2; const N = 104; const near = []; this.rye = new Float32Array(N * N).fill(99)
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (crop[j * n + i] && crop[j * n + i] < 4) { const x = CX - h + (i + 0.5) * st; const z = -(CY - h + (j + 0.5) * st); if (Math.hypot(x - ZX, z - ZZ) < ZR + 9) near.push([x, z]) }
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = ZX - 52 + i; const z = ZZ - 52 + j; let d = 99; for (const p of near) { const q = Math.hypot(p[0] - x, p[1] - z); if (q < d) d = q } this.rye[j * N + i] = d }
+  }
+
+  field (x, z) { const N = 104; const u = clamp(x - ZX + 52, 0, N - 1.01); const v = clamp(z - ZZ + 52, 0, N - 1.01); const i = Math.floor(u); const j = Math.floor(v); const a = u - i; const b = v - j; const g = this.rye; const k = j * N + i; return (g[k] * (1 - a) + g[k + 1] * a) * (1 - b) + (g[k + N] * (1 - a) + g[k + N + 1] * a) * b }
+
   // то, что торчит из грубых объёмов (журавль, крыльцо, ветки, бельё), закрываем шарами по настоящим точкам предмета
   spikes (geometry, M, gap = 0.9) { const p = geometry.attributes.position; const v = new T.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(M); if (Math.hypot(v.x - ZX, v.z - ZZ) < ZR + 3 && v.y > this.land.height(v.x, v.z) + 0.8 && this.sdf(v.x, v.y, v.z) > -gap * 0.55) this.balls.push([v.x, v.y, v.z, gap]) } }
 
@@ -52,7 +62,7 @@ export class Rig {
   // ниже нельзя: земля, а над плетнём ещё выше
   floor (x, z) {
     let up = 0; for (const f of this.fences) { const ax = f[2] - f[0]; const az = f[3] - f[1]; const k = clamp(((x - f[0]) * ax + (z - f[1]) * az) / (ax * ax + az * az), 0, 1); const d = Math.hypot(x - f[0] - ax * k, z - f[1] - az * k); if (d < 1.4) up = Math.max(up, 1 - d / 1.4) }
-    return this.land.height(x, z) + LOW + 0.75 * Math.min(1, up * 1.8)
+    return this.land.height(x, z) + LOW + 0.75 * Math.min(1, up * 1.8) + 3 * T.MathUtils.smoothstep(9 - this.field(x, z), 0, 7)
   }
 
   solve (p) {

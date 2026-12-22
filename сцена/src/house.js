@@ -44,9 +44,10 @@ void main() {
   vec3 E = uSunCol * (max(nl, 0.) * vis) + max(skyLight(Nb), 0.) * occ; vec3 c = alb * E * ((1. - metal) / PI);
   // блеск: стекло, краска, железо, позолота
   if (rough < .62 || metal > .1) {
+    if (rough < .08) Nb = normalize(mix(N, Nb, .12));      // стекло гладкое, без ряби
     vec3 H = normalize(V + uSunDir), F0 = mix(vec3(.045), alb, metal); float a = rough * rough, nh = max(dot(Nb, H), 0.), d = nh * nh * (a * a - 1.) + 1., nv = max(dot(Nb, V), .02), k = (rough + 1.) * (rough + 1.) / 8.;
     float D = a * a / (PI * d * d), G = 1. / ((nv * (1. - k) + k) * (max(nl, .02) * (1. - k) + k)); vec3 F = F0 + (1. - F0) * pow(1. - max(dot(V, H), 0.), 5.); c += uSunCol * F * (min(D * G * .25, 40.) * max(nl, 0.) * vis);
-    vec3 R = reflect(-V, Nb); vec3 Fe = F0 + (1. - F0) * pow(1. - nv, 5.) * (1. - rough); vec3 s = R.y > -.02 ? toLin(textureLod(uSky, skyUv(R), 2. + rough * 7.).rgb) : vec3(.09, .10, .045); c += s * Fe * (vC0.a * 1.15);
+    vec3 R = reflect(-V, Nb); vec3 Fe = F0 + (1. - F0) * pow(1. - nv, 5.) * (1. - rough); vec3 s = mix(vec3(.09, .10, .045), toLin(textureLod(uSky, skyUv(vec3(R.x, max(R.y, .0), R.z)), 2. + rough * 7.).rgb), smoothstep(-.12, .10, R.y)); c += s * Fe * (vC0.a * 1.15);
   }
   o = vec4(air(tone(c), vP), 1.);
 }`

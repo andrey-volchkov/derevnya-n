@@ -138,7 +138,10 @@ def small(pk):
         for i in range(6):
             for j in range(3): e = (r.normal(0, .1), math.pi / 2 + r.normal(0, .15), r.normal(0, .25)); X, Y, Z = euler_axes(np.array([e])); T_ = np.eye(4); T_[:3, :3] = np.stack([X[0], Y[0], Z[0]], 1) * r.uniform(.8, 1.); T_[:3, 3] = (-1.1 + .42 * i, -.32 + .32 * j, .85 + .30 * l); mb.merge(S[r.integers(3)], T_)
     finish(pk, 'load', mb, 32, cull=False)
-    finish(pk, 'suslon.0', tint(A.suslon(0)), 32, cull=False); mb = A.MB(); mb.lathe([(.58, 0), (.34, .62), (.40, 1.02), (.50, 1.12), (.34, 1.45), (.10, 1.86), (0, 1.88)], 9, A.mi['painted'], col=rye[0]); finish(pk, 'suslon.2', mb, 32, cull=False)
+    finish(pk, 'suslon.0', tint(A.suslon(0)), 32, cull=False); # суслон издали: те же семь снопов и восьмой сверху, но каждый из одного гранёного пучка
+    mb = A.MB(); E = lambda t, z=0., y=0.: np.array([[math.cos(z) * math.cos(y), -math.sin(z), math.cos(z) * math.sin(y), t[0]], [math.sin(z) * math.cos(y), math.cos(z), math.sin(z) * math.sin(y), t[1]], [-math.sin(y), 0, math.cos(y), t[2]], [0, 0, 0, 1.]])
+    for i in range(7): g = i / 7 * 2 * math.pi; mb.lathe([(.17, 0), (.095, .55), (.21, .98), (.25, 1.15)], 6, A.mi['painted'], col=rye[(i * 3) % 4] * (.62 if i % 2 else .80), M=E((.40 * math.cos(g), .40 * math.sin(g), 0), g, -.24))
+    mb.lathe([(.53, .60), (.41, .84), (.19, 1.22), (.235, 1.56), (.0, 1.62)], 9, A.mi['painted'], col=rye[1] * .92); finish(pk, 'suslon.2', mb, 32, cull=False)
 
 
 def main(part):
