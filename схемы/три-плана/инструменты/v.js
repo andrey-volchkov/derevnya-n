@@ -1,0 +1,2 @@
+const fs=require("fs");const jobs=JSON.parse(process.argv[2]);const [w,h]=(process.argv[3]||"960x600").split("x").map(Number);
+require("./shot.js")(async(p,u)=>{await p.goto(u+"/tools/view.html");for(const [name,id,yr,cam] of jobs){const t=Date.now();const d=await p.evaluate(a=>shot(...a),[id,yr,cam,w,h]);fs.writeFileSync("/tmp/"+name+".jpg",Buffer.from(d.split(",")[1],"base64"));console.log(name,Date.now()-t)}},{vp:{width:w,height:h}});

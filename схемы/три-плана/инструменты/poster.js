@@ -1,0 +1,1 @@
+require("./shot.js")(async(p,u)=>{await p.goto(u+"/tools/poster.html");await p.waitForTimeout(4000);await p.screenshot({path:"/home/user/plan/three.jpg",type:"jpeg",quality:86,fullPage:true})},{vp:{width:2400,height:1400}});

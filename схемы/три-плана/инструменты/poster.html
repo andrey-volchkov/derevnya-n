@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset=utf-8><style>
+@font-face{font-family:"PT Sans";font-weight:400;src:url(../site/fonts/pts-cyrillic.woff2);unicode-range:U+0400-04FF}@font-face{font-family:"PT Sans";font-weight:400;src:url(../site/fonts/pts-latin.woff2);unicode-range:U+0-FF}@font-face{font-family:"PT Sans";font-weight:700;src:url(../site/fonts/ptsb-cyrillic.woff2)}
+@font-face{font-family:"PT Serif";font-style:italic;src:url(../site/fonts/ptsi-cyrillic.woff2);unicode-range:U+0400-04FF}@font-face{font-family:"PT Serif";font-style:italic;src:url(../site/fonts/ptsi-latin.woff2);unicode-range:U+0-FF}@font-face{font-family:O;src:url(../site/fonts/ost-cyrillic.woff2)}
+body{margin:0;background:#edc75c;color:#1f2413;width:2400px;font:27px/1.35 "PT Sans"}main{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;padding:44px}h2{font:52px/1 O;margin:0 0 6px}p{margin:0 0 18px}canvas,img{display:block;width:100%}img{margin-top:18px}</style><main></main>
+<script src=../site/plans.js></script><script src=../site/paint.js></script><script>
+const S={"A":["a","всё вдоль дороги"],"Б":["b","овраг и пруд посередине"],"В":["v","три улицы от дуба"]};
+Promise.all(['700 15px "PT Sans"','400 15px "PT Sans"','italic 16px "PT Serif"'].flatMap(f=>[document.fonts.load(f,"Я"),document.fonts.load(f,"1")])).then(()=>{document.querySelector("main").innerHTML=PLANS.map(p=>`<div><h2>${p.id}. ${p.name}</h2><p>${S[p.id][1]}</p><canvas width=746 height=746></canvas><img src="../site/views/${S[p.id][0]}1898.jpg"></div>`).join("");document.querySelectorAll("canvas").forEach((c,i)=>paint(c.getContext("2d"),PLANS[i],1898,{size:746,labels:true,text:1.15}))});
+</script>

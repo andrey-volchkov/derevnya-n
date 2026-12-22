@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Три плана деревни N</title>
+<meta name="claude:search" content="Сравнение трёх планов вымышленной деревни: улица вдоль дороги, два берега оврага и площадь с дубом. Ползунок ведёт все три карты от 1800 года до наших дней: дворы появляются и исчезают, овраг растёт. Рядом грубые объёмные виды на 1898 и 1943 годы. Цветные карты с полями и рельефом, варианты планировки села.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face{font-family:"Old Standard TT";font-weight:700;src:url(fonts/ost-cyrillic.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Old Standard TT";font-weight:700;src:url(fonts/ost-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:"PT Sans";font-weight:400;src:url(fonts/pts-cyrillic.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"PT Sans";font-weight:400;src:url(fonts/pts-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:"PT Sans";font-weight:700;src:url(fonts/ptsb-cyrillic.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"PT Sans";font-weight:700;src:url(fonts/ptsb-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:"PT Serif";font-weight:400;font-style:italic;src:url(fonts/ptsi-cyrillic.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"PT Serif";font-weight:400;font-style:italic;src:url(fonts/ptsi-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15170f);--ink:light-dark(#1f2413,#eceadb);--soft:light-dark(#555b45,#b3b49c);--rye:light-dark(#edc75c,#4b3c12);--red:light-dark(#b3221b,#f0786c);--line:light-dark(#d5d6c6,#3a3d2c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:12px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "PT Sans",sans-serif;overflow-x:clip}
+h1,h2{font-family:"Old Standard TT",Georgia,serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5.4vw,54px)}h2{font-size:clamp(30px,4vw,42px)}p{margin:0}
+.band{padding:clamp(24px,3.6vw,48px) max(4vw,16px)}.in{max-width:1240px;margin:auto}
+header{background:var(--rye)}header p{max-width:60ch;margin-top:12px}
+canvas,img{display:block;width:100%;height:auto;aspect-ratio:1}
+#three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,1.6vw,22px);margin-top:clamp(18px,2.4vw,30px)}
+#three a{color:inherit;text-decoration:none}#three b{display:block;font:700 clamp(18px,2.6vw,28px)/1.1 "Old Standard TT",Georgia,serif;margin-top:10px}
+#three span{display:block;font-size:clamp(14px,1.6vw,17px);line-height:1.35;margin-top:3px}#three a:hover b{text-decoration:underline;text-underline-offset:4px}
+section.plan{border-top:1px solid var(--line)}
+.row{display:grid;gap:clamp(18px,2.6vw,36px);margin-top:20px}
+.lead{font-size:clamp(18px,2vw,21px);line-height:1.4;max-width:62ch;margin-top:8px}
+figure{margin:0}figcaption{font-size:15px;line-height:1.4;color:var(--soft);margin-top:8px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pair img{aspect-ratio:16/10}
+.spots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:clamp(18px,2.4vw,28px)}.spots img{aspect-ratio:16/10}.spots b{color:var(--ink)}
+dl{margin:clamp(20px,2.6vw,32px) 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:18px 26px}dt{font-weight:700}dd{margin:2px 0 0;max-width:62ch;font-size:16px}.weak dt{color:var(--red)}
+#pick{background:var(--rye)}#pick p{max-width:66ch}#pick p{margin-top:14px}
+#note{color:var(--soft);font-size:16px}#note h2{font-size:26px;color:var(--ink)}#note p{max-width:70ch;margin-top:10px}
+#time{position:sticky;bottom:0;z-index:5;background:#1f2413;color:#f4f1df;padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom,0px))}
+#time .in{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 18px;align-items:center}
+#yr{font:700 34px/1 "Old Standard TT",Georgia,serif;min-width:4.3ch}#what{font-size:16px;line-height:1.25}
+#go{font:700 16px "PT Sans",sans-serif;color:#1f2413;background:#edc75c;border:0;border-radius:4px;height:44px;padding:0 16px;cursor:pointer}
+#s{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:#edc75c;cursor:pointer;touch-action:pan-y}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #b3221b;outline-offset:2px}#time :focus-visible{outline-color:#fff}
+@media(min-width:1000px){.row{grid-template-columns:minmax(0,1.13fr) minmax(0,1fr);align-items:start}.pair{grid-template-columns:1fr}.two{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}}
+@media(max-width:760px){.spots{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){#go{padding:0 12px}#yr{font-size:28px}.pair{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>Три плана деревни N</h1>
+<p>Дворов, полей и построек везде поровну. Разница в том, вокруг чего живёт деревня: дороги, воды или площади. Внизу ползунок, он ведёт все карты сразу от 1800 года до наших дней.</p>
+<nav id="three" aria-label="Три варианта"></nav>
+</div></header>
+<main id="plans"></main>
+<section class="band" id="pick"><div class="in">
+<h2>Я бы взял «Два берега»</h2>
+<div class="two"><p>Там одним взглядом видно всё, что зритель построил, и потом так же видно, что у него отняли. Живая дорога каждый раз проходит через самую середину, по плотине. А пруд сам показывает время: лёд, отражение горящей усадьбы, сухое дно в 1943-м.</p>
+<p>У остальных можно забрать лучшее. От «Улицы»: поставить на подъёме от плотины несколько домов по обе стороны дороги, чтобы люди шли между лицами. От «Площади»: дуб как место встреч, он уже стоит наверху напротив церкви.</p></div>
+</div></section>
+<section class="band" id="note"><div class="in">
+<h2>Что здесь прикинуто на глаз</h2>
+<div class="two"><p>Объёмные виды собраны из грубых заготовок по тем же картам. Они показывают расстановку, а не то, как будет выглядеть сцена.</p>
+<p>Годы отдельных дворов, судьба пруда в 1943-м и точные места построек условные. Настоящий список построек с годами сделаем, когда выберешь план. Школа и мельницы зависят от решений зрителя, для них оставлены места.</p>
+<p>Точек обзора пять, и во всех эпохах они стоят на одних и тех же местах. На кладбище зритель будет видеть, как прибавляется крестов. Граница камеры тоже одна на все годы.</p>
+<p>Овраг везде растёт одинаково, около 125 метров за 150 лет. Для этих мест это правдоподобно.</p></div>
+</div></section>
+<div id="time"><div class="in"><output id="yr" for="s">1898</output><div id="what"></div><button id="go" type="button">Прокрутить годы</button><input id="s" type="range" min="0" max="19" step="1" value="8" aria-label="Год"></div></div>
+<script src="plans.js"></script>
+<script src="paint.js"></script>
+<script>
+{
+const WHAT={1800:"Крепостная деревня",1812:"Рекруты, потом пленные на дороге",1825:"Жизнь при барине",1837:"Дети 1812 года стали хозяевами",1849:"Последнее крепостное поколение",1861:"Манифест читают у церкви",1873:"Первые свободные решения",1886:"Деревня растёт",1898:"Расцвет, самая людная пора",1905:"Ночью громят усадьбу",1914:"Мужчины уходят на войну",1919:"Фронт проходит дважды",1926:"Передышка, свадьба, ярмарка",1930:"Раскулачивание, сбрасывают колокол",1933:"Голод",1938:"Колхозная деревня, полосы стали большими полями",1942:"Каратели",1943:"Фронт, окопы, одни печи",1950:"Новые срубы, лесополосы",2026:"Поле и один дуб"};
+const T={
+"A":{k:"a",from:"вид с юга",s:["Вверх по улице, к церкви.","Через улицу на семейный двор, сзади подходит овраг.","С околицы вниз, на всю деревню.","Церковь, дуб и крыши за ними."],one:"Всё вдоль дороги",lead:"Деревня нанизана на дорогу. Внизу пруд и усадьба, наверху церковь на холме.",d:[
+["Как это смотрится","Едешь вдоль, дом за домом. Самый знакомый вид, он ближе всего к пробной картинке 1898 года."],
+["Как приходит беда","Идёт под каждым окном: пленные, новобранцы, беженцы проходят между двух рядов лиц. Живая дорога здесь звучит сильнее всего."],
+["Что делает овраг","Подкрадывается сзади, со стороны огородов. К 1950-му отнимает двор в середине улицы и подходит к самой дороге."],
+["Как живут три семьи","Соседями. Видят друг друга каждый день, никуда не денешься."],
+["Слабое место","Всю деревню разом не охватить, дальний конец теряется. Сверху однообразно: два ряда крыш."]],
+a1:"Вид вдоль улицы в 1898 году: два ряда изб поднимаются к церкви",a2:"Та же улица в 1943 году: два ряда печей"},
+"Б":{k:"b",from:"вид с востока",s:["Плотина, а за ней церковь и дуб.","Со своего двора на чужой берег.","Вниз на плотину и южный берег.","Церковь, за ней пруд."],one:"Овраг и пруд посередине",lead:"Дома стоят на двух склонах и смотрят друг на друга. Внизу пруд и овраг, берега соединяет одна плотина.",d:[
+["Как это смотрится","Висишь над логом, и вся деревня перед тобой, как в амфитеатре. С любого двора видно, что творится напротив."],
+["Как приходит беда","Дорога спускается к плотине, и всё, что по ней идёт, видно с обоих берегов. Когда плотина пустеет, это тоже видят все."],
+["Что делает овраг","Он в самой середине. Новый рукав лезет на северный склон, отнимает два двора и к 1950-му подбирается почти к корням дуба."],
+["Как живут три семьи","Две на одном берегу, третья на другом. Есть свои и чужие: свадьба, ссора, донос, всё идёт через плотину."],
+["Слабое место","Самый тяжёлый для ноутбука: вода и почти все дворы сразу в кадре. И нет привычной улицы с домами с двух сторон."]],
+a1:"Вид вдоль лога в 1898 году: избы на двух склонах, пруд за плотиной, церковь и дуб на северном берегу",a2:"Тот же вид в 1943 году: печи на двух склонах, пруд высох, овраг дошёл почти до дуба"},
+"В":{k:"v",from:"вид с юго-востока",s:["Въезд на площадь.","Из своего конца к церкви и дубу.","Из-под дуба туда, откуда ползёт овраг.","Церковь и дуб за ней."],one:"Три улицы от дуба",lead:"Три улицы сходятся к площади с церковью и дубом. У каждой семьи своя улица, свой конец деревни.",d:[
+["Как это смотрится","Кружишь вокруг дуба. Заблудиться нельзя, всё главное происходит здесь."],
+["Как приходит беда","Прямо на площадь. Рекруты, Манифест, ярмарка, сброшенный колокол: всё на одном пятачке."],
+["Что делает овраг","Ползёт между двумя концами к дубу и к 1950-му съедает край площади."],
+["Как живут три семьи","Каждая на своей земле. Когда чей-то конец пустеет, это видно сразу. Для людей это самый сильный план."],
+["Слабое место","Похоже на театральную сцену, всё в одной точке. Дорога только задевает деревню краем, а концы почти не видят друг друга."]],
+a1:"Вид на площадь в 1898 году: дуб, церковь и три улицы вокруг",a2:"Та же площадь в 1943 году: дуб стоит, вокруг печи и овраг"}};
+const $=q=>document.querySelector(q),word=n=>n+" "+(n%10===1&&n%100!==11?"двор":n%10>1&&n%10<5&&(n%100<12||n%100>14)?"двора":"дворов");
+$("#three").innerHTML=PLANS.map(p=>`<a href="#plan-${T[p.id].k}"><canvas data-p="${p.id}" role="img" aria-label="Карта: ${p.name}"></canvas><b>${p.id}. ${p.name}</b><span>${T[p.id].one}</span><span data-n="${p.id}"></span></a>`).join("");
+$("#plans").innerHTML=PLANS.map(p=>{const t=T[p.id];return `<section class="plan band" id="plan-${t.k}"><div class="in"><h2>${p.id}. ${p.name}</h2><p class="lead">${t.lead}</p><div class="row"><figure><canvas data-p="${p.id}" data-big role="img" aria-label="Подробная карта: ${p.name}"></canvas><figcaption>Красные рамки: места трёх семей. Пунктир у оврага: докуда он дойдёт к 1950 году. Синяя линия: граница камеры. Цифры: точки обзора.</figcaption></figure><div class="pair"><figure><img src="views/${t.k}1898.jpg" width="1280" height="800" alt="${t.a1}"><figcaption>Точка 1, общий вид. 1898, ${t.from}</figcaption></figure><figure><img src="views/${t.k}1943.jpg" width="1280" height="800" alt="${t.a2}"><figcaption>Точка 1. 1943, оттуда же</figcaption></figure></div></div><div class="spots">${SPOTS.slice(1).map((n,i)=>`<figure><img src="views/${t.k}p${i+2}.jpg" width="720" height="450" loading="lazy" alt="Точка ${i+2}, ${n}: ${t.s[i]}"><figcaption><b>${i+2}. ${n}.</b> ${t.s[i]}</figcaption></figure>`).join("")}</div><dl>${t.d.map((r,i)=>`<div${i===4?' class="weak"':""}><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join("")}</dl></div></section>`}).join("");
+const maps=[...document.querySelectorAll("canvas")],seen=new Set,slider=$("#s");let year=1898,timer=0,queued=0;
+const draw=c=>{const w=c.clientWidth;if(!w)return;const dpr=Math.min(2,devicePixelRatio||1),n=Math.round(w*dpr);if(c.done===year+"/"+n)return;c.done=year+"/"+n;c.width=c.height=n;paint(c.getContext("2d"),PLANS.find(p=>p.id===c.dataset.p),year,{size:n,dpr,labels:"big" in c.dataset})};
+const run=()=>{queued=0;const next=maps.find(c=>seen.has(c)&&!(c.done||"").startsWith(year+"/"));if(next){draw(next);queue()}};
+const queue=()=>{if(!queued)queued=requestAnimationFrame(run)};
+const set=i=>{slider.value=i;year=YEARS[i];$("#yr").textContent=year===2026?"Эпилог":year;$("#what").textContent=WHAT[year];slider.setAttribute("aria-valuetext",(year===2026?"Наши дни":year)+". "+WHAT[year]);document.querySelectorAll("[data-n]").forEach(e=>{const n=PLANS.find(p=>p.id===e.dataset.n).count(year);e.textContent=n?word(n):year===1943?"одни печи":"дворов нет"});queue()};
+const stop=()=>{clearInterval(timer);timer=0;$("#go").textContent="Прокрутить годы"};
+slider.addEventListener("input",()=>{stop();set(+slider.value)});
+$("#go").addEventListener("click",()=>{if(timer)return stop();let i=+slider.value>=19?0:+slider.value;if(i===8)i=0;set(i);$("#go").textContent="Остановить";timer=setInterval(()=>{if(++i>19)return stop();set(i)},1100)});
+const eye=new IntersectionObserver(es=>{es.forEach(e=>e.isIntersecting?seen.add(e.target):seen.delete(e.target));queue()},{rootMargin:"300px"});
+const size=new ResizeObserver(es=>{es.forEach(e=>{e.target.done=""});queue()});
+Promise.all(['700 15px "PT Sans"','400 15px "PT Sans"','italic 16px "PT Serif"'].map(f=>document.fonts.load(f,"Я1"))).catch(()=>{}).then(()=>{set(8);maps.forEach(c=>{eye.observe(c);size.observe(c)})});
+}
+</script>
+</body>
+</html>
