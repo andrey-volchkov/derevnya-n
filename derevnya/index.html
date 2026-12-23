@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#2f6f9e">
   <meta name="description" content="Русская деревня с 1800 по 1950 год, написанная мазками. Живая сцена, которую можно обойти.">
   <title>Деревня N</title>
-  <script type="module" crossorigin src="./assets/index-D6ITSZU3.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-32mXb89m.css">
+  <script type="module" crossorigin src="./assets/index-zbwpFx9K.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DRAN5V2o.css">
 </head>
 <body>
   <canvas id="view" tabindex="0" aria-label="Деревня целиком. Стрелки двигают камеру, мышь поворачивает."></canvas>
@@ -35,9 +35,6 @@
         <button type="button" id="soundWho" hidden>Откуда звуки</button><input type="range" id="volume" min="0" max="1.5" step="0.05" value="1" aria-label="Громкость" hidden>
         <button type="button" id="soundOn">Включить звук</button>
       </div>
-      <div id="modes" role="radiogroup" aria-label="Качество картинки">
-        <button type="button" role="radio" data-mode="smooth">Плавно</button><button type="button" role="radio" data-mode="beauty">Красиво</button>
-      </div>
       <button type="button" id="test">Проверить скорость</button>
       <p id="rate" title="Сколько кадров в секунду показывает этот компьютер"></p>
     </div>
@@ -49,8 +46,8 @@
 
   <dialog id="result" aria-labelledby="resultHead">
     <h2 id="resultHead">Скорость на этом компьютере</h2>
-    <table><thead><tr><td></td><th scope="col">Кадров в секунду</th></tr></thead><tbody id="resultBody"></tbody></table>
-    <p id="resultNote">В скобках худшие места облёта. Для плавной картинки нужно от 30.</p>
+    <p id="resultNow"><b id="resultFps"></b> <span id="resultWord"></span></p>
+    <p id="resultNote">В самых тяжёлых местах облёта <b id="resultLow"></b>. Чтобы картинка шла ровно, нужно от 30.</p>
     <textarea id="resultLine" readonly rows="7" aria-label="Строка с числами"></textarea>
     <div id="resultActs"><button type="button" id="copy">Скопировать строку</button><button type="button" id="close">Закрыть</button></div>
   </dialog>
