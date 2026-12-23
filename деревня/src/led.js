@@ -24,16 +24,17 @@ const HURRY = 1.1                                     // отстал на по�
 export class Led {
   constructor (folk) { this.folk = folk; this.land = folk.land; this.men = folk.men.filter(m => m.led); for (const m of this.men) { m.rest = m.head.acts.stoit; m.pos = V(); m.face = 0; m.way_ = 0; m.lift = 0; m.arms = 0; m.gone = true } }
   /** поставить: at место карты, az куда смотрит, walk каким движением пойдёт, stand как стоит, lift на сколько выше земли (крыльцо) */
-  put (m, { at: [x, y], az, walk = 'tolpa', stand = 'stoit', lift = 0 }) { m.act = m.head.acts[walk] || m.head.acts.idti; m.rest = m.head.acts[stand] || m.head.acts.stoit; m.pos.set(x, 0, -y); m.face = face(az); m.task = m.turn = m.grip = null; m.go = 0; m.arms = 0; m.lift = lift; m.gone = false }
+  put (m, { at: [x, y], az, walk = 'tolpa', stand = 'stoit', lift = 0 }) { m.act = this.folk.walk(m, walk); m.rest = m.head.acts[stand] || m.head.acts.stoit; m.pos.set(x, 0, -y); m.face = face(az); m.task = m.turn = m.grip = null; m.go = 0; m.arms = 0; m.lift = lift; m.gone = false }
   /** повернуться; оборачиваются не все разом, поэтому wait у каждого свой */
   look (m, az, wait = 0) { m.turn = { to: face(az), wait } }
   /** идти по тропе: back на сколько метров позади первого, off на сколько правее, home и az где и как встать в конце, wait через сколько секунд тронуться */
-  send (m, { track, back = 0, off = 0, home, az, wait = 0, v = PACE }) { m.turn = null; m.task = { track, back, off, home: home && V(home[0], 0, -home[1]), az, wait, v, start: m.pos.clone(), met: false, s: 0, now: 0, end: track.long + back } }
+  send (m, { track, back = 0, off = 0, home, az, wait = 0, v = PACE }) { m.turn = null; m.task = { track, back, off, drift: m.row * 2.4, home: home && V(home[0], 0, -home[1]), az, wait, v, start: m.pos.clone(), met: false, s: 0, now: 0, end: track.long + back } }
   /** переставить вперёд тех, кого зритель сейчас не видит: первому остаётся пройти rest метров */
   skip (rest) { for (const m of this.men) { const q = m.task; const s = q ? q.track.long - rest : 0; if (!q || q.s >= s) continue; q.s = s; q.wait = 0; q.now = 1; q.met = true; this.spot(q, m.pos); q.track.side(s - q.back + 0.5, q.off, p4); m.face = Math.atan2(p4.x - m.pos.x, p4.z - m.pos.z); m.go = 1 } }
-  // где человек, когда первый прошёл s метров: сначала сходит со своего места в строй, под конец расходится по местам
+  // где человек, когда первый прошёл s метров: сначала сходит со своего места в строй, в пути чуть гуляет вокруг него (loose), под конец расходится по местам
   spot (q, out) {
-    const d = q.s - q.back; q.track.side(Math.min(d, q.track.long), q.off, out); if (!q.met) { const k = 1 - smooth(0, GATHER, q.s); if (k > 0) { q.track.side(-q.back, q.off, p5); out.addScaledVector(p4.copy(q.start).sub(p5), k) } }
+    const loose = smooth(0, GATHER, q.s) * (1 - smooth(q.track.long - 2 * PART, q.track.long - PART, q.s)); const d = q.s - q.back + 0.28 * loose * Math.sin(q.s / 4.3 + q.drift)
+    q.track.side(Math.min(d, q.track.long), q.off + 0.16 * loose * Math.sin(q.s / 5.7 + q.drift * 1.7), out); if (!q.met) { const k = 1 - smooth(0, GATHER, q.s); if (k > 0) { q.track.side(-q.back, q.off, p5); out.addScaledVector(p4.copy(q.start).sub(p5), k) } }
     if (q.home) { const k = smooth(q.track.long - PART, q.track.long, d); if (k > 0) out.lerp(q.home, k) } return out
   }
   // продвинуть на шаг. Меряем по земле, а не по тропе: на повороте, при сборе и у самого места человек идёт не быстрее своего шага, просто дольше
