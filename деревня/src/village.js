@@ -94,10 +94,10 @@ const SPROUT = [
 // к вечеру топят не в одной избе: к дымам с карты добавляем ещё, примерно у половины остальных изб
 function smokes (head) { const r = rng(9); const out = head.smoke.slice(); for (const [kind, x, y, , top] of head.boxes) if (kind === 'izba' && !out.some(q => Math.hypot(q[0] - x, q[1] - y) < 9) && r() < 0.5) out.push([x, y, top - 0.2]); return out }
 
-export default async function village ({ renderer, scene, camera, year, pk, plants, rows, maps, dolls = true }) {
+export default async function village ({ renderer, scene, camera, year, pk, plants, rows, maps, dolls = true, mown = [] }) {
   const look = lookOf(year); const L = look.light; const v = a => V(...a); U.uSun.value.copy(sunDir(...look.sun)); U.uSunC.value = v(L.sun); U.uSkyC.value = v(L.sky); U.uLowC.value = v(L.low); U.uHazeA.value = v(L.hazeFar); U.uHazeB.value = v(L.hazeSun); U.uHaze.value = v(L.haze); U.uShade.value = L.shade; U.uSail.value.set(...L.clouds)
   U.uBrush.value = tex(maps.brush, { wrap: T.ClampToEdgeWrapping, aniso: 4 }); U.uDaub.value = tex(maps.daub); U.uFluff.value = fluff()
-  const land = new Land(pk); const G = land.uniforms(maps.near, maps.far, look.rich, look.green); const shade = new T.Scene(); const glass = new T.Scene(); const picks = []; const add = (...m) => scene.add(...m)
+  const land = new Land(pk); land.mow(mown); const G = land.uniforms(maps.near, maps.far, look.rich, look.green); const shade = new T.Scene(); const glass = new T.Scene(); const picks = []; const add = (...m) => scene.add(...m)
 
   // ---- земля
   const ground = land.meshes(mat(GROUND_V, GROUND_F, { uniforms: G }), 0.08); add(...ground); const groundM = mirror(GROUND_V, GROUND_F, { uniforms: G }); for (const g of ground) glass.add(still(g.geometry, groundM, 60))

@@ -5,7 +5,7 @@ import village from './village.js'
 import { POINTS, Rig } from './camera.js'
 import { Meter, Tuner } from './speed.js'
 import { start, progress, fail } from './ui.js'
-import { PEOPLE } from './people.js'
+import { MOWN, PEOPLE } from './people.js'
 import { Folk, NEAR } from '../../персонажи/src/lyudi.js'
 
 const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const READY = Object.keys(__SIZES__).map(Number); const YEAR = READY.find(y => y === +q.get('god')) || READY[0]; const canvas = document.querySelector('#view')
@@ -40,8 +40,8 @@ async function boot () {
   const show = SHOT ? () => {} : progress(); const people = PEOPLE[YEAR]; watch((__SIZES__[YEAR] || 14e6) + (people ? __LYUDI__ : 0), show)
   const [pk, plants, rows, near, far, brush, daub, men, clothes] = await Promise.all([bin(`${YEAR}.bin`), bin('trees.bin'), json('postroiki.json'), image(`${YEAR}-near.jpg`), image(`${YEAR}-far.jpg`), image('brush.png'), image('daub.png'), ...(people ? [bin('lyudi.bin'), image('lyudi.jpg')] : [])])
   show(1); if (!SHOT) await new Promise(a => setTimeout(a, 60))
-  app.view = await village({ renderer, scene, camera, year: YEAR, pk, plants, rows, maps: { near, far, brush, daub }, dolls: !people }); app.land = app.view.land
-  if (people) { app.folk = new Folk(men, clothes, app.land, people.filter(p => p.way).map(p => men.head[p.who] ? p : { ...p, who: 'grisha' })); app.folk.near = NEAR[app.key]; app.view.join(app.folk) }
+  app.view = await village({ renderer, scene, camera, year: YEAR, pk, plants, rows, maps: { near, far, brush, daub }, dolls: !people, mown: MOWN[YEAR] }); app.land = app.view.land
+  if (people) { app.folk = new Folk(men, clothes, app.land, people); app.folk.near = NEAR[app.key]; app.view.join(app.folk); app.cast = people }
   app.rig = new Rig(camera, app.land, { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence }); if (people) app.rig.folk = app.folk.men
   document.title = `Деревня N: ${app.view.look.title}`; document.querySelector('#when').textContent = app.view.look.title; app.rig.jump(POINTS[q.get('t')] ? q.get('t') : 'prud'); app.resize(); addEventListener('resize', app.resize); app.view.warm(); app.draw(); if (broken) throw new Error(broken)
 }
