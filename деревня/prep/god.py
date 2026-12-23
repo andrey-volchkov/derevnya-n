@@ -11,15 +11,19 @@ import common as K
 from common import A, lib, fbm, sm, Pack, u8, s8, srgb8, to_three, arrays, occlusion
 from models import detail, euler_axes, quat
 import village as V
+from legche import STEPS, lighter
 K.OUT = DEST; P, L = V.P, V.LST
 
-# ---------------------------------------------------------------- месяц: май 1800 года, остальные годы пока с летними красками исходника
-MAY = YEAR in (1800,)
-if MAY:
-    new = {'#5d7431': '#547d33', '#8d8a44': '#76984b', '#56732f': '#478038', '#b98a54': '#6a5142'}      # трава двух тонов, низина, глина в овраге; old_lin = V.lin; V.lin = lambda c: old_lin(new.get(c, c))
-    # озимая рожь, залежь, конопляник только взошёл, пашня под гречиху, чёрная пашня, овёс взошёл, лён, луг.
-    # Жёлтого здесь нет нарочно: жёлтые в деревне только соломенные крыши, иначе издали их не отличить от полей
-    V.CROPS.update(rye='#4f8549', stub='#749052', hemp='#66593d', buck='#725a42', fallow='#46362b', oat='#7c8c56', potato='#669660', clover='#6b9750')
+# ---------------------------------------------------------------- краски месяца: чем заменить цвета исходника
+# Правило для всех лет, пока крыши соломенные: трава и склоны не жёлтые, иначе с высоты крыши в них теряются.
+# grass: трава двух тонов, низина, глина в овраге. turf: какую долю оврага затянуло травой. Поля: рожь, залежь или жнивьё, конопля, гречиха, пар, овёс, картошка, клевер
+PAINT = {
+    # май: озимая рожь зелёная, овёс взошёл, конопля и гречиха только посеяны
+    'май': dict(grass=('#547d33', '#76984b', '#478038', '#6a5142'), turf=.85, crops=dict(rye='#4f8549', stub='#749052', hemp='#66593d', buck='#725a42', fallow='#46362b', oat='#7c8c56', potato='#669660', clover='#6b9750')),
+    # август, жатва: несжатая рожь густого золота, как на картинке «5 натура 1898», жнивьё бурое, а не соломенное
+    'август': dict(grass=('#527434', '#75874a', '#4d7436', '#7a5e47'), turf=.6, crops=dict(rye='#b3935a', stub='#a08767', hemp='#4c7436', buck='#c9a59b', fallow='#3a2c23', oat='#a2a266', potato='#557a3e', clover='#6d8a4d')),
+}[{1800: 'май'}.get(YEAR, 'август')]
+new = dict(zip(('#5d7431', '#8d8a44', '#56732f', '#b98a54'), PAINT['grass'])); old_lin = V.lin; V.lin = lambda c: old_lin(new.get(c, c)); V.CROPS.update(PAINT['crops'])
 KIND = dict(rye=1, oat=2, hemp=3, clover=4, potato=5, buck=6, stub=7, fallow=8); BED, WATER = 9, 10
 CX, CY, SIZE = -15., 20., 512.; FAR = 3584.                       # подробный квадрат вокруг деревни и дальняя земля
 TINTS = ['std', 'new', 'old', 'moss']
@@ -77,7 +81,15 @@ def build(level):
     keep = {k: getattr(V, k) for k in ('izba', 'barn', 'shed', 'cellar', 'stack', 'well', 'cart', 'church', 'mill', 'manor', 'stove', 'verst', 'poles', 'scatter', 'add_sdf', 'tree', 'apples', '_thatch', 'person', 'horse', 'cow', 'sheep', 'goose', 'hen', 'MB')}; build_, straw_, sdf_ = lib.MB.build, V.A0.add_straw, A.sdf
     for k in ('izba', 'barn', 'shed', 'cellar', 'stack', 'well', 'cart', 'church', 'mill', 'manor', 'stove', 'verst'): setattr(V, k, named(k, keep[k]))
     V.poles = tagged('poles', keep['poles']); V.MB = Rec; lib.MB.build = lambda s, *a, **k: s; V.Big.ground = ground
-    V._thatch = lambda mb, M, L_, W_, z0, h, dens=60, **k: keep['_thatch'](mb, M, L_, W_, z0, h, dens=46 if L_ > 5 else 40, **k)
+    # скаты в исходнике выпуклые и на рёбрах расходятся, между ними чёрная щель: сшиваем соседние скаты полосой соломы
+    def hipped(mb, M, L_, W_, z0, h, dens=60, **k):
+        seen = []; grid = mb.grid; mb.grid = lambda P, *a, **q: (seen.append(P), grid(P, *a, **q))[1]
+        try: out = keep['_thatch'](mb, M, L_, W_, z0, h, dens=46 if L_ > 5 else 40, **k)
+        finally: del mb.grid
+        for i in range(4):
+            a, b = seen[i * 2][-1], seen[(i * 2 + 2) % 8][0]; c = (a + b) / 2; mb.grid(np.stack([a, c + lib.nrm(c * [1, 1, 0] + [0, 0, .8]) * .05, b], 1), A.mi['thatch'], np.stack(np.broadcast_arrays(np.linspace(0, 4, len(a))[:, None], np.arange(3)[None] * .1), -1), var=.5, M=M)
+        return out
+    V._thatch = hipped
     V.scatter = lambda name, p, r, s, o, i: FENCE.append((np.asarray(p, float), np.asarray(r, float), np.asarray(s, float))) if name == 'wattle' else None
     V.A0.add_straw = lambda p, X, N, s: (straw_(p, X, N, s), STRAW.append((NOW[0], p, X, N, s, TINTS.index(V.TINT[0]))))
     # фигуры грубее: в живописи они занимают несколько мазков
@@ -159,14 +171,27 @@ def grain(m):
     t = [(x, K.MATS[x]) for x in m['names']]; return np.array([4 if x == 'glass' else 6 if q[4] >= 0 else GRAIN.get(q[0], 0) for x, q in t])[m['mat']]
 
 
+SPOTS = np.array([(.8, .1, .1), (.1, .8, .1), (.1, .1, .8), (.46, .46, .08), (.46, .08, .46), (.08, .46, .46), (.62, .19, .19), (.19, .62, .19), (.19, .19, .62)])
+
+
+def open_sky(p, n, tri):
+    """сколько неба видно с каждой стороны грани. Если середина закрыта, смотрим ещё из девяти точек: у длинного бревна середина бывает за окном, а края на виду"""
+    look = lambda c, n, rays: np.stack([occlusion(c, s * n, p, tri, rays)[1] for s in (1, -1)]); g = look(p[tri].mean(1), n, 24); lost = np.where(g.max(0) <= 0)[0]
+    for w in SPOTS:
+        if len(lost): g[:, lost] = np.maximum(g[:, lost], look(np.einsum('j,ijk->ik', w, p[tri[lost]]), n[lost], 24)); lost = lost[g[:, lost].max(0) <= 0]
+    return g
+
+
 def pack_solid(pk, name, m, base, rays):
     p = m['p'] - base; ao, _ = occlusion(p, m['n'], p, m['i'], rays); tri = m['i']
     # вывернутые грани и грани, которых никто не увидит
-    c = p[tri].mean(1); n = lib.nrm(m['n'][tri].mean(1)); g1, g2 = (occlusion(c, s * n, p, tri, 24)[1] for s in (1, -1)); bad = np.unique(tri[g2 > g1 * 1.6 + .04]); m['n'][bad] *= -1; tri = tri[(g1 > 0) | (g2 > 0)]
+    g1, g2 = open_sky(p, lib.nrm(m['n'][tri].mean(1)), tri); bad = np.unique(tri[g2 > g1 * 1.6 + .04]); m['n'][bad] *= -1; tri = tri[(g1 > 0) | (g2 > 0)]
     if len(bad): ao[bad] = occlusion(p[bad], m['n'][bad], p, tri, rays)[0]
     u = np.unique(tri); back = np.zeros(len(p), int); back[u] = np.arange(len(u)); tri = back[tri]; p = p[u]; lo, hi = p.min(0), p.max(0); half = np.maximum((hi - lo) / 2, .01).max(); mid = (hi + lo) / 2
     pk.add(name + '.p', np.c_[np.round(to_three((p - mid) / half) * 32767), grain(m)[u] * 1000].astype('<i2'), 4, True); pk.add(name + '.u', np.round(m['uv'][u] * 500).astype('<i2'), 2); pk.add(name + '.n', np.c_[s8(to_three(m['n'][u])), np.zeros(len(p), np.int8)], 4, True); pk.add(name + '.c', np.c_[u8(srgb8(paint(m)[u])), u8(ao[u])], 4, True)
-    pk.add(name + '.i', tri.astype('<u4' if len(p) > 65535 else '<u2').ravel(), 1); return dict(mid=[round(float(v), 4) for v in to_three(mid)], half=round(float(half), 5), n=len(tri))
+    # три списка граней подряд: вблизи, подальше, издали
+    steps = [tri] + [lighter(p, m['n'][u], np.sqrt(paint(m)[u]), tri, e) for e in STEPS]; steps = [t if len(t) else tri[:1] for t in steps]
+    pk.add(name + '.i', np.concatenate(steps).astype('<u4' if len(p) > 65535 else '<u2').ravel(), 1); return dict(mid=[round(float(v), 4) for v in to_three(mid)], half=round(float(half), 5), n=[len(t) for t in steps])
 
 
 def boxes(B, calls, own):
@@ -191,8 +216,8 @@ def strip(size, n, i0, i1):
     """полоса карты, строка 0 на юге: цвет и что растёт (густота, вид, рост; дальше у травы вытоптанность, а на пашне и грядках направление борозды)"""
     X, Y = np.meshgrid(CX + axis(size, n), CY + axis(size, n)[i0:i1]); z, C = W.ground(X, Y); m = W.m; f = FREE(X.ravel(), Y.ravel()).reshape(X.shape); fld = m['field'] > .5
     patch = fbm(X * .5, Y * .5, 3, 88)
-    # склоны оврага к маю наполовину затянуло травой, голая глина остаётся пятнами
-    turf = m['ravine'] * sm(.36, .56, patch) * (.85 if MAY else 0); C = C * (1 - turf[..., None]) + V.lin('#37683b') * (.62 + .6 * patch[..., None]) * turf[..., None]
+    # склоны оврага наполовину затянуло травой, голая глина остаётся пятнами
+    turf = m['ravine'] * sm(.36, .56, patch) * PAINT['turf']; C = C * (1 - turf[..., None]) + V.lin('#37683b') * (.62 + .6 * patch[..., None]) * turf[..., None]
     g = (1 - np.clip(m['dirt'] * 1.25, 0, 1)) * (1 - m['beds']) * (1 - m['ravine'] * .8 + turf * .8) * (1 - m['wet']) * f; k = np.zeros(X.shape, np.uint8)
     for a, b in KIND.items(): k[(m['kind'] == a) & fld & (m['bnd'] > .85) & (m['ravine'] < .2) & (m['road'] > 2.6)] = b
     lush = np.zeros(X.shape)
@@ -225,22 +250,25 @@ def main():
     from PIL import Image
     loc, calls, straw, figs, fence = build(1); B = loc['B']; W, FREE = loc['W'], loc['free']; WEEDS.extend(q for q in loc['STUFF'] if q[0] == 'weeds'); pk = Pack()
     if any(r['id'] == 'церковь-1' for r in NOWROWS): logs(B, loc['at'])
-    base = {r['id']: np.array([r['x'], r['y'], loc['H'](r['x'], r['y'])], float) for r in NOWROWS}; base[None] = np.array([0, 0, 0.])
+    base = {r['id']: np.array([r['x'], r['y'], loc['H'](r['x'], r['y'])], float) for r in NOWROWS}
     # ---- постройки: каждая кучка граней получает хозяина из списка
     who = []; own = {}
     for t, (kind, M) in enumerate(calls): own[t] = owner(kind, M[0, 3], M[1, 3]) if needed(kind, M) else 'нет'
     for i, t in enumerate(B.tag): q = B.V[i].mean(0); who.append(own[t] if t is not None else owner('misc', q[0], q[1]))
     if '-v' in sys.argv: print({k: sum(1 for t, c in enumerate(calls) if (own[t], c[0]) == k) for k in sorted({(own[t], c[0]) for t, c in enumerate(calls)}, key=str)})
+    # общая мелочь (колодцы, возы, снопы) разбросана по всей деревне: делим её на квадраты, чтобы дальние рисовались проще
+    square = lambda x, y: f'общее {math.floor(x / 45)} {math.floor(y / 45)}'; own = {t: v or square(calls[t][1][0, 3], calls[t][1][1, 3]) for t, v in own.items()}
+    who = [w or (own[t] if t is not None else square(*B.V[i][:, :2].mean(0))) for i, (w, t) in enumerate(zip(who, B.tag))]; rest = sorted({w for w in who if w.startswith('общее')} | {own[s[0]] for s in straw if s[0] is not None and own[s[0]].startswith('общее')}); base.update({k: np.zeros(3) for k in rest})
     objs = []
-    for id_ in [r['id'] for r in NOWROWS] + [None]:
-        idx = [i for i, w in enumerate(who) if w == id_]; o = dict(id=id_, at=[round(float(v), 3) for v in to_three(base[id_])]); key = id_ or 'общее'; objs.append(o)
+    for id_ in [r['id'] for r in NOWROWS] + rest:
+        idx = [i for i, w in enumerate(who) if w == id_]; o = dict(id=id_, at=[round(float(v), 3) for v in to_three(base[id_])]); key = id_; objs.append(o)
         if idx: o['solid'] = pack_solid(pk, key, arrays(take(B, idx)), base[id_], 40)
         S = [s for s in straw if s[0] is not None and own[s[0]] == id_]
         if S:
             p, X, N, s, tn = (np.concatenate(q) for q in zip(*[(a, b, c, d, np.full(len(a), t)) for _, a, b, c, d, t in S])); e = lib.euler_from_axes(lib.nrm(X), lib.nrm(np.cross(N, X)), lib.nrm(np.cross(X, np.cross(N, X)))); X, Y, Z = euler_axes(e); o_ = np.random.default_rng(5).permutation(len(p)); p, X, Y, Z, s, tn = (q[o_] for q in (p, X, Y, Z, s, tn))
             sol = arrays(take(B, idx)); ao, _ = occlusion(p - base[id_] + Z * .04 + X * .3, Z + X * .15, sol['p'] - base[id_], sol['i'], 32); q = p - base[id_]; lo, hi = q.min(0), q.max(0); mid, half = (lo + hi) / 2, (hi - lo).max() / 2
             pk.add(key + '.sp', np.c_[np.round(to_three((q - mid) / half) * 32767), np.round(s * 8000)].astype('<i2'), 4, True); pk.add(key + '.sq', np.round(np.clip(quat(to_three(X), to_three(Y), to_three(Z)), -1, 1) * 127).astype('i1'), 4, True); pk.add(key + '.ss', np.c_[u8(ao), (tn * 60).astype(np.uint8), np.random.default_rng(6).integers(0, 256, (len(p), 2), np.uint8)], 4, True); o['straw'] = dict(mid=[round(float(v), 4) for v in to_three(mid)], half=round(float(half), 5), n=len(p))
-        print(f"  {key:12s} треугольников {o.get('solid', {}).get('n', 0):6d}, пучков {o.get('straw', {}).get('n', 0):6d}", flush=True)
+        print(f"  {key:12s} треугольников {str(o.get('solid', {}).get('n', 0)):22s}, пучков {o.get('straw', {}).get('n', 0):6d}", flush=True)
     # ---- люди и скотина: одна сетка на вид, места отдельно
     kinds = {}
     for (nm, vfc), M, sc in figs:

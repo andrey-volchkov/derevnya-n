@@ -9,7 +9,7 @@ git -C "$ROOT" fetch -q origin +gh-pages:refs/remotes/origin/gh-pages
 git -C "$SITE" checkout -q --detach origin/gh-pages
 [ -e node_modules ] || npm ci
 # Данных (15 МБ на год) в ветке кода нет. На чистой копии берём их из прошлой выкладки, чтобы не пересобирать.
-[ -s public/data/1800.bin ] || { mkdir -p public/data; cp "$SITE/$NAME"/data/* public/data/; }
+[ -s public/data/1898.bin ] || { mkdir -p public/data; cp "$SITE/$NAME"/data/* public/data/; }
 npx vite build
 rm -rf "${SITE:?}/$NAME"; mkdir -p "$SITE/$NAME"; cp -r dist/. "$SITE/$NAME/"
 git -C "$SITE" add -A "$NAME"

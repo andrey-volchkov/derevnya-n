@@ -1,17 +1,17 @@
 // Две проверки собранной страницы: границы камеры (60 тысяч случайных движений) и кнопка «Проверить скорость» от нажатия до строки.
-//   npx vite build && node tools/check.mjs
+//   npx vite build && node tools/check.mjs 1898
 // Отрисовка выключена, поэтому числа скорости здесь ненастоящие: смотрим только, что проверка доходит до конца и возвращает всё на место.
 import { fileURLToPath } from 'node:url'
 import { open } from '../../сцена/tools/page.mjs'
 
-const root = fileURLToPath(new URL('../dist', import.meta.url)); const { page, close } = await open({ width: 480, height: 300, root })
+const root = fileURLToPath(new URL('../dist', import.meta.url)); const { page, close } = await open({ query: `?god=${process.argv[2] || 1800}`, width: 480, height: 300, root })
 await page.waitForFunction(() => document.body.classList.contains('ready') || window.app?.error, null, { timeout: 230000 }); const err = await page.evaluate(() => window.app.error); if (err) { console.log('Сбой:', err); await close(); process.exit(1) }
-await page.evaluate(() => { const a = window.app; a.renderer.render = () => {}; a.testTime = { lap: 1.5, warm: 0.3 } })
+await page.evaluate(() => { const a = window.app; a.renderer.render = () => {}; a.testTime = { lap: 1.5, warm: 0.3, rest: 0.1, look: 0.15 } })
 
 // ---- кнопка
 const state = () => page.evaluate(() => { const $ = s => document.querySelector(s); return { text: $('#runText').textContent, open: $('#result').open, line: $('#resultLine').value, ui: !$('#ui').hidden, mode: window.app.key, points: document.querySelectorAll('#points button').length } })
 const seen = []; await page.click('#test'); const start = Date.now(); let s; do { await page.waitForTimeout(250); s = await state(); if (s.text && s.text !== seen.at(-1)) seen.push(s.text) } while (!s.open && Date.now() - start < 60000)
-console.log(seen.join(' | ')); console.log(s.line); await page.click('#close'); await page.waitForTimeout(300); const after = await state(); const button = seen.length === 2 && s.open && !after.open && after.ui && after.mode === 'smooth' && (s.line.match(/кадров\/с/g) || []).length === 2; console.log(button ? 'Кнопка: проходит до конца' : 'Кнопка: СБОЙ ' + JSON.stringify(after))
+console.log(seen.join(' | ')); console.log(s.line); await page.click('#close'); await page.waitForTimeout(300); const after = await state(); const button = seen.length === (await page.evaluate(() => window.app.meter.ext ? 3 : 2)) && s.open && !after.open && after.ui && after.mode === 'smooth' && (s.line.match(/кадров\/с/g) || []).length === 2; console.log(button ? 'Кнопка: проходит до конца' : 'Кнопка: СБОЙ ' + JSON.stringify(after))
 
 // ---- камера
 const report = await page.evaluate(() => {

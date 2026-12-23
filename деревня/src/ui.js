@@ -17,9 +17,11 @@ const plural = (n, one, two, many) => n % 10 === 1 && n % 100 !== 11 ? one : n %
 
 export function fail (text, details = '') { $('#loadNote').textContent = text; const d = $('#loadWhy'); d.hidden = !details; d.value = details; d.onfocus = () => d.select() }
 
-export function start (app, rig) {
+export function start (app, rig, first) {
   const ui = $('#ui'); const points = $('#points'); const mark = key => points.querySelectorAll('button').forEach(b => { if (b.dataset.point === key) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current') })
-  for (const [key, p] of Object.entries(POINTS)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.point = key; b.textContent = p.name; b.onclick = () => { rig.go(key, calm.matches); mark(key) }; points.append(b) } mark('prud')
+  for (const [key, p] of Object.entries(POINTS)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.point = key; b.textContent = p.name; b.onclick = () => { rig.go(key, calm.matches); mark(key) }; points.append(b) } mark(first)
+  // годы: ссылка ведёт в то же место деревни, если мы на точке обзора
+  const years = $('#years'); for (const y of app.years) { const a = document.createElement('a'); a.textContent = y; const to = () => { const p = points.querySelector('[aria-current]'); a.href = `?god=${y}${p ? '&t=' + p.dataset.point : ''}` }; to(); a.onpointerdown = a.onfocus = a.onmouseenter = to; if (y === app.year) a.setAttribute('aria-current', 'page'); years.append(a) }
   const hint = $('#hint'); const touched = () => { hint.classList.add('gone'); mark(null) }; if (matchMedia('(pointer: coarse)').matches) hint.textContent = 'Веди пальцем, чтобы осмотреться. Двумя пальцами приближай и двигай.'; rig.listen($('#view'), touched)
 
   const paint = () => { for (const b of document.querySelectorAll('#modes button')) { const on = b.dataset.mode === app.key; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1 } }
@@ -30,8 +32,8 @@ export function start (app, rig) {
   // проверка скорости
   const run = $('#run'); let stop = false; $('#runStop').onclick = () => { stop = true }
   $('#test').onclick = async () => {
-    const p = rig.pos.clone(); const t = rig.target().clone(); stop = false; ui.hidden = true; run.hidden = false; $('#runStop').focus()
-    const res = await flight(app, { stopped: () => stop, stage: (i, mode, f) => { $('#runText').textContent = `Проверка ${i + 1} из 2: ${mode === 'smooth' ? 'плавно' : 'красиво'}`; $('#runBar i').style.transform = `scaleX(${(i + f) / 2})` } })
+    const p = rig.pos.clone(); const t = rig.target().clone(); const parts = app.meter.ext ? 3 : 2; stop = false; ui.hidden = true; run.hidden = false; $('#runStop').focus()
+    const res = await flight(app, { stopped: () => stop, stage: (i, mode, f) => { $('#runText').textContent = `Проверка ${i + 1} из ${parts}: ${{ smooth: 'плавно', beauty: 'красиво', cost: 'что сколько стоит' }[mode]}`; $('#runBar i').style.transform = `scaleX(${(i + f) / parts})` } })
     run.hidden = true; ui.hidden = false; rig.put(p, t); paint(); if (!res) { $('#test').focus(); return }
     const cell = r => `<td>${Math.round(r.fps)} <small>(${Math.round(r.low)})</small></td>`; $('#resultBody').innerHTML = ['smooth', 'beauty'].map(m => `<tr><th scope="row">${m === 'smooth' ? 'Плавно' : 'Красиво'}</th>${res.filter(r => r.mode === m).map(cell).join('')}</tr>`).join('')
     $('#resultLine').value = summary(res, app); $('#copy').textContent = 'Скопировать строку'; $('#result').showModal()

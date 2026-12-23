@@ -1,12 +1,12 @@
-// Черновик всей деревни: один год, собранный из списка построек. Год в адресе: ?god=1800
+// Черновик всей деревни: один год, собранный из списка построек. Год в адресе: ?god=1898, точка обзора: ?t=dvor
 import './style.css'
 import { T, U, bin, image, json, watch } from './core.js'
 import village from './village.js'
-import { Rig } from './camera.js'
+import { POINTS, Rig } from './camera.js'
 import { Meter, Tuner } from './speed.js'
 import { start, progress, fail } from './ui.js'
 
-const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const YEAR = +q.get('god') || 1800; const canvas = document.querySelector('#view')
+const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const READY = Object.keys(__SIZES__).map(Number); const YEAR = READY.find(y => y === +q.get('god')) || READY[0]; const canvas = document.querySelector('#view')
 const attrs = { antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: SHOT }; const context = canvas.getContext('webgl2', attrs)
 if (!context) { fail('Браузер не включил трёхмерную графику. Проверь в настройках браузера, что включено аппаратное ускорение, или открой страницу в Chrome или Edge.'); throw new Error('нет WebGL2') }
 const renderer = new T.WebGLRenderer({ canvas, context, ...attrs }); renderer.outputColorSpace = T.LinearSRGBColorSpace; renderer.toneMapping = T.NoToneMapping; renderer.info.autoReset = false
@@ -19,7 +19,7 @@ canvas.addEventListener('webglcontextlost', () => { if (SHOT) return; document.b
 // Оба режима рисуют в полную чёткость экрана. «Плавно»: утверждённый вид. «Красиво»: мазки мельче и гуще, видны волокна дерева, стёкла, цветы.
 // Подстройка включается только в «Плавно» и только если кадров меньше тридцати: тогда чуть падает чёткость.
 const MODES = { smooth: { maxPixels: 9e6, minScale: 0.6, adapt: true }, beauty: { maxPixels: 9e6, minScale: 1, adapt: false } }
-const app = window.app = { T, U, renderer, scene, camera, year: YEAR, key: 'smooth', mode: MODES.smooth, tris: 0, lush: 1, meter: new Meter(renderer.getContext()), tuner: new Tuner(), fly: null }
+const app = window.app = { T, U, renderer, scene, camera, year: YEAR, years: READY, key: 'smooth', mode: MODES.smooth, tris: 0, lush: 1, meter: new Meter(renderer.getContext()), tuner: new Tuner(), fly: null }
 const thin = v => { if (v !== app.lush) { app.lush = v; app.view.thin(v) } }
 app.setMode = k => { app.mode = MODES[k]; app.key = k; app.view.detail(k); thin(1) }
 
@@ -40,12 +40,12 @@ async function boot () {
   show(1); if (!SHOT) await new Promise(a => setTimeout(a, 60))
   app.view = await village({ renderer, scene, camera, year: YEAR, pk, plants, rows, maps: { near, far, brush, daub } }); app.land = app.view.land
   app.rig = new Rig(camera, app.land, { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence })
-  document.querySelector('#when').textContent = app.view.look.title; app.rig.jump('prud'); app.resize(); addEventListener('resize', app.resize); app.draw(); if (broken) throw new Error(broken)
+  document.title = `Деревня N: ${app.view.look.title}`; document.querySelector('#when').textContent = app.view.look.title; app.rig.jump(POINTS[q.get('t')] ? q.get('t') : 'prud'); app.resize(); addEventListener('resize', app.resize); app.draw(); if (broken) throw new Error(broken)
 }
 
 const loop = now => {
   const dt = app.meter.tick(now); U.uTime.value = now / 1000; if (app.fly) app.fly(); else app.rig.update(dt)
-  if (app.mode.adapt && !document.hidden && app.tuner.step(dt, app.meter.ms, app.mode.minScale)) { thin(app.tuner.grass); app.resize() }
+  if (app.mode.adapt && !app.still && !document.hidden && app.tuner.step(dt, app.meter.ms, app.mode.minScale)) { thin(app.tuner.grass); app.resize() }
   app.draw(); app.onFrame && app.onFrame(now); requestAnimationFrame(loop)
 }
-app.ready = boot(); app.ready.then(() => { document.body.classList.add('ready'); if (SHOT) return; start(app, app.rig); requestAnimationFrame(loop) }).catch(e => { console.error(e); app.error = String(e.stack || e); if (broken) fail('Видеокарта не приняла часть рисунка. Скопируй строку ниже и пришли её в ветку «Движок».', `${app.meter.name}: ${broken}`.slice(0, 900)); else fail(`Не получилось собрать деревню: ${e.message}. Обнови страницу.`) })
+app.ready = boot(); app.ready.then(() => { document.body.classList.add('ready'); if (SHOT) return; start(app, app.rig, POINTS[q.get('t')] ? q.get('t') : 'prud'); requestAnimationFrame(loop) }).catch(e => { console.error(e); app.error = String(e.stack || e); if (broken) fail('Видеокарта не приняла часть рисунка. Скопируй строку ниже и пришли её в ветку «Движок».', `${app.meter.name}: ${broken}`.slice(0, 900)); else fail(`Не получилось собрать деревню: ${e.message}. Обнови страницу.`) })

@@ -16,7 +16,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #cfdbe0; col
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; outline: none; }
 #view.held { cursor: grabbing; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-button:focus-visible, #view:focus-visible, textarea:focus-visible { outline: 2px solid var(--lime); outline-offset: 4px; }
+button:focus-visible, a:focus-visible, #view:focus-visible, textarea:focus-visible { outline: 2px solid var(--lime); outline-offset: 4px; }
 #view:focus-visible { outline-offset: -4px; }
 
 /* ---------- загрузка: навершие наличника, лепестки солнца прибывают по мере загрузки */
@@ -34,10 +34,14 @@ button:focus-visible, #view:focus-visible, textarea:focus-visible { outline: 2px
 /* ---------- поверх картинки: низ чуть притемнён, чтобы слова читались на траве */
 #ui::before { content: ''; position: fixed; inset: auto 0 0; height: 168px; background: linear-gradient(transparent, rgb(24 16 9 / .62)); pointer-events: none; }
 #ui, #ui > * { pointer-events: none; }
-#ui button { pointer-events: auto; }
+#ui button, #ui a { pointer-events: auto; }
 #ui header { position: fixed; left: var(--edge); top: calc(var(--edge) * .8); color: var(--log); }
 #ui h1 { margin: 0; font: 400 clamp(26px, 3vw, 38px)/1 var(--book); }
 #ui header p { margin: 5px 0 0; font-size: 15px; }
+#years { display: flex; gap: 16px; margin-top: 9px; font: 400 21px/1 var(--book); font-variant-numeric: lining-nums; }
+#years a { padding: 3px 0 5px; color: inherit; text-decoration: none; border-bottom: 2px solid transparent; }
+#years a:hover { border-color: rgb(42 29 18 / .4); }
+#years a[aria-current] { border-color: var(--azure); }
 #rate { position: fixed; right: var(--edge); top: calc(var(--edge) * .8 + 50px); margin: 0; color: var(--log); text-align: right; font-variant-numeric: tabular-nums; pointer-events: auto; }
 #hint { position: fixed; left: 50%; bottom: 108px; translate: -50% 0; margin: 0; width: max-content; max-width: min(88vw, 60ch); padding: 9px 16px; background: var(--shade); border-radius: 3px; text-align: center; transition: opacity .7s; }
 #hint.gone { opacity: 0; }
@@ -83,7 +87,7 @@ dialog button:focus-visible, dialog textarea:focus-visible { outline-color: var(
 @media (max-width: 880px) { #ui::before { height: 230px; } #hint { bottom: 168px; } }
 @media (max-width: 620px) {
   body { font-size: 14px; } #points { font-size: 20px; } #hint { bottom: 164px; }
-  #tools { top: calc(var(--edge) * .8 + 66px); left: var(--edge); justify-content: space-between; } #rate { top: calc(var(--edge) * .8 + 6px); }
+  #tools { top: calc(var(--edge) * .8 + 98px); left: var(--edge); justify-content: space-between; } #rate { top: calc(var(--edge) * .8 + 6px); }
 }
 @media (max-height: 460px) { #hint { bottom: 92px; } }
 @media (prefers-reduced-motion: reduce) { #load, #hint, #load g path { transition: none; } }

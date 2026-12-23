@@ -59,6 +59,20 @@ function heavens (renderer) { const rt = target(2048, 768, 0, false); rt.texture
 
 const geometry = (pk, key, extra = {}, count = 0) => { const g = new T.BufferGeometry(); g.setAttribute('position', pk.at(key + 'p')); g.setAttribute('aN', pk.at(key + 'n')); for (const [k, v] of Object.entries(extra)) g.setAttribute(k, pk.at(v)); const i = pk.at(key + 'i'); g.setIndex(count ? new T.BufferAttribute(i.array.slice(0, count * 3), 1) : i); return g }
 
+// части картинки, которые проверка скорости прячет по одной, чтобы узнать цену каждой. Прячет камера: у каждой части свой слой
+const PART = { 'трава': 1, 'листва': 2, 'дома': 3 }
+const part = (name, list) => { for (const m of list) m.layers.set(PART[name]); return list }
+
+// постройка: вблизи все детали, дальше списки граней полегче. Точки у всех трёх общие
+const FAR = [24, 70]
+class Body {
+  constructor (g, o, { n, mid, half }) { this.g = g; this.n = n; this.mid = V(...mid.map((c, i) => c + o.at[i])); this.r = half; this.now = 0; this.step(0) }
+  range (k) { let from = 0; for (let i = 0; i < k; i++) from += this.n[i]; return [from * 3, this.n[k] * 3] }
+  step (k) { this.now = k; this.g.setDrawRange(...this.range(k)) }
+  part (k) { const g = new T.BufferGeometry(); for (const [a, b] of Object.entries(this.g.attributes)) g.setAttribute(a, b); g.setIndex(this.g.index); g.boundingSphere = this.g.boundingSphere; g.setDrawRange(...this.range(k)); return g }
+  pick (eye, near) { const d = this.mid.distanceTo(eye) - this.r; const k = d < FAR[0] * near ? 0 : d < FAR[1] * near ? 1 : 2; if (k !== this.now) this.step(k) }
+}
+
 // стая одинаковых предметов: вблизи подробная сетка, вдали простая, за кадром не рисуются
 class Herd {
   constructor (levels, list, mid, radius, material, order) {
@@ -87,14 +101,14 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
 
   // ---- земля
   const ground = land.meshes(mat(GROUND_V, GROUND_F, { uniforms: G }), 0.08); add(...ground); const groundM = mirror(GROUND_V, GROUND_F, { uniforms: G }); for (const g of ground) glass.add(still(g.geometry, groundM, 60))
-  const grass = meadow(land, G, look); add(...grass.map(r => r.m))
+  const grass = meadow(land, G, look); add(...part('трава', grass.map(r => r.m)))
 
   // ---- постройки: идём по списку, берём те, что стоят в этом году, и ставим их готовые тела
   const here = rows.filter(r => r['обычно'] && (r['с'] || 0) <= year && (r['по'] === null || year <= r['по'])); const model = new Map(pk.head.objects.map(o => [o.id, o])); const lost = here.filter(r => !model.has(r.id)); if (lost.length) console.warn('Нет тел для построек:', lost.map(r => r.id).join(', '))
-  const solid = mat(SOLID_V, SOLID_F); const solidM = mirror(SOLID_V, SOLID_F); const solidS = depth(SOLID_V); const roofs = []
-  for (const o of [...here.map(r => model.get(r.id)).filter(Boolean), model.get(null)]) {
-    const key = o.id || 'общее'; if (o.solid) { const g = geometry(pk, key + '.', { aC: key + '.c', aU: key + '.u' }); g.boundingSphere = new T.Sphere(V(0, 0, 0), 1.74); for (const [s, m] of [[scene, solid], [glass, solidM], [shade, solidS]]) { const q = still(g, m, 10); q.frustumCulled = true; q.matrix.makeScale(o.solid.half, o.solid.half, o.solid.half).setPosition(...o.solid.mid.map((c, i) => c + o.at[i])); q.matrixWorldNeedsUpdate = true; s.add(q) } }
-    if (o.straw) { const r = roof(pk, key, o); roofs.push(r); add(r.m) }
+  const solid = mat(SOLID_V, SOLID_F); const solidM = mirror(SOLID_V, SOLID_F); const solidS = depth(SOLID_V); const roofs = []; const bodies = []
+  for (const o of [...here.map(r => model.get(r.id)).filter(Boolean), ...pk.head.objects.filter(o => o.id.startsWith('общее'))]) {
+    const key = o.id; if (o.solid) { const g = geometry(pk, key + '.', { aC: key + '.c', aU: key + '.u' }); g.boundingSphere = new T.Sphere(V(0, 0, 0), 1.74); const body = new Body(g, o, o.solid); bodies.push(body); for (const [s, m, step] of [[scene, solid, 0], [glass, solidM, 2], [shade, solidS, 0]]) { const q = still(step || s === shade ? body.part(step) : g, m, 10); q.frustumCulled = true; q.matrix.makeScale(o.solid.half, o.solid.half, o.solid.half).setPosition(...o.solid.mid.map((c, i) => c + o.at[i])); q.matrixWorldNeedsUpdate = true; if (s === scene) part('дома', [q]); s.add(q) } }
+    if (o.straw) { const r = roof(pk, key, o); roofs.push(r); add(...part('дома', [r.m])) }
   }
 
   // ---- плетни
@@ -117,7 +131,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     const k = name.replace(/\d/, ''); const I = plants.head.kinds[name]; const K = name + '.'; const place = list.map(([x, y, z, s, rz]) => [x, y, z, rz, s]); const tone = col(look.leaves[k][0]).lerp(col(look.leaves[k][1]), 0.22); const bark = { uBark: { value: col(BARK[k]) }, uBirch: { value: k === 'birch' ? 1 : 0 } }; const ball = [I.oval[1], Math.hypot(I.oval[3], I.oval[4]) * 1.1]
     const g = f => geometry(plants, K + 'w', { aA: K + 'wa' }, Math.ceil(I.wood * f)); const wood = new Herd([[g(1), 55], [g(0.3), 130], [g(0.1), 420]], place, I.oval[1] * 0.6, I.ps, mat(WOOD_V, SOLID_F, { uniforms: bark }), 12); const coreU = { uTone: { value: tone } }
     const core = new Herd([[geometry(plants, K + 'b'), 60], [geometry(plants, K + 'f'), 1e9]], place, ...ball, mat(CORE_V, CORE_F, { uniforms: coreU }), 24); const leaf = new Crowns(plants, name, list, look); crowns.push(leaf); picks.push(wood, core)
-    add(...wood.levels.map(l => l.m), ...core.levels.map(l => l.m), ...leaf.draws.map(b => b.m)); shade.add(wood.all(1, depth(WOOD_V, { uniforms: bark })), core.all(1, depth(CORE_V, { uniforms: coreU })), ...leaf.all(0.3, leafShade)); glass.add(core.all(1, mirror(CORE_V, CORE_F, { uniforms: coreU })), ...leaf.all(Math.min(0.1, 260 / I.n), u => leafPaint(mirror, u)))
+    add(...wood.levels.map(l => l.m), ...part('листва', [...core.levels.map(l => l.m), ...leaf.draws.map(b => b.m)])); shade.add(wood.all(1, depth(WOOD_V, { uniforms: bark })), core.all(1, depth(CORE_V, { uniforms: coreU })), ...leaf.all(0.3, leafShade)); glass.add(core.all(1, mirror(CORE_V, CORE_F, { uniforms: coreU })), ...leaf.all(Math.min(0.1, 260 / I.n), u => leafPaint(mirror, u)))
   }
 
   // ---- люди и скотина простыми фигурами, для масштаба
@@ -140,17 +154,20 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
 
   let rt = null; let half = null; const rn = rng(1); const noiseT = data(new Uint8Array(64 * 64 * 4).map(() => rn() * 256), 64, 64, { filter: T.LinearFilter, wrap: T.RepeatWrapping })
   const step = { value: new T.Vector2() }; const block = new Pass(BLOCK, { uImg: { value: null }, uStep: step }); const post = new Pass(POST, { uImg: { value: null }, uBlk: { value: null }, uDep: { value: null }, uNz: { value: noiseT }, uRes: { value: new T.Vector2() }, uStep: step, uInv: { value: new T.Matrix4() } })
-  const frustum = new T.Frustum(); const VP = new T.Matrix4(); let lush = 1; const eye = V(0, 0, 0); let D = DETAIL.smooth; let w = 0; let h = 0
+  const frustum = new T.Frustum(); const VP = new T.Matrix4(); let lush = 1; const eye = V(0, 0, 0); let D = DETAIL.smooth; let w = 0; let h = 0; let off = null; camera.layers.enableAll()
   return {
-    land, look, here, crowns, sh, shine,
+    land, look, here, crowns, bodies, sh, shine,
     detail (mode) { D = DETAIL[mode]; U.uFine.value = D.fine; for (const q of [...grass, ...waves, fence, vault]) q.detail(mode); if (w) this.size(w, h) },
     size (w_, h_) { w = w_; h = h_; if (!rt || rt.width !== w || rt.height !== h) { if (rt) { rt.depthTexture.dispose(); rt.dispose(); half.dispose() } rt = target(w, h); half = target(w, h, 0, false); block.u.uImg.value = post.u.uImg.value = rt.texture; post.u.uBlk.value = half.texture; post.u.uDep.value = rt.depthTexture; post.u.uRes.value.set(w, h) } const s = Math.max(h / 1000 * D.oil, D.fine ? 0.55 : 0.75); step.value.set(s / w, s / h); shine.setSize(Math.round(w * D.glass), Math.round(h * D.glass)) },
-    pick () { VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(VP); eye.copy(camera.position); for (const p of picks) p.pick(eye, frustum, D.near); fence.pick(eye, frustum); for (const g of grass) g.pick(eye, frustum, lush); for (const g of roofs) g.pick(eye, D.straw[0] * lush, D.straw[1]); for (const c of crowns) c.pick(eye, frustum, D.leaf[0] * lush, D.leaf[1]); lake.visible = frustum.intersectsBox(lakeBox); for (const q of waves) { if (lake.visible) q.pick(eye, frustum, lush); else q.m.visible = false } },
+    pick () { VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(VP); eye.copy(camera.position); for (const b of bodies) b.pick(eye, D.near); for (const p of picks) p.pick(eye, frustum, D.near); fence.pick(eye, frustum); for (const g of grass) g.pick(eye, frustum, lush); for (const g of roofs) g.pick(eye, D.straw[0] * lush, D.straw[1]); for (const c of crowns) c.pick(eye, frustum, D.leaf[0] * lush, D.leaf[1]); lake.visible = frustum.intersectsBox(lakeBox); for (const q of waves) { if (lake.visible) q.pick(eye, frustum, lush); else q.m.visible = false } },
     draw () {
       this.pick()
-      if (lake.visible) { flipped.projectionMatrix.copy(camera.projectionMatrix); flipped.projectionMatrixInverse.copy(camera.projectionMatrixInverse); flipped.matrixWorldInverse.multiplyMatrices(camera.matrixWorldInverse, turnOver); flipped.matrixWorld.copy(flipped.matrixWorldInverse).invert(); U.uEye.value.set(eye.x, 2 * land.water - eye.y, eye.z); renderer.setRenderTarget(shine); renderer.clear(); renderer.render(glass, flipped); U.uEye.value.copy(eye) }
-      renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); block.run(renderer, half); post.u.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); post.run(renderer)
+      if (lake.visible && off !== 'пруд') { flipped.projectionMatrix.copy(camera.projectionMatrix); flipped.projectionMatrixInverse.copy(camera.projectionMatrixInverse); flipped.matrixWorldInverse.multiplyMatrices(camera.matrixWorldInverse, turnOver); flipped.matrixWorld.copy(flipped.matrixWorldInverse).invert(); U.uEye.value.set(eye.x, 2 * land.water - eye.y, eye.z); renderer.setRenderTarget(shine); renderer.clear(); renderer.render(glass, flipped); U.uEye.value.copy(eye) }
+      renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); if (off === 'обработка') return; block.run(renderer, half); post.u.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); post.run(renderer)
     },
+    // спрятать одну часть картинки на время замера; без имени всё возвращается
+    without (name = null) { off = name; camera.layers.enableAll(); if (PART[name]) camera.layers.disable(PART[name]) },
+    get wet () { return lake.visible },
     // реже мазки, если ноутбук не успевает
     thin (k) { lush = k }
   }
