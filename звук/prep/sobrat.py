@@ -116,6 +116,7 @@ MAKE = {
     'ovcy-1': (lambda: voice('5-200329-A', lo=220, under=20), None, 72), 'ovcy-2': (lambda: voice('5-200329-B', lo=220, under=20), None, 72), 'ovcy-3': (lambda: voice('5-200329-C', lo=220, under=20), None, 72),
     'svinya-1': (lambda: voice('3-257858-A', lo=80), None, 72), 'svinya-2': (lambda: voice('4-147240-A', lo=80), None, 72),
     'sobaka-1': (lambda: voice('3-180977-A', k=0.86), None, 72), 'sobaka-2': (lambda: voice('3-144028-A', k=0.9), None, 72), 'sobaka-3': (lambda: voice('4-191687-A', k=0.88), None, 72),
+    'sobaka-4': (lambda: voice('2-122104-A', under=20), None, 72), 'sobaka-5': (lambda: voice('2-122104-B', k=0.92, under=20), None, 72), 'sobaka-6': (lambda: voice('3-155312-A', k=0.9), None, 72), 'sobaka-7': (lambda: voice('4-207124-A', k=0.94), None, 72), 'sobaka-8': (lambda: voice('1-59513-A', k=0.88), None, 72),
     'utki-1': (lambda: voice('4-99193-B', 0.7, 1.7, lo=200, under=34), None, 72), 'utki-2': (lambda: voice('4-99193-A', 1.2, 1.6, lo=200, under=34), None, 72),
     'lyagushki': (lambda: voice('5-237499-A', lo=250, under=28), None, 72),
     'vorony-1': (lambda: voice('1-56233-A', lo=350, under=22), None, 72), 'vorony-2': (lambda: voice('4-188287-A', lo=350), None, 72), 'vorony-3': (lambda: voice('1-75162-A', lo=350), None, 72),
