@@ -95,9 +95,10 @@ export class Zvuk {
     if (!s.went) { s.went = true; s.next = now + (s.first ?? this.between(0.5, s.wait[0])); return null }
     const w = s.at.map(p => Math.sqrt(this.force(s, p, e)[0])); const sum = w.reduce((a, b) => a + b, 0); if (s.reach < 0.004) { s.next = now + 2; return null }
     let r = this.rnd() * sum; let k = 0; while (k < w.length - 1 && (r -= w[k]) > 0) k++
-    let i = Math.floor(this.rnd() * s.buf.length); if (s.buf.length > 1 && i === s.last) i = (i + 1) % s.buf.length; s.last = i; const len = this.play(s, s.buf[i], now + 0.05, this.between(1 - (s.vary ?? 0.05), 1 + (s.vary ?? 0.05)))
-    // series: благовест, одиннадцать ударов через шесть секунд, потом долгая тишина; удары находят один на другой
-    if (s.series) { if (s.left <= 0) s.left = Math.round(this.between(...s.series.n)); s.left--; s.next = now + (s.left ? s.series.gap * this.between(0.97, 1.03) : this.between(...s.wait)); s.ends = 0; s.busy = now + len } else { s.ends = s.busy = now + len; s.next = s.ends + this.between(...s.wait) }
+    if (s.series && s.left <= 0) s.left = Math.round(this.between(...s.series.n))
+    let i = Math.floor(this.rnd() * s.buf.length); if (s.buf.length > 1 && i === s.last) i = (i + 1) % s.buf.length; if (s.series?.end) i = s.left === 1 ? s.buf.length - 1 : 0; s.last = i; const len = this.play(s, s.buf[i], now + 0.05, this.between(1 - (s.vary ?? 0.05), 1 + (s.vary ?? 0.05)))
+    // series: благовест, несколько одиночных ударов, потом долгая тишина; удары находят один на другой. end: последним идёт не удар, а последний файл, трезвон
+    if (s.series) { s.left--; s.next = now + (s.left ? s.series.gap * this.between(0.97, 1.03) : this.between(...s.wait)); s.ends = 0; s.busy = now + len } else { s.ends = s.busy = now + len; s.next = s.ends + this.between(...s.wait) }
     if (s.spot !== s.at[k]) s.jump = true; return (s.spot = s.at[k])
   }
 

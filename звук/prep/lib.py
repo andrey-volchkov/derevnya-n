@@ -2,7 +2,8 @@
 import os
 import subprocess
 import numpy as np
-from scipy.signal import butter, sosfiltfilt, fftconvolve, resample_poly
+from scipy.ndimage import uniform_filter1d
+from scipy.signal import butter, sosfiltfilt, fftconvolve, istft, resample_poly, stft
 
 SR = 44100
 rng = np.random.default_rng(1898)
@@ -30,6 +31,14 @@ def gate(x, under=22, soft=1.6):
     e = level(x, 40); t = e.max() * 10 ** (-under / 20); g = np.minimum(1, (e / t) ** soft)
     k = int(SR * 0.05); g = fftconvolve(g, np.hanning(k) / np.hanning(k).sum(), 'same')
     return x * np.clip(g, 0, 1)
+
+
+def clean(x, floor=0.4, over=1.2):
+    """Старая пластинка: срезать щелчки и приглушить ровное шипение. Сильнее нельзя: голоса начинают звенеть."""
+    h = np.abs(band(x, 2500)); near = fftconvolve(h, np.ones(1323) / 1323, 'same') + 1e-9; bad = fftconvolve((h > near * 7).astype(float), np.ones(45), 'same') > 0.5
+    x = x.copy(); i = np.arange(len(x)); x[bad] = np.interp(i[bad], i[~bad], x[~bad])
+    f, t, Z = stft(x, SR, nperseg=2048, noverlap=1536); m = np.abs(Z); hiss = np.percentile(m[:, m.mean(0) > 0], 12, axis=1)[:, None] * over; g = np.maximum(floor, 1 - (hiss / (m + 1e-12)) ** 2)
+    g = uniform_filter1d(uniform_filter1d(g, 3, axis=0), 5, axis=1); return istft(Z * g, SR, nperseg=2048, noverlap=1536)[1][: len(x)]
 
 
 def fade(x, a=0.02, b=0.08):

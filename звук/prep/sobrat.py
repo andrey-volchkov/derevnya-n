@@ -4,13 +4,14 @@ import glob
 import os
 import sys
 import numpy as np
-from lib import SR, band, bed, fade, gate, loud, modes, noise, pitch, put, read, rng, save, slow
+from lib import SR, band, bed, clean, fade, gate, loud, modes, noise, pitch, put, read, rng, save, slow
 import sdelat as S
 
 HOME = os.environ.get('ZVUK_SRC', '/home/user')
 ESC = HOME + '/karolpiczak/esc-50/audio/'
 AD = HOME + '/0ad/0ad/binaries/data/mods/public/audio/'
 BL = HOME + '/rafaelmardojai/blanket/data/resources/sounds/'
+IA = HOME + '/archive.org/'  # файлы с archive.org, адреса в ../ИСТОЧНИКИ.md
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'sounds')
 
 
@@ -82,6 +83,19 @@ def kolodec():
     C = creaks(); out = np.zeros(int(9.5 * SR)); put(out, pitch(C[0], 0.85), 0.05, 0.45); put(out, pitch(C[1], 0.8), 1.3, 0.45); put(out, one(esc('3-164593-A')), 2.7, 0.7); put(out, pitch(C[2], 0.82), 4.1, 0.45); put(out, one(fade(gate(band(esc('3-142349-A', 0, 3.4), 200), 26), 0.1, 0.5)), 5.7, 0.6); return fade(out, 0.02, 0.4)
 
 
+def gusi(a, d): return loud(fade(gate(band(read(IA + 'LS114536.mp3', a, d), 260), 30), 0.03, 0.3))
+
+
+def pesnya(a, d):
+    """Хор с пластинки 1907 года. Поют далеко в поле, поэтому низ и верх срезаны, а хрип пластинки убран, сколько можно."""
+    return loud(fade(band(clean(read(IA + 'Travkin_Folk_Chorus-Growing_Up-1907.wav', a, d)), 190, 4000), 0.4, 1.2))
+
+
+def trezvon():
+    """Настоящий звон православной церкви. Гул города под ним срезан."""
+    return fade(band(read(IA + 'AMBRlgnOrthodoxChurchBellsRingingAVedeneevStCatherineSPb.mp3', 22.95, 27), 330), 0.02, 5)
+
+
 def stereo(path, a, d, lo=None, hi=None): return fade(band(read(path, a, d, 2), lo, hi), 0.05, 0.05)
 def spread(x, ms=17): d = int(SR * ms / 1000); return np.stack([x, np.roll(x, d)], 1)
 
@@ -107,7 +121,9 @@ MAKE = {
     'vorony-1': (lambda: voice('1-56233-A', lo=350, under=22), None, 72), 'vorony-2': (lambda: voice('4-188287-A', lo=350), None, 72), 'vorony-3': (lambda: voice('1-75162-A', lo=350), None, 72),
     'loshad-1': (lambda: loud(fade(band(read(AD + 'interface/select/building/sel_stable.ogg'), 200), 0.02, 0.3)), None, 72), 'loshad-2': (lambda: loud(fade(band(read(AD + 'ambient/building/amb_farm_10.ogg', 9.2, 2.2), 250), 0.05, 0.4)), None, 72),
     'rebenok': (lambda: voice('4-167077-B', lo=250, hi=3200), None, 64),
-    'kolokol': (kolokol, -20, 96), 'kuznica-1': (lambda: kuznica(8.5), -20, 80), 'kuznica-2': (lambda: kuznica(12), -20, 80),
+    'gusi-1': (lambda: gusi(18.5, 4.1), None, 72), 'gusi-2': (lambda: gusi(22.6, 2.6), None, 72), 'gusi-3': (lambda: gusi(2.0, 3.3), None, 72), 'gusi-4': (lambda: gusi(43.1, 2.7), None, 72),
+    'pesnya-1': (lambda: pesnya(73.3, 36.8), None, 64), 'pesnya-2': (lambda: pesnya(110.2, 36.8), None, 64),
+    'kolokol': (kolokol, -20, 96), 'trezvon': (trezvon, -22, 88), 'kuznica-1': (lambda: kuznica(8.5), -20, 80), 'kuznica-2': (lambda: kuznica(12), -20, 80),
     'kolodec': (kolodec, -20, 72), 'valek-1': (lambda: S.beater(7, 0.78, stuki(), one(esc('3-164594-A'))), -20, 72), 'valek-2': (lambda: S.beater(11, 0.74, stuki(), one(esc('5-241846-A', 0, 2))), -20, 72),
 }
 

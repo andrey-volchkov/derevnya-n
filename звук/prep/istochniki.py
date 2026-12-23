@@ -21,6 +21,9 @@ for name in MAKE:
     if 'summer-night' in t: s.append(('Lisa Redfern', 'https://soundbible.com/2083-Crickets-Chirping-At-Night.html', 'общественное достояние'))
     if 'birds.ogg' in t: s.append(('kvgarlic', 'https://freesound.org/s/156826/', 'CC0'))
     if 'boat.ogg' in t: s.append(('Falcet', 'https://freesound.org/s/439365/', 'CC0'))
+    if 'gusi(' in t: s.append(('david m', 'https://archive.org/details/aporee_34333_39465', 'CC BY 3.0'))
+    if 'pesnya(' in t: s.append(('Народный хор Травкина, «Уродилась», Петербург, 1907', 'https://archive.org/details/TravkinFolkChorus-TwoRussianFolkSongs', 'общественное достояние по давности'))
+    if 'trezvon' in t: s.append(('Albert Vedeneev', 'https://archive.org/details/aporee_74230_86868', 'общественное достояние'))
     rows.append({'file': name, 'made': name in made, 'from': s})
 json.dump(rows, open(here + '/../istochniki.json', 'w'), ensure_ascii=False, indent=1)
 md = ['# Откуда звуки', '', 'Файл пишет `prep/istochniki.py`. Записи обрезаны, очищены и выровнены по громкости.', '', '- CC0 и общественное достояние: можно всё, имя автора указывать не обязательно.', '- [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/): можно всё, но автора надо назвать.', '- [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/): автора надо назвать, а переделанный звук отдавать на тех же условиях. Поэтому файлы с такой пометкой в папке `sounds` тоже идут под CC BY-SA 3.0.', '', 'Записи с freesound взяты из собрания [ESC-50](https://github.com/karolpiczak/ESC-50) и программы [Blanket](https://github.com/rafaelmardojai/blanket). Само собрание ESC-50 закрыто для продажи, но условия каждой записи у него указаны отдельно, и взяты только те, что с CC0 и CC BY.', '', '| Файл | Как сделан | Источник и условия |', '|---|---|---|']
