@@ -7,38 +7,38 @@ import { LONG, Sheaves } from './sheaf.js'
 const AT = [-52, 30]                                 // последний сноп на краю поля
 const FIELD = { x: [-66, -38], y: [18, 49] }         // полоса ржи, которую дожинают
 const NEAR = [[-59, 19.8, 5.6], [-52, 31, 4.4]]; const OVER = [[-57, -150, 71], [-48.6, 0, 11.5]]
-// гурьба у снопа. Первый несёт. at: где стоит от снопа, back и off: место в строю
+// гурьба у снопа. Первый несёт. at: где стоит от снопа, back и off: место в строю. Места в строю и homes подобраны так, чтобы люди не проходили друг сквозь друга
 const GROUP = [
   { who: 'muzhik', at: [0.62, 0.2], back: 0, off: 0, dye: { top: '#ffffff', low: '#7184b4', hat: '#7d756e', hair: '#5f4534' } },
-  { who: 'baba', at: [-1.5, 1.7], back: 1.5, off: -1.0, dye: { top: '#ffffff', low: '#b8504e', hat: '#eeb650' } }, { who: 'malchik', at: [1.6, -0.9], back: 1.7, off: 1.0 },
-  { who: 'muzhik', at: [2.3, 1.5], back: 2.9, off: 0.5, dye: { top: '#bccbe6', low: '#a29c92', hat: '#c0b49c' } }, { who: 'starik', at: [0.2, 2.6], back: 4.1, off: -0.9 },
-  { who: 'baba', at: [1.4, 2.9], back: 4.4, off: 0.9, dye: { top: '#e8c9bc', low: '#6278b0', hat: '#fbf6ea' } }, { who: 'paren', at: [-2.8, 0.7], back: 5.6, off: 0.1, dye: { top: '#e8503c' } },
-  { who: 'devochka', at: [-2.1, 2.8], back: 3.0, off: -1.4 }, { who: 'baba', at: [3.3, 0.1], back: 6.6, off: -1.0, dye: { top: '#f4e8d0', low: '#7c8a5c', hat: '#ee5c40' } }, { who: 'paren', at: [2.9, 2.9], back: 7.0, off: 1.0, dye: { top: '#7296da' } }
+  { who: 'baba', at: [-1.5, 1.7], back: 4.4, off: 0.9, dye: { top: '#ffffff', low: '#b8504e', hat: '#eeb650' } }, { who: 'malchik', at: [1.6, -0.9], back: 4.1, off: -0.9 },
+  { who: 'muzhik', at: [2.3, 1.5], back: 1.7, off: 1.0, dye: { top: '#bccbe6', low: '#a29c92', hat: '#c0b49c' } }, { who: 'starik', at: [0.2, 2.6], back: 3.0, off: -1.4 },
+  { who: 'baba', at: [1.4, 2.9], back: 5.6, off: 0.1, dye: { top: '#e8c9bc', low: '#6278b0', hat: '#fbf6ea' } }, { who: 'paren', at: [-2.8, 0.7], back: 7.0, off: 1.0, dye: { top: '#e8503c' } },
+  { who: 'devochka', at: [-2.1, 2.8], back: 6.6, off: -1.0 }, { who: 'baba', at: [3.3, 0.1], back: 2.9, off: 0.5, dye: { top: '#f4e8d0', low: '#7c8a5c', hat: '#ee5c40' } }, { who: 'paren', at: [2.9, 2.9], back: 1.5, off: -1.0, dye: { top: '#7296da' } }
 ]
 // те, кто выходит навстречу: хозяин усадьбы и двое Сычовых. Барина своей фигурой «Персонажи» ещё не делали, это перекрашенный старик
 const HOSTS = [{ who: 'starik', dye: { top: '#f3e3bd', low: '#6d6a72', hair: '#dcd6cc' } }, { who: 'baba', dye: { top: '#ffffff', low: '#8c5a80', hat: '#7f9ad0' } }, { who: 'starik', dye: { top: '#efe2c6' } }]
 export const CAST = [...GROUP, ...HOSTS].map((m, i) => ({ who: m.who, dye: m.dye, act: 'stoit', at: AT, az: 0, led: true, late: i * 1.7 }))
 
-// Три ответа. way: тропа от поля; leave и come: откуда смотрим, как уходят и как приходят; rest: где останется сноп; homes: где встанут; hosts: кто выйдет
+// Три ответа. way: тропа от поля; leave и come: откуда смотрим, как уходят и как приходят; rest: где останется сноп; row: строй, если идут не все; homes: где встанут; hosts: кто выйдет
 const PORCH = [-58.6, 186.9]; const FRONT = [0.34, -0.94]; const out = (d, s = 0) => [PORCH[0] + FRONT[0] * d - FRONT[1] * s, PORCH[1] + FRONT[1] * d + FRONT[0] * s]
 export const ANSWERS = {
   barin: {
     words: ['Барину', 'Он вынесет водки'], at: [-60, 189], r: 27, up: 8, song: true, grip: 'high',
     way: [[-53, 33], [-53.6, 40], [-53.8, 49], [-54.8, 58], [-55.2, 70], [-54, 80], [-57, 92], [-62, 104], [-70.5, 116], [-71, 128], [-71, 139], [-66, 150], [-64.5, 160], [-60, 170], out(9)],
     leave: NEAR, come: [[-48, 173.6, 20.7], [-58.9, 186.2, 19.5]], near: 13, rest: { at: out(2.7, -0.3), up: [0.05, 1, 0.02] },
-    homes: [out(3.5, -1.0), out(4.9, 3.5), out(4.8, -1.7), out(6.0, 4.3), out(6.3, 0.2), out(6.7, -1.4), out(6.0, -3.0), out(4.1, 3.0), out(7.8, 0.6), out(7.9, -2.4)], face: PORCH,
+    homes: [out(3.5, -1.0), out(6.0, -3.0), out(4.1, 3.0), out(4.9, 3.5), out(7.8, 0.6), out(6.3, 0.2), out(7.9, -2.4), out(6.7, -1.4), out(6.0, 4.3), out(4.8, -1.7)], face: PORCH,
     hosts: [{ i: 0, from: out(-3.2, 0.3), to: out(0.15, 0.62), lift: 1.12 }]
   },
   sebe: {
     words: ['Себе', 'Сами сеяли'], at: [1, 30], r: 12, up: 4, song: true, grip: 'high',
     way: [[-53, 33], [-53.5, 42], [-54.5, 54], [-55, 68], [-52.5, 76], [-46, 78], [-36, 77.5], [-26, 77], [-14, 75], [-7, 68.5], [-3, 58], [0.5, 50], [3.6, 44], [6.6, 38], [6.6, 33]],
     leave: NEAR, come: [[14, 17.5, 7.2], [2, 31.5, 2.4]], near: 14, rest: { at: [3.7, 29.6], up: [-0.06, 1, 0.03], lift: 0.42 },
-    homes: [[4.9, 30.0], [6.0, 28.4], [5.6, 31.7], [6.7, 30.3], [7.6, 27.6], [7.4, 32.3], [8.4, 29.4], [6.2, 33.3], [8.9, 31.2], [8.3, 33.8]], face: [3.2, 30.4],
+    homes: [[4.9, 30.0], [6.7, 30.3], [7.4, 32.3], [6.0, 28.4], [7.6, 27.6], [8.3, 33.8], [5.6, 31.7], [6.2, 33.3], [8.9, 31.2], [8.4, 29.4]], face: [3.2, 30.4],
     hosts: [{ i: 1, from: [3.0, 30.7], to: [3.75, 30.9], lift: 0.42 }, { i: 2, from: [5.2, 25.4], to: [5.2, 26.9], lift: 0 }]
   },
   hata: {
-    words: ['В хату у оврага', 'Там пусто'], at: [-79, -44], r: 10, up: 3.5, song: false, grip: 'back', few: 3,
-    way: [[-51, 28], [-49.6, 20], [-49.8, 8], [-50.5, -2.5], [-50.7, -7.5], [-52.6, -11.5], [-59, -18], [-70, -24.5], [-76.2, -30.5], [-78.6, -36.2], [-79.6, -38.6]],
+    words: ['В хату у оврага', 'Там пусто'], at: [-79, -44], r: 10, up: 3.5, song: false, grip: 'back', row: [[0, 0], [1.5, 0.5], [3.4, -0.5]],
+    way: [[-51, 28], [-49.6, 20], [-49.8, 8], [-50.3, -2.5], [-50.2, -7.5], [-52.2, -11.5], [-59, -18], [-70, -24.5], [-76.2, -30.5], [-78.6, -36.2], [-79.6, -38.6]],
     leave: [[-47.6, 8.5, 4.6], [-51.6, 28, 3.4]], come: [[-70.5, -33.2, 3.4], [-80.4, -41.4, 0.9]], near: 12, rest: { at: [-80.9, -41.2], up: [0, 1, 0.3] },
     homes: [[-81.9, -40.2], [-81.0, -38.7], [-80.0, -37.9]], face: [-80.9, -41.4], hosts: []
   }
@@ -79,7 +79,7 @@ export class Snop {
 
   async carry (key, own) {
     const { choice, stage } = this.app; const a = this.answer = ANSWERS[key]; const track = this.track = this.tracks[key]; this.own = false; this.state = 'несут'; this.first.grip = GRIPS[a.grip]; this.raise = 1; choice.say(own ? a.words.join('. ') : 'Понесли барину. Так делали всегда.'); if (!a.song) this.song(null)
-    const go = this.group.slice(0, a.few || this.group.length); go.forEach((m, i) => this.led.send(m, { track, back: GROUP[i].back, off: a.few ? 0 : GROUP[i].off, home: a.homes[i], az: azimuth(a.homes[i], a.face), wait: 1.5 + GROUP[i].back * 0.12 })); this.group.slice(go.length).forEach((m, i) => this.led.look(m, azimuth([m.pos.x, -m.pos.z], [-50, 8]), 1.6 + i * 0.3))
+    const row = a.row || GROUP.map(q => [q.back, q.off]); const go = this.group.slice(0, row.length); go.forEach((m, i) => { const [back, off] = row[i]; this.led.send(m, { track, back, off, home: a.homes[i], az: azimuth(a.homes[i], a.face), wait: 1.5 + back * 0.12 }) }); this.group.slice(go.length).forEach((m, i) => this.led.look(m, azimuth([m.pos.x, -m.pos.z], [-50, 8]), 1.6 + i * 0.3))
     await this.wait(0.9); this.fly(a.leave); await this.wait(2.6); choice.hush(); await this.wait(4.6)
     this.fly(a.come); this.state = 'в пути'; await this.until(() => this.first.task === null || this.first.task.end - this.first.task.s < 5); for (const h of a.hosts) { const m = this.hosts[h.i]; this.led.put(m, { at: h.from, az: azimuth(h.from, h.to), walk: 'idti', lift: h.lift }); this.led.send(m, { track: new Track([h.from, h.to]), wait: 0.6 + h.i * 0.5, v: 0.8 }) }
     await this.until(() => !this.first.task); await this.wait(0.7); this.lay(a.rest); this.raise = 0; await this.until(() => this.lift === 0); this.first.grip = null; this.state = 'донесли'; choice.wait(null); await this.wait(2.2); choice.close(); this.fadeSong(); await this.wait(3.2); stage('after', 'А если иначе?')

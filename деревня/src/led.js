@@ -19,6 +19,7 @@ export class Track {
   side (d, off, out) { const a = this.at(d - 0.4, p1); const b = this.at(d + 0.4, p2); const x = b.x - a.x; const z = b.z - a.z; const l = Math.hypot(x, z) || 1; return this.at(d, out).add(p3.set(-z / l * off, 0, x / l * off)) }
 }
 const p1 = V(); const p2 = V(); const p3 = V(); const p4 = V(); const p5 = V(); const was = V()
+const HURRY = 1.1                                     // отстал на повороте: догоняет чуть быстрее, но не бегом
 
 export class Led {
   constructor (folk) { this.folk = folk; this.land = folk.land; this.men = folk.men.filter(m => m.led); for (const m of this.men) { m.rest = m.head.acts.stoit; m.pos = V(); m.face = 0; m.way_ = 0; m.lift = 0; m.arms = 0; m.gone = true } }
@@ -35,13 +36,19 @@ export class Led {
     const d = q.s - q.back; q.track.side(Math.min(d, q.track.long), q.off, out); if (!q.met) { const k = 1 - smooth(0, GATHER, q.s); if (k > 0) { q.track.side(-q.back, q.off, p5); out.addScaledVector(p4.copy(q.start).sub(p5), k) } }
     if (q.home) { const k = smooth(q.track.long - PART, q.track.long, d); if (k > 0) out.lerp(q.home, k) } return out
   }
+  // продвинуть на шаг. Меряем по земле, а не по тропе: на повороте, при сборе и у самого места человек идёт не быстрее своего шага, просто дольше
+  move (m, q, dt) {
+    const from = q.s; const left = q.end - from; let lead = from; for (const o of this.men) if (o.task?.track === q.track && o.task.s > lead) lead = o.task.s
+    const v = q.v * q.now * (lead - from > 0.05 && from - q.back < q.track.long - PART ? HURRY : 1); let ds = v * Math.min(1, 0.25 + left / 1.6) * dt; was.copy(m.pos)
+    for (let i = 0; i < 4; i++) { q.s = Math.min(q.end, from + ds); this.spot(q, m.pos); const far = m.pos.distanceTo(was); if (far <= v * dt * 1.01) break; ds *= v * dt / far }
+  }
   get walking () { return this.men.some(m => m.task) }
   step (dt) {
     for (const m of this.men) {
       if (m.gone) continue; const q = m.task; let want = null; let moved = 0
       if (q) {
         if (q.wait > 0) q.wait -= dt; else {
-          q.now = Math.min(1, q.now + dt / 0.9); const left = q.end - q.s; q.s = Math.min(q.end, q.s + q.v * q.now * Math.min(1, 0.25 + left / 1.6) * dt); was.copy(m.pos); this.spot(q, m.pos); const dx = m.pos.x - was.x; const dz = m.pos.z - was.z; moved = Math.hypot(dx, dz)
+          q.now = Math.min(1, q.now + dt / 0.9); this.move(m, q, dt); const dx = m.pos.x - was.x; const dz = m.pos.z - was.z; moved = Math.hypot(dx, dz)
           if (moved > 0.12 * dt) want = Math.atan2(dx, dz); if (q.end - q.s < 0.02) { m.task = null; if (q.az !== undefined) this.look(m, q.az) }
         }
       }
