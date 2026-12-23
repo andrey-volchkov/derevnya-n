@@ -40,7 +40,7 @@ async function boot () {
   show(1); if (!SHOT) await new Promise(a => setTimeout(a, 60))
   app.view = await village({ renderer, scene, camera, year: YEAR, pk, plants, rows, maps: { near, far, brush, daub } }); app.land = app.view.land
   app.rig = new Rig(camera, app.land, { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence })
-  document.title = `Деревня N: ${app.view.look.title}`; document.querySelector('#when').textContent = app.view.look.title; app.rig.jump(POINTS[q.get('t')] ? q.get('t') : 'prud'); app.resize(); addEventListener('resize', app.resize); app.draw(); if (broken) throw new Error(broken)
+  document.title = `Деревня N: ${app.view.look.title}`; document.querySelector('#when').textContent = app.view.look.title; app.rig.jump(POINTS[q.get('t')] ? q.get('t') : 'prud'); app.resize(); addEventListener('resize', app.resize); app.view.warm(); app.draw(); if (broken) throw new Error(broken)
 }
 
 const loop = now => {

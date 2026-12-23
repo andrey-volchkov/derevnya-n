@@ -56,8 +56,8 @@ void main() {
 // плитки одного кольца: какие из них видны сейчас, решает процессор
 class Ring {
   constructor (land, set, i, material, only = null) {
-    this.land = land; this.set = set; this.only = only; this.lows = new Map(); this.box = new T.Box3(); this.tiles = Array.from({ length: MOST }, () => new T.Vector2()); this.side = set.smooth[i]?.[0] || set.beauty[i][0]; this.i = i
-    this.u = { uTile: { value: this.tiles }, uRing: { value: new T.Vector4() }, uSide: { value: this.side } }; this.m = still(quads(1), material(this.u), 40 + i); this.detail('smooth')
+    this.land = land; this.set = set; this.only = only; this.lows = new Map(); this.box = new T.Box3(); this.pool = []; this.seen = []; this.tiles = Array.from({ length: MOST }, () => new T.Vector2()); this.side = set.smooth[i]?.[0] || set.beauty[i][0]; this.i = i
+    this.u = { uTile: { value: this.tiles }, uRing: { value: new T.Vector4() }, uSide: { value: this.side } }; this.m = still(quads(1), material(this.u), 40 + (i + 1) % 6); this.detail('smooth')
   }
   detail (mode) { this.on = this.set[mode][this.i]; if (!this.on) return; const [, dens, size, a, b] = this.on; this.dens = dens; this.a = a; this.b = b; this.u.uRing.value.set(size, a, b, this.i) }
   low (i, j) { const k = i * 9973 + j; let v = this.lows.get(k); if (v === undefined) { v = this.only && !this.only(i * this.side, j * this.side, this.side) ? null : this.land.low(i * this.side, j * this.side, this.side); this.lows.set(k, v) } return v }
@@ -66,8 +66,10 @@ class Ring {
     const s = this.side; const R = this.b * 1.18; const near = this.a * 0.8; let n = 0; const per = Math.max(1, Math.round(this.dens * s * s * lush)); const i0 = Math.floor((eye.x - R) / s); const i1 = Math.floor((eye.x + R) / s); const j0 = Math.floor((eye.z - R) / s); const j1 = Math.floor((eye.z + R) / s)
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
       const l = this.low(i, j); if (!l) continue; const b = this.box; b.min.set(i * s, l[0], j * s); b.max.set(i * s + s, l[1], j * s + s); const d = b.distanceToPoint(eye); if (d > R) continue
-      const fx = Math.max(Math.abs(b.min.x - eye.x), Math.abs(b.max.x - eye.x)); const fz = Math.max(Math.abs(b.min.z - eye.z), Math.abs(b.max.z - eye.z)); const fy = Math.max(Math.abs(l[0] - eye.y), Math.abs(l[1] - eye.y)); if (fx * fx + fy * fy + fz * fz < near * near || !frustum.intersectsBox(b)) continue; if (n < MOST) this.tiles[n++].set(i, j)
+      const fx = Math.max(Math.abs(b.min.x - eye.x), Math.abs(b.max.x - eye.x)); const fz = Math.max(Math.abs(b.min.z - eye.z), Math.abs(b.max.z - eye.z)); const fy = Math.max(Math.abs(l[0] - eye.y), Math.abs(l[1] - eye.y)); if (fx * fx + fy * fy + fz * fz < near * near || !frustum.intersectsBox(b)) continue; const q = this.pool[n] || (this.pool[n] = { i: 0, j: 0, d: 0 }); q.i = i; q.j = j; q.d = d; this.seen[n++] = q
     }
+    // ближние плитки первыми: дальнюю траву, которую они закрывают, видеокарта пропустит, не закрашивая
+    this.seen.length = n; this.seen.sort((a, b) => a.d - b.d); n = Math.min(n, MOST); for (let k = 0; k < n; k++) this.tiles[k].set(this.seen[k].i, this.seen[k].j)
     span(this.m.geometry, per); this.m.geometry.instanceCount = n; this.m.visible = n > 0
   }
 }
@@ -112,7 +114,7 @@ export class Crowns {
   batch (per, material, order) { const u = { ...this.u, uAt: { value: Array.from({ length: TREES }, () => new T.Vector4()) }, uTurn: { value: Array.from({ length: TREES }, () => new T.Vector4()) } }; const m = still(quads(per, 0, 0), material(u), order); return { u, m, n: 0 } }
   push (b, t, f) { if (b.n >= TREES) return; b.u.uAt.value[b.n].set(t.p.x, t.p.y, t.p.z, t.s); b.u.uTurn.value[b.n++].set(t.c, t.n, f, t.seed) }
   done (b) { b.m.geometry.instanceCount = b.n; b.m.visible = b.n > 0 }
-  pick (eye, frustum, lush, most = 1) { for (const b of this.draws) b.n = 0; for (const t of this.list) { if (!frustum.intersectsSphere(t.ball)) continue; const d = Math.max(t.ball.center.distanceTo(eye) - t.ball.radius * 0.6, 1); const f = clamp((30 / d) ** 1.6 * lush * Math.min(1, t.s * t.s), 0.02, most); let j = Math.min(7, Math.floor(-Math.log2(f / RICH))); while (j > 0 && this.draws[j].n >= TREES) j--; this.push(this.draws[j], t, f) } for (const b of this.draws) this.done(b) }
+  pick (eye, frustum, lush, most = 1) { for (const b of this.draws) b.n = 0; for (const t of this.list) t.d = t.ball.center.distanceToSquared(eye); this.list.sort((a, b) => a.d - b.d); for (const t of this.list) { if (!frustum.intersectsSphere(t.ball)) continue; const d = Math.max(t.ball.center.distanceTo(eye) - t.ball.radius * 0.6, 1); const f = clamp((30 / d) ** 1.6 * lush * Math.min(1, t.s * t.s), 0.02, most); let j = Math.min(7, Math.floor(-Math.log2(f / RICH))); while (j > 0 && this.draws[j].n >= TREES) j--; this.push(this.draws[j], t, f) } for (const b of this.draws) this.done(b) }
   // неподвижный набор всех деревьев: для тени и для отражения
   all (f, material) { const out = []; for (let i = 0; i < this.list.length; i += TREES) { const b = this.batch(Math.ceil(this.n * f), material, 22); for (const t of this.list.slice(i, i + TREES)) this.push(b, t, f); this.done(b); out.push(b.m) } return out }
 }

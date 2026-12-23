@@ -147,7 +147,24 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
 
   // ---- пруд: отражение рисуем отдельно и мельче, а вода берёт из него цвет мазками
   const shine = target(512, 320, 0); const water = { uMirror: { value: shine.texture }, uDeep: { value: V(0.17, 0.21, 0.17) } }; const pond = land.pond; const wp = []; for (const [y0, y1, x0, x1] of pond) wp.push(x0 - 3, land.water, -y0, x1 + 3, land.water, -y0, x1 + 3, land.water, -y1, x0 - 3, land.water, -y0, x1 + 3, land.water, -y1, x0 - 3, land.water, -y1); const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.BufferAttribute(new Float32Array(wp), 3)); const lake = still(pg, mat(POND_V, POND_F, { uniforms: water }), 58); add(lake); const waves = ripples(land, G, water); add(...waves.map(w => w.m))
-  const lakeBox = new T.Box3().setFromBufferAttribute(pg.attributes.position); const flipped = new T.PerspectiveCamera(); flipped.matrixAutoUpdate = flipped.matrixWorldAutoUpdate = false; const turnOver = new T.Matrix4().set(1, 0, 0, 0, 0, -1, 0, 2 * land.water, 0, 0, 1, 0, 0, 0, 0, 1); U.uClip.value = land.water - 0.02
+  // какой кусок экрана занимает вода. Ищем её по рельефу полосами по шесть метров: кроме пруда, она есть и на дне оврага.
+  // Каждую полосу проецируем на экран и обрезаем по его краям. Пусто: воды не видно, отражение не нужно
+  const strips = []; const wide = f => k => Math[f](k / 64) * 64; const [low, high] = [wide('floor'), wide('ceil')]; const Z = [low(-Math.max(...pond.map(q => q[1]))), high(-Math.min(...pond.map(q => q[0])))]; const X = [low(Math.min(...pond.map(q => q[2])) - 3), high(Math.max(...pond.map(q => q[3])) + 3)]
+  const wetAt = (x, z) => { for (let i = 0; i <= 6; i += 2) for (let j = 0; j <= 6; j += 2) if (land.height(x + i, z + j) < land.water + 0.1) return true; return false }
+  for (let z = Z[0]; z < Z[1]; z += 6) for (let x = X[0], from = null; x <= X[1] + 6; x += 6) { const on = x <= X[1] && wetAt(x, z); if (on && from === null) from = x; if (!on && from !== null) { strips.push([[from - 1, z - 1], [x + 1, z - 1], [x + 1, z + 7], [from - 1, z + 7]].map(([a, b]) => new T.Vector4(a, land.water, b, 1))); from = null } }
+  const EDGES = [q => q[3] + q[0], q => q[3] - q[0], q => q[3] + q[1], q => q[3] - q[1], q => q[3] + q[2]]; const spot = [0, 0, 0, 0]; const corner4 = new T.Vector4()
+  const lakeOnScreen = () => {
+    spot[0] = spot[1] = 1; spot[2] = spot[3] = -1
+    for (const s of strips) {
+      let p = s.map(c => corner4.copy(c).applyMatrix4(VP).toArray())
+      for (const e of EDGES) { const out = []; for (let i = 0; i < p.length; i++) { const a = p[i]; const b = p[(i + 1) % p.length]; const ea = e(a); const eb = e(b); if (ea >= 0) out.push(a); if (ea >= 0 !== eb >= 0) out.push(a.map((v, k) => v + (b[k] - v) * ea / (ea - eb))) } p = out; if (!p.length) break }
+      for (const [x, y, , w] of p) { const k = 1 / Math.max(w, 1e-6); spot[0] = Math.min(spot[0], x * k); spot[1] = Math.min(spot[1], y * k); spot[2] = Math.max(spot[2], x * k); spot[3] = Math.max(spot[3], y * k) }
+    }
+    return spot[2] > spot[0] && spot[3] > spot[1]
+  }
+  // отражение рисуем только в этом куске, с запасом на рябь: она берёт цвет чуть в стороне
+  const crop = () => { const W = shine.width; const H = shine.height; const x0 = Math.max(0, Math.floor((spot[0] * 0.5 + 0.485) * W) - 2); const y0 = Math.max(0, Math.floor((spot[1] * 0.5 + 0.455) * H) - 2); const x1 = Math.min(W, Math.ceil((spot[2] * 0.5 + 0.515) * W) + 2); const y1 = Math.min(H, Math.ceil((spot[3] * 0.5 + 0.545) * H) + 2); shine.scissor.set(x0, y0, x1 - x0, y1 - y0); shine.scissorTest = true }
+  const flipped = new T.PerspectiveCamera(); flipped.matrixAutoUpdate = flipped.matrixWorldAutoUpdate = false; const turnOver = new T.Matrix4().set(1, 0, 0, 0, 0, -1, 0, 2 * land.water, 0, 0, 1, 0, 0, 0, 0, 1); U.uClip.value = land.water - 0.02
 
   // ---- тень солнца, один раз
   const sh = shadowMap(renderer, shade, new T.Box3(V(-150, -9, -240), V(155, 32, 130)), 4096); shade.traverse(o => { if (o.isMesh) o.material.dispose() }); shade.clear()
@@ -156,14 +173,20 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
   const step = { value: new T.Vector2() }; const block = new Pass(BLOCK, { uImg: { value: null }, uStep: step }); const post = new Pass(POST, { uImg: { value: null }, uBlk: { value: null }, uDep: { value: null }, uNz: { value: noiseT }, uRes: { value: new T.Vector2() }, uStep: step, uInv: { value: new T.Matrix4() } })
   const frustum = new T.Frustum(); const VP = new T.Matrix4(); let lush = 1; const eye = V(0, 0, 0); let D = DETAIL.smooth; let w = 0; let h = 0; let off = null; camera.layers.enableAll()
   return {
-    land, look, here, crowns, bodies, sh, shine,
+    land, look, here, crowns, bodies, sh, shine, strips,
     detail (mode) { D = DETAIL[mode]; U.uFine.value = D.fine; for (const q of [...grass, ...waves, fence, vault]) q.detail(mode); if (w) this.size(w, h) },
     size (w_, h_) { w = w_; h = h_; if (!rt || rt.width !== w || rt.height !== h) { if (rt) { rt.depthTexture.dispose(); rt.dispose(); half.dispose() } rt = target(w, h); half = target(w, h, 0, false); block.u.uImg.value = post.u.uImg.value = rt.texture; post.u.uBlk.value = half.texture; post.u.uDep.value = rt.depthTexture; post.u.uRes.value.set(w, h) } const s = Math.max(h / 1000 * D.oil, D.fine ? 0.55 : 0.75); step.value.set(s / w, s / h); shine.setSize(Math.round(w * D.glass), Math.round(h * D.glass)) },
-    pick () { VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(VP); eye.copy(camera.position); for (const b of bodies) b.pick(eye, D.near); for (const p of picks) p.pick(eye, frustum, D.near); fence.pick(eye, frustum); for (const g of grass) g.pick(eye, frustum, lush); for (const g of roofs) g.pick(eye, D.straw[0] * lush, D.straw[1]); for (const c of crowns) c.pick(eye, frustum, D.leaf[0] * lush, D.leaf[1]); lake.visible = frustum.intersectsBox(lakeBox); for (const q of waves) { if (lake.visible) q.pick(eye, frustum, lush); else q.m.visible = false } },
+    pick () { VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(VP); eye.copy(camera.position); for (const b of bodies) b.pick(eye, D.near); for (const p of picks) p.pick(eye, frustum, D.near); fence.pick(eye, frustum); for (const g of grass) g.pick(eye, frustum, lush); for (const g of roofs) g.pick(eye, D.straw[0] * lush, D.straw[1]); for (const c of crowns) c.pick(eye, frustum, D.leaf[0] * lush, D.leaf[1]); lake.visible = lakeOnScreen(); for (const q of waves) { if (lake.visible) q.pick(eye, frustum, lush); else q.m.visible = false } },
     draw () {
       this.pick()
-      if (lake.visible && off !== 'пруд') { flipped.projectionMatrix.copy(camera.projectionMatrix); flipped.projectionMatrixInverse.copy(camera.projectionMatrixInverse); flipped.matrixWorldInverse.multiplyMatrices(camera.matrixWorldInverse, turnOver); flipped.matrixWorld.copy(flipped.matrixWorldInverse).invert(); U.uEye.value.set(eye.x, 2 * land.water - eye.y, eye.z); renderer.setRenderTarget(shine); renderer.clear(); renderer.render(glass, flipped); U.uEye.value.copy(eye) }
+      if (lake.visible && off !== 'пруд') { flipped.projectionMatrix.copy(camera.projectionMatrix); flipped.projectionMatrixInverse.copy(camera.projectionMatrixInverse); flipped.matrixWorldInverse.multiplyMatrices(camera.matrixWorldInverse, turnOver); flipped.matrixWorld.copy(flipped.matrixWorldInverse).invert(); U.uEye.value.set(eye.x, 2 * land.water - eye.y, eye.z); crop(); renderer.setRenderTarget(shine); renderer.clear(); renderer.render(glass, flipped); U.uEye.value.copy(eye) }
       renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); if (off === 'обработка') return; block.run(renderer, half); post.u.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); post.run(renderer)
+    },
+    // первый кадр со всеми предметами сразу, пока висит заставка: иначе каждый новый дом или дерево, попав в кадр, на миг задерживает картинку
+    warm () {
+      this.pick(); const all = []; for (const s of [scene, glass]) s.traverse(o => { if (o.isMesh) { all.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false } })
+      shine.scissor.set(0, 0, 1, 1); shine.scissorTest = true; renderer.setRenderTarget(shine); renderer.render(glass, camera); rt.scissor.set(0, 0, 1, 1); rt.scissorTest = true; renderer.setRenderTarget(rt); renderer.render(scene, camera); rt.scissorTest = false; rt.scissor.set(0, 0, w, h); renderer.setRenderTarget(null)
+      for (const [o, v, c] of all) { o.visible = v; o.frustumCulled = c }
     },
     // спрятать одну часть картинки на время замера; без имени всё возвращается
     without (name = null) { off = name; camera.layers.enableAll(); if (PART[name]) camera.layers.disable(PART[name]) },
