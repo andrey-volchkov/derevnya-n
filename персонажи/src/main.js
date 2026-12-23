@@ -1,4 +1,4 @@
-// Проба людей: двор 1898 года из сцены «Движка», восемь жителей за делом. Код «Движка» взят как есть, здесь только люди, камера и кнопки.
+// Проба людей: двор 1898 года из сцены «Движка», жители за делом. Код «Движка» взят как есть, здесь только люди, камера и кнопки.
 import './style.css'
 import { T, U, bin, image, json, watch } from '../../деревня/src/core.js'
 import village from '../../деревня/src/village.js'
@@ -7,6 +7,7 @@ import { Meter, Tuner } from '../../деревня/src/speed.js'
 import { Folk, NEAR } from './lyudi.js'
 import { CAST } from './mesto.js'
 import { Look } from './kamera.js'
+import { night } from './noch.js'
 import { buttons, fail, progress } from './knopki.js'
 
 const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const YEAR = 1898; const canvas = document.querySelector('#view')
@@ -30,14 +31,16 @@ app.look = (p, t, fov = 40) => { camera.position.set(p[0], p[2], -p[1]); camera.
 app.close = (i, { turn = 0, up = 0.05, dist = 4.5, high = 0.5, fov = 34, time = U.uTime.value } = {}) => { const m = app.folk.where(app.folk.men[i], time); const b = m.at; const a = m.yaw + turn; const y = b.y + m.head.H * high; camera.position.set(b.x + Math.sin(a) * dist, y + up * dist, b.z + Math.cos(a) * dist); camera.fov = fov; camera.up.set(0, 1, 0); camera.lookAt(b.x, y, b.z); camera.updateProjectionMatrix() }
 
 // для проверки: один житель в восьми точках движения рядом, без травы
-app.row = (who, act, { n = 8, gap = 1.3, turn = 0, ...more } = {}) => { const f = app.folk; f.meshes.forEach(m => m.removeFromParent()); const T_ = f.info.who[who].acts[act].time; const az = turn * 180 / Math.PI; const list = Array.from({ length: n }, (_, i) => { const x = 11 + (i - (n - 1) / 2) * gap; const s = Math.sin(turn); const c = Math.cos(turn); return { who, act, at: [x, -12], az: 180 - az, way: act === 'sidit' ? null : [[x - 30 * s, -12 + 30 * c], [x, -12], [x + 30 * s, -12 - 30 * c], [x + 30 * s + 40 * c, -12 - 30 * c + 40 * s], [x - 30 * s + 40 * c, -12 + 30 * c + 40 * s]], late: i * T_ / n, look: 0, ...more } }); app.folk = new Folk(f.pk, f.picture, app.land, list); app.scene.add(...app.folk.meshes); for (const m of app.folk.men) if (m.way) { let best = 0; let d = 1e9; for (let k = 0; k < m.way.long; k += 0.05) { m.way.at(k, m.at); const e = Math.hypot(m.at.x - m.home[0], m.at.z - 12); if (e < d) { d = e; best = k } } m.start = best } app.view.thin(0) }
+app.row = (who, act, { n = 8, gap = 1.3, turn = 0, ...more } = {}) => { const f = app.folk; f.meshes.forEach(m => m.removeFromParent()); const T_ = f.info.who[who].acts[act].time; const az = turn * 180 / Math.PI; const list = Array.from({ length: n }, (_, i) => { const x = 11 + (i - (n - 1) / 2) * gap; const s = Math.sin(turn); const c = Math.cos(turn); return { who, act, at: [x, -12], az: 180 - az, way: f.info.who[who].acts[act].speed === 0 ? null : [[x - 30 * s, -12 + 30 * c], [x, -12], [x + 30 * s, -12 - 30 * c], [x + 30 * s + 40 * c, -12 - 30 * c + 40 * s], [x - 30 * s + 40 * c, -12 + 30 * c + 40 * s]], late: i * T_ / n, look: 0, ...more } }); app.folk = new Folk(f.pk, f.picture, app.land, list); app.scene.add(...app.folk.meshes); for (const m of app.folk.men) if (m.way) { let best = 0; let d = 1e9; for (let k = 0; k < m.way.long; k += 0.05) { m.way.at(k, m.at); const e = Math.hypot(m.at.x - m.home[0], m.at.z - 12); if (e < d) { d = e; best = k } } m.start = best } app.view.thin(0) }
+// то же для разных: ['muzhik:kulak', ...] рядом, каждый повёрнут на turn
+app.line = (names, { gap = 1.3, turn = 0, y = -12 } = {}) => { const f = app.folk; f.meshes.forEach(m => m.removeFromParent()); app.folk = new Folk(f.pk, f.picture, app.land, names.map((n, i) => { const [who, act, hold] = n.split(':'); return { who, act, at: [11 + (i - (names.length - 1) / 2) * gap, y], az: 180 - turn * 180 / Math.PI, look: 0, hold: hold ? +hold : undefined } })); app.scene.add(...app.folk.meshes); app.view.detail('smooth') }
 // прежние простые фигуры рядом с нашими убираем, гусей сдвигаем с дороги, по которой он идёт
 function clear (figures) { for (const [n, list] of Object.entries(figures)) { if (/^man/.test(n)) figures[n] = list.filter(([x, y]) => Math.hypot(x - 3, y + 10) > 24); if (/^goose/.test(n)) for (const g of list) if (g[0] > 0 && g[0] < 8 && g[1] < -6 && g[1] > -11) { g[0] -= 11.5; g[1] += 0.4 } } }
 
 async function boot () {
   const show = SHOT ? () => {} : progress(); watch(__TOTAL__, show); const [pk, men, picture, plants, rows, near, far, brush, daub] = await Promise.all([bin(`${YEAR}.bin`), bin('lyudi.bin'), image('lyudi.jpg'), bin('trees.bin'), json('postroiki.json'), image(`${YEAR}-near.jpg`), image(`${YEAR}-far.jpg`), image('brush.png'), image('daub.png')])
   show(1); if (!SHOT) await new Promise(a => setTimeout(a, 60)); clear(pk.head.figures)
-  app.view = await village({ renderer, scene, camera, year: YEAR, pk, plants, rows, maps: { near, far, brush, daub } }); const land = app.land = app.view.land
+  app.view = await village({ renderer, scene, camera, year: YEAR, pk, plants, rows, maps: { near, far, brush, daub } }); app.night = night(scene); const land = app.land = app.view.land
   app.folk = new Folk(men, picture, land, CAST); scene.add(...app.folk.meshes); app.rig = new Rig(camera, land, { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence }); app.eye = new Look(camera, land, app.rig)
   app.resize(); addEventListener('resize', app.resize); app.look([13.5, -15, 2], [8.5, -7, 1]); app.view.warm(); app.draw(); if (broken) throw new Error(broken)
 }
