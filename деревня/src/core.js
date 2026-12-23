@@ -57,6 +57,8 @@ float cloud(vec2 p) { float n = textureLod(uFluff, p / 540. + vec2(uTime * -.001
 vec3 haze(vec3 c, vec3 P) { vec3 v = P - uEye; float d = length(v), h = (1. - exp(-max(d - uHaze.x, 0.) / uHaze.y)) * uHaze.z; float s = pow(sat(dot(normalize(v.xz), normalize(uSun.xz)) * .5 + .5), 2.); return mix(c, mix(uHazeA, uHazeB, s), h); }
 vec3 curve(vec3 c) { return 1.06 * (1. - exp(-c * 1.18)); }
 // краска: один цвет на мазок, свет солнца, свет неба, лёгкий разнобой тона и тепла от мазка к мазку
+// склоны к солнцу освещаем не сильнее, чем в полтора раза ярче ровной земли: иначе трава и глина на них золотые, как крыши
+float slopeSun(vec3 n) { return .42 / max(dot(n, uSun), .42); }
 vec3 paint(vec3 alb, vec3 n, float vis, float ao, vec2 j, vec3 P) {
   vec3 E = uSunC * (sat(dot(n, uSun)) * vis) + mix(uLowC, uSkyC, n.y * .5 + .5) * ao; vec3 c = alb * E * (.80 + .40 * j.x); c *= mix(vec3(1.15, .97, .80), vec3(.86, .99, 1.22), j.y); return toS(curve(haze(c, P))); }
 `

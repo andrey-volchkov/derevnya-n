@@ -49,7 +49,7 @@ void main() {
       if (!field && uFine > .5 && S < .5) { if (q.z < .07 * smoothstep(.4, .7, vn(w * .31 + 70.))) { c = mix(vec3(.50, .33, .13), vec3(.80, .60, .28), p.z); X = normalize(vec3(p.x - .5, .06, p.y - .5)); len = .07 + .10 * q.x; wid = .010; A.y += .02; ao = 1.; } else if (q.z > .982) { c = mix(vec3(.20, .17, .17), vec3(.42, .37, .34), p.z); len = .035 + .035 * q.x; wid = len * .7; A.y += .02; ao = 1.; } }
     }
   }
-  if (up) { N = vec3(.2, .6, .8); face = .9; root = root < 0. ? 0. : .42 - .20 * far; } X = normalize(X); float vis = sunAt(A + vec3(0., .30, 0.)) * cloud(A.xz); vec3 n = up ? normalize(mix(normalize(vec3(0., .75, 0.) + uSun * .75), G, .45 * far)) : N; float sw = up ? corner.x * .5 + .5 : 0.;
+  if (up) { N = vec3(.2, .6, .8); face = .9; root = root < 0. ? 0. : .42 - .20 * far; } X = normalize(X); vec3 n = up ? normalize(mix(normalize(vec3(0., .75, 0.) + uSun * .75), G, .45 * far)) : N; float vis = sunAt(A + vec3(0., .30, 0.)) * cloud(A.xz) * (up ? 1. : slopeSun(n)); float sw = up ? corner.x * .5 + .5 : 0.;
   put(corner, A, X, normalize(N), len * g, wid * g, face, .05 + .10 * p.z, p.z, vec3(.8, 0., .55) * sw * (.03 + .05 * sin(uTime * 1.4 + A.x * .3 + A.z * .2)) * len); vC = vec4(paint(c * 1.10, n, vis, ao, mix(vec2(.5), p.xy, .75 - .4 * far), A), root);
 }`
 

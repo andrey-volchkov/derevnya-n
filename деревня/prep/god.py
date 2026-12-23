@@ -16,7 +16,7 @@ K.OUT = DEST; P, L = V.P, V.LST
 # ---------------------------------------------------------------- месяц: май 1800 года, остальные годы пока с летними красками исходника
 MAY = YEAR in (1800,)
 if MAY:
-    new = {'#5d7431': '#547d33', '#8d8a44': '#76984b', '#56732f': '#478038', '#b98a54': '#77614b'}      # трава двух тонов, низина, глина в овраге; old_lin = V.lin; V.lin = lambda c: old_lin(new.get(c, c))
+    new = {'#5d7431': '#547d33', '#8d8a44': '#76984b', '#56732f': '#478038', '#b98a54': '#6a5142'}      # трава двух тонов, низина, глина в овраге; old_lin = V.lin; V.lin = lambda c: old_lin(new.get(c, c))
     # озимая рожь, залежь, конопляник только взошёл, пашня под гречиху, чёрная пашня, овёс взошёл, лён, луг.
     # Жёлтого здесь нет нарочно: жёлтые в деревне только соломенные крыши, иначе издали их не отличить от полей
     V.CROPS.update(rye='#4f8549', stub='#749052', hemp='#66593d', buck='#725a42', fallow='#46362b', oat='#7c8c56', potato='#669660', clover='#6b9750')
@@ -192,7 +192,7 @@ def strip(size, n, i0, i1):
     X, Y = np.meshgrid(CX + axis(size, n), CY + axis(size, n)[i0:i1]); z, C = W.ground(X, Y); m = W.m; f = FREE(X.ravel(), Y.ravel()).reshape(X.shape); fld = m['field'] > .5
     patch = fbm(X * .5, Y * .5, 3, 88)
     # склоны оврага к маю наполовину затянуло травой, голая глина остаётся пятнами
-    turf = m['ravine'] * sm(.36, .56, patch) * (.85 if MAY else 0); C = C * (1 - turf[..., None]) + V.lin('#4c7437') * (.62 + .6 * patch[..., None]) * turf[..., None]
+    turf = m['ravine'] * sm(.36, .56, patch) * (.85 if MAY else 0); C = C * (1 - turf[..., None]) + V.lin('#37683b') * (.62 + .6 * patch[..., None]) * turf[..., None]
     g = (1 - np.clip(m['dirt'] * 1.25, 0, 1)) * (1 - m['beds']) * (1 - m['ravine'] * .8 + turf * .8) * (1 - m['wet']) * f; k = np.zeros(X.shape, np.uint8)
     for a, b in KIND.items(): k[(m['kind'] == a) & fld & (m['bnd'] > .85) & (m['ravine'] < .2) & (m['road'] > 2.6)] = b
     lush = np.zeros(X.shape)

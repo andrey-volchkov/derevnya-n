@@ -13,7 +13,7 @@ const DETAIL = {
 const CLIP = '\n#ifdef MIRROR\nif (vP.y < uClip) discard;\n#endif\n'
 const GROUND_V = 'in vec3 position; out vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }'
 const GROUND_F = LAND + SOFT + 'in vec3 vP; out vec4 o; void main() {' + CLIP + /* glsl */`
-  float d = distance(vP, uEye); vec3 k = daub(vP.xz, d), a = tune(mapSoft(vP.xz + (k.rb - .5) * min(d * .05, 9.), 1.5)); vec3 n = slope(relief(vP.xz)); float vis = sunSoft(vP + vec3(0., .12, 0.), .14) * cloud(vP.xz); o = vec4(paint(a, normalize(n + vec3(0., .4, 0.)), vis, .95, mix(vec2(.5), k.rb, 1. - .5 * smoothstep(50., 140., d)), vP), 1.); }`
+  float d = distance(vP, uEye); vec3 k = daub(vP.xz, d), a = tune(mapSoft(vP.xz + (k.rb - .5) * min(d * .05, 9.), 1.5)); vec3 n = normalize(slope(relief(vP.xz)) + vec3(0., .4, 0.)); float vis = sunSoft(vP + vec3(0., .12, 0.), .14) * cloud(vP.xz) * slopeSun(n); o = vec4(paint(a, n, vis, .95, mix(vec2(.5), k.rb, 1. - .5 * smoothstep(50., 140., d)), vP), 1.); }`
 // постройки: цвет крупными мазками вдоль стены
 const SOLID_V = 'in vec4 position, aN, aC; in vec2 aU; out vec3 vP, vN, vC; out vec2 vU; out float vA, vK; void main() { vec4 w = modelMatrix * vec4(position.xyz, 1.); vP = w.xyz; vN = aN.xyz; vC = toLin(aC.rgb); vA = aC.a; vU = aU * .002; vK = position.w * 32.767; gl_Position = projectionMatrix * viewMatrix * w; }'
 const SOLID_F = 'in vec3 vP, vN, vC; in vec2 vU; in float vA, vK; out vec4 o; void main() {' + CLIP + /* glsl */`
