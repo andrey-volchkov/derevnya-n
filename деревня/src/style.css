@@ -52,13 +52,8 @@ button:focus-visible, a:focus-visible, #view:focus-visible, textarea:focus-visib
 #points button:hover { border-color: rgb(246 238 221 / .5); }
 #points button[aria-current] { border-color: var(--ochre); }
 
-/* режимы и проверка стоят вверху справа: внизу всю ширину занимают места деревни */
+/* звук и проверка стоят вверху справа: внизу всю ширину занимают места деревни */
 #tools { position: fixed; right: var(--edge); top: calc(var(--edge) * .8); display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px 14px; max-width: calc(100vw - var(--edge) * 2 - 210px); }
-#modes { display: flex; background: var(--shade); border-radius: 3px; overflow: hidden; }
-#modes button { padding: 9px 15px; }
-#modes button:focus-visible { outline-offset: -4px; }
-#modes button[aria-checked='true']:focus-visible { outline-color: var(--log); }
-#modes button[aria-checked='true'] { background: var(--lime); color: var(--log); }
 #test { white-space: nowrap; padding: 9px 16px; background: var(--shade); border-radius: 3px; }
 #test:hover { background: rgb(24 16 9 / .9); }
 #sound { display: flex; align-items: center; gap: 14px; }
@@ -70,7 +65,7 @@ button:focus-visible, a:focus-visible, #view:focus-visible, textarea:focus-visib
 /* ---------- вопрос года: одна строка внизу, слова у освещённых мест, под словами нить с перевязи снопа */
 #askOn { margin-top: 12px; padding: 8px 14px; background: var(--shade); color: var(--lime); border-radius: 3px; font: 400 19px/1.15 var(--book); }
 #askOn:hover { background: rgb(24 16 9 / .9); }
-.asking #points, .asking #years, .asking #hint, .asking #modes, .asking #test, .asking #rate, .asking #ui header p { display: none; }
+.asking #points, .asking #years, .asking #hint, .asking #test, .asking #rate, .asking #ui header p { display: none; }
 .asking #ui h1 { color: var(--lime); text-shadow: 0 1px 10px rgb(24 16 9 / .5); }
 #line, #askHint { position: fixed; left: 50%; translate: -50% 0; width: max-content; max-width: 92vw; margin: 0; text-align: center; text-wrap: balance; text-shadow: 0 0 3px rgb(24 16 9 / .7), 0 1px 16px rgb(24 16 9 / .8); }
 #line { bottom: calc(var(--edge) + 34px); font: 400 clamp(27px, 3.3vw, 46px)/1.12 var(--book); }
@@ -99,13 +94,8 @@ button:focus-visible, a:focus-visible, #view:focus-visible, textarea:focus-visib
 dialog { width: min(94vw, 560px); padding: 26px 28px 24px; border: 0; border-top: 6px solid var(--azure); border-radius: 3px; background: var(--lime); color: var(--log); }
 dialog::backdrop { background: rgb(24 16 9 / .45); }
 dialog h2 { margin: 0 0 16px; font: 400 29px/1.1 var(--book); }
-dialog table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-dialog th { font-weight: 500; text-align: left; padding: 7px 10px 7px 0; }
-dialog td { padding: 7px 10px 7px 0; }
-dialog tbody tr { border-top: 1px solid rgb(42 29 18 / .22); }
-dialog tbody td { font-size: 20px; }
-dialog tbody small { font-size: 15px; }
-#resultNote { margin: 12px 0 16px; }
+#resultNow { margin: 0; font-size: 20px; } #resultNow b { font: 400 46px/1 var(--book); margin-right: 4px; }
+#resultNote { margin: 8px 0 16px; }
 dialog textarea { width: 100%; resize: none; padding: 10px 12px; border: 1px solid rgb(42 29 18 / .3); border-radius: 3px; background: #fffaf0; color: inherit; font: 400 14px/1.45 var(--text); }
 #resultActs { display: flex; gap: 20px; align-items: center; margin-top: 14px; }
 #copy { padding: 10px 18px; background: var(--azure); color: var(--lime); border-radius: 3px; font-weight: 500; }

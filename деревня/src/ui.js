@@ -1,4 +1,4 @@
-// Кнопки поверх сцены: точки обзора, режимы, проверка скорости.
+// Кнопки поверх сцены: точки обзора, годы, звук, вопрос года, проверка скорости.
 import { POINTS } from './camera.js'
 import { flight, summary } from './speed.js'
 import { sound } from './sound.js'
@@ -36,20 +36,17 @@ export function start (app, rig, first) {
   const hint = $('#hint'); const touched = () => { hint.classList.add('gone'); mark(null); app.story?.touched() }; if (matchMedia('(pointer: coarse)').matches) hint.textContent = 'Веди пальцем, чтобы осмотреться. Двумя пальцами приближай и двигай.'; rig.listen($('#view'), touched)
   if (app.story) question(app, touched)
 
-  const paint = () => { for (const b of document.querySelectorAll('#modes button')) { const on = b.dataset.mode === app.key; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1 } }
-  $('#modes').onclick = e => { const m = e.target.dataset.mode; if (m && m !== app.key) { app.setMode(m); app.tuner.reset(); app.resize(); paint() } }
-  $('#modes').onkeydown = e => { if (!/^Arrow/.test(e.key)) return; e.preventDefault(); e.stopPropagation(); const o = document.querySelector(`#modes button:not([data-mode=${app.key}])`); o.click(); o.focus() }
-  paint(); let shown = 0; app.onFrame = now => { if (now - shown < 500) return; shown = now; const n = Math.round(1000 / app.meter.ms); $('#rate').textContent = `${n} ${plural(n, 'кадр', 'кадра', 'кадров')} в секунду` }
+  let shown = 0; app.onFrame = now => { if (now - shown < 500) return; shown = now; const n = Math.round(1000 / app.meter.ms); $('#rate').textContent = `${n} ${plural(n, 'кадр', 'кадра', 'кадров')} в секунду` }
 
   sound(app)
 
   // проверка скорости
   const run = $('#run'); let stop = false; $('#runStop').onclick = () => { stop = true }
   $('#test').onclick = async () => {
-    const p = rig.pos.clone(); const t = rig.target().clone(); const parts = app.meter.ext ? 3 : 2; stop = false; ui.hidden = true; run.hidden = false; $('#runStop').focus()
-    const res = await flight(app, { stopped: () => stop, stage: (i, mode, f) => { $('#runText').textContent = `Проверка ${i + 1} из ${parts}: ${{ smooth: 'плавно', beauty: 'красиво', cost: 'что сколько стоит' }[mode]}`; $('#runBar i').style.transform = `scaleX(${(i + f) / parts})` } })
-    run.hidden = true; ui.hidden = false; rig.put(p, t); paint(); if (!res) { $('#test').focus(); return }
-    const cell = r => `<td>${Math.round(r.fps)} <small>(${Math.round(r.low)})</small></td>`; $('#resultBody').innerHTML = ['smooth', 'beauty'].map(m => `<tr><th scope="row">${m === 'smooth' ? 'Плавно' : 'Красиво'}</th>${res.filter(r => r.mode === m).map(cell).join('')}</tr>`).join('')
+    const p = rig.pos.clone(); const t = rig.target().clone(); const parts = app.meter.ext ? 2 : 1; stop = false; ui.hidden = true; run.hidden = false; $('#runStop').focus()
+    const res = await flight(app, { stopped: () => stop, stage: (i, f) => { $('#runText').textContent = ['Облетаем деревню', 'Смотрим, что сколько стоит'][i]; $('#runBar i').style.transform = `scaleX(${(i + f) / parts})` } })
+    run.hidden = true; ui.hidden = false; rig.put(p, t); if (!res) { $('#test').focus(); return }
+    const n = Math.round(res.fps); $('#resultFps').textContent = n; $('#resultWord').textContent = `${plural(n, 'кадр', 'кадра', 'кадров')} в секунду`; $('#resultLow').textContent = Math.round(res.low)
     $('#resultLine').value = summary(res, app); $('#copy').textContent = 'Скопировать строку'; $('#result').showModal()
   }
   $('#copy').onclick = async () => { const a = $('#resultLine'); a.select(); try { await navigator.clipboard.writeText(a.value); $('#copy').textContent = 'Скопировано' } catch { $('#copy').textContent = 'Нажми Ctrl+C' } }

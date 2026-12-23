@@ -1,4 +1,4 @@
-// Скорость: счётчик кадров, время видеокарты, чёткость, которая сама подстраивается, и проверка с облётом.
+// Скорость: счётчик кадров, время видеокарты и проверка с облётом. Здесь же чёткость, которая сама подстраивается: деревня ею больше не пользуется, она нужна странице жителей (../персонажи).
 import * as T from 'three'
 
 export class Meter {
@@ -16,7 +16,7 @@ export class Meter {
   }
 }
 
-// «Плавно»: если кадров меньше тридцати, сначала чуть снижаем чёткость, потом густоту мазков. Когда запас есть, возвращаем обратно.
+// если кадров меньше тридцати, сначала чуть снижаем чёткость, потом густоту мазков. Когда запас есть, возвращаем обратно.
 export class Tuner {
   constructor () { this.reset() }
   reset () { this.scale = 1; this.grass = 1; this.wait = 1.2; this.calm = 0; this.block = 0 }
@@ -29,8 +29,7 @@ export class Tuner {
 }
 
 // ---------------------------------------------------------------- проверка
-const PARTS = ['smooth', 'beauty']
-const TIME = { lap: 14, warm: 2.6, most: 40 }      // секунд на облёт, на разгон и предел на одну часть
+const TIME = { lap: 14, warm: 2.6, most: 40 }      // секунд на облёт, на разгон и предел на весь облёт
 const wait = () => new Promise(r => requestAnimationFrame(r)); const mean = a => a.reduce((x, y) => x + y, 0) / Math.max(a.length, 1)
 const V = (x, y, z) => new T.Vector3(x, z, -y)
 // облёт всей деревни: от пруда по улице, мимо избы и дуба на холм, над большой дорогой и обратно
@@ -46,43 +45,40 @@ function route (app) {
 }
 
 export async function flight (app, { stage, stopped }) {
-  const out = []; const cam = app.camera; const was = app.key; const at = route(app)
-  for (let i = 0; i < PARTS.length; i++) {
-    const mode = PARTS[i]; stage(i, mode, 0); await wait(); await wait(); app.setMode(mode); app.tuner.reset(); app.resize(); let t = 0; let last = performance.now(); const from = last; const { warm, lap } = { ...TIME, ...app.testTime }; const sharp = []; const grass = []
-    app.fly = () => { const k = Math.min(Math.max(t - warm, 0) / lap, 1); at(k, cam.position); cam.lookAt(looks.getPoint(k)); cam.updateMatrixWorld() }
-    while (t < warm + lap) {
-      await wait(); if (stopped()) break; const now = performance.now(); t += Math.min((now - last) / 1000, 0.25); last = now; stage(i, mode, Math.max(0, t - warm) / lap)
-      if (now - from > TIME.most * 1000 && app.meter.log && app.meter.log.length > 20) break
-      if (t > warm) { if (!app.meter.log) { app.meter.log = []; app.meter.gpuLog = [] } sharp.push(app.tuner.scale); grass.push(app.tuner.grass) }
-    }
-    const f = (app.meter.log || []).slice().sort((a, b) => a - b); const g = app.meter.gpuLog || []; app.meter.log = app.meter.gpuLog = null; if (stopped()) break
-    out.push({ mode, fps: 1000 / mean(f), low: 1000 / (f[Math.floor(f.length * 0.95)] || 1000), gpu: g.length ? mean(g) : 0, sharp: mean(sharp), grass: mean(grass), w: app.renderer.domElement.width, h: app.renderer.domElement.height, frames: f.length })
+  const cam = app.camera; const at = route(app); const { warm, lap } = { ...TIME, ...app.testTime }; stage(0, 0); await wait(); await wait(); let t = 0; let last = performance.now(); const from = last
+  app.fly = () => { const k = Math.min(Math.max(t - warm, 0) / lap, 1); at(k, cam.position); cam.lookAt(looks.getPoint(k)); cam.updateMatrixWorld() }
+  while (t < warm + lap) {
+    await wait(); if (stopped()) break; const now = performance.now(); t += Math.min((now - last) / 1000, 0.25); last = now; stage(0, Math.max(0, t - warm) / lap)
+    if (now - from > TIME.most * 1000 && app.meter.log && app.meter.log.length > 20) break
+    if (t > warm && !app.meter.log) { app.meter.log = []; app.meter.gpuLog = [] }
   }
-  if (!stopped() && app.meter.ext) out.cost = await price(app, f => stage(PARTS.length, 'cost', f), stopped)
-  app.fly = null; app.setMode(was); app.tuner.reset(); app.resize(); return stopped() ? null : out
+  const f = (app.meter.log || []).slice().sort((a, b) => a - b); const g = app.meter.gpuLog || []; app.meter.log = app.meter.gpuLog = null; const { width: w, height: h } = app.renderer.domElement
+  const out = { fps: 1000 / mean(f), low: 1000 / (f[Math.floor(f.length * 0.95)] || 1000), gpu: g.length ? mean(g) : 0, w, h, frames: f.length }
+  if (!stopped() && app.meter.ext) out.cost = await price(app, k => stage(1, k), stopped)
+  app.fly = null; return stopped() ? null : out
 }
 
-// что сколько стоит: стоим на двух точках в «Плавно» при полной чёткости, прячем части картинки по одной и меряем время видеокарты
+// что сколько стоит: стоим на двух точках, прячем части картинки по одной и меряем время видеокарты
 const SPOTS = { verh: 'с высоты', dvor: 'двор' }
 const HIDE = ['', 'трава', 'листва', 'дома', 'люди', 'обработка', 'пруд', 'точки']      // «точки»: всё на месте, но точек на экране вдвое меньше
 const NAME = { '': 'всё', 'точки': 'вдвое меньше точек' }; const middle = a => a.slice().sort((x, y) => x - y)[a.length >> 1]
 async function price (app, stage, stopped) {
   const view = app.view; const res = []; const n = Object.keys(SPOTS).length * HIDE.length; let done = 0; const { rest, look } = { rest: 0.35, look: 0.8, ...app.testTime }; const pause = async s => { const to = performance.now() + s * 1000; do await wait(); while (performance.now() < to && !stopped()) }
-  app.setMode('smooth'); app.still = true; app.fly = () => {}
+  const sharp = k => { if (app.scale !== k) { app.scale = k; app.resize() } }; app.fly = () => {}
   for (const [key, where] of Object.entries(SPOTS)) {
     app.rig.jump(key); const row = []
     for (const h of HIDE) {
       stage(done++ / n); if ((h === 'пруд' && !view.wet) || (h === 'люди' && !app.folk)) continue
-      app.tuner.reset(); app.tuner.scale = h === 'точки' ? Math.SQRT1_2 : 1; app.resize(); view.without(h || null); await pause(rest); app.meter.gpuLog = []; await pause(look); if (stopped()) break
+      sharp(h === 'точки' ? Math.SQRT1_2 : 1); view.without(h || null); await pause(rest); app.meter.gpuLog = []; await pause(look); if (stopped()) break
       if (app.meter.gpuLog.length) row.push([h, middle(app.meter.gpuLog)])
     }
     if (row.length) res.push([where, row])
   }
-  view.without(); app.meter.gpuLog = null; app.still = false; return res
+  sharp(1); view.without(); app.meter.gpuLog = null; return res
 }
 const costs = list => list.map(([where, row]) => `${where} ${row.map(([h, v]) => `${NAME[h] ?? 'без ' + { 'трава': 'травы', 'листва': 'листвы', 'дома': 'домов', 'люди': 'людей', 'обработка': 'обработки', 'пруд': 'пруда' }[h]} ${v.toFixed(1)}`).join(', ')}`).join('; ')
 
 export function summary (res, app) {
-  const n = v => Math.round(v); const name = { smooth: 'плавно', beauty: 'красиво' }; const part = r => `${name[r.mode]} ${n(r.fps)} кадров/с (внизу ${n(r.low)})${r.mode === 'smooth' ? `, чёткость ${n(r.sharp * 100)}%${r.grass < 0.99 ? `, мазки ${n(r.grass * 100)}%` : ''}` : ''}${r.gpu ? `, кадр ${r.gpu.toFixed(1)} мс` : ''}`
-  return `Деревня ${app.year}: ${res.map(part).join('; ')}. Экран ${n(innerWidth * devicePixelRatio)}×${n(innerHeight * devicePixelRatio)}, рисуем ${res[0].w}×${res[0].h} и ${res[res.length - 1].w}×${res[res.length - 1].h}. Видеокарта: ${app.meter.name}.${res.cost?.length ? ` Разбор, мс: ${costs(res.cost)}.` : ''}`
+  const n = v => Math.round(v)
+  return `Деревня ${app.year}: ${n(res.fps)} кадров/с (внизу ${n(res.low)})${res.gpu ? `, кадр ${res.gpu.toFixed(1)} мс` : ''}. Экран ${n(innerWidth * devicePixelRatio)}×${n(innerHeight * devicePixelRatio)}, рисуем ${res.w}×${res.h}. Видеокарта: ${app.meter.name}.${res.cost?.length ? ` Разбор, мс: ${costs(res.cost)}.` : ''}`
 }

@@ -34,7 +34,7 @@ export const U = {
   uEye: { value: V(0, 0, 0) }, uSun: { value: V(0, 1, 0) }, uTime: { value: 0 }, uPx: { value: 0.001 }, uSh: { value: null }, uShM: { value: new T.Matrix4() }, uShR: { value: new T.Vector2() },
   uBrush: { value: null }, uDaub: { value: null }, uFluff: { value: null }, uClip: { value: -1e4 },
   uSunC: { value: V(4, 2.5, 1) }, uSkyC: { value: V(0.38, 0.46, 0.9) }, uLowC: { value: V(0.34, 0.24, 0.17) }, uHazeA: { value: V(0.46, 0.52, 0.7) }, uHazeB: { value: V(1.1, 0.76, 0.44) }, uHaze: { value: new T.Vector3(60, 520, 0.92) }, uShade: { value: 0.2 }, uSail: { value: new T.Vector2(0.31, 0.12) },
-  uFine: { value: 0 }, uDome: { value: null },      // подробности вблизи (режим «Красиво») и готовая картинка неба
+  uFine: { value: 0 }, uDome: { value: null },      // подробности вблизи (вид beauty) и готовая картинка неба
   // выбор: деревня в тени тучи (uGloom от 0 до 1), а на нескольких местах солнце (choice.js). uAsk: x, z, радиус, сила, пятое без лучей; uAskY: высота земли там; uBeam: насколько видны лучи, uRay: откуда они падают
   uGloom: { value: 0 }, uAsk: { value: [0, 1, 2, 3, 4].map(() => new T.Vector4(0, 0, 1, 0)) }, uAskY: { value: new T.Vector4() }, uBeam: { value: 0 }, uRay: { value: V(0, 1, 0) }
 }

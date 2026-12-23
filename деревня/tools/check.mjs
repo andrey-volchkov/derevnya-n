@@ -9,9 +9,9 @@ await page.waitForFunction(() => document.body.classList.contains('ready') || wi
 await page.evaluate(() => { const a = window.app; a.renderer.render = () => {}; a.testTime = { lap: 1.5, warm: 0.3, rest: 0.1, look: 0.15 } })
 
 // ---- кнопка
-const state = () => page.evaluate(() => { const $ = s => document.querySelector(s); return { text: $('#runText').textContent, open: $('#result').open, line: $('#resultLine').value, ui: !$('#ui').hidden, mode: window.app.key, points: document.querySelectorAll('#points button').length } })
+const state = () => page.evaluate(() => { const $ = s => document.querySelector(s); return { text: $('#runText').textContent, open: $('#result').open, line: $('#resultLine').value, ui: !$('#ui').hidden, sharp: window.app.scale, points: document.querySelectorAll('#points button').length } })
 const seen = []; await page.click('#test'); const start = Date.now(); let s; do { await page.waitForTimeout(250); s = await state(); if (s.text && s.text !== seen.at(-1)) seen.push(s.text) } while (!s.open && Date.now() - start < 60000)
-console.log(seen.join(' | ')); console.log(s.line); await page.click('#close'); await page.waitForTimeout(300); const after = await state(); const button = seen.length === (await page.evaluate(() => window.app.meter.ext ? 3 : 2)) && s.open && !after.open && after.ui && after.mode === 'smooth' && (s.line.match(/кадров\/с/g) || []).length === 2; console.log(button ? 'Кнопка: проходит до конца' : 'Кнопка: СБОЙ ' + JSON.stringify(after))
+console.log(seen.join(' | ')); console.log(s.line); await page.click('#close'); await page.waitForTimeout(300); const after = await state(); const button = seen.length === (await page.evaluate(() => window.app.meter.ext ? 2 : 1)) && s.open && !after.open && after.ui && after.sharp === 1 && (s.line.match(/кадров\/с/g) || []).length === 1; console.log(button ? 'Кнопка: проходит до конца' : 'Кнопка: СБОЙ ' + JSON.stringify(after))
 
 // ---- камера
 const report = await page.evaluate(() => {
