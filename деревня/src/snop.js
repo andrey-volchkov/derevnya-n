@@ -16,7 +16,7 @@ const GROUP = [
   { who: 'devochka', at: [-2.1, 2.8], back: 6.6, off: -1.0 }, { who: 'baba', at: [3.3, 0.1], back: 2.9, off: 0.5, dye: { top: '#f4e8d0', low: '#7c8a5c', hat: '#ee5c40' } }, { who: 'paren', at: [2.9, 2.9], back: 1.5, off: -1.0, dye: { top: '#7296da' } }
 ]
 // те, кто выходит навстречу: хозяин усадьбы и двое Сычовых. Барина своей фигурой «Персонажи» ещё не делали, это перекрашенный старик
-const HOSTS = [{ who: 'starik', dye: { top: '#f3e3bd', low: '#6d6a72', hair: '#dcd6cc' } }, { who: 'baba', dye: { top: '#ffffff', low: '#8c5a80', hat: '#7f9ad0' } }, { who: 'starik', dye: { top: '#efe2c6' } }]
+const HOSTS = [{ who: 'starik', dye: { top: '#f3e3bd', low: '#6d6a72', hair: '#dcd6cc' } }, { who: 'baba', dye: { top: '#ffffff', low: '#8c5a80', hat: '#eeb650' } }, { who: 'starik', dye: { top: '#efe2c6' } }]
 export const CAST = [...GROUP, ...HOSTS].map((m, i) => ({ who: m.who, dye: m.dye, act: 'stoit', at: AT, az: 0, led: true, late: i * 1.7 }))
 
 // Три ответа. way: тропа от поля; leave и come: откуда смотрим, как уходят и как приходят; rest: где останется сноп; row: строй, если идут не все; homes: где встанут; hosts: кто выйдет

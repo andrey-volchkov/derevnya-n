@@ -1,0 +1,50 @@
+// Живые мелочи по годам: чем заняты звери и птицы, где висит бельё, какие мельницы крутятся. Что брать, решает Андрей (ДЕТАЛИ.md), здесь только места.
+// Есть год в списке: скотина, гуси и куры с карты этого года оживают сами, остальное добавляется отсюда. Нет года: они стоят простыми фигурами.
+// Метры карты: x на восток, y на север. az: куда смотрит, градусы от севера по часовой. Как всё двигается: zhivnost.js (звери) и veter.js (ветер).
+// Проверить, что никто не идёт сквозь стену, плетень и людей: node tools/lyudi.mjs 1898
+
+const WHITE = '#ddd6c8'; const RED = '#b7372c'; const BLUE = '#35507f'; const LINEN = '#d8cbb0'
+export const LIFE = {
+  1898: {
+    // какие лошади с карты пасутся, опустив голову
+    grazing: ['horse4', 'horse5'],
+    // гуси гуськом на пруд и обратно: кто пасётся рядом с from, те и идут по way. home и swim: секунд дома и на воде
+    marches: [{ from: [3.4, -8.4], near: 6, way: [[5.5, -12.5], [12, -17.5], [14, -25], [13.6, -32], [11, -38], [7.5, -44], [2.5, -51], [-1, -57], [-2.5, -60.5]], home: 30, swim: 45 }],
+    dogs: [
+      { act: 'spit', at: [22.6, -14.7], az: 60, dye: ['#4a3a2e', '#e2d6c0'], tall: 1.12 },
+      // за бричкой: from и run в метрах дороги, home на обочине
+      { act: 'begaet', home: [97.5, -60], from: 545, run: 105, dye: ['#e4dac6', '#6b4a33'] },
+      { act: 'cep', at: [8, -1], az: 113, dye: ['#a5673a', '#e2d2b6'], tall: 1.08 }
+    ],
+    // грачи кружат у колокольни и садятся на землю под холмом: at над чем кружат, land куда садятся
+    rooks: [{ n: 18, at: [-37, 100], r: 21, h: 25, land: [-54, 72], spread: 7, fly: 75, sit: 40 }],
+    swallows: [{ n: 5, at: [6, 2], r: 14, h: 8.5 }, { n: 4, at: [-2, -64], r: 17, h: 3.4 }, { n: 4, at: [50, 55], r: 14, h: 9 }],
+    // гусь гонит парня по улице, потом идёт домой
+    chase: { way: [[40.5, -17.2], [36, -16.6], [30, -15], [24.5, -13], [20, -12.2], [16.2, -9.4], [16.1, -3], [16.8, 3], [16.3, 9], [14.8, 14]], who: { who: 'paren', act: 'idti', tall: 1.1, dye: { top: '#e9dfc8' } } },
+    wash: {
+      // bare: столбы уже стоят в самой деревне, меняем только неподвижное бельё на живое
+      lines: [
+        { bare: true, from: [-8.02, -36.96], to: [-3.75, -32.33], items: [['prostynya', WHITE], ['rubaha', RED], ['rushnik', WHITE], ['porty', BLUE]] },
+        { bare: true, from: [45.70, 55.75], to: [51.58, 54.83], items: [['rubaha', WHITE], ['yubka', RED], ['prostynya', WHITE], ['rubaha', LINEN, 0.7]] },
+        { bare: true, from: [-139.48, 50.26], to: [-135.17, 54.57], items: [['prostynya', WHITE], ['prostynya', LINEN], ['porty', BLUE]] },
+        { from: [4.2, 7.9], to: [9.6, 8.9], items: [['yubka', RED], ['rubaha', WHITE], ['rubaha', WHITE, 0.62], ['prostynya', WHITE], ['rushnik', WHITE]] },
+        { from: [-25.8, 50], to: [-25.8, 55.6], items: [['prostynya', WHITE], ['rubaha', RED, 0.95], ['porty', LINEN], ['rushnik', WHITE], ['rushnik', WHITE]] },
+        { from: [72.7, 8.1], to: [77.6, 5.3], items: [['prostynya', WHITE], ['yubka', RED], ['prostynya', WHITE]] },
+        { from: [104.9, -46.8], to: [107.7, -42], items: [['rubaha', RED], ['prostynya', WHITE], ['porty', BLUE], ['rubaha', WHITE, 0.6]] }
+      ],
+      // половики на плетнях: tones краски полос
+      rugs: [
+        { at: [-9.4, -3.8], tones: ['#a8332a', '#e0cda2', '#a8332a', '#2f3a4a'] }, { at: [-10.7, -4.0], w: 0.55, tones: ['#c98a34', '#6e2c26', '#e0cda2'] },
+        { at: [30.4, -12.5], tones: ['#e0cda2', '#7d2a24', '#d29a3c', '#7d2a24'] }, { at: [95.6, -15.6], tones: ['#a8332a', '#e8d9b4', '#4c5a3a', '#e8d9b4'] }, { at: [40.3, 47.2], w: 0.58, tones: ['#c98a34', '#a8332a', '#e0cda2', '#a8332a'] }
+      ]
+    },
+    // turns: оборотов в минуту; at, face, size: как мельница стоит на карте
+    mills: [{ id: 'мельница1-1', at: [-66, 84], face: 0.95, size: 1.05, turns: 7 }, { id: 'мельница2-1', at: [-88, 108], face: 0.8, size: 1.05, turns: 6 }]
+  }
+}
+
+/** сколько метров до ближайшей стены, плетня или ствола: звери держатся от них в стороне */
+export const freedom = ({ boxes, fence, trees }) => {
+  const walls = boxes.map(([, x, y, , , u, v, a]) => ({ x, y, u, v, c: Math.cos(a), s: Math.sin(a) })); const rods = fence.map(([x, y, , a, , long]) => ({ x, y, c: Math.cos(a), s: Math.sin(a), long })); const trunks = Object.values(trees).flat()
+  return (x, z) => { const y = -z; let d = 9; for (const o of walls) { const dx = x - o.x; const dy = y - o.y; const u = Math.abs(dx * o.c + dy * o.s) - o.u; const v = Math.abs(-dx * o.s + dy * o.c) - o.v; d = Math.min(d, u > 0 || v > 0 ? Math.hypot(Math.max(u, 0), Math.max(v, 0)) : Math.max(u, v)) } for (const o of rods) { const k = Math.min(o.long, Math.max(0, (x - o.x) * o.c + (y - o.y) * o.s)); d = Math.min(d, Math.hypot(x - o.x - o.c * k, y - o.y - o.s * k)) } for (const [tx, ty, , s] of trunks) d = Math.min(d, Math.hypot(x - tx, y - ty) - 0.5 * s); return d }
+}

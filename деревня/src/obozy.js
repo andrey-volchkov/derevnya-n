@@ -6,7 +6,7 @@ const LIFT = 0.045; const CAPS = 22; const SHADE = 2 + CAPS * 2; const LANE = 1.
 export const PACE = 1.22; const FAST = 4.1 // шаг воза и рысь брички, м/с
 
 // Кто едет. to: 1 на юг, -1 на север; at сколько метров дороги уже позади в нулевую секунду; load поклажа; horse масть; duga краска дуги
-// man: 'сидит' на передке, 'идёт' рядом с лошадью, нет: лошадь привязана к передней телеге
+// man: 'сидит' на передке, 'идёт' рядом с лошадью, 'спит' на сене (только load: 'seno'), нет: лошадь привязана к передней телеге
 const BAY = ['#8a5434', '#231812']; const RED = ['#a5613a', '#b98a5a']; const DARK = ['#4a3428', '#1c1512']; const GREY = ['#a9a297', '#6f6962']; const DUN = ['#b08e62', '#3a2a1e']
 export const ROAD = {
   1898: [
@@ -14,7 +14,7 @@ export const ROAD = {
     { to: 1, at: 512, load: 'snopy', horse: BAY, duga: '#b5472a', man: { who: 'muzhik', act: 'idti' } }, { to: 1, at: 502.6, load: 'snopy', horse: DUN, duga: '#8d7350', man: { who: 'baba', act: 'sidit' } }, { to: 1, at: 493, load: 'snopy', horse: DARK, duga: '#2f6a78', man: { who: 'paren', act: 'idti' } },
     // зерно в мешках на мельницу и порожняя телега домой
     { to: -1, at: 372, load: 'meshki', horse: GREY, duga: '#b5472a', man: { who: 'muzhik', act: 'sidit' } }, { to: -1, at: 362, load: 'meshki', horse: BAY, duga: '#8d7350', man: { who: 'muzhik', act: 'idti' } },
-    { to: 1, at: 205, load: 'seno', horse: RED, duga: '#8d7350', man: { who: 'starik', act: 'idti' } },
+    { to: 1, at: 205, load: 'seno', horse: RED, duga: '#8d7350', man: { who: 'muzhik', act: 'spit', dye: { top: '#e8604a', low: '#64708f', hat: '#6e5f54' } } },
     { to: -1, at: 740, load: 'korob', horse: DUN, duga: '#2f6a78', man: { who: 'muzhik', act: 'sidit' } },
     // бричка: кучер на козлах, седок сзади
     { fast: true, to: -1, at: 100, horse: DARK, duga: '#b5472a', man: { who: 'muzhik', act: 'sidit' }, guest: { who: 'starik', act: 'sidit' } }
@@ -59,12 +59,14 @@ export class Teams {
   }
   /** тень рисует та же краска, что у людей: берём её у них, меняем только список палочек */
   shadow (folk) { const q = folk.shade.material; const same = Object.fromEntries(['glslVersion', 'vertexShader', 'fragmentShader', 'side', 'depthWrite', 'blending', 'blendEquation', 'blendSrc', 'blendDst', 'blendSrcAlpha', 'blendDstAlpha'].map(k => [k, q[k]])); const m = new T.RawShaderMaterial({ ...same, uniforms: { ...q.uniforms, uCaps: { value: this.caps } } }); this.shade = still(quads(1, 0, this.teams.length), m, 62); this.meshes.push(this.shade) }
+  /** место на дороге в s метрах от начала пути воза, на side метров правее середины */
+  along (o, s, side, out) { const k = o.to > 0 ? s : this.line.long - s; this.line.at(k - 0.6, a1); this.line.at(k + 0.6, a2); const l = Math.hypot(a2.x - a1.x, a2.z - a1.z) || 1; const x = (a2.x - a1.x) / l * o.to; const z = (a2.z - a1.z) / l * o.to; this.line.at(k, out); out.x -= z * side; out.z += x * side; return out }
+  /** насколько правее середины едет тот, кто обгоняет возы, в s метрах от начала пути */
+  aside (o, s, t) { const L = this.line.long; let side = LANE; for (const q of this.teams) if (!q.fast && q.to === o.to) { const gap = wrap(s - wrap(q.from + q.pace * t, L) + L / 2, L) - L / 2; side = Math.max(side, LANE + PASS * hump(gap, -26, -11, 9, 24)) } return side }
   /** где воз в секунду t: место между осями, направление, уклон, пройденный путь */
   where (o, t) {
-    const L = this.line.long; const d = o.from + o.pace * t; const s = wrap(d, L); o.way = d; let side = LANE
-    if (o.fast) for (const q of this.teams) if (!q.fast && q.to === o.to) { const gap = wrap(s - wrap(q.from + q.pace * t, L) + L / 2, L) - L / 2; side = Math.max(side, LANE + PASS * hump(gap, -26, -11, 9, 24)) }
-    const on = (s, out) => { const k = o.to > 0 ? s : L - s; this.line.at(k - 0.6, a1); this.line.at(k + 0.6, a2); const l = Math.hypot(a2.x - a1.x, a2.z - a1.z) || 1; const x = (a2.x - a1.x) / l * o.to; const z = (a2.z - a1.z) / l * o.to; this.line.at(k, out); out.x -= z * side; out.z += x * side; return out }
-    const h = this.info.horse; on(s, o.hind); on(s + h, a3); const l = Math.hypot(a3.x - o.hind.x, a3.z - o.hind.z) || 1; const x = (a3.x - o.hind.x) / l; const z = (a3.z - o.hind.z) / l; o.cos = x; o.sin = -z; const p = o.place.copy(o.hind)
+    const L = this.line.long; const d = o.from + o.pace * t; const s = wrap(d, L); o.way = d; const side = o.fast ? this.aside(o, s, t) : LANE
+    const h = this.info.horse; this.along(o, s, side, o.hind); this.along(o, s + h, side, a3); const l = Math.hypot(a3.x - o.hind.x, a3.z - o.hind.z) || 1; const x = (a3.x - o.hind.x) / l; const z = (a3.z - o.hind.z) / l; o.cos = x; o.sin = -z; const p = o.place.copy(o.hind)
     // уклон по двум опорам: под возом и под лошадью, крен по колёсам
     const g = (a, b) => this.land.height(p.x + x * a - z * b, p.z + z * a + x * b); const y0 = (g(0.85, 0.74) + g(0.85, -0.74) + g(-0.8, 0.74) + g(-0.8, -0.74)) / 4; const y1 = (g(h + 0.5, 0) + g(h - 0.6, 0)) / 2; p.y = y0 + LIFT; o.tilt = (y1 - y0) / h; o.roll = (g(0, 0.74) - g(0, -0.74)) / 1.48
     o.horse.at.set(p.x + x * (h + 0.35), p.y + o.tilt * h, p.z + z * (h + 0.35)); o.tail.at.set(p.x - x * 0.3, p.y + 0.4, p.z - z * 0.3); const I = this.info; const f = wrap(d / I.stride[o.fast ? 1 : 0] + o.row * 0.37, 1) * I.frames; o.step = Math.min(f, I.frames - 0.001) + (o.fast ? I.frames : 0)
@@ -85,7 +87,7 @@ export class Teams {
       for (const s of [-1, 1]) for (const [a, r] of o.fast ? [[0.94, 0.42], [-0.76, 0.54]] : [[0.86, 0.40], [-0.80, 0.46]]) stick([a - r * 0.4, r, s * 0.72], [a + r * 0.4, r, s * 0.72], r * 0.62)
       const box = o.fast ? [[-0.75, 0.95, 0.42], [0.85, 0.95, 0.12]] : o.load === 'seno' ? [[-1.0, 1.45, 0.62], [0.25, 1.45, 0.62]] : o.load === 'snopy' ? [[-1.05, 1.35, 0.52], [0.30, 1.35, 0.50]] : o.load === 'meshki' ? [[-1.1, 1.05, 0.36], [0.25, 1.05, 0.34]] : [[-1.2, 0.92, 0.22], [1.1, 0.92, 0.22]]; for (const s of [-1, 1]) stick([box[0][0], box[0][1], s * 0.32], [box[1][0], box[1][1], s * 0.32], box[0][2], box[1][2])
       for (let k = 0; k < 4; k++) { const [p0, p1, p2] = this.leg(o, k); const s = (k % 2 ? 1 : -1) * legs[k >> 1]; stick([h + p0[0], p0[1], s], [h + p1[0], p1[1], s], 0.085, 0.055); stick([h + p1[0], p1[1], s], [h + p2[0], p2[1], s], 0.05, 0.05) }
-      for (const [sx, sy, sz] of o.riders || []) stick([sx, sy + 0.05, sz], [sx + 0.05, sy + 0.62, sz], 0.16, 0.12); if (n < CAPS) c[i + 4] = 0
+      for (const [sx, sy, sz, lies] of o.riders || []) lies ? stick([sx - 0.72, sy + 0.12, sz], [sx + 0.55, sy + 0.10, sz], 0.16, 0.12) : stick([sx, sy + 0.05, sz], [sx + 0.05, sy + 0.62, sz], 0.16, 0.12); if (n < CAPS) c[i + 4] = 0
     }
     this.caps.needsUpdate = true
   }
@@ -101,7 +103,7 @@ export class Teams {
   /** люди при возах: строки для списка жителей. ride: какой воз и где на нём */
   crew () {
     const out = []; for (const o of this.teams) {
-      o.riders = []; const put = (q, spot) => { if (!q) return; const sits = q.act === 'sidit'; out.push({ ...q, at: [0, 0], az: 0, bench: false, late: o.row * 1.7, ride: { team: o, spot: sits ? spot : [this.info.horse - 0.5, 0, -1.28], sits } }); if (sits) o.riders.push(spot) }
+      o.riders = []; const put = (q, spot) => { if (!q) return; const lies = q.act === 'spit'; const sits = lies || q.act === 'sidit'; if (lies) spot = [-0.30, 2.06, -0.36]; out.push({ ...q, at: [0, 0], az: 0, bench: false, late: o.row * 1.7, ride: { team: o, spot: sits ? spot : [this.info.horse - 0.5, 0, -1.28], sits, lies } }); if (sits) o.riders.push([...spot, lies]) }
       put(o.man, o.fast ? [0.72, 1.13, 0] : [1.06, 0.76, -0.12]); put(o.guest, [-0.66, 0.96, -0.12])
     } return out
   }
