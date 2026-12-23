@@ -221,10 +221,10 @@ def grisha():
     bt = lambda p, n: mix(beard, hexc('#a06a3a'), .45 * (folds(p * 4) * .5 + .5)); bb = s.part(fb, at((-.085, -.135, -.01)), at((.085, .01, .12)), .0024, 420, bt, ('head',), HAIR, wn=.015)
     fl = lambda p, n: np.stack([L(p)[:, 0] * 5 * np.where(L(p)[:, 1] > -.062, 1, -.4), -np.ones(len(p)), .3 * np.ones(len(p))], -1); s.cover(bb, .0078, .0155, .0030, bt, fl, jit=.20, flag=3, turnby=.22, lift=.0015)
     # шапка: мягкий колпак, край подвёрнут, верх чуть завалился
-    hat = hexc('#8a7358')
+    hat = hexc('#a8582a')
     def fhat(p):
         q = L(p); q = turn(q, (0, .06, 0), 0, -.10); w = q.copy(); u = np.clip((q[:, 1] - .05) / .13, 0, 1.3); w[:, 0] -= .016 * u ** 2; w[:, 2] += .020 * u ** 2; d = smin(ell(w, (0, .066, -.010), (.0935, .088, .112)), ell(w, (0, .135, -.014), (.064, .048, .074)), .045); d = smax(d, .046 - q[:, 1], .006) + .0028 * np.sin(q[:, 1] * 95 + q[:, 0] * 45) * u; t = np.arctan2(q[:, 0], q[:, 2] + .01); a, b = .0945, .113; r = np.sqrt((q[:, 0] / a) ** 2 + ((q[:, 2] + .01) / b) ** 2); br = np.hypot((r - 1) * .10, (q[:, 1] - .058 - .004 * np.sin(t * 3 + 1)) * .62) - .0135; return smin(d, br, .006) * S
-    ht = lambda p, n: mix(hat, hexc('#5b4836'), .55 * (folds(p * 1.6) > .25) + .25 * (np.abs(L(p)[:, 1] - .074) < .006)); hb = s.part(fhat, at((-.13, .02, -.15)), at((.13, .22, .14)), .0036, 520, ht, ('head',), CLOTH); s.cover(hb, .0185, .026, .0105, lambda p, n: mix(hat, hexc('#ab9271'), .55 * s.rng.random(len(p))) * (1 - .22 * (folds(p * 1.6) > .3))[:, None], lambda p, n: np.where(L(p)[:, 1:2] < .078, np.stack([L(p)[:, 2], 0 * n[:, 0], -L(p)[:, 0]], -1), np.stack([.3 + 0 * n[:, 0], np.ones(len(p)), 0 * n[:, 0]], -1)), jit=.09, lift=.002)
+    ht = lambda p, n: mix(hat, hexc('#64321a'), .55 * (folds(p * 1.6) > .25) + .25 * (np.abs(L(p)[:, 1] - .074) < .006)); hb = s.part(fhat, at((-.13, .02, -.15)), at((.13, .22, .14)), .0036, 520, ht, ('head',), CLOTH); s.cover(hb, .0185, .026, .0105, lambda p, n: mix(hat, hexc('#c27c46'), .55 * s.rng.random(len(p))) * (1 - .22 * (folds(p * 1.6) > .3))[:, None], lambda p, n: np.where(L(p)[:, 1:2] < .078, np.stack([L(p)[:, 2], 0 * n[:, 0], -L(p)[:, 0]], -1), np.stack([.3 + 0 * n[:, 0], np.ones(len(p)), 0 * n[:, 0]], -1)), jit=.09, lift=.002)
     # рубаха
     by = s.belt; ty = .455 * s.H; T = torso(s); 
     def fsh(p):
