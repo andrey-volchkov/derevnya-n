@@ -9,9 +9,14 @@ const stamp = () => { const h = createHash('sha1'); if (existsSync(DATA)) for (c
 // Сколько байт весит каждый год: по этому числу прибывают лепестки на заставке.
 const sizes = () => { const o = {}; if (!existsSync(DATA)) return o; const all = readdirSync(DATA); const size = f => statSync(new URL(f, DATA)).size; const common = all.filter(f => !/^\d/.test(f)).reduce((a, f) => a + size(f), 0); for (const f of all) { const y = /^(\d+)/.exec(f); if (y) o[y[1]] = (o[y[1]] || common) + size(f) } return o }
 
+// Звук делает своя сфера в соседней папке «звук». Здесь только кладём его рядом со страницей: список звуков года, записи и откуда они.
+const SOUND = new URL('../звук/', import.meta.url); const lists = existsSync(SOUND) ? readdirSync(SOUND).filter(f => /^\d+\.json$/.test(f)) : []
+const sound = { name: 'zvuk', apply: 'build', generateBundle () { for (const f of [...lists, 'istochniki.json', ...readdirSync(new URL('sounds/', SOUND)).map(f => 'sounds/' + f)]) this.emitFile({ type: 'asset', fileName: 'zvuk/' + f, source: readFileSync(new URL(f, SOUND)) }) } }
+
 // Страница лежит в подпапке GitHub Pages, поэтому все пути относительные.
 export default defineConfig({
   base: './',
-  define: { __DATA__: JSON.stringify(stamp()), __SIZES__: JSON.stringify(sizes()) },
+  define: { __DATA__: JSON.stringify(stamp()), __SIZES__: JSON.stringify(sizes()), __SOUNDS__: JSON.stringify(lists.map(f => parseInt(f))) },
+  plugins: lists.length ? [sound] : [],
   build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1500 }
 })

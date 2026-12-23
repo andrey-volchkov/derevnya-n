@@ -1,6 +1,7 @@
 // Кнопки поверх сцены: точки обзора, режимы, проверка скорости.
 import { POINTS } from './camera.js'
 import { flight, summary } from './speed.js'
+import { sound } from './sound.js'
 
 const $ = s => document.querySelector(s); const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const NS = 'http://www.w3.org/2000/svg'; const PETALS = 12
@@ -28,6 +29,8 @@ export function start (app, rig, first) {
   $('#modes').onclick = e => { const m = e.target.dataset.mode; if (m && m !== app.key) { app.setMode(m); app.tuner.reset(); app.resize(); paint() } }
   $('#modes').onkeydown = e => { if (!/^Arrow/.test(e.key)) return; e.preventDefault(); e.stopPropagation(); const o = document.querySelector(`#modes button:not([data-mode=${app.key}])`); o.click(); o.focus() }
   paint(); let shown = 0; app.onFrame = now => { if (now - shown < 500) return; shown = now; const n = Math.round(1000 / app.meter.ms); $('#rate').textContent = `${n} ${plural(n, 'кадр', 'кадра', 'кадров')} в секунду` }
+
+  sound(app)
 
   // проверка скорости
   const run = $('#run'); let stop = false; $('#runStop').onclick = () => { stop = true }

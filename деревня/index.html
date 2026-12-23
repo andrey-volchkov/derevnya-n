@@ -19,14 +19,18 @@
 
   <main id="ui" hidden>
     <header><h1>Деревня N</h1><p><span id="when"></span>, черновик</p><nav id="years" aria-label="Годы"></nav></header>
-    <p id="rate" title="Сколько кадров в секунду показывает этот компьютер"></p>
     <p id="hint">Тяни мышью, чтобы осмотреться. Колесо приближает, правая кнопка и стрелки двигают.</p>
     <nav id="points" aria-label="Точки с лучшими видами"></nav>
     <div id="tools">
+      <div id="sound" hidden>
+        <button type="button" id="soundWho" hidden>Откуда звуки</button><input type="range" id="volume" min="0" max="1.5" step="0.05" value="1" aria-label="Громкость" hidden>
+        <button type="button" id="soundOn">Включить звук</button>
+      </div>
       <div id="modes" role="radiogroup" aria-label="Качество картинки">
         <button type="button" role="radio" data-mode="smooth">Плавно</button><button type="button" role="radio" data-mode="beauty">Красиво</button>
       </div>
       <button type="button" id="test">Проверить скорость</button>
+      <p id="rate" title="Сколько кадров в секунду показывает этот компьютер"></p>
     </div>
   </main>
 
@@ -40,6 +44,12 @@
     <p id="resultNote">В скобках худшие места облёта. Для плавной картинки нужно от 30.</p>
     <textarea id="resultLine" readonly rows="7" aria-label="Строка с числами"></textarea>
     <div id="resultActs"><button type="button" id="copy">Скопировать строку</button><button type="button" id="close">Закрыть</button></div>
+  </dialog>
+  <dialog id="who" aria-labelledby="whoHead">
+    <h2 id="whoHead">Откуда звуки</h2>
+    <p>Записи обрезаны, очищены и выровнены по громкости.</p>
+    <ul id="whoList"></ul>
+    <button type="button" id="whoClose">Закрыть</button>
   </dialog>
   <script type="module" src="/src/main.js"></script>
 </body>
