@@ -42,7 +42,9 @@ button:focus-visible, #view:focus-visible, textarea:focus-visible { outline: 2px
 #modes button { padding: 9px 15px; }
 #modes button:focus-visible { outline-offset: -4px; }
 #modes button[aria-checked='true'] { background: var(--lime); color: var(--log); }
-#test { padding: 9px 16px; background: var(--azure); border-radius: 3px; font-weight: 500; }
+#test, #night { padding: 9px 16px; background: var(--azure); border-radius: 3px; font-weight: 500; }
+#night { background: var(--shade); }
+#night[aria-pressed='true'] { background: var(--lime); color: var(--log); }
 #test:hover, #copy:hover { background: #3a80b3; }
 
 dialog { width: min(94vw, 540px); padding: 26px 28px 24px; border: 0; border-top: 6px solid var(--azure); border-radius: 3px; background: var(--lime); color: var(--log); }
@@ -55,4 +57,4 @@ dialog h2 { margin: 0 0 12px; font: 400 29px/1.1 var(--book); }
 #copy { background: var(--azure); color: var(--lime); font-weight: 500; }
 dialog button:focus-visible, dialog textarea:focus-visible { outline-color: var(--log); }
 
-@media (max-width: 620px) { #ui header p { display: none; } #tools { gap: 8px; } #modes button { padding: 8px 10px; } #test { display: none; } #note { font-size: 14px; } }
+@media (max-width: 620px) { #ui header p { display: none; } #tools { gap: 8px; } #modes button, #night { padding: 8px 10px; } #test { display: none; } #note { font-size: 14px; } }

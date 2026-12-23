@@ -1,9 +1,9 @@
-"""Предметы, без которых занятие не понять: коса, коромысло с вёдрами, лавка. Привязаны к костям предметов (dvizh.PROPS), руки и плечи к ним подогнаны там же.
+"""Предметы, без которых занятие не понять: коса, коромысло с вёдрами, лавка, факел, мешок. Привязаны к костям предметов (dvizh.PROPS), руки и плечи к ним подогнаны там же.
 Размеры для роста 1,72: матрица предмета сама уменьшает его под человека. Лавка у всех одна и та же."""
 import numpy as np
-from dvizh import ALL, AT, BENCH, GRAB, SNATH, YOKE
+from dvizh import ALL, AT, BENCH, FIRE, GRAB, SNATH, YOKE
 from lepka import F4, V, grid, hexc, mix, slope, smin, step, unit
-WOOD, OLD, IRON, BLADE, WATER = hexc('#9c7a50'), hexc('#8b7a66'), hexc('#4a4540'), hexc('#96a0a4'), hexc('#6d8790')
+WOOD, OLD, IRON, BLADE, WATER, TOW, SACK = hexc('#9c7a50'), hexc('#8b7a66'), hexc('#4a4540'), hexc('#96a0a4'), hexc('#6d8790'), hexc('#a08a62'), hexc('#bfa67a')
 
 
 def tube(P, rx, ry, up, sides=10):
@@ -31,6 +31,23 @@ class Thing:
             y0, r0, r1, h = -.70, .110, .142, .27; m = 20; t = np.arange(m) / m * 2 * np.pi; ring = lambda y, r, nn: (np.stack([np.sin(t) * r, 0 * t + y, np.cos(t) * r], -1), np.stack([np.sin(t), 0 * t - .1, np.cos(t)], -1) if nn is None else np.tile(nn, (m, 1))); rows = [ring(y0, .001, (0, -1, 0)), ring(y0, r0, None), ring(y0 + h * .5, (r0 + r1) / 2, None), ring(y0 + h, r1, None), ring(y0 + h, r1 - .014, (0, 1, 0)), ring(y0 + h - .045, r1 - .020, (0, 1, 0)), ring(y0 + h - .045, .001, (0, 1, 0))]; i = np.arange(m); j = (i + 1) % m; T = np.concatenate([np.concatenate([np.stack([i + k * m, j + k * m, j + (k + 1) * m], -1), np.stack([i + k * m, j + (k + 1) * m, i + (k + 1) * m], -1)]) for k in range(len(rows) - 1)])
             def tone(p, n): a = np.arctan2(p[:, 0], p[:, 2]); q = p[:, 1] - y0; r = np.hypot(p[:, 0], p[:, 2]); hoop = (np.abs(q - .055) < .013) | (np.abs(q - .205) < .013); c = mix(OLD, OLD * .55, .8 * step(.75, 1., np.sin(a * 9)) + .3 * step(.2, 1., np.sin(a * 5 + 1))); c = np.where(hoop[:, None], IRON, c); return np.where(((q > h - .06) & (r < r1 - .019))[:, None], WATER, c)
             s.put('ведро', (np.concatenate([q[0] for q in rows]), unit(np.concatenate([q[1] for q in rows])), T.astype(np.uint32)), tone, b, 1.3); a = np.linspace(0, np.pi, 9); s.put('дужка', join(tube(np.stack([np.cos(a) * r1, y0 + h - .01 + np.sin(a) * .15, 0 * a], -1), .0055, .0055, (0, 0, 1), 6), tube([[0, y0 + h + .13, 0], [0, -.14, 0], [0, .0, 0]], .0075, .0075, (0, 0, 1), 6)), lambda p, n: np.tile(IRON * 1.15, (len(p), 1)), b, 1.6)
+
+    def fakel(s):
+        """факел: ноль в кулаке, y вдоль палки вверх. Сам огонь рисует сцена (lyudi.js), он над паклей"""
+        y = np.linspace(-.17, .44, 8); s.put('палка', tube(np.stack([.004 * np.sin(y * 9), y, 0 * y], -1), .0165, .0165, (0, 0, 1)), lambda p, n: mix(WOOD * .95, WOOD * .5, .7 * step(.2, .95, np.sin(np.arctan2(p[:, 0], p[:, 2]) * 3 + p[:, 1] * 9)) + .6 * step(.32, .44, p[:, 1])), 'prop_a')
+        s.put('пакля', tube([[0, FIRE - .19, 0], [0, FIRE - .165, 0], [0, FIRE - .10, 0], [0, FIRE - .03, 0], [0, FIRE, 0]], [.018, .036, .043, .038, .016], [.018, .036, .043, .038, .016], (0, 0, 1), 10), lambda p, n: mix(TOW, IRON * .55, step(FIRE - .17, FIRE - .04, p[:, 1]) + .3 * step(.3, .9, np.sin(p[:, 1] * 160 + np.arctan2(p[:, 0], p[:, 2])))), 'prop_a')
+
+    def meshok(s):
+        """мешок на спине: ноль в кулаке у правого плеча, оттуда горловина через плечо, сам мешок за лопатками"""
+        k = lambda *a: V(*a); c = k(.100, -.275, -.352)
+        def f(p):
+            q = p - c; q = q @ np.array([[.985, -.17, 0], [.17, .985, 0], [0, 0, 1.]]).T; q = q @ np.array([[1, 0, 0], [0, .992, -.125], [0, .125, .992]]).T; q[:, 2] += .10 * (q[:, 1] / .325) ** 2 * (q[:, 1] < 0) * .5; low = step(.16, -.26, q[:, 1]); r = np.sqrt((q[:, 0] / (.165 + .045 * low)) ** 2 + (np.abs(q[:, 1]) / .315) ** 2.7 + (q[:, 2] / (.112 + .040 * low)) ** 2); d = (r - 1) * .135; a = np.arctan2(q[:, 0], q[:, 2])
+            d = d - .006 * np.sin(q[:, 1] * 21 + 2 * np.sin(q[:, 0] * 11)) - .005 * np.sin(a * 5 + q[:, 1] * 13)
+            neck = [k(0, .0, -.03), k(.012, .030, -.10), k(.040, .022, -.18), k(.070, -.04, -.27)]; R = [.024, .030, .056, .095]
+            for A, B, ra, rb in zip(neck, neck[1:], R, R[1:]): h = np.clip((p - A) @ (B - A) / ((B - A) @ (B - A)), 0, 1); d = smin(d, np.linalg.norm(p - A - h[:, None] * (B - A), axis=1) - ra - (rb - ra) * h - .004 * np.sin(np.arctan2(p[:, 0] - A[0], p[:, 1] - A[1]) * 7), .035)
+            t = np.clip((p[:, 2] + .03) / .075, 0, 1); return smin(d, np.linalg.norm(p * [1, 1, 0], axis=1) - (.020 + .024 * t + .004 * np.sin(np.arctan2(p[:, 0], p[:, 1]) * 6)) + .4 * np.maximum(np.maximum(p[:, 2] - .045, -.035 - p[:, 2]), 0) * 3, .012)
+        def tone(p, n): w = np.sin(p[:, 1] * 24 + 2.2 * np.sin(p[:, 0] * 11)) * .5 + .5; return mix(mix(SACK, SACK * .62, .65 * step(.55, 1., w)), SACK * .45, .5 * step(.3, -.9, n[:, 1]))
+        v, t = grid(f, (-.20, -.66, -.68), (.40, .12, .08), .0095); s.put('мешок', (v, slope(f, v, .008), t), tone, 'prop_a')
 
     def lavka(s):
         """лавка: ноль на земле под серединой сиденья"""
