@@ -5,6 +5,8 @@ import village from './village.js'
 import { POINTS, Rig } from './camera.js'
 import { Meter, Tuner } from './speed.js'
 import { start, progress, fail } from './ui.js'
+import { PEOPLE } from './people.js'
+import { Folk, NEAR } from '../../персонажи/src/lyudi.js'
 
 const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const READY = Object.keys(__SIZES__).map(Number); const YEAR = READY.find(y => y === +q.get('god')) || READY[0]; const canvas = document.querySelector('#view')
 const attrs = { antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: SHOT }; const context = canvas.getContext('webgl2', attrs)
@@ -19,9 +21,9 @@ canvas.addEventListener('webglcontextlost', () => { if (SHOT) return; document.b
 // Оба режима рисуют в полную чёткость экрана. «Плавно»: утверждённый вид. «Красиво»: мазки мельче и гуще, видны волокна дерева, стёкла, цветы.
 // Подстройка включается только в «Плавно» и только если кадров меньше тридцати: тогда чуть падает чёткость.
 const MODES = { smooth: { maxPixels: 9e6, minScale: 0.6, adapt: true }, beauty: { maxPixels: 9e6, minScale: 1, adapt: false } }
-const app = window.app = { T, U, renderer, scene, camera, year: YEAR, years: READY, key: 'smooth', mode: MODES.smooth, tris: 0, lush: 1, meter: new Meter(renderer.getContext()), tuner: new Tuner(), fly: null }
+const app = window.app = { T, U, renderer, scene, camera, year: YEAR, years: READY, key: 'smooth', mode: MODES.smooth, tris: 0, lush: 1, points: POINTS, meter: new Meter(renderer.getContext()), tuner: new Tuner(), fly: null }
 const thin = v => { if (v !== app.lush) { app.lush = v; app.view.thin(v) } }
-app.setMode = k => { app.mode = MODES[k]; app.key = k; app.view.detail(k); thin(1) }
+app.setMode = k => { app.mode = MODES[k]; app.key = k; app.view.detail(k); if (app.folk) app.folk.near = NEAR[k]; thin(1) }
 
 app.resize = () => {
   const w = innerWidth; const h = innerHeight; const pr = +q.get('pr') || Math.min(devicePixelRatio, Math.sqrt(app.mode.maxPixels / (w * h))) * (app.mode.adapt ? app.tuner.scale : 1); renderer.setPixelRatio(pr); renderer.setSize(w, h, false)
@@ -35,11 +37,12 @@ app.draw = () => {
 app.look = (p, t, fov = 40) => { camera.position.set(p[0], p[2], -p[1]); camera.fov = fov; camera.up.set(0, 1, 0); camera.lookAt(t[0], t[2], -t[1]); camera.updateProjectionMatrix() }
 
 async function boot () {
-  const show = SHOT ? () => {} : progress(); watch(__SIZES__[YEAR] || 14e6, show)
-  const [pk, plants, rows, near, far, brush, daub] = await Promise.all([bin(`${YEAR}.bin`), bin('trees.bin'), json('postroiki.json'), image(`${YEAR}-near.jpg`), image(`${YEAR}-far.jpg`), image('brush.png'), image('daub.png')])
+  const show = SHOT ? () => {} : progress(); const people = PEOPLE[YEAR]; watch((__SIZES__[YEAR] || 14e6) + (people ? __LYUDI__ : 0), show)
+  const [pk, plants, rows, near, far, brush, daub, men, clothes] = await Promise.all([bin(`${YEAR}.bin`), bin('trees.bin'), json('postroiki.json'), image(`${YEAR}-near.jpg`), image(`${YEAR}-far.jpg`), image('brush.png'), image('daub.png'), ...(people ? [bin('lyudi.bin'), image('lyudi.jpg')] : [])])
   show(1); if (!SHOT) await new Promise(a => setTimeout(a, 60))
-  app.view = await village({ renderer, scene, camera, year: YEAR, pk, plants, rows, maps: { near, far, brush, daub } }); app.land = app.view.land
-  app.rig = new Rig(camera, app.land, { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence })
+  app.view = await village({ renderer, scene, camera, year: YEAR, pk, plants, rows, maps: { near, far, brush, daub }, dolls: !people }); app.land = app.view.land
+  if (people) { app.folk = new Folk(men, clothes, app.land, people.filter(p => p.way).map(p => men.head[p.who] ? p : { ...p, who: 'grisha' })); app.folk.near = NEAR[app.key]; app.view.join(app.folk) }
+  app.rig = new Rig(camera, app.land, { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence }); if (people) app.rig.folk = app.folk.men
   document.title = `Деревня N: ${app.view.look.title}`; document.querySelector('#when').textContent = app.view.look.title; app.rig.jump(POINTS[q.get('t')] ? q.get('t') : 'prud'); app.resize(); addEventListener('resize', app.resize); app.view.warm(); app.draw(); if (broken) throw new Error(broken)
 }
 

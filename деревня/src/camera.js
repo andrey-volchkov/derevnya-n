@@ -1,7 +1,7 @@
 // Камера: свободная, но с границами. Внутри черты вокруг деревни можно всё, наружу, под землю, в воду, сквозь стены и кроны нельзя.
 import * as T from 'three'
 
-const LOW = 1.5; const HIGH = 72; const NEAR = 3.4; const FAR = 190; const CELL = 16
+const LOW = 1.5; const HIGH = 72; const NEAR = 3.4; const FAR = 190; const CELL = 16; const APART = 3      // к людям ближе трёх метров не подходим: лица у них только намечены
 const clamp = T.MathUtils.clamp; const ease = t => t * t * t * (t * (t * 6 - 15) + 10)
 
 // Точки с лучшими видами, одни и те же во всех эпохах. Первые пять предложила «Деревня» (camera.json), «Через пруд» сдвинута на 19 метров, чтобы ивы не закрывали деревню. Координаты карты: x на восток, y на север.
@@ -18,7 +18,7 @@ export const POINTS = {
 export class Rig {
   constructor (camera, land, scene, crop = 0) {
     this.cam = camera; this.land = land; this.crop = crop; this.pos = new T.Vector3(); this.tx = 0; this.tz = 0; this.th = 2; this.goal = { yaw: 0, pitch: 0.3, dist: 30, tx: 0, tz: 0, th: 2 }; this.yaw = 0; this.pitch = 0.3; this.dist = 30
-    this.t = new T.Vector3(); this.keys = new Set(); this.glide = null; this.free_ = 0; this.edge = scene.edge.map(([x, y]) => [x, -y]); this.solids(scene)
+    this.t = new T.Vector3(); this.keys = new Set(); this.glide = null; this.free_ = 0; this.folk = []; this.men = []; this.edge = scene.edge.map(([x, y]) => [x, -y]); this.solids(scene)
   }
 
   // ---------------------------------------------------------------- куда нельзя
@@ -40,6 +40,7 @@ export class Rig {
       if (o.t === 0) { const dx = x - o.x; const dz = -(z - o.z); const u = Math.abs(dx * o.c + dz * o.s) - o.u; const v = Math.abs(-dx * o.s + dz * o.c) - o.v; const w = y - o.y1; if (o.flat) q = Math.max(u, v, w); else { const slope = (o.y1 - o.wall) / o.v; const n = 1 / Math.hypot(1, slope); q = Math.max(u, v, ((v + o.v) * slope + (y - o.y1)) * n) } if (q > 0) q = Math.hypot(Math.max(u, 0), Math.max(v, 0), Math.max(w, 0)) || q; q -= 0.8 } else if (o.t === 1) { const a = Math.hypot(x - o.x, z - o.z) / o.r; const b = (y - o.y) / o.k; q = (Math.hypot(a, b) - 1) * Math.min(o.r, o.k) } else if (o.t === 2) { const a = Math.hypot(x - o.x, z - o.z) - o.r; const c = y - o.y1; q = a > 0 && c > 0 ? Math.hypot(a, c) : Math.max(a, c) } else continue
       if (q < d) d = q
     }
+    for (const { at } of this.men) d = Math.min(d, Math.hypot(x - at.x, y - clamp(y, at.y, at.y + 1.5), z - at.z) - APART)
     return d
   }
 
@@ -71,7 +72,8 @@ export class Rig {
 
   // идём мелкими шагами: так камера скользит вдоль стены, а не проскакивает сквозь неё
   walk (to, reach) {
-    const p = this.pos; const was = new T.Vector3(); const d = new T.Vector3(); const st = clamp(reach / 60, 0.25, 0.7); const n = Math.min(160, Math.ceil(reach / st))
+    const p = this.pos; const was = p.clone(); if (this.men.length && this.sdf(p.x, p.y, p.z) < -0.01 && !this.solve(p)) p.copy(was)      // человек подошёл сам: отступаем
+    const d = new T.Vector3(); const st = clamp(reach / 60, 0.25, 0.7); const n = Math.min(160, Math.ceil(reach / st))
     for (let i = 0; i < n; i++) { d.subVectors(to, p); const l = d.length(); if (l < 0.004) break; was.copy(p); p.addScaledVector(d, Math.min(1, st / l)); if (!this.solve(p)) { p.copy(was); break } if (p.distanceTo(was) < 0.002) break }
   }
 
@@ -100,6 +102,7 @@ export class Rig {
   pan (right, ahead) { this.stop(); const g = this.goal; const s = Math.sin(this.yaw); const c = Math.cos(this.yaw); const p = { x: g.tx + right * c - ahead * s, z: g.tz - right * s - ahead * c }; this.fence(p, 6); g.tx = p.x; g.tz = p.z }
 
   update (dt) {
+    if (this.folk.length) this.men = this.folk.filter(m => Math.abs(m.at.x - this.pos.x) < 14 && Math.abs(m.at.z - this.pos.z) < 14)
     this.free_ = Math.max(0, this.free_ - dt * 9)
     if (this.glide) {
       // точка едет по дуге, а камера идёт за ней теми же мелкими шагами, поэтому и в переезде ничего не задевает
