@@ -2,7 +2,7 @@
 import { T, clamp } from '../../деревня/src/core.js'
 
 export class Look {
-  constructor (camera, land, rig) { this.cam = camera; this.land = land; this.rig = rig; this.t = new T.Vector3(); this.to = new T.Vector3(); this.yaw = this.gy = 0; this.pitch = this.gp = 0.1; this.dist = this.gd = 6; this.min = 1.25; this.max = 26; this.aim = null; this.glide = 1; this.from = null }
+  constructor (camera, land, rig) { this.cam = camera; this.land = land; this.rig = rig; this.t = new T.Vector3(); this.to = new T.Vector3(); this.yaw = this.gy = 0; this.pitch = this.gp = 0.1; this.dist = this.gd = 6; this.min = 3.2; this.max = 34; this.aim = null; this.glide = 1; this.from = null }
   // смотреть на кого: aim отдаёт точку, view откуда смотреть (поворот, наклон, расстояние)
   set (aim, [yaw, pitch, dist], jump = false) { this.aim = aim; const turn = ((yaw - this.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; this.gy = this.yaw + turn; this.gp = pitch; this.gd = dist; if (jump) { this.yaw = this.gy; this.pitch = pitch; this.dist = dist; this.t.copy(aim(this.to)); this.glide = 1; this.from = null } else { this.from = this.t.clone(); this.glide = 0 } }
   update (dt) {

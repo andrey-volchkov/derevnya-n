@@ -1,4 +1,4 @@
-// Проба людей: двор 1898 года из сцены «Движка», в нём трое жителей. Код «Движка» взят как есть, здесь только люди, камера и кнопки.
+// Проба людей: двор 1898 года из сцены «Движка», перед избой ходит Гриша. Код «Движка» взят как есть, здесь только человек, камера и кнопки.
 import './style.css'
 import { T, U, bin, image, json, watch } from '../../деревня/src/core.js'
 import village from '../../деревня/src/village.js'
@@ -26,19 +26,19 @@ app.draw = () => {
   renderer.info.reset(); app.meter.begin(); app.view.draw(); app.meter.end(); app.tris = renderer.info.render.triangles
 }
 app.look = (p, t, fov = 40) => { camera.position.set(p[0], p[2], -p[1]); camera.fov = fov; camera.up.set(0, 1, 0); camera.lookAt(t[0], t[2], -t[1]); camera.updateProjectionMatrix() }
-// для снимков: человек i крупно, повёрнутый к нам на turn; high: на какой высоте в долях роста центр кадра
-app.close = (i, { turn = 0, up = 0.05, dist = 1.6, high = 0.93, fov = 34, time = U.uTime.value } = {}) => { const m = app.folk.men[i]; for (const k of app.folk.men) k.t = -1; m.act.where(time, m.body); const b = m.body; const a = b.yaw + turn; const y = b.at.y + m.head.H * high; camera.position.set(b.at.x + Math.sin(a) * dist, y + up * dist, b.at.z + Math.cos(a) * dist); camera.fov = fov; camera.up.set(0, 1, 0); camera.lookAt(b.at.x, y, b.at.z); camera.updateProjectionMatrix() }
+// для снимков: человек i, повёрнутый к нам на turn; high: на какой высоте в долях роста центр кадра
+app.close = (i, { turn = 0, up = 0.05, dist = 4.5, high = 0.5, fov = 34, time = U.uTime.value } = {}) => { const m = app.folk.where(app.folk.men[i], time); const b = m.at; const a = m.yaw + turn; const y = b.y + m.head.H * high; camera.position.set(b.x + Math.sin(a) * dist, y + up * dist, b.z + Math.cos(a) * dist); camera.fov = fov; camera.up.set(0, 1, 0); camera.lookAt(b.x, y, b.z); camera.updateProjectionMatrix() }
 
-// прежние простые фигуры рядом с нашими убираем, гусей сдвигаем с дороги, по которой идёт Дарья
+// прежние простые фигуры рядом с нашими убираем, гусей сдвигаем с дороги, по которой он идёт
 function clear (figures) { for (const [n, list] of Object.entries(figures)) { if (/^man/.test(n)) figures[n] = list.filter(([x, y]) => Math.hypot(x - 7, y + 7) > 17); if (/^goose/.test(n)) for (const g of list) if (g[0] > 0 && g[0] < 8 && g[1] < -6 && g[1] > -11) { g[0] -= 11.5; g[1] += 0.4 } } }
 
 async function boot () {
-  const show = SHOT ? () => {} : progress(); watch(__TOTAL__, show); const [pk, men, plants, rows, near, far, brush, daub] = await Promise.all([bin(`${YEAR}.bin`), bin('lyudi.bin'), bin('trees.bin'), json('postroiki.json'), image(`${YEAR}-near.jpg`), image(`${YEAR}-far.jpg`), image('brush.png'), image('daub.png')])
+  const show = SHOT ? () => {} : progress(); watch(__TOTAL__, show); const [pk, men, picture, plants, rows, near, far, brush, daub] = await Promise.all([bin(`${YEAR}.bin`), bin('lyudi.bin'), image('lyudi.jpg'), bin('trees.bin'), json('postroiki.json'), image(`${YEAR}-near.jpg`), image(`${YEAR}-far.jpg`), image('brush.png'), image('daub.png')])
   show(1); if (!SHOT) await new Promise(a => setTimeout(a, 60)); clear(pk.head.figures)
   app.view = await village({ renderer, scene, camera, year: YEAR, pk, plants, rows, maps: { near, far, brush, daub } }); const land = app.land = app.view.land
-  app.folk = new Folk(men, land, CAST); scene.add(...app.folk.meshes); app.rig = new Rig(camera, land, { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence }); app.eye = new Look(camera, land, app.rig)
+  app.folk = new Folk(men, picture, land, CAST); scene.add(...app.folk.meshes); app.rig = new Rig(camera, land, { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence }); app.eye = new Look(camera, land, app.rig)
   app.resize(); addEventListener('resize', app.resize); app.look([13.5, -15, 2], [8.5, -7, 1]); app.view.warm(); app.draw(); if (broken) throw new Error(broken)
 }
 const loop = now => { const dt = app.meter.tick(now); U.uTime.value = now / 1000; if (app.fly) app.fly(now); else app.eye.update(dt); if (app.mode.adapt && !app.still && !document.hidden && app.tuner.step(dt, app.meter.ms, app.mode.minScale)) { thin(app.tuner.grass); app.resize() } app.draw(); app.onFrame && app.onFrame(now); requestAnimationFrame(loop) }
 canvas.addEventListener('webglcontextlost', () => { if (SHOT) return; document.body.classList.remove('ready'); fail('Видеокарта сбросила картинку. Закрой другие тяжёлые вкладки и обнови страницу.') })
-app.ready = boot(); app.ready.then(() => { document.body.classList.add('ready'); if (SHOT) return; buttons(app, q.get('kto')); requestAnimationFrame(loop) }).catch(e => { console.error(e); app.error = String(e.stack || e); if (broken) fail('Видеокарта не приняла часть рисунка. Скопируй строку ниже и пришли её в ветку «Персонажи».', `${app.meter.name}: ${broken}`.slice(0, 900)); else fail(`Не получилось собрать двор: ${e.message}. Обнови страницу.`) })
+app.ready = boot(); app.ready.then(() => { document.body.classList.add('ready'); if (SHOT) return; buttons(app, q.get('otkuda')); requestAnimationFrame(loop) }).catch(e => { console.error(e); app.error = String(e.stack || e); if (broken) fail('Видеокарта не приняла часть рисунка. Скопируй строку ниже и пришли её в ветку «Персонажи».', `${app.meter.name}: ${broken}`.slice(0, 900)); else fail(`Не получилось собрать двор: ${e.message}. Обнови страницу.`) })

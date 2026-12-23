@@ -1,5 +1,5 @@
-// Кнопки: на кого смотрим, качество, проверка, сколько стоят люди.
-import { T, clamp } from '../../деревня/src/core.js'
+// Кнопки: откуда смотрим, качество, проверка, сколько стоят люди.
+import { clamp } from '../../деревня/src/core.js'
 import { Folk } from './lyudi.js'
 
 const $ = s => document.querySelector(s); const calm = matchMedia('(prefers-reduced-motion: reduce)')
@@ -7,11 +7,14 @@ export const progress = () => f => { $('#loadBar').style.setProperty('--f', f); 
 export function fail (text, details = '') { $('#loadNote').textContent = text; const d = $('#loadWhy'); d.hidden = !details; d.value = details; d.onfocus = () => d.select() }
 const plural = (n, one, two, many) => n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? two : many
 
-// откуда смотреть: поворот вокруг человека (0 с юга), наклон, расстояние
-const ALL = [-0.12, 0.13, 7.6]; const VIEW = { grisha: [0.34, 0.04, 2.5], darya: [0.30, 0.04, 2.9], mal: [0.5, 0.10, 2.7] }
+// откуда смотреть: поворот вокруг человека (0 с юга), наклон, расстояние. Ближе трёх метров камера не подходит
+const VIEW = [{ key: 'ryadom', name: 'Рядом', view: [-0.62, 0.06, 4.4] }, { key: 'poodal', name: 'Поодаль', view: [-0.42, 0.10, 9] }, { key: 'izdaleka', name: 'Издалека', view: [0.92, 0.20, 26] }]
 export function buttons (app, first) {
-  const ui = $('#ui'); const nav = $('#points'); const note = $('#note'); const eye = app.eye; const men = app.folk.men; const mid = app.land.height(5.9, 7.9) + 0.95; const middle = out => out.set(5.9, mid, 7.9)
-  const list = [{ key: 'vse', name: 'Все трое', note: 'Тяни мышью, чтобы осмотреться. Колесо приближает.', aim: middle, view: ALL }, ...men.map(m => ({ key: m.who, name: m.name, note: m.note, aim: out => m.act.where(app.U.uTime.value, m.body) || out.set(m.body.at.x, m.body.at.y + m.head.hc[1] - 0.10 * Math.min(1, eye.gd / 4) - 0.55 * clamp((eye.gd - 2.2) / 5), m.body.at.z), view: VIEW[m.who] }))]
+  const ui = $('#ui'); const nav = $('#points'); const note = $('#note'); const eye = app.eye; const he = app.folk.men[0]; const y = { v: 0 }
+  // за ступенькой земли камера идёт плавно, высоту берём чуть вперёд и назад по тропе
+  const aim = out => { app.folk.where(he, app.U.uTime.value); const h = app.land.height; const f = (a, b) => h.call(app.land, he.at.x + a, he.at.z + b); y.v = (f(-0.8, 0) + f(0.8, 0) + f(0, -0.8) + f(0, 0.8)) / 4; return out.set(he.at.x, y.v + 0.92 + 0.10 * clamp((eye.gd - 5) / 10), he.at.z) }
+  he.late = 12.3 - app.U.uTime.value      // в первую секунду он идёт к нам, лицом к солнцу
+  const list = VIEW.map(o => ({ ...o, aim, note: `${he.note}. Тяни мышью, чтобы осмотреть со всех сторон, колесо приближает.` }))
   const go = (o, jump) => { eye.set(o.aim, o.view, jump || calm.matches); note.textContent = o.note; nav.querySelectorAll('button').forEach(b => { if (b.dataset.key === o.key) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current') }) }
   for (const o of list) { const b = document.createElement('button'); b.type = 'button'; b.dataset.key = o.key; b.textContent = o.name; b.onclick = () => go(o); nav.append(b) } go(list.find(o => o.key === first) || list[0], true); eye.listen($('#view'), () => {})
   const paint = () => { for (const b of document.querySelectorAll('#modes button')) { const on = b.dataset.mode === app.key; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1 } }; paint()
@@ -21,12 +24,13 @@ export function buttons (app, first) {
   $('#copy').onclick = async () => { const a = $('#resultLine'); a.select(); try { await navigator.clipboard.writeText(a.value); $('#copy').textContent = 'Скопировано' } catch { $('#copy').textContent = 'Нажми Ctrl+C' } }; $('#close').onclick = () => { $('#result').close(); $('#test').focus() }; ui.hidden = false
 }
 
-// Проверка: камера стоит, тот же двор без людей, с тремя и с целой толпой. Разница и есть цена людей.
+// Проверка: камера стоит, тот же двор без людей, с одним и с целой толпой. Разница и есть цена людей.
 const wait = () => new Promise(r => requestAnimationFrame(r)); const median = a => a.slice().sort((x, y) => x - y)[a.length >> 1] || 0
 export async function price (app, say, time = { warm: 700, look: 2600 }) {
-  const { eye, folk, scene, cast, land } = app; const men = folk.men; const crowd = []; for (let i = 0; i < 60; i++) { const o = cast[i % 3]; const dx = 1.7 * (i % 10) - 8.5; const dy = -1.6 * Math.floor(i / 10) - 1.5; crowd.push(o.way ? { ...o, way: o.way.map(([x, y]) => [x + dx * 0.6, y + dy * 0.6]), late: i * 1.7 } : { ...o, at: [9 + dx, -7 + dy] }) }
-  const big = new Folk(folk.pk, land, crowd); big.near = 1; for (const m of big.meshes) { m.visible = false; scene.add(m) } const measure = async (name, set, on) => { say(name); app.folk = set; for (const f of [folk, big]) for (const m of f.meshes) m.visible = false; set.on = on; await hold(time.warm); app.meter.log = []; app.meter.gpuLog = []; await hold(time.look); const f = median(app.meter.log); const g = median(app.meter.gpuLog); const r = { fps: f ? 1000 / f : 0, gpu: g, tri: set.on ? set.triangles : 0 }; app.meter.log = app.meter.gpuLog = null; set.on = true; return r }; const hold = async ms => { const to = performance.now() + ms; do await wait(); while (performance.now() < to) }
-  app.setMode('smooth'); app.tuner.reset(); app.resize(); app.still = true; eye.set(out => out.set(5.9, land.height(5.9, 7.9) + 0.95, 7.9), [0.46, 0.16, 11], true); let none, three, many; try { none = await measure('Без людей', folk, false); three = await measure('С тремя', folk, true); many = await measure('С толпой в 60 человек', big, true) } finally { app.still = false; app.folk = folk; for (const m of big.meshes) { scene.remove(m); m.material.dispose() } }
-  const n = v => Math.round(v); const ms = v => v.toFixed(1).replace('.', ','); const cost = (r, base) => r.gpu && base.gpu ? ` (${ms(r.gpu)} мс на кадр)` : ''; $('#points button').click(); const w = app.renderer.domElement.width; const h = app.renderer.domElement.height
-  return { text: `Без людей ${n(none.fps)} кадров в секунду, с тремя ${n(three.fps)}, с толпой в шестьдесят ${n(many.fps)}. Для плавной картинки нужно от 30.`, line: `Люди 1898: без людей ${n(none.fps)} кадров/с${cost(none, none)}, трое ${n(three.fps)}${cost(three, none)}, шестьдесят ${n(many.fps)}${cost(many, none)}. Треугольников в людях: ${n(three.tri / 1000)} и ${n(many.tri / 1000)} тыс. Рисуем ${w}×${h}. Видеокарта: ${app.meter.name}.` }
+  const { eye, folk, scene, cast, land } = app; const crowd = Array.from({ length: 60 }, (_, i) => { const dx = 0.9 * (i % 10) - 4; const dy = -0.75 * Math.floor(i / 10) + 0.9; return { ...cast[0], way: cast[0].way.map(([x, y]) => [x + dx, y + dy]), late: i * 2.3 } }); const big = new Folk(folk.pk, folk.picture, land, crowd); for (const m of big.meshes) { m.visible = false; scene.add(m) }
+  const hold = async ms => { const to = performance.now() + ms; do await wait(); while (performance.now() < to) }
+  const measure = async (name, set, on) => { say(name); app.folk = set; for (const f of [folk, big]) for (const m of f.meshes) m.visible = false; set.on = on; await hold(time.warm); app.meter.log = []; app.meter.gpuLog = []; await hold(time.look); const f = median(app.meter.log); const r = { fps: f ? 1000 / f : 0, gpu: median(app.meter.gpuLog), tri: on ? set.triangles : 0 }; app.meter.log = app.meter.gpuLog = null; set.on = true; return r }
+  app.setMode('smooth'); app.tuner.reset(); app.resize(); app.still = true; eye.set(out => out.set(1.5, land.height(1.5, 9.5) + 0.95, 9.5), [0.30, 0.16, 13], true); let none, one, many; try { none = await measure('Без людей', folk, false); one = await measure('С одним', folk, true); many = await measure('С толпой в 60 человек', big, true) } finally { app.still = false; app.folk = folk; big.dispose() }
+  const n = v => Math.round(v); const cost = r => r.gpu ? ` (${r.gpu.toFixed(1).replace('.', ',')} мс на кадр)` : ''; $('#points button').click(); const { width: w, height: h } = app.renderer.domElement
+  return { text: `Без людей ${n(none.fps)} кадров в секунду, с одним Гришей ${n(one.fps)}, с толпой в шестьдесят ${n(many.fps)}. Для плавной картинки нужно от 30.`, line: `Люди 1898, вторая проба: без людей ${n(none.fps)} кадров/с${cost(none)}, один ${n(one.fps)}${cost(one)}, шестьдесят ${n(many.fps)}${cost(many)}. Треугольников в людях: ${(one.tri / 1000).toFixed(1).replace('.', ',')} и ${n(many.tri / 1000)} тыс. Рисуем ${w}×${h}. Видеокарта: ${app.meter.name}.` }
 }

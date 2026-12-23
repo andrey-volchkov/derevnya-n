@@ -48,7 +48,7 @@ def grid(f, lo, hi, h, B=8):
         for i, q in zip(part, v): a = i * B; G[a[0]:a[0] + B + 1, a[1]:a[1] + B + 1, a[2]:a[2] + B + 1] = q
     v, t, _, _ = marching_cubes(G, 0, spacing=(h,) * 3, gradient_direction='ascent'); v = v.astype(F4) + lo
     # где поверхность легла точно в узел сетки, точки двоятся: сшить, иначе дальние сетки не упрощаются
-    _, u, i = np.unique(np.round(v / (h * .02)).astype(np.int64), axis=0, return_index=True, return_inverse=True); t = i.reshape(-1)[t].astype(np.uint32); ok = (t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2]); return v[u], t[ok]
+    _, u, i = np.unique(np.round(v / (h * .02)).astype(np.int64), axis=0, return_index=True, return_inverse=True); t = i.reshape(-1)[t].astype(np.uint32); ok = (t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2]); return v[u], t[ok][:, ::-1]
 
 
 def slope(f, p, e): return unit(np.stack([f(p + V(e, 0, 0)) - f(p - V(e, 0, 0)), f(p + V(0, e, 0)) - f(p - V(0, e, 0)), f(p + V(0, 0, e)) - f(p - V(0, 0, e))], -1)).astype(F4)
