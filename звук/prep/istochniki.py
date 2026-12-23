@@ -1,0 +1,28 @@
+# Список, откуда взят каждый звук: пишет ../istochniki.json (для страницы) и ../ИСТОЧНИКИ.md. Авторов берёт из файла LICENSE собрания ESC-50.
+import json
+import os
+import re
+from sobrat import HOME, MAKE, __file__ as src
+here = os.path.dirname(os.path.abspath(src)); code = open(src).read(); lic = {}
+for l in open(HOME + '/karolpiczak/esc-50/LICENSE', encoding='utf-8', errors='replace'):
+    m = re.match(r'^- \[(.*?)\.ogg\]: clip derived from (.*) \(http\S+?/sounds/(\d+)/\) by (.*) \[(.*)\]', l)
+    if m: lic[m[1]] = (m[4], m[3], m[5])
+FN = {n: code[code.index(f'def {n}('):].split('\n\n\n')[0] for n in ('creaks', 'hoofs', 'walk', 'voz', 'brichka', 'kolokol', 'kuznica', 'stuki', 'kolodec')}; FN['creaks'] += ''.join(f"'1-51805-{k}'" for k in 'ABE')
+def text(t, seen=()): return t + ''.join(text(FN[n], seen + (n,)) for n in FN if n not in seen and re.search(rf'\b{n}\b', t))
+made = {'veter', 'listva', 'melnica', 'voz', 'brichka', 'valek-1', 'valek-2'}
+glued = {'kolokol', 'kuznica-1', 'kuznica-2', 'kolodec'}
+rows = []
+for name in MAKE:
+    line = re.search(rf"'{re.escape(name)}': \((.*?), (?:None|-?\d+), \d+\)", code)[1]; t = text(line); s = []
+    for k in dict.fromkeys(re.findall(r"'(\d-\d+-[A-Z])'", t)):
+        by, num, li = lic[k]; q = (by, f'https://freesound.org/s/{num}/', {'CC0': 'CC0', 'CC-BY': 'CC BY 3.0'}[li])
+        if q not in s: s.append(q)
+    if 'AD +' in t: s.append(('Wildfire Games, игра 0 A.D.', 'https://www.wildfiregames.com/', 'CC BY-SA 3.0'))
+    if 'summer-night' in t: s.append(('Lisa Redfern', 'https://soundbible.com/2083-Crickets-Chirping-At-Night.html', 'общественное достояние'))
+    if 'birds.ogg' in t: s.append(('kvgarlic', 'https://freesound.org/s/156826/', 'CC0'))
+    if 'boat.ogg' in t: s.append(('Falcet', 'https://freesound.org/s/439365/', 'CC0'))
+    rows.append({'file': name, 'made': name in made, 'from': s})
+json.dump(rows, open(here + '/../istochniki.json', 'w'), ensure_ascii=False, indent=1)
+md = ['# Откуда звуки', '', 'Файл пишет `prep/istochniki.py`. Записи обрезаны, очищены и выровнены по громкости.', '', '- CC0 и общественное достояние: можно всё, имя автора указывать не обязательно.', '- [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/): можно всё, но автора надо назвать.', '- [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/): автора надо назвать, а переделанный звук отдавать на тех же условиях. Поэтому файлы с такой пометкой в папке `sounds` тоже идут под CC BY-SA 3.0.', '', 'Записи с freesound взяты из собрания [ESC-50](https://github.com/karolpiczak/ESC-50) и программы [Blanket](https://github.com/rafaelmardojai/blanket). Само собрание ESC-50 закрыто для продажи, но условия каждой записи у него указаны отдельно, и взяты только те, что с CC0 и CC BY.', '', '| Файл | Как сделан | Источник и условия |', '|---|---|---|']
+for r in rows: md.append(f"| `{r['file']}` | {('сделан кодом, внутри куски записей' if r['from'] else 'сделан кодом') if r['made'] else 'собран из записей' if r['file'] in glued else 'запись'} | {'; '.join(f'[{b}]({u}), {l}' for b, u, l in r['from']) or 'своё'} |")
+open(here + '/../ИСТОЧНИКИ.md', 'w').write('\n'.join(md) + '\n')

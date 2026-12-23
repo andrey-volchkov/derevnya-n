@@ -1,0 +1,113 @@
+// Звук деревни. Без библиотек и без сборки: один файл, список звуков года (1898.json) и папка sounds.
+//
+//   import { Zvuk } from './zvuk.js'
+//   const zvuk = new Zvuk('zvuk/')              // папка, где лежат 1898.json и sounds
+//   button.onclick = () => zvuk.start(1898)     // браузер пускает звук только после нажатия
+//   zvuk.hear(x, y, h, az)                      // каждый кадр: где камера и куда смотрит
+//
+// x на восток, y на север (как на карте «Деревни»), h высота над землёй, az куда смотрим, градусы от севера по часовой.
+// Всё остальное модуль считает сам: что слышно с этого места, насколько громко, глухо и с какой стороны.
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)); const soft = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) }
+const STEP = 100; const AHEAD = 0.6 // мс между пересчётами; на сколько секунд вперёд ставим звук в очередь
+
+export class Zvuk {
+  constructor (base = './', { context = null, random = Math.random } = {}) {
+    this.base = base; this.ctx = context; this.rnd = random; this.list = []; this.at = { x: 0, y: 0, h: 2, az: 0 }; this.volume = 1; this.off = new Set(); this.on = false; this.lost = []
+    this.sleep = () => { if (this.on) document.hidden ? this.ctx.suspend() : this.ctx.resume() }
+  }
+
+  between (a, b) { return a + (b - a) * this.rnd() }
+
+  async start (god, progress = () => {}) {
+    if (this.ready) { this.on = true; this.ctx.resume(); this.fade(this.volume, 0.6); return this.ready }
+    this.ctx ||= new AudioContext({ latencyHint: 'playback' }); this.ctx.resume?.(); this.on = true
+    return (this.ready = this.build(god, progress))
+  }
+
+  async build (god, progress) {
+    const c = this.ctx; const data = await (await fetch(`${this.base}${god}.json`)).json()
+    this.out = new GainNode(c, { gain: 0 }); this.dry = new GainNode(c); this.far = new GainNode(c); const echo = new ConvolverNode(c, { buffer: this.echo(), disableNormalization: true })
+    const guard = new DynamicsCompressorNode(c, { threshold: -9, ratio: 10, knee: 8, attack: 0.004, release: 0.25 }) // чтобы совпавшие удары не хрипели
+    this.dry.connect(this.out); this.far.connect(echo).connect(this.out); this.out.connect(guard).connect(c.destination)
+    for (const s of data.sounds) for (let i = 0; i < (s.path ? s.count || 1 : 1); i++) this.list.push(this.channel(s, i))
+    const names = [...new Set(data.sounds.flatMap(s => s.files))]; const got = {}; let n = 0
+    // сперва ровный фон, он в списке первым, потом голоса; если файл не пришёл, остальное звучит без него
+    const one = async () => { for (let f; (f = names.shift());) { try { got[f] = await c.decodeAudioData(await (await fetch(`${this.base}sounds/${f}.mp3`)).arrayBuffer()) } catch { this.lost.push(f) } n++; progress(n / (n + names.length)); for (const s of this.list) if (!s.buf && s.files.every(k => got[k] || this.lost.includes(k))) s.buf = s.files.map(k => got[k]).filter(Boolean) } }
+    if (!c.startRendering) { this.fade(this.volume, 1.5); this.timer = setInterval(() => this.tick(), STEP); document.addEventListener('visibilitychange', this.sleep) }
+    await Promise.all([one(), one(), one(), one()]); return this
+  }
+
+  channel (s, i) {
+    const c = this.ctx; const p = { ...s, i, mute: new GainNode(c, { gain: this.off.has(s.name) ? 0 : 1 }), gain: new GainNode(c, { gain: 0 }), next: 0, ends: 0, last: -1, spot: null, level: 0, left: 0 }
+    if (s.kind === 'fon') { p.mute.connect(p.gain).connect(this.dry); return p }
+    p.lp = new BiquadFilterNode(c, { type: 'lowpass', frequency: 12000, Q: 0.4 }); p.pan = new StereoPannerNode(c); p.send = new GainNode(c, { gain: 0 }); p.mute.connect(p.lp).connect(p.pan).connect(p.gain).connect(this.dry); p.lp.connect(p.send).connect(this.far)
+    if (s.path) { p.len = [0]; for (let k = 1; k < s.path.length; k++) p.len.push(p.len[k - 1] + Math.hypot(s.path[k][0] - s.path[k - 1][0], s.path[k][1] - s.path[k - 1][1])); p.way = (s.from || 0) + i * p.len.at(-1) / (s.count || 1) }
+    return p
+  }
+
+  // короткий отзвук открытого места: пара откликов от стен и склона и рассеянный хвост
+  echo () { const c = this.ctx; const n = Math.floor(c.sampleRate * 1.5); const b = c.createBuffer(2, n, c.sampleRate); for (let k = 0; k < 2; k++) { const d = b.getChannelData(k); let y = 0; for (let i = 0; i < n; i++) { const t = i / c.sampleRate; y += (this.rnd() * 2 - 1 - y) * 0.35; d[i] = y * Math.exp(-t * 5.5) * 0.011 * soft(t / 0.05) } for (const [t, g] of [[0.11 + k * 0.013, 0.16], [0.19 - k * 0.017, 0.12], [0.34 + k * 0.021, 0.07], [0.52, 0.035]]) d[Math.floor(t * c.sampleRate)] += g } return b }
+
+  // ---------------------------------------------------------------- что слышно с этого места
+  hear (x, y, h = 2, az = 0) { const a = this.at; a.x = x; a.y = y; a.h = h; a.az = az }
+
+  // слушаем чуть впереди камеры: то, на что смотрим, слышно лучше того, что за спиной
+  ear () { const { x, y, h, az } = this.at; const r = az * Math.PI / 180; const k = 9; return [x + Math.sin(r) * k, y + Math.cos(r) * k, h, r] }
+
+  force (s, [x, y, z = 0], e) { const d = Math.hypot(x - e[0], y - e[1], Math.max(0, e[2] - z)); return [s.ref / Math.max(s.ref, d) * (1 - soft((d / s.far - 0.6) / 0.4)), d] }
+
+  // место на пути: воз идёт по дороге и уходит, следующий появляется с другого конца
+  onPath (s, now) { const L = s.len.at(-1); const lap = L + (s.gap || 0) * s.speed; let w = (s.way + now * s.speed) % lap; if (w > L) return null; if (s.back) w = L - w; let k = 1; while (s.len[k] < w) k++; const t = (w - s.len[k - 1]) / (s.len[k] - s.len[k - 1]); const a = s.path[k - 1]; const b = s.path[k]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] }
+
+  tick () {
+    const c = this.ctx; const now = c.currentTime; const e = this.ear()
+    for (const s of this.list) {
+      if (!s.buf?.length) continue
+      if (s.kind === 'fon') { let v = s.base; for (const [x, y, r, k] of s.spots || []) v += k * (1 - soft(Math.hypot(x - e[0], y - e[1]) / r)); v = Math.max(0, v + (s.up || 0) * soft(e[2] / 60)); s.level = v * s.gainTo; s.gain.gain.setTargetAtTime(s.level, now, 0.35); this.loop(s, now); continue }
+      let where = s.spot
+      if (s.path) where = this.onPath(s, now); else if (s.kind === 'loop') { let best = -1; for (const p of s.at) { const f = this.force(s, p, e)[0]; if (f > best) { best = f; where = p } } }
+      if (s.kind === 'event') { s.reach = Math.max(...s.at.map(p => this.force(s, p, e)[0])) * s.gainTo; if (now >= s.next && now >= s.ends) where = this.event(s, now, e) || where }
+      if (!where) { s.level = 0; s.gain.gain.setTargetAtTime(0, now, 0.3); continue }
+      const [f, d] = this.force(s, where, e); s.level = f * s.gainTo; const a = Math.atan2(where[0] - e[0], where[1] - e[1]) - e[3]; const back = Math.cos(a) < 0 ? 1 + 0.5 * Math.cos(a) : 1
+      // ближний мягкий переход между точками одного звука, чтобы не щёлкало, когда ближайшей становится другая
+      const T = s.jump ? 0.01 : 0.14; s.jump = false; s.gain.gain.setTargetAtTime(s.level, now, T); s.send.gain.setTargetAtTime(s.level * clamp(d / 130, 0.04, 1) * 0.8, now, T); s.pan.pan.setTargetAtTime(clamp(Math.sin(a) * Math.min(1, d / 9) * 0.8, -1, 1), now, T); s.lp.frequency.setTargetAtTime(clamp(17000 / (1 + d / 42) * back, 500, 17000), now, T)
+      if (s.kind !== 'event') this.loop(s, now)
+    }
+    this.onTick && this.onTick()
+  }
+
+  play (s, buf, t, rate, off = 0, fade = 0) {
+    const c = this.ctx; const src = new AudioBufferSourceNode(c, { buffer: buf, playbackRate: rate }); const len = (buf.duration - off) / rate; let end = src
+    if (fade) { const g = new GainNode(c, { gain: 0 }); g.gain.setValueCurveAtTime(UP, t, fade); g.gain.setValueCurveAtTime(DOWN, t + len - fade - 0.005, fade); src.connect(g); end = g }
+    end.connect(s.mute); src.onended = () => end.disconnect(); src.start(t, off); return len
+  }
+
+  // ровный звук: кусок за куском внахлёст, поэтому стыка не слышно; неслышное не играем
+  loop (s, now) {
+    if (s.level < 0.002) return; if (s.next < now) s.next = now + 0.02; if (s.next > now + AHEAD) return
+    const b = s.buf[Math.floor(this.rnd() * s.buf.length)]; const fade = Math.min(1.6, b.duration * 0.12); const off = s.went ? 0 : this.between(0, b.duration * 0.5); s.went = true
+    s.next += this.play(s, b, s.next, this.between(0.985, 1.015), off, fade) - fade
+  }
+
+  // отдельный голос: выбираем, кто подаст его на этот раз, ближним чаще
+  event (s, now, e) {
+    if (!s.went) { s.went = true; s.next = now + (s.first ?? this.between(0.5, s.wait[0])); return null }
+    const w = s.at.map(p => Math.sqrt(this.force(s, p, e)[0])); const sum = w.reduce((a, b) => a + b, 0); if (s.reach < 0.004) { s.next = now + 2; return null }
+    let r = this.rnd() * sum; let k = 0; while (k < w.length - 1 && (r -= w[k]) > 0) k++
+    let i = Math.floor(this.rnd() * s.buf.length); if (s.buf.length > 1 && i === s.last) i = (i + 1) % s.buf.length; s.last = i; const len = this.play(s, s.buf[i], now + 0.05, this.between(1 - (s.vary ?? 0.05), 1 + (s.vary ?? 0.05)))
+    // series: благовест, одиннадцать ударов через шесть секунд, потом долгая тишина; удары находят один на другой
+    if (s.series) { if (s.left <= 0) s.left = Math.round(this.between(...s.series.n)); s.left--; s.next = now + (s.left ? s.series.gap * this.between(0.97, 1.03) : this.between(...s.wait)); s.ends = 0; s.busy = now + len } else { s.ends = s.busy = now + len; s.next = s.ends + this.between(...s.wait) }
+    if (s.spot !== s.at[k]) s.jump = true; return (s.spot = s.at[k])
+  }
+
+  // ---------------------------------------------------------------- управление
+  fade (v, sec = 0.3) { const g = this.out.gain; const t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(v, t + sec) }
+  setVolume (v) { this.volume = v; if (this.on && this.out) this.fade(v, 0.1) }
+  stop () { if (!this.on) return; this.on = false; this.fade(0, 0.5); setTimeout(() => { if (!this.on) this.ctx.suspend() }, 600) }
+  mute (name, yes) { yes ? this.off.add(name) : this.off.delete(name); for (const s of this.list) if (s.name === name) s.mute.gain.setTargetAtTime(yes ? 0 : 1, this.ctx.currentTime, 0.08) }
+
+  // для страницы: что отсюда слышно и что звучит в эту секунду
+  now () { const t = this.ctx.currentTime; const m = new Map(); for (const s of this.list) { const near = s.kind === 'event' ? s.reach || 0 : s.level; const live = s.kind === 'event' ? t < (s.busy || 0) : near > 0.02; const q = m.get(s.name) || { near: 0, live: false }; m.set(s.name, { near: Math.max(q.near, near), live: q.live || live }) } return m }
+}
+const CURVE = 32; const UP = Float32Array.from({ length: CURVE }, (_, i) => Math.sin(i / (CURVE - 1) * Math.PI / 2)); const DOWN = UP.slice().reverse()
