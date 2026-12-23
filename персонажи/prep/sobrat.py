@@ -16,7 +16,7 @@ SHEET = (2048, 3584); FAR = 48      # картинка на всех; дальш
 # кто: место в картинке (x, y, сторона), треугольники трёх сеток, что умеет и с какой походкой
 def stand(*names): return {n: dict(kak=n) for n in names}      # застывшие позы: по одному кадру
 WHO = {
-    'muzhik': ((0, 0, 1024), (5800, 1600, 400), dict(idti={}, kosit={}, sidit=dict(lay=.068, fore=.02), stoit=dict(hands='poyas'), zhdet={}, govorit=dict(hands='poyas'), tolpa={}, fakel={}, zhdet_fakel=dict(torch=True), meshok={}, **stand('fakel_vverh', 'fakel_vpered', 'kulak', 'zovet'))),
+    'muzhik': ((0, 0, 1024), (5800, 1600, 400), dict(idti={}, kosit={}, sidit=dict(lay=.068, fore=.02), spit={}, stoit=dict(hands='poyas'), zhdet={}, govorit=dict(hands='poyas'), tolpa={}, fakel={}, zhdet_fakel=dict(torch=True), meshok={}, **stand('fakel_vverh', 'fakel_vpered', 'kulak', 'zovet'))),
     'baba': ((1024, 0, 1024), (5800, 1600, 400), dict(idti=dict(share=.8), voda={}, sidit=dict(lay=.036, fore=.01), stoit=dict(hands='zhivot'), zhdet={}, govorit=dict(hands='zhivot', much=.9), tolpa=dict(share=.6), meshok=dict(share=.7), **stand('zaslon', 'ahnula', 'krestitsya'))),
     'starik': ((0, 1024, 1024), (5800, 1600, 400), dict(idti=dict(pace=.86, nod=.10, tall=-.02, share=.9), sidit=dict(lay=.058, fore=.02), stoit=dict(hands='spina', stoop=.12), zhdet=dict(stoop=.10), govorit=dict(hands='spina', stoop=.10, much=.85), tolpa=dict(share=.7), **stand('krestitsya', 'zaslon', 'kulak'))),
     'paren': ((1024, 1024, 1024), (5800, 1600, 400), dict(idti=dict(share=.35, pace=1.05), kosit={}, bezhit={}, stoit=dict(hands='boki'), zhdet={}, govorit=dict(hands='boki'), tolpa=dict(share=.2), fakel={}, zhdet_fakel=dict(torch=True), meshok={}, **stand('fakel_vverh', 'fakel_vpered', 'krichit', 'kulak', 'zovet'))),

@@ -167,6 +167,18 @@ class Moves:
             if hands == 'spina': y = belt - (.02 if sg > 0 else .045) * k; hold(q, sg * .028 * k, y, skin(0, y, -1) - (.036 if sg > 0 else .064) * k - .012, [-sg, -.12, -.05], [0, 0, -1.], [sg, -.30, -.85])
             if hands == 'boki' or (hands == 'bok' and q == 'r'): y = belt - .01 * k; hold(q, sg * .172 * k, y, .035 * k, [-sg * .15, -.30, 1.], [-sg, .15, .05], [sg, -.05, -.55])
 
+    def spit(s, body, time=8., fps=4, sink=.075):
+        """спит на спине на мягком, головой назад, ногами вперёд по ходу: левая рука под головой, правая на животе, правое колено поднято. Ноль под тазом, на самом верху сена, тело утоплено на sink"""
+        n = round(time * fps); q = s.still(body, 60, 10.); p = Pose(body, n); J = body.j; k = body.H / 1.72; u = np.arange(n) / n; air = np.sin(TAU * round(time / 4.) * u); loll = np.sin(TAU * u + .6)
+        def lie(b, up, side=0., roll=0.): r = q.R[0, ID[b]]; p.R[:, ID[b]] = [spin([1, 0, 0], x - np.pi / 2) @ spin([0, 1, 0], y) @ spin([0, 0, 1], z) @ r for x, y, z in np.broadcast(up, side, roll)]      # up приподнять над лежащим, side повернуть вокруг хребта, roll склонить к плечу
+        for i in NAMES: lie(i, 0.)
+        for b, up, side in (('spine_01', .05, .02), ('spine_02', .11 + .012 * air, .04), ('spine_03', .15 + .020 * air, .05), ('clavicle_l', .15 + .020 * air, .05), ('clavicle_r', .15 + .020 * air, .05)): lie(b, up, side)
+        lie('neck_01', .34, .22 + .03 * loll, .05); lie('head', .46, .42 + .06 * loll, .10 + .02 * loll); p.P[:, 0] = 0; p.link(); back = (body.w[:, :ID['neck_01']].sum(1) > .9) & (np.abs(body.v[:, 0]) < .16 * k); w = body.w[back]
+        low = sum(w[:, i] * (p.P[0, i] + (body.v[back] - J[i]) @ p.R[0, i].T)[:, 1] for i in range(len(NAMES))).min(); p.P[:, 0, 1] = -low - sink; p.link(); at = lambda x: J[ID[x]]; foot = at('foot_l')[1]
+        for a, to, pole in (('l', [.20, foot - .055, .80], [.55, 1., 0]), ('r', [-.13, foot - .03, .40], [-.22, 1., .1])): p.limb('thigh_' + a, 'calf_' + a, 'foot_' + a, np.tile(np.array(to) * k, (n, 1)), np.tile(pole, (n, 1)).astype(float))
+        for b in ('foot_', 'ball_'): p.R[:, ID[b + 'l']] = spin([0, 1, 0], .55) @ spin([1, 0, 0], -.95); p.R[:, ID[b + 'r']] = spin([0, 1, 0], -.18) @ spin([1, 0, 0], .06)
+        p.link(); s.put(p, 'zhivot', k); h = p.at('head', at('head') + np.array([.02, .10, -.105]) * k); al, pa = np.array([-.85, .0, -.35]), np.array([0, 1., .15]); p.limb('upperarm_l', 'lowerarm_l', 'hand_l', h - unit(al) * .075 * k - unit(pa) * .03 * k, np.tile([1., -.05, .25], (n, 1))); p.hand('l', al, pa); p.link(); return p, p.out(), time, 0.
+
     def stoit(s, body, time=10., fps=6, torch=False, **kw): p = s.still(body, round(time * fps), time, **kw); return p, p.out([s.torch(p)] if torch else ()), time, 0.
 
     def govorit(s, body, hands='', stoop=0., much=1., fps=12):
