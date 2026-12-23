@@ -1,0 +1,44 @@
+// Проба людей: двор 1898 года из сцены «Движка», в нём трое жителей. Код «Движка» взят как есть, здесь только люди, камера и кнопки.
+import './style.css'
+import { T, U, bin, image, json, watch } from '../../деревня/src/core.js'
+import village from '../../деревня/src/village.js'
+import { Rig } from '../../деревня/src/camera.js'
+import { Meter, Tuner } from '../../деревня/src/speed.js'
+import { Folk, NEAR } from './lyudi.js'
+import { CAST } from './mesto.js'
+import { Look } from './kamera.js'
+import { buttons, fail, progress } from './knopki.js'
+
+const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const YEAR = 1898; const canvas = document.querySelector('#view')
+const attrs = { antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: SHOT }; const context = canvas.getContext('webgl2', attrs)
+if (!context) { fail('Браузер не включил трёхмерную графику. Проверь в настройках браузера, что включено аппаратное ускорение, или открой страницу в Chrome или Edge.'); throw new Error('нет WebGL2') }
+const renderer = new T.WebGLRenderer({ canvas, context, ...attrs }); renderer.outputColorSpace = T.LinearSRGBColorSpace; renderer.toneMapping = T.NoToneMapping; renderer.info.autoReset = false
+const scene = new T.Scene(); const camera = new T.PerspectiveCamera(34, 1, 0.12, 6000); let broken = ''
+renderer.debug.onShaderError = (gl, program, vs, fs) => { const why = [gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs), gl.getProgramInfoLog(program)].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(); broken = broken || why || 'без объяснений'; console.error('Программа не собралась:', why) }
+
+const MODES = { smooth: { minScale: 0.6, adapt: true }, beauty: { minScale: 1, adapt: false } }
+const app = window.app = { T, U, renderer, scene, camera, year: YEAR, key: 'smooth', mode: MODES.smooth, tris: 0, meter: new Meter(renderer.getContext()), tuner: new Tuner(), cast: CAST }
+const frustum = new T.Frustum(); const VP = new T.Matrix4(); const thin = v => { if (v !== app.lush) { app.lush = v; app.view.thin(v) } }
+app.setMode = k => { app.mode = MODES[k]; app.key = k; app.view.detail(k); app.folk.near = NEAR[k]; thin(1) }
+app.resize = () => { const w = innerWidth; const h = innerHeight; const pr = +q.get('pr') || Math.min(devicePixelRatio, Math.sqrt(9e6 / (w * h))) * (app.mode.adapt ? app.tuner.scale : 1); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); camera.aspect = w / h; if (!SHOT) camera.fov = 2 * Math.atan(Math.tan(17 * Math.PI / 180) * Math.min(Math.max(1, 1.45 / camera.aspect), 1.9)) * 180 / Math.PI; camera.updateProjectionMatrix(); app.view.size(renderer.domElement.width, renderer.domElement.height) }
+app.draw = () => {
+  camera.updateMatrixWorld(); U.uEye.value.copy(camera.position); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height; frustum.setFromProjectionMatrix(VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); app.folk.update(U.uTime.value, camera.position, frustum); app.folk.pick()
+  renderer.info.reset(); app.meter.begin(); app.view.draw(); app.meter.end(); app.tris = renderer.info.render.triangles
+}
+app.look = (p, t, fov = 40) => { camera.position.set(p[0], p[2], -p[1]); camera.fov = fov; camera.up.set(0, 1, 0); camera.lookAt(t[0], t[2], -t[1]); camera.updateProjectionMatrix() }
+// для снимков: человек i крупно, повёрнутый к нам на turn; high: на какой высоте в долях роста центр кадра
+app.close = (i, { turn = 0, up = 0.05, dist = 1.6, high = 0.93, fov = 34, time = U.uTime.value } = {}) => { const m = app.folk.men[i]; for (const k of app.folk.men) k.t = -1; m.act.where(time, m.body); const b = m.body; const a = b.yaw + turn; const y = b.at.y + m.head.H * high; camera.position.set(b.at.x + Math.sin(a) * dist, y + up * dist, b.at.z + Math.cos(a) * dist); camera.fov = fov; camera.up.set(0, 1, 0); camera.lookAt(b.at.x, y, b.at.z); camera.updateProjectionMatrix() }
+
+// прежние простые фигуры рядом с нашими убираем, гусей сдвигаем с дороги, по которой идёт Дарья
+function clear (figures) { for (const [n, list] of Object.entries(figures)) { if (/^man/.test(n)) figures[n] = list.filter(([x, y]) => Math.hypot(x - 7, y + 7) > 17); if (/^goose/.test(n)) for (const g of list) if (g[0] > 0 && g[0] < 8 && g[1] < -6 && g[1] > -11) { g[0] -= 11.5; g[1] += 0.4 } } }
+
+async function boot () {
+  const show = SHOT ? () => {} : progress(); watch(__TOTAL__, show); const [pk, men, plants, rows, near, far, brush, daub] = await Promise.all([bin(`${YEAR}.bin`), bin('lyudi.bin'), bin('trees.bin'), json('postroiki.json'), image(`${YEAR}-near.jpg`), image(`${YEAR}-far.jpg`), image('brush.png'), image('daub.png')])
+  show(1); if (!SHOT) await new Promise(a => setTimeout(a, 60)); clear(pk.head.figures)
+  app.view = await village({ renderer, scene, camera, year: YEAR, pk, plants, rows, maps: { near, far, brush, daub } }); const land = app.land = app.view.land
+  app.folk = new Folk(men, land, CAST); scene.add(...app.folk.meshes); app.rig = new Rig(camera, land, { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence }); app.eye = new Look(camera, land, app.rig)
+  app.resize(); addEventListener('resize', app.resize); app.look([13.5, -15, 2], [8.5, -7, 1]); app.view.warm(); app.draw(); if (broken) throw new Error(broken)
+}
+const loop = now => { const dt = app.meter.tick(now); U.uTime.value = now / 1000; if (app.fly) app.fly(now); else app.eye.update(dt); if (app.mode.adapt && !app.still && !document.hidden && app.tuner.step(dt, app.meter.ms, app.mode.minScale)) { thin(app.tuner.grass); app.resize() } app.draw(); app.onFrame && app.onFrame(now); requestAnimationFrame(loop) }
+canvas.addEventListener('webglcontextlost', () => { if (SHOT) return; document.body.classList.remove('ready'); fail('Видеокарта сбросила картинку. Закрой другие тяжёлые вкладки и обнови страницу.') })
+app.ready = boot(); app.ready.then(() => { document.body.classList.add('ready'); if (SHOT) return; buttons(app, q.get('kto')); requestAnimationFrame(loop) }).catch(e => { console.error(e); app.error = String(e.stack || e); if (broken) fail('Видеокарта не приняла часть рисунка. Скопируй строку ниже и пришли её в ветку «Персонажи».', `${app.meter.name}: ${broken}`.slice(0, 900)); else fail(`Не получилось собрать двор: ${e.message}. Обнови страницу.`) })
