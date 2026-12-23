@@ -23,8 +23,18 @@ WHO = {
     'devochka': ((0, 2048, 768), (4600, 1300, 380), dict(idti=dict(pace=1.12), bezhit={}, sidit=dict(lay=.02), stoit=dict(hands='vniz'), zhdet={}, **stand('zhmetsya', 'tyanetsya'))),
     'malchik': ((768, 2048, 768), (4600, 1300, 380), dict(idti=dict(pace=1.12, share=.3), bezhit={}, stoit=dict(sway=1.4, look=.7), zhdet={}, **stand('tyanetsya', 'zhmetsya')))}
 THINGS = {'voda': ((1536, 2048, 512), (1500, 420, 92)), 'lavka': ((1536, 2560, 512), (440, 150, 40)), 'kosa': ((1280, 2816, 256), (760, 240, 44)), 'fakel': ((0, 2816, 256), (300, 130, 36)), 'meshok': ((0, 3072, 512), (900, 300, 64))}
-HOLD = {'kosit': 'kosa', 'voda': 'voda', 'sidit': 'lavka', 'fakel': 'fakel', 'zhdet_fakel': 'fakel', 'meshok': 'meshok', 'fakel_vverh': 'fakel', 'fakel_vpered': 'fakel'}      # при каком занятии какой предмет
-SAME = {'zhdet': 'stoit', 'zhdet_fakel': 'stoit', **{n: 'pozy' for n in POZY}}      # то же движение, другие руки: zhdet с опущенными руками, на остановках в пути
+# походки: вторая, третья и четвёртая, кроме обычной. Раздаёт их страница (Folk.walk в lyudi.js), чтобы соседи не шагали одинаково
+SHAG = {
+    'muzhik': [dict(share=.2, step=.82, track=.04, toe=.20, arms=(.5, .5), spread=.20, sway=1.8, stoop=-.05, nod=.10), dict(share=.6, step=.98, arms=(1.6, 1.), hands='poyas', twist=1.4, nod=.14, stoop=-.13, face=.12), dict(share=.3, step=.90, arms=(.35, .45), spread=.05, stoop=.20, nod=-.03, twist=.5, bob=-.6, tilt=.07)],
+    'baba': [dict(share=.9, step=.78, hands='zhivot', twist=.5, sway=.7, nod=.09, stoop=-.09), dict(share=.3, step=.96, arms=(1.6, 1.6), spread=.14, twist=1.5, stoop=.03, nod=.05), dict(share=.7, step=.87, track=.03, toe=.14, arms=(1.2, 1.), hands='bok', sway=1.8, stoop=-.10, nod=.08, face=.15)],
+    'starik': [dict(share=.9, step=.78, hands='spina', stoop=.20, nod=.14, twist=.5, track=.02, toe=.15), dict(share=.6, step=.86, track=.05, toe=.22, arms=(.6, .6), spread=.20, sway=1.9, stoop=.05, tilt=.06, nod=.08)],
+    'paren': [dict(share=.1, step=1.03, arms=(1.5, 1.5), spread=.18, twist=1.6, stoop=-.14, nod=.12, bob=1.), dict(share=.5, step=.88, arms=(1.1, 1.), hands='bok', sway=1.2, toe=.12, tilt=-.05, face=.15, stoop=-.12, nod=.08), dict(share=.2, step=.95, arms=(.4, .4), spread=.05, stoop=.16, twist=.6, face=-.1)],
+    'devochka': [dict(share=.8, step=.95, hands='vniz', stoop=-.04, nod=.03), dict(share=.2, step=1.08, arms=(1.7, 1.7), spread=.16, twist=1.4, bob=1.8, nod=.12, stoop=-.12)],
+    'malchik': [dict(share=.1, step=1.10, arms=(1.7, 1.7), spread=.16, twist=1.5, bob=1.8, nod=.12, stoop=-.12), dict(share=.6, step=.96, toe=.15, arms=(.5, 1.), sway=1.3, stoop=.02, face=.25)]}
+TORCH = {'muzhik': dict(share=.2, step=.86, track=.03, toe=.16, arms=(.6, 1.), spread=.18, sway=1.5, stoop=-.03, nod=.08, torch=True), 'paren': dict(share=.1, step=1.0, arms=(1.5, 1.), spread=.16, twist=1.2, stoop=-.12, nod=.12, bob=.8, torch=True)}
+for n, (_, _, acts) in WHO.items(): acts.update({f'shag_{i + 1}': kw for i, kw in enumerate(SHAG[n])}, **({'fakel_1': TORCH[n]} if n in TORCH else {}))
+HOLD = {'kosit': 'kosa', 'voda': 'voda', 'sidit': 'lavka', 'fakel': 'fakel', 'zhdet_fakel': 'fakel', 'meshok': 'meshok', 'fakel_vverh': 'fakel', 'fakel_vpered': 'fakel', 'fakel_1': 'fakel'}      # при каком занятии какой предмет
+SAME = {'zhdet': 'stoit', 'zhdet_fakel': 'stoit', 'fakel_1': 'shag', **{f'shag_{i}': 'shag' for i in (1, 2, 3)}, **{n: 'pozy' for n in POZY}}      # то же движение, другие руки: zhdet с опущенными руками, на остановках в пути
 
 
 def one(job):
