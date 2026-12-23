@@ -1,0 +1,41 @@
+<!doctype html><meta charset=utf8><style>
+@font-face{font-family:V;src:url(node_modules/@fontsource/vollkorn/files/vollkorn-latin-900-normal.woff2)}
+@font-face{font-family:Y;src:url(node_modules/@fontsource/ysabeau/files/ysabeau-latin-900-normal.woff2)}
+@font-face{font-family:E;src:url(node_modules/@fontsource/yeseva-one/files/yeseva-one-latin-400-normal.woff2)}
+</style><script>
+const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+const cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+const mix=(a,b,t)=>a+(b-a)*t, cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x))
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), mc=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t)), css=(c,a=1)=>`rgba(${c.map(v=>cl(v,0,255)|0)},${a})`
+// квадрат расстояния до ближайшей точки, где f=0
+function edt(on,w,h){const I=1e9,g=new Float64Array(w*h);for(let i=0;i<w*h;i++)g[i]=on(i)?0:I;const n=Math.max(w,h),f=new Float64Array(n),v=new Int32Array(n),z=new Float64Array(n+1)
+ const one=(o,st,len)=>{for(let q=0;q<len;q++)f[q]=g[o+q*st];let k=0;v[0]=0;z[0]=-I;z[1]=I;for(let q=1;q<len;q++){let s;do{const r=v[k];s=(f[q]+q*q-f[r]-r*r)/(2*q-2*r)}while(s<=z[k]&&--k>-1);k++;v[k]=q;z[k]=s;z[k+1]=I}k=0;for(let q=0;q<len;q++){while(z[k+1]<q)k++;g[o+q*st]=(q-v[k])**2+f[v[k]]}}
+ for(let x=0;x<w;x++)one(x,w,h);for(let y=0;y<h;y++)one(y*w,1,w);return Float32Array.from(g,Math.sqrt)}
+async function year(txt,font,size,w,h,base,gap=0){const im=new Image();im.src=window.MASK[font];await im.decode();const c=cv(w,h),x=c.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,w,h).data,m=new Uint8Array(w*h);for(let i=0;i<w*h;i++)m[i]=d[i*4]<128;return m}
+function old(txt,font,size,w,h,base,gap=0){const c=cv(w,h),x=c.getContext('2d');x.font=`${size}px ${font}`;x.fontVariantNumeric='lining-nums';c.style.fontFeatureSettings='"lnum"';x.letterSpacing=gap+'px';x.textAlign='center';x.fillText(txt,w/2+gap/2,base);const d=x.getImageData(0,0,w,h).data,m=new Uint8Array(w*h);for(let i=0;i<w*h;i++)m[i]=d[i*4+3]>127;return m}
+const at=(a,w,x,y)=>a[(y|0)*w+(x|0)]
+// 1. цифры, связанные из соломы
+async function straw(txt){const w=3000,h=1000,r=rng(7),m=await year(txt,'V',0,w,h),d=edt(i=>!m[i],w,h),c=cv(w,h),x=c.getContext('2d');let top=0;for(const v of d)top=Math.max(top,v);const R=top*.92
+ const grad=(px,py)=>{const s=7,g=[at(d,w,px+s,py)-at(d,w,px-s,py),at(d,w,px,py+s)-at(d,w,px,py-s)],l=Math.hypot(...g)||1;return[g[0]/l,g[1]/l,Math.min(1,l/(1.7*s))]}
+ const P=['#e7bd62','#c99a4c','#a87c3c','#f8df98'].map(hex),D=hex('#4a3226'),L=[-.52,-.62,.59];x.lineCap='round'
+ x.save();x.lineJoin='round';x.filter='blur(1px)';for(let i=0,id=x.createImageData(w,h);i<1;i++){for(let k=0;k<w*h;k++)if(m[k]){id.data[k*4]=96;id.data[k*4+1]=66;id.data[k*4+2]=40;id.data[k*4+3]=255}x.putImageData(id,0,0)}x.restore()
+ const S=[];while(S.length<30000){const px=20+r()*(w-40),py=20+r()*(h-40);if(at(m,w,px,py))S.push([px,py])}
+ S.sort((a,b)=>at(d,w,...a)-at(d,w,...b)+(r()-.5)*30)
+ for(const[px,py]of S){const q=at(d,w,px,py),g=grad(px,py),k=cl(1-q/R),nz=Math.sqrt(1-k*k*.96),nx=-g[0]*k*g[2],ny=-g[1]*k*g[2],lit=cl(nx*L[0]+ny*L[1]+nz*L[2]);let tx=-g[1],ty=g[0];if(g[2]<.45){tx=.12;ty=1}if(ty<0){tx=-tx;ty=-ty}const j=(r()-.5)*.34,co=Math.cos(j),si=Math.sin(j);[tx,ty]=[tx*co-ty*si,tx*si+ty*co]
+  let cc=mc(P[r()*3|0],P[3],lit>.72?r()*.8:r()*.15);cc=mc(D,cc,cl(.12+lit*1.15));cc=cc.map(v=>v*(.86+.26*r()));const l=20+r()*30,e=(q<9&&r()<.25)?r()*16:0;x.strokeStyle=css(cc);x.lineWidth=3+r()*4;x.beginPath();x.moveTo(px-tx*l-g[0]*e,py-ty*l-g[1]*e);x.quadraticCurveTo(px-g[0]*2,py-g[1]*2,px+tx*l,py+ty*l);x.stroke()}
+ // перевязи из скрученной соломы
+ const B=[];for(let i=0;i<200000&&B.length<30;i++){const px=60+r()*(w-120),py=60+r()*(h-120),q=at(d,w,px,py);if(q<26||grad(px,py)[2]>.5)continue;const g=(()=>{let b=[1,0],bv=-1;for(let a=0;a<Math.PI;a+=.1){const ux=Math.cos(a),uy=Math.sin(a);let n=0;for(const s of[-1,1])for(let t=0;t<140;t+=4){if(!at(m,w,px+ux*t*s,py+uy*t*s))break;n++}if(bv<0||n<bv){bv=n;b=[ux,uy]}}return[...b,bv*4]})();if(g[2]>R*2.5||B.some(b=>Math.hypot(b[0]-px,b[1]-py)<190))continue;B.push([px,py,...g])}
+ for(const[px,py,ux,uy,len]of B)for(let k=-2;k<=2;k++){const ox=-uy*k*6.5,oy=ux*k*6.5,H=len/2+5;for(let s=-1;s<1;s+=.09){const a=px+ox+ux*H*s,b=py+oy+uy*H*s,z=Math.sqrt(1-Math.min(.98,s*s));const bow=(1-z)*-10;x.strokeStyle=css(mc(D,mc(hex('#8a5a2c'),hex('#e0a550'),r()*.6),.2+.8*z*(s<.2?1:.75)));x.lineWidth=6;x.beginPath();x.moveTo(a-uy*bow,b+ux*bow);x.lineTo(a+ux*H*.12-uy*bow+ -uy*3,b+uy*H*.12+ux*bow+ux*3);x.stroke()}}
+ // колосья по краю
+ let n=0;for(let i=0;i<400000&&n<38;i++){const px=60+r()*(w-120),py=60+r()*(h-120),q=at(d,w,px,py);if(q<2||q>7)continue;const g=grad(px,py);{const ox=-g[0],oy=-g[1];if(oy>.15)continue;let bad=0;for(let t=20;t<420;t+=20){const X=px+ox*t,Y=py+oy*t;if(X>0&&Y>0&&X<w&&Y<h&&at(m,w,X,Y))bad=1}if(bad)continue}n++;let vx=-g[0]*.8,vy=-g[1]*.55-.75;const l=Math.hypot(vx,vy),a=r()*1.1-.55;vx/=l;vy/=l;[vx,vy]=[vx*Math.cos(a)-vy*Math.sin(a),vx*Math.sin(a)+vy*Math.cos(a)];const s=26+r()*34;x.strokeStyle=css(mc(P[1],P[0],r()));x.lineWidth=3;x.beginPath();x.moveTo(px-vx*20,py-vy*20);x.lineTo(px+vx*s,py+vy*s);x.stroke();for(let k=0;k<7;k++){const e=s*.45+k*5;for(const o of[-1,1]){x.strokeStyle=css(mc(P[0],P[3],r()));x.lineWidth=4.5;x.beginPath();x.moveTo(px+vx*e,py+vy*e);x.lineTo(px+vx*(e+9)-vy*o*6,py+vy*(e+9)+vx*o*6);x.stroke()}}}
+ return c}
+// 2. маска цифр для света
+function light(txt){const w=2400,h=1000,c=cv(w,h),x=c.getContext('2d');x.font='1180px Y';x.textAlign='center';x.letterSpacing='70px';x.fillStyle='#fff';x.fillText(txt,w/2+35,880);return c}
+// 3. годовые кольца вокруг цифр
+async function rings(txt,n,w=4700,h=1700,size=760,base=1200,step=13,stops=[12,49,61,73,86,98]){const r=rng(3),m=await year(txt,'E',0,w,h),d=edt(i=>m[i],w,h),c=cv(w,h),x=c.getContext('2d'),id=x.createImageData(w,h);const bl=(a,R)=>{const t=new Float32Array(w*h);for(let y=0;y<h;y++){let s=0;for(let i=-R;i<=R;i++)s+=a[y*w+cl(i,0,w-1)];for(let x=0;x<w;x++){t[y*w+x]=s/(2*R+1);s+=a[y*w+cl(x+R+1,0,w-1)]-a[y*w+cl(x-R,0,w-1)]}}const o=new Float32Array(w*h);for(let x=0;x<w;x++){let s=0;for(let i=-R;i<=R;i++)s+=t[cl(i,0,h-1)*w+x];for(let y=0;y<h;y++){o[y*w+x]=s/(2*R+1);s+=t[cl(y+R+1,0,h-1)*w+x]-t[cl(y-R,0,h-1)*w+x]}}return o};const d1=bl(bl(d,22),22),d2=bl(bl(d,80),80);const G=new Float32Array(65*65).map(()=>r());const vn=(a,b)=>{a=((a%64)+64)%64;b=((b%64)+64)%64;let i=a|0,j=b|0,f=a-i,g=b-j;f=f*f*(3-2*f);g=g*g*(3-2*g);const q=(i,j)=>G[(j%64)*65+i%64];return mix(mix(q(i,j),q(i+1,j),f),mix(q(i,j+1),q(i+1,j+1),f),g)}
+ const W=Array.from({length:n+2},()=>.55+.9*r()),E=[0];for(const v of W)E.push(E[E.length-1]+v*step);const dark=hex('#4b2a1a'),warm=hex('#a5612c')
+ for(let y=0;y<h;y++)for(let X=0;X<w;X++){const i=y*w+X,o=i*4;let q=d[i];if(q<.5){id.data.set([44,26,20,255],o);continue}{const k1=cl((q-14)/60),k2=cl((q-110)/200);q=mix(mix(q,d1[i],k1),d2[i],k2)}q+=(vn(X/210,y/210)-.5)*cl(q/60)*46+(vn(X/60+9,y/60)-.5)*cl(q/60)*9;q-=9;if(q<0)continue;let k=0,lo=0,hi=E.length-1;while(hi-lo>1){const z=(lo+hi)>>1;E[z]<=q?lo=z:hi=z}k=lo;if(k>=n)continue;const f=(q-E[k])/(E[k+1]-E[k]),mark=stops.includes(k),th=mark?.62:.30+.28*vn(X/90+k*3.1,y/90+5),e=(1-f)<th?cl((f-(1-th))/.12)*(cl((1-f)/.10)):0,fade=(.12+.88*(1-k/n)**.75)*(.75+.5*vn(X/33+30,y/33));id.data.set([...mc(warm,dark,mark?1:.35+.3*f),255*cl(e*(mark?1:.72)*fade)],o)}
+ x.putImageData(id,0,0);return c}
+const plain=()=>{const r=rng(9),c=cv(840,300),x=c.getContext('2d'),P=['#ffd876','#eab552','#c98d3a','#fff0ae'].map(hex);x.fillStyle='#d9a245';x.fillRect(0,0,840,300);x.lineCap='round';for(let i=0;i<5200;i++){const X=r()*840,Y=r()*300,a=(r()-.5)*.5,l=16+r()*26;x.strokeStyle=css(mc(P[r()*3|0],P[3],r()*.6).map(v=>v*(.84+.22*r())));x.lineWidth=2+r()*3;x.beginPath();x.moveTo(X-Math.sin(a)*l,Y-Math.cos(a)*l);x.lineTo(X+Math.sin(a)*l,Y+Math.cos(a)*l);x.stroke()}return c}
+window.go=async M=>{window.MASK=M;return{soloma:plain().toDataURL(),A:(await straw('1898')).toDataURL(),C:(await rings('1898',98)).toDataURL()}}
+</script><body>

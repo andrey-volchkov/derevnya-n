@@ -1,0 +1,49 @@
+<!doctype html><meta charset=utf-8><style>
+@font-face{font-family:V;font-weight:600;src:url(node_modules/@fontsource/vollkorn/files/vollkorn-cyrillic-600-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:V;font-weight:600;src:url(node_modules/@fontsource/vollkorn/files/vollkorn-latin-600-normal.woff2);unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:V;font-weight:900;src:url(node_modules/@fontsource/vollkorn/files/vollkorn-cyrillic-900-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:V;font-weight:900;src:url(node_modules/@fontsource/vollkorn/files/vollkorn-latin-900-normal.woff2);unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:E;src:url(node_modules/@fontsource/yeseva-one/files/yeseva-one-cyrillic-400-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:E;src:url(node_modules/@fontsource/yeseva-one/files/yeseva-one-latin-400-normal.woff2);unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:P;src:url(node_modules/@fontsource/prata/files/prata-cyrillic-400-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:P;src:url(node_modules/@fontsource/prata/files/prata-latin-400-normal.woff2);unicode-range:U+0-FF,U+2000-206F}
+*{box-sizing:border-box}body{margin:0;width:1920px;height:2180px;position:relative;background:#1d1712;overflow:hidden;font-feature-settings:"lnum"}
+.f{position:absolute;left:0;width:1920px;height:1080px;overflow:hidden}.bg,canvas{position:absolute;inset:0;width:1920px;height:1080px}
+.n{position:absolute;color:#f8efdb;text-shadow:0 1px 3px rgb(18 11 6/.85),0 2px 18px rgb(18 11 6/.7);white-space:nowrap;line-height:1.15}
+.dn{position:absolute;inset:auto 0 0;height:230px;background:linear-gradient(transparent,rgb(18 13 9/.62))}.up{position:absolute;inset:0 0 auto;height:220px;background:linear-gradient(rgb(18 13 9/.5),transparent)}
+.a{transform:translate(-50%,-50%);text-align:center}.cap{left:0;right:0;text-align:center;bottom:52px}.q{left:0;right:0;text-align:center;bottom:52px}
+body.A{font-family:V;font-weight:600}body.C,body.D{font-family:E}.C .s,.D .s{font-family:P}
+.big{position:relative;display:inline-block;font-size:74px;line-height:1}
+</style><body>
+<div class=f style="top:0"><img class=bg id=bg><div class=dn></div><div class="n cap" style="font-size:58px">Деревня N. Август, жатва</div></div>
+<div class=f style="top:1100px"><img class=bg src=kadr/over.jpg><div class=up></div><div class=dn></div><canvas id=c width=2880 height=1620></canvas><div id=ui></div></div>
+<script>
+const v=new URLSearchParams(location.search).get('v');document.body.className=v;bg.src=`kadr/${v}.jpg`
+const x=c.getContext('2d');x.scale(1.5,1.5)
+const T=(cls,st,h)=>`<div class="n ${cls}" style="${st}">${h}</div>`
+const ans=(own)=>own+T('a','left:1300px;top:455px;font-size:46px','Себе')+T('a','left:618px;top:778px;font-size:46px','В хату у оврага')
+const load=s=>new Promise(d=>{const i=new Image();i.onload=()=>d(i);i.src=s})
+const F=.62 // сколько уже держат ответ
+;(async()=>{await document.fonts.ready;let h=T('','right:48px;top:40px;font-size:34px','Звук')+T('q',`font-size:62px`,'Последний сноп. Кому его нести?')
+if(v==='A'){const i=await load('tex-A.png');const W=330,H=W*i.height/i.width;x.save();x.shadowColor='rgb(18 11 6/.7)';x.shadowBlur=22;x.shadowOffsetY=5;x.imageSmoothingQuality='high';x.filter='brightness(1.18) contrast(1.08)';x.drawImage(i,30,24,W,H);x.restore()
+ h+=T('','left:382px;top:44px;font-size:38px','Деревня N<br><span class=s style="font-size:28px">август, жатва</span>')
+ h+=ans(T('a','left:862px;top:290px;font-size:32px',`<div class=big style="font-weight:900;font-size:86px;margin-bottom:6px" id=w>Барину</div><br>Он вынесет водки`))}
+if(v==='D'){h+=T('','left:46px;top:28px;font-size:108px;line-height:1;height:88px;overflow:hidden;text-shadow:none;background:linear-gradient(#e2492f 25%,#f9b27a 92%);-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 2px 5px rgb(18 11 6/.7))','1898')
+ x.shadowColor='rgb(18 11 6/.7)';x.shadowBlur=6;x.fillStyle='#f8efdb';x.fillRect(46,117,520,2.5)
+ h+=T('','left:330px;top:32px;font-size:36px','Деревня N<br><span class=s style="font-size:25px">август, жатва</span>')
+ // солнце встаёт за словом, пока держишь
+ const X=862,Y=276,R=112;x.save();x.beginPath();x.rect(X-300,0,600,Y);x.clip();const g=x.createLinearGradient(0,Y-R*2*F,0,Y);g.addColorStop(0,'#d63a24');g.addColorStop(1,'#f7a768');x.fillStyle=g;x.shadowColor='rgb(255 150 90/.55)';x.shadowBlur=70;x.beginPath();x.arc(X,Y+R-R*2*F,R,0,7);x.fill();x.restore();x.fillRect(X-190,Y,380,2.5)
+ h+=ans(T('a',`left:${X}px;top:${Y-44}px;font-size:78px;line-height:1`,'Барину')+T('a s',`left:${X}px;top:${Y+30}px;font-size:31px`,'Он вынесет водки'))}
+if(v==='C'){let sd=5;const R=()=>{sd=sd*16807%2147483647;return sd/2147483647};const ph=[...Array(6)].map(()=>R()*6.28);const wob=(a,r)=>1+.035*Math.sin(a*2+ph[0])+.022*Math.sin(a*3+ph[1])+.012*Math.sin(a*7+ph[2]+r*.02)+.008*Math.sin(a*13+ph[3])
+ const ring=(X,Y,r,k,col,w,to=7)=>{x.strokeStyle=col;x.lineWidth=w;x.beginPath();for(let a=0;a<=Math.min(6.2832,to)+.01;a+=.03){const q=r*wob(a,r),p=[X+Math.cos(a-1.57)*q*k,Y+Math.sin(a-1.57)*q];a?x.lineTo(...p):x.moveTo(...p)}if(to>6.3)x.closePath();x.stroke()}
+ // спил дуба: колец столько, сколько лет прошло с 1800-го
+ const X=122,Y=112,M=88;x.save();x.shadowColor='rgb(18 11 6/.75)';x.shadowBlur=20;x.fillStyle='#d9a566';x.beginPath();for(let a=0;a<6.3;a+=.04){const q=M*wob(a,M);x.lineTo(X+Math.cos(a-1.57)*q,Y+Math.sin(a-1.57)*q)}x.fill();x.restore();const stops=[12,49,61,73,86,98];let r=1.5;for(let i=1;i<=98;i++){r+=(M-5)/98*(.55+.9*R());const m=stops.includes(i);if(m||i%2)ring(X,Y,r,1,m?'#54260f':'rgb(120 66 28/.75)',m?1.7:.55)}ring(X,Y,M-1,1,'#3a1f12',6)
+ h+=T('','left:236px;top:44px;font-size:88px;line-height:1','1898')+T('','left:480px;top:52px;font-size:34px','Деревня N<br><span class=s style="font-size:25px">август, жатва</span>')
+ // кольца нарастают вокруг места, пока держишь
+ x.save();x.shadowColor='rgb(18 11 6/.8)';x.shadowBlur=5;const n=10;for(let i=0;i<n;i++){const on=i/n<F,last=i===Math.floor(F*n);const q=94+i*8.5+R()*3;ring(862,262,q,1.95,on?`rgb(255 226 170/${.95-.03*i})`:'rgb(255 236 200/.0)',i%4===0?3.4:1.9);if(last)ring(862,262,q+8,1.95,'rgb(255 226 170/.95)',2.6,3.4)}x.restore()
+ h+=ans(T('a','left:862px;top:262px;font-size:31px','<div style="font-size:74px;line-height:1.1">Барину</div><span class=s>Он вынесет водки</span>'))}
+ui.innerHTML=h
+if(v==='A'){// слово наливается соломой, пока держишь
+ const e=w,t=document.createElement('div');t.textContent=e.textContent;t.style.cssText=`position:absolute;left:-10px;top:0;padding:0 10px;width:calc(100% + 20px);background:url(tex-soloma.png) center/420px;-webkit-background-clip:text;color:transparent;text-shadow:none;clip-path:inset(0 ${(1-F)*100}% -20px 0)`;e.append(t)}
+await Promise.all([...document.images].map(i=>i.decode()));document.body.dataset.ok=1})()
+</script>

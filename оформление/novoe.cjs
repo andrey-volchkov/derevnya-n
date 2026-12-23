@@ -1,0 +1,2 @@
+const { chromium } = require('playwright')
+;(async () => { const b = await chromium.launch(); await Promise.all(process.argv.slice(2).map(async v => { const p = await b.newPage({ viewport: { width: 1920, height: 2180 }, deviceScaleFactor: 1.5 }); p.on('pageerror', e => console.log(v, e.message)); await p.goto('file://' + __dirname + '/novoe.html?v=' + v); await p.waitForSelector('body[data-ok]', { timeout: 40000 }); await p.waitForTimeout(200); await p.screenshot({ path: `novoe-${v}.jpg`, type: 'jpeg', quality: 92 }) })); await b.close() })()
