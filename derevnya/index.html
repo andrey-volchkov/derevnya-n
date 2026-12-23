@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#2f6f9e">
-  <meta name="description" content="Русская деревня в 1800 году, написанная мазками. Живая сцена, которую можно обойти.">
-  <title>Деревня N: 1800 год, черновик</title>
-  <script type="module" crossorigin src="./assets/index-DW9pPF4K.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CT_9KANh.css">
+  <meta name="description" content="Русская деревня с 1800 по 1950 год, написанная мазками. Живая сцена, которую можно обойти.">
+  <title>Деревня N</title>
+  <script type="module" crossorigin src="./assets/index-B1mdHovE.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CCWAo37V.css">
 </head>
 <body>
   <canvas id="view" tabindex="0" aria-label="Деревня целиком. Стрелки двигают камеру, мышь поворачивает."></canvas>
@@ -20,7 +20,7 @@
   </div>
 
   <main id="ui" hidden>
-    <header><h1>Деревня N</h1><p><span id="when">1800 год</span>, черновик</p></header>
+    <header><h1>Деревня N</h1><p><span id="when"></span>, черновик</p><nav id="years" aria-label="Годы"></nav></header>
     <p id="rate" title="Сколько кадров в секунду показывает этот компьютер"></p>
     <p id="hint">Тяни мышью, чтобы осмотреться. Колесо приближает, правая кнопка и стрелки двигают.</p>
     <nav id="points" aria-label="Точки с лучшими видами"></nav>
@@ -40,7 +40,7 @@
     <h2 id="resultHead">Скорость на этом компьютере</h2>
     <table><thead><tr><td></td><th scope="col">Кадров в секунду</th></tr></thead><tbody id="resultBody"></tbody></table>
     <p id="resultNote">В скобках худшие места облёта. Для плавной картинки нужно от 30.</p>
-    <textarea id="resultLine" readonly rows="5" aria-label="Строка с числами"></textarea>
+    <textarea id="resultLine" readonly rows="7" aria-label="Строка с числами"></textarea>
     <div id="resultActs"><button type="button" id="copy">Скопировать строку</button><button type="button" id="close">Закрыть</button></div>
   </dialog>
 </body>
