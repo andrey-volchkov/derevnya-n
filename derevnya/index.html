@@ -3,59 +3,56 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#2f6f9e">
+  <meta name="theme-color" content="#cfdbe0">
   <meta name="description" content="Русская деревня с 1800 по 1950 год, написанная мазками. Живая сцена, которую можно обойти.">
   <title>Деревня N</title>
-  <script type="module" crossorigin src="./assets/index-CCQX2pKa.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DRAN5V2o.css">
+  <script type="module" crossorigin src="./assets/index-C0A9PeWw.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BJpYNmvW.css">
 </head>
 <body>
   <canvas id="view" tabindex="0" aria-label="Деревня целиком. Стрелки двигают камеру, мышь поворачивает."></canvas>
 
   <div id="load" role="status" aria-live="polite">
-    <svg viewBox="-110 -112 220 126" aria-hidden="true"><path class="board" d="M-104 6A104 104 0 0 1 104 6Z"/><g id="sun"></g></svg>
-    <p id="loadName">Деревня N</p>
+    <p id="loadYear"></p>
+    <p id="loadLine">Деревня N</p>
     <p id="loadNote">Собираем деревню</p>
     <textarea id="loadWhy" readonly rows="4" aria-label="Что ответила видеокарта" hidden></textarea>
   </div>
 
   <main id="ui" hidden>
-    <header><h1>Деревня N</h1><p><span id="when"></span>, черновик</p><nav id="years" aria-label="Годы"></nav><button type="button" id="askOn" hidden></button></header>
+    <header><p id="year"></p><h1 id="name">Деревня N<span id="draft">, черновик</span></h1><button type="button" id="askOn" hidden></button><nav id="years" aria-label="Другие годы"></nav></header>
     <p id="hint">Тяни мышью, чтобы осмотреться. Колесо приближает, правая кнопка и стрелки двигают.</p>
     <nav id="points" aria-label="Точки с лучшими видами"></nav>
     <section id="ask" hidden>
       <div id="places"></div>
-      <p id="line" role="status"></p>
-      <p id="askHint"></p>
-      <button type="button" id="askBack" hidden>Показать все места</button>
+      <div id="foot"><p id="line" role="status"></p><p id="askHint"></p></div>
+      <button type="button" id="askBack" hidden></button>
       <button type="button" id="again" hidden></button>
     </section>
     <div id="tools">
       <div id="sound" hidden>
-        <button type="button" id="soundWho" hidden>Откуда звуки</button><input type="range" id="volume" min="0" max="1.5" step="0.05" value="1" aria-label="Громкость" hidden>
-        <button type="button" id="soundOn">Включить звук</button>
+        <button type="button" id="soundWho" hidden></button><input type="range" id="volume" min="0" max="1.5" step="0.05" value="1" aria-label="Громкость" hidden>
+        <button type="button" id="soundOn" aria-pressed="false"></button>
       </div>
-      <button type="button" id="test">Проверить скорость</button>
+      <button type="button" id="test"></button>
       <p id="rate" title="Сколько кадров в секунду показывает этот компьютер"></p>
     </div>
   </main>
 
-  <section id="run" hidden aria-live="polite">
-    <p id="runText"></p><div id="runBar"><i></i></div><button type="button" id="runStop">Остановить</button>
-  </section>
+  <section id="run" hidden aria-live="polite"><p id="runText"></p><button type="button" id="runStop"></button></section>
 
   <dialog id="result" aria-labelledby="resultHead">
     <h2 id="resultHead">Скорость на этом компьютере</h2>
     <p id="resultNow"><b id="resultFps"></b> <span id="resultWord"></span></p>
     <p id="resultNote">В самых тяжёлых местах облёта <b id="resultLow"></b>. Чтобы картинка шла ровно, нужно от 30.</p>
-    <textarea id="resultLine" readonly rows="7" aria-label="Строка с числами"></textarea>
-    <div id="resultActs"><button type="button" id="copy">Скопировать строку</button><button type="button" id="close">Закрыть</button></div>
+    <textarea id="resultLine" readonly rows="6" aria-label="Строка с числами"></textarea>
+    <div id="resultActs"><button type="button" id="copy" autofocus></button><button type="button" id="close"></button></div>
   </dialog>
-  <dialog id="who" aria-labelledby="whoHead">
+  <dialog id="who" tabindex="-1" aria-labelledby="whoHead">
     <h2 id="whoHead">Откуда звуки</h2>
     <p>Записи обрезаны, очищены и выровнены по громкости.</p>
     <ul id="whoList"></ul>
-    <button type="button" id="whoClose">Закрыть</button>
+    <button type="button" id="whoClose"></button>
   </dialog>
 </body>
 </html>
