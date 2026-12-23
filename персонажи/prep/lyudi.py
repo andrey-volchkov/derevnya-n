@@ -7,7 +7,7 @@ from lepka import *
 
 BONES = 'pelvis waist chest neck head armL foreL handL armR foreR handR thighL shinL footL thighR shinR footR skirtF skirtB skirtL skirtR prop1 prop2 prop3'.split(); B = {n: i for i, n in enumerate(BONES)}; NB = len(BONES)
 CLOTH, SKIN, EYE, HAIR, METAL, WATER = range(6)
-LODS = (1100, 300)      # треугольников на человека вдали и совсем вдали
+LODS = (1050, 380)      # треугольников на человека вдали и совсем вдали
 
 WHO = {
     'grisha': dict(H=1.74, S=1.08, sh=.180, hip=.092, neck=.050, skin='#c58a66', face=dict(jaw=1.04, chin=0., cheek=.9, nose=1.08, lip=.95, brow=1.25, eye=1., open=.92), iris='#5d7480', hair='#6e4a2c', budget=dict(head=1300, hand=230)),
@@ -44,7 +44,7 @@ class Man:
     def part(s, f, lo, hi, h, count, tone, bones, mat=CLOTH, skirt=None, tag='', wc=.02, wn=.012):
         v, t = grid(f, lo, hi, h); n = slope(f, v, h * .8); c = np.clip(tone(v, n), 0, 1); full = (v, n, t); t2 = fewer(v, n, c, t, count, wn, wc); t2, (v, n, c) = pack(t2, v, n, c); s.parts.append(dict(v=v, n=n, c=c, t=t2, W=s.bind(v, bones, skirt), m=mat, tag=tag)); full = dict(v=full[0], n=full[1], t=full[2], f=f, bones=bones, skirt=skirt); return full
 
-    def solid(s, v, n, t, c, bone, mat=CLOTH): W = np.zeros((len(v), NB), F4); W[:, B[bone]] = 1; s.parts.append(dict(v=v.astype(F4), n=n.astype(F4), c=np.broadcast_to(np.asarray(c, F4), v.shape).copy(), t=np.asarray(t, np.uint32), W=W, m=mat, tag='prop'))
+    def solid(s, v, n, t, c, bone, mat=CLOTH, far=(0, 1, 2)): W = np.zeros((len(v), NB), F4); W[:, B[bone]] = 1; s.parts.append(dict(v=v.astype(F4), n=n.astype(F4), c=np.broadcast_to(np.asarray(c, F4), v.shape).copy(), t=np.asarray(t, np.uint32), W=W, m=mat, tag='prop', far=far))
 
     # ------------------------------------------------------------ мазки
     def dab(s, p, d, n, ln, wd, c, W, flag=0, ao=1.):
@@ -128,27 +128,35 @@ class Man:
             x = smin(x, y, .007); return smin(x, path(q, th, (.0135, .0112, .0088), .004), .008) * k
         b = hexc(col or s.skin); tone = lambda p, n: mix(b * V(.98, .92, .90), hexc('#b9583f'), .28 * step(.075, .15, f(p)[:, 0])); lo = np.min([w0 - .15 * k, w0 + d * .2 * k - .15 * k], 0); hi = np.max([w0 + .13 * k, w0 + d * .2 * k + .12 * k], 0); body = s.part(g, lo, hi, .0024 * k, s.budget['hand'], tone, ('fore' + side, 'hand' + side) if s.name == 'mal' else ('hand' + side,), SKIN, tag='hand'); s.cover(body, .019 * k, .019 * k, .0062 * k, tone, lambda p, n: np.tile(d, (len(p), 1)), jit=.07, flag=2)
 
-    def ring(s, y, a, b, h, thick, col, n=26, bone='waist', z0=0., tilt=0.):
+    def ring(s, y, a, b, h, thick, col, n=26, bone='waist', z0=0., tilt=0., far=(0,)):
         """полоса вокруг тела: пояс"""
+        if 1 not in far: s.ring(y, a, b, h, thick, col, 10, bone, z0, tilt, (1,))
         u = np.arange(n) / n * 2 * np.pi; P = []; N = []
         for oy, r in ((-h / 2, 0), (-h / 2, 1), (h / 2, 1), (h / 2, 0)): P.append(np.stack([np.sin(u) * (a + thick * r), np.full(n, y + oy) + tilt * np.cos(u), np.cos(u) * (b + thick * r) + z0], -1)); N.append(np.stack([np.sin(u), np.full(n, .0 if r else np.sign(oy)), np.cos(u)], -1))
         i = np.arange(n); j = (i + 1) % n; T = [];
-        for k in range(3): T += [np.stack([i + k * n, j + k * n, j + (k + 1) * n], -1), np.stack([i + k * n, j + (k + 1) * n, i + (k + 1) * n], -1)]
-        s.solid(np.concatenate(P), unit(np.concatenate(N)), np.concatenate(T), col, bone)
+        for k in (range(3) if 0 in far else (1,)): T += [np.stack([i + k * n, j + k * n, j + (k + 1) * n], -1), np.stack([i + k * n, j + (k + 1) * n, i + (k + 1) * n], -1)]
+        s.solid(np.concatenate(P), unit(np.concatenate(N)), np.concatenate(T), col, bone, CLOTH, far)
 
-    def tube(s, pts, rx, ry, col, bone, sides=6, up=(0, 0, 1), mat=CLOTH, cap_=True):
-        """труба по точкам с овальным сечением: черенок, коромысло, лезвие, дужка"""
-        P = np.asarray(pts, F4); m = len(P); T = unit(np.gradient(P, axis=0)); rx = np.broadcast_to(np.asarray(rx, F4), (m,)); ry = np.broadcast_to(np.asarray(ry, F4), (m,)); Y = unit(np.cross(T, np.broadcast_to(V(*up), T.shape))); X = np.cross(Y, T); u = np.arange(sides) / sides * 2 * np.pi; c, q = np.cos(u), np.sin(u); v = P[:, None] + X[:, None] * (rx[:, None] * c)[..., None] + Y[:, None] * (ry[:, None] * q)[..., None]; n = unit(X[:, None] * (c / rx[:, None])[..., None] + Y[:, None] * (q / ry[:, None])[..., None]); i, j = np.meshgrid(np.arange(m - 1), np.arange(sides), indexing='ij'); a = i * sides + j; b = i * sides + (j + 1) % sides; t = np.concatenate([np.stack([a, b, b + sides], -1).reshape(-1, 3), np.stack([a, b + sides, a + sides], -1).reshape(-1, 3)]); v, n = v.reshape(-1, 3), n.reshape(-1, 3); a, b, d = (v[t[:, i]] for i in range(3))
+    def tube(s, pts, rx, ry, col, bone, sides=6, up=(0, 0, 1), mat=CLOTH, far=(0,)):
+        """труба по точкам с овальным сечением: черенок, коромысло, лезвие, дужка. Вдали грани реже, тонкое пропадает"""
+        P = np.asarray(pts, F4); m = len(P)
+        if far == (0,):
+            for l, most, few in ((1, 6, 4), (2, 4, 3)):
+                if l == 2 and max(np.max(rx), np.max(ry)) < .007: continue
+                i = np.unique(np.linspace(0, m - 1, min(m, most)).round().astype(int)); g = lambda r: np.broadcast_to(np.asarray(r, F4), (m,))[i]; s.tube(P[i], g(rx), g(ry), col, bone, few, up, mat, (l,))
+        T = unit(np.gradient(P, axis=0)); rx = np.broadcast_to(np.asarray(rx, F4), (m,)); ry = np.broadcast_to(np.asarray(ry, F4), (m,)); Y = unit(np.cross(T, np.broadcast_to(V(*up), T.shape))); X = np.cross(Y, T); u = np.arange(sides) / sides * 2 * np.pi; c, q = np.cos(u), np.sin(u); v = P[:, None] + X[:, None] * (rx[:, None] * c)[..., None] + Y[:, None] * (ry[:, None] * q)[..., None]; n = unit(X[:, None] * (c / rx[:, None])[..., None] + Y[:, None] * (q / ry[:, None])[..., None]); i, j = np.meshgrid(np.arange(m - 1), np.arange(sides), indexing='ij'); a = i * sides + j; b = i * sides + (j + 1) % sides; t = np.concatenate([np.stack([a, b, b + sides], -1).reshape(-1, 3), np.stack([a, b + sides, a + sides], -1).reshape(-1, 3)]); v, n = v.reshape(-1, 3), n.reshape(-1, 3); a, b, d = (v[t[:, i]] for i in range(3))
         if ((np.cross(b - a, d - a) * n[t[:, 0]]).sum(1)).mean() < 0: t = t[:, ::-1]
-        s.solid(v, n, t, col, bone, mat)
+        s.solid(v, n, t, col, bone, mat, far)
 
-    def bucket(s, bone, r0=.105, r1=.135, h=.25):
+    def bucket(s, bone, r0=.105, r1=.135, h=.25, n=14, far=(0,)):
         """ведро: клёпка, два обруча, вода. Ноль у дужки, ведро висит вниз"""
-        y0 = -.60; n = 14; u = np.arange(n) / n * 2 * np.pi; wood, hoop = hexc('#8a6844'), hexc('#4a4038'); rows = [(y0, 0., wood * .5, V(0, -1, 0)), (y0, r0, wood * .8, None), (y0 + .05, r0 + .007, wood, None), (y0 + h, r1, wood * 1.08, None), (y0 + h, r1 - .014, wood * 1.15, V(0, 1, 0)), (y0 + h - .045, r1 - .018, wood * .5, V(0, 1, 0))]; P, N, C_ = [], [], []
+        y0 = -.60; u = np.arange(n) / n * 2 * np.pi; wood, hoop = hexc('#8a6844'), hexc('#4a4038'); rows = [(y0, 0., wood * .5, V(0, -1, 0)), (y0, r0, wood * .8, None), (y0 + .05, r0 + .007, wood, None), (y0 + h, r1, wood * 1.08, None), (y0 + h, r1 - .014, wood * 1.15, V(0, 1, 0)), (y0 + h - .045, r1 - .018, wood * .5, V(0, 1, 0))]; P, N, C_ = [], [], []
         for y, r, c, nn in rows: P.append(np.stack([np.sin(u) * r, np.full(n, y), np.cos(u) * r], -1)); N.append(np.tile(nn, (n, 1)) if nn is not None else np.stack([np.sin(u), np.full(n, -.1), np.cos(u)], -1)); st = 1 + .10 * np.sin(u * 5 + 1); C_.append(np.outer(st, c))
-        i = np.arange(n); j = (i + 1) % n; T = np.concatenate([np.concatenate([np.stack([i + k * n, j + k * n, j + (k + 1) * n], -1), np.stack([i + k * n, j + (k + 1) * n, i + (k + 1) * n], -1)]) for k in range(len(rows) - 1)]); s.solid(np.concatenate(P), unit(np.concatenate(N)), T, np.concatenate(C_), bone); w = np.concatenate([np.stack([np.sin(u) * (r1 - .018), np.full(n, y0 + h - .045), np.cos(u) * (r1 - .018)], -1), V(0, y0 + h - .045, 0)[None]]); s.solid(w, np.tile(V(0, 1, 0), (n + 1, 1)), np.stack([i, j, np.full(n, n)], -1), hexc('#6d8790'), bone, WATER)
+        i = np.arange(n); j = (i + 1) % n; T = np.concatenate([np.concatenate([np.stack([i + k * n, j + k * n, j + (k + 1) * n], -1), np.stack([i + k * n, j + (k + 1) * n, i + (k + 1) * n], -1)]) for k in range(len(rows) - 1)]); s.solid(np.concatenate(P), unit(np.concatenate(N)), T if far != (2,) else T[2 * n:6 * n], np.concatenate(C_), bone, CLOTH, far); w = np.concatenate([np.stack([np.sin(u) * (r1 - .018), np.full(n, y0 + h - .045), np.cos(u) * (r1 - .018)], -1), V(0, y0 + h - .045, 0)[None]]); s.solid(w, np.tile(V(0, 1, 0), (n + 1, 1)), np.stack([i, j, np.full(n, n)], -1), hexc('#6d8790'), bone, WATER, far)
+        if far != (0,): return
+        s.bucket(bone, r0, r1, h, 8, (1,)); s.bucket(bone, r0, r1, h, 5, (2,))
         for y in (.055, .19):
-            rr = r0 + .007 + (r1 - r0 - .007) * (y - .05) / (h - .05); q = np.concatenate([np.stack([np.sin(u) * (rr + .004), np.full(n, y0 + y + o), np.cos(u) * (rr + .004)], -1) for o in (-.010, .010)]); s.solid(q, unit(np.tile(np.stack([np.sin(u), 0 * u, np.cos(u)], -1), (2, 1))), np.concatenate([np.stack([i, j, j + n], -1), np.stack([i, j + n, i + n], -1)]), hoop, bone, METAL)
+            rr = r0 + .007 + (r1 - r0 - .007) * (y - .05) / (h - .05); q = np.concatenate([np.stack([np.sin(u) * (rr + .004), np.full(n, y0 + y + o), np.cos(u) * (rr + .004)], -1) for o in (-.010, .010)]); s.solid(q, unit(np.tile(np.stack([np.sin(u), 0 * u, np.cos(u)], -1), (2, 1))), np.concatenate([np.stack([i, j, j + n], -1), np.stack([i, j + n, i + n], -1)]), hoop, bone, METAL, (0,))
         a = np.linspace(0, np.pi, 8); s.tube(np.stack([np.cos(a) * r1, y0 + h + np.sin(a) * .135, 0 * a], -1), .0045, .0045, hoop, bone, 5, (0, 0, 1), METAL); s.tube([(0, y0 + h + .135, 0), (0, -.12, 0), (0, 0, 0)], .006, .006, hexc('#6b5136'), bone, 5, (0, 0, 1))
         m = 30; q = s.rng.random(m) * 2 * np.pi; y = s.rng.random(m) * (h - .06) + .03; rr = r0 + .007 + (r1 - r0) * y / h + .003; p = np.stack([np.sin(q) * rr, y0 + y, np.cos(q) * rr], -1).astype(F4); W = np.zeros((m, NB), F4); W[:, B[bone]] = 1; s.dab(p, np.tile(V(0, 1, 0), (m, 1)), np.stack([np.sin(q), 0 * q, np.cos(q)], -1).astype(F4), .055, .010, wood * (.72 + .5 * s.rng.random((m, 1))), W)
 
@@ -159,8 +167,8 @@ class Man:
         T = np.concatenate(T).astype(np.uint32); body = ~prop[T].any(1); tri = (V_, T[body]); ao = np.ones(len(V_), F4); ao[~prop] = shade(V_[~prop], N[~prop], tri)
         o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); w /= w.sum(1, keepdims=True); w8 = np.round(w * 255).astype(int); w8[:, 0] += 255 - w8.sum(1); k = s.name; R = 2.
         pk.add(k + '.p', np.c_[np.round(V_ / R * 32767), np.round(ao * 32767)].astype('<i2'), 4, True); pk.add(k + '.n', np.c_[np.round(N * 127), M * 10].astype(np.int8), 4, True); pk.add(k + '.c', np.c_[np.round(np.clip(C_, 0, 1) * 255), np.full(len(C_), 255)].astype(np.uint8), 4, True); pk.add(k + '.b', o.astype(np.uint8), 4); pk.add(k + '.w', w8.astype(np.uint8), 4, True)
-        L = [T]; 
-        for cnt in LODS: L.append(fewer(V_, N, C_, T, cnt, .03, .06))
+        at = np.cumsum([0] + [len(q['v']) for q in P]); held = lambda l: [q['t'] + at[i] for i, q in enumerate(P) if q['tag'] == 'prop' and l in q['far']]      # тело упрощаем само по себе, у вещей для каждой дали своя сетка
+        L = [np.concatenate([(tri[1] if not l else fewer(V_, N, C_, tri[1], LODS[l - 1], .03, .06)).astype(np.uint32)] + held(l)) for l in range(3)]
         pk.add(k + '.i', np.concatenate(L).astype('<u2'), 1); D = {a: np.concatenate([d[a] for d in s.D]) for a in 'p d n l w c W g ao'.split()}; m = len(D['p']); o = np.argsort(-D['W'], 1)[:, :2]; w = np.take_along_axis(D['W'], o, 1); w1 = w[:, 1] / w.sum(1); pr = D['W'][:, B['prop1']:].sum(1) > .5; a = np.ones(m, F4); a[~pr] = shade(D['p'][~pr] + D['n'][~pr] * .003, D['n'][~pr], tri, 32); code = o[:, 0] + 32 * o[:, 1] + 1024 * D['g'] + 4096 * np.round(w1 * 255)
         # порядок: сначала крупные нужные издалека. Дальше первых мазков хватает
         c = lin(D['c']) * (.62 + .38 * a[:, None]); tab = np.c_[D['p'], s.rng.random(m), D['d'], D['l'], D['n'], D['w'], c, code].astype('<f4'); face = np.isin(D['g'], (1, 2)); imp = D['l'] * D['w'] * np.where(face, 6, 1) * (.5 + s.rng.random(m)); imp[D['g'] == 1] += 1; tab = tab[np.argsort(-imp)]; pk.add(k + '.d', tab.ravel(), 4)
@@ -285,7 +293,7 @@ def darya():
     def onskirt(t, y, ln, wd, d, col, lift=.004): p0 = np.stack([np.sin(t) * .45, y, np.cos(t) * .45], -1).astype(F4); u = -np.stack([np.sin(t), 0 * t, np.cos(t)], -1).astype(F4); q = p0.copy(); [q.__iadd__(u * np.clip(fsk(q), -.02, .1)[:, None] * .9) for _ in range(40)]; n = slope(fsk, q, .004); keep = ~front(q); q, n = q[keep], n[keep]; s.dab(q + n * lift, d(q, n), n, ln, wd, np.clip(hexc(col) * (1 + r.normal(0, .12, (len(q), 1))), 0, 1), s.bind(q, ('pelvis',), (y0 - .02, y1 + .25, 1.)))
     T_, Y_ = np.meshgrid(th, ys + .04); onskirt(T_.ravel(), Y_.ravel(), .050, .0028, down, '#9a9aa0'); T_, Y_ = np.meshgrid(th + .12, ys); onskirt(T_.ravel(), Y_.ravel(), .036, .0028, lambda p, n: np.cross(n, V(0, 1, 0)), '#a8584a'); T_, Y_ = np.meshgrid(np.linspace(0, 2 * np.pi, 34)[:-1], [y1 + .022, y1 + .088]); onskirt(T_.ravel(), Y_.ravel(), .030, .0048, lambda p, n: np.cross(n, V(0, 1, 0)), '#d8a24a')
     ap = hexc('#c98a34')
-    fap = lambda p: smax(np.abs(fsk(p) - .0085) - .0070, np.maximum(np.abs(p[:, 0]) - (.095 + .05 * (y0 - p[:, 1])), np.maximum(y1 + .215 - p[:, 1], -p[:, 2])), .004); at_ = lambda p, n: mix(ap, hexc('#8a4a20'), .5 * step(.2, .9, np.sin(np.arctan2(p[:, 0], p[:, 2]) * 11 + .4 + 3.1))); pa = s.part(fap, (-.17, y1 + .19, 0), (.17, y0 + .02, .28), .0050, 300, lambda p, n: mix(at_(p, n), red, .85 * (np.abs(p[:, 1] - y1 - .26) < .022)), ('pelvis',), skirt=(y0 - .02, y1 + .25, 1.)); outer = lambda p, n: fsk(p) > .010; s.cover(pa, .036, .058, .0150, at_, down, outer, jit=.08, turnby=.08)
+    fap = lambda p: smax(fsk(p) - .0150, np.maximum(np.abs(p[:, 0]) - (.095 + .05 * (y0 - p[:, 1])), np.maximum(y1 + .215 - p[:, 1], .0123 - p[:, 2])), .004); at_ = lambda p, n: mix(ap, hexc('#8a4a20'), .5 * step(.2, .9, np.sin(np.arctan2(p[:, 0], p[:, 2]) * 11 + .4 + 3.1))); pa = s.part(fap, (-.17, y1 + .19, -.02), (.17, y0 + .02, .28), .0050, 300, lambda p, n: mix(at_(p, n), red, .85 * (np.abs(p[:, 1] - y1 - .26) < .022)), ('pelvis',), skirt=(y0 - .02, y1 + .25, 1.)); outer = lambda p, n: fsk(p) > .010; q = s.parts[-2]; v = q['v']; hid = (np.abs(v[:, 0]) < .067 + .05 * (y0 - v[:, 1])) & (v[:, 2] > 0) & (v[:, 1] > y1 + .245) & (v[:, 1] < y0 - .03); q['t'] = q['t'][~hid[q['t']].all(1)]; s.cover(pa, .036, .058, .0150, at_, down, outer, jit=.08, turnby=.08)
     for y, c_ in ((y1 + .245, '#b02a22'), (y1 + .268, '#f0e4c8'), (y1 + .291, '#b02a22'), (y1 + .335, '#27304a')): s.cover(pa, .017, .014, .0062, lambda p, n: np.repeat(hexc(c_)[None], len(p), 0), lambda p, n: np.cross(n, V(0, 1, 0)), lambda p, n: outer(p, n) & (np.abs(p[:, 1] - y) < .008), jit=.06, turnby=.04, lift=.003)
     s.ring(wy + .004, .106, .086, .030, .010, hexc('#7c1f22'), bone='pelvis')
     # бусы
