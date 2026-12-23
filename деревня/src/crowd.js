@@ -1,0 +1,30 @@
+// Жители на одной тропе расходятся: каждый чуть отступает в ту сторону, где другого нет, и потом возвращается на свой путь.
+// Сами люди и движения в ../../персонажи/src/lyudi.js, там каждый идёт по своей тропе и других не видит.
+import { Folk } from '../../персонажи/src/lyudi.js'
+
+const SEE = 4.4; const NOW = 2.4; const STEP = 0.42; const MOST = 0.6 // с какого расстояния замечают друг друга, с какого уже не передумывают, насколько отступают вдвоём и самое большее, метры
+export class Crowd extends Folk {
+  constructor (...a) { super(...a); this.met = new Map(); this.clock = null; this.free = this.men.filter(m => m.way && m.act.speed > 0.5); for (const m of this.men) { m.side = 0; m.slip = 0; m.push = 0 } }
+  where (m, t) {
+    super.where(m, t); if (!m.side && !m.slip) return m
+    m.at.x -= Math.cos(m.yaw) * m.side; m.at.z += Math.sin(m.yaw) * m.side; m.at.y += this.land.height(m.at.x, m.at.z) - this.land.height(m.at.x + Math.cos(m.yaw) * m.side, m.at.z - Math.sin(m.yaw) * m.side); m.yaw -= Math.atan2(m.slip, m.act.speed * m.tall); return m
+  }
+  part (t) {
+    const L = this.free; const dt = this.clock === null ? 9 : t - this.clock; this.clock = t; const jump = dt < 0 || dt > 0.5; if (jump) this.met.clear()
+    for (const m of L) { super.where(m, t); m.push = 0 }
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const a = L[i]; const b = L[j]; const x = b.at.x - a.at.x; const z = b.at.z - a.at.z; const d = Math.hypot(x, z); const key = i * 64 + j; if (d > SEE) { this.met.delete(key); continue }
+      // навстречу и попутно: справа ли другой, оба решают одинаково. Наперерез: где другой окажется, когда они сойдутся ближе всего
+      const same = Math.cos(a.yaw - b.yaw); const kind = same < -0.6 ? 1 : same > 0.6 ? -1 : 0; let q = this.met.get(key)
+      if (!q || q.kind !== kind || d > NOW) {
+        if (kind) { const to = -x * Math.cos(a.yaw) + z * Math.sin(a.yaw) + kind * (x * Math.cos(b.yaw) - z * Math.sin(b.yaw)) > 0 ? -1 : 1; q = { kind, a: to, b: to * kind } } else {
+          const va = a.act.speed * a.tall; const vb = b.act.speed * b.tall; const vx = Math.sin(b.yaw) * vb - Math.sin(a.yaw) * va; const vz = Math.cos(b.yaw) * vb - Math.cos(a.yaw) * va; const when = Math.max(0, Math.min(3, -(x * vx + z * vz) / Math.max(0.01, vx * vx + vz * vz))); const mx = x + vx * when; const mz = z + vz * when
+          q = { kind, a: -mx * Math.cos(a.yaw) + mz * Math.sin(a.yaw) > 0 ? -1 : 1, b: -mx * Math.cos(b.yaw) + mz * Math.sin(b.yaw) > 0 ? 1 : -1 } }
+        this.met.set(key, q)
+      }
+      const k = Math.min(1, (SEE - d) / (SEE - 1.5)); const p = k * k * (3 - 2 * k) * STEP; a.push += p * q.a; b.push += p * q.b
+    }
+    for (const m of L) { const to = Math.max(-MOST, Math.min(MOST, m.push)); if (jump) { m.side = to; m.slip = 0; continue } for (let left = dt; left > 1e-6; left -= 0.02) { const h = Math.min(left, 0.02); m.slip += (16 * (to - m.side) - 8 * m.slip) * h; m.side += m.slip * h } }
+  }
+  update (t, ...a) { this.part(t); super.update(t, ...a) }
+}
