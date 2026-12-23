@@ -16,14 +16,16 @@ K.OUT = DEST; P, L = V.P, V.LST
 # ---------------------------------------------------------------- месяц: май 1800 года, остальные годы пока с летними красками исходника
 MAY = YEAR in (1800,)
 if MAY:
-    new = {'#5d7431': '#5b8130', '#8d8a44': '#87a146', '#56732f': '#4b8236'}; old_lin = V.lin; V.lin = lambda c: old_lin(new.get(c, c))
-    # озимая рожь, пар, конопляник только взошёл, пашня под гречиху, чёрная пашня, овёс взошёл, лён, луг
-    V.CROPS.update(rye='#5f9440', stub='#97a350', hemp='#5d5535', buck='#745a40', fallow='#3b2c21', oat='#8f9c50', potato='#74a35a', clover='#83a24c')
+    new = {'#5d7431': '#547d33', '#8d8a44': '#76984b', '#56732f': '#478038', '#b98a54': '#77614b'}      # трава двух тонов, низина, глина в овраге; old_lin = V.lin; V.lin = lambda c: old_lin(new.get(c, c))
+    # озимая рожь, залежь, конопляник только взошёл, пашня под гречиху, чёрная пашня, овёс взошёл, лён, луг.
+    # Жёлтого здесь нет нарочно: жёлтые в деревне только соломенные крыши, иначе издали их не отличить от полей
+    V.CROPS.update(rye='#4f8549', stub='#749052', hemp='#66593d', buck='#725a42', fallow='#46362b', oat='#7c8c56', potato='#669660', clover='#6b9750')
 KIND = dict(rye=1, oat=2, hemp=3, clover=4, potato=5, buck=6, stub=7, fallow=8); BED, WATER = 9, 10
 CX, CY, SIZE = -15., 20., 512.; FAR = 3584.                       # подробный квадрат вокруг деревни и дальняя земля
 TINTS = ['std', 'new', 'old', 'moss']
 A.NAMES[:] = V.A0.NAMES
 K.MATS.update(thatch_new=(K.STRAW, '#ffffff', 0, '#ffffff', K.SOLID, .95, 0), thatch_old=(K.STRAW, '#a8a59f', 0, '#ffffff', K.SOLID, .95, 0), thatch_moss=(K.STRAW, '#9fae78', 0, '#ffffff', K.SOLID, .95, 0))
+GRAIN = {K.WOOD: 1, K.GREY: 1, K.END: 2, K.STRAW: 3, K.PLASTER: 5}      # чем покрыта грань: дерево, торец, солома, стекло 4, обмазка, крашеное дерево 6
 AVG = np.array([(.239, .110, .037), (.198, .158, .121), (.848, .816, .750), (.902,) * 3, (.914, .891, .849), (.683, .650, .623), (.383, .274, .104), (.922,) * 3])   # средние цвета фактур, как в живописи
 
 
@@ -153,13 +155,17 @@ def paint(m):
     wood = np.isin(l0, (K.WOOD, K.GREY)); f = np.where(wood, .66 + .68 * m['var'], 1.); return np.clip(np.where((wear >= 0)[:, None], AVG[l1] * c1, AVG[l0] * c0 * f[:, None]), 0, 1)
 
 
+def grain(m):
+    t = [(x, K.MATS[x]) for x in m['names']]; return np.array([4 if x == 'glass' else 6 if q[4] >= 0 else GRAIN.get(q[0], 0) for x, q in t])[m['mat']]
+
+
 def pack_solid(pk, name, m, base, rays):
     p = m['p'] - base; ao, _ = occlusion(p, m['n'], p, m['i'], rays); tri = m['i']
     # вывернутые грани и грани, которых никто не увидит
     c = p[tri].mean(1); n = lib.nrm(m['n'][tri].mean(1)); g1, g2 = (occlusion(c, s * n, p, tri, 24)[1] for s in (1, -1)); bad = np.unique(tri[g2 > g1 * 1.6 + .04]); m['n'][bad] *= -1; tri = tri[(g1 > 0) | (g2 > 0)]
     if len(bad): ao[bad] = occlusion(p[bad], m['n'][bad], p, tri, rays)[0]
     u = np.unique(tri); back = np.zeros(len(p), int); back[u] = np.arange(len(u)); tri = back[tri]; p = p[u]; lo, hi = p.min(0), p.max(0); half = np.maximum((hi - lo) / 2, .01).max(); mid = (hi + lo) / 2
-    pk.add(name + '.p', np.c_[np.round(to_three((p - mid) / half) * 32767), np.zeros(len(p))].astype('<i2'), 4, True); pk.add(name + '.n', np.c_[s8(to_three(m['n'][u])), np.zeros(len(p), np.int8)], 4, True); pk.add(name + '.c', np.c_[u8(srgb8(paint(m)[u])), u8(ao[u])], 4, True)
+    pk.add(name + '.p', np.c_[np.round(to_three((p - mid) / half) * 32767), grain(m)[u] * 1000].astype('<i2'), 4, True); pk.add(name + '.u', np.round(m['uv'][u] * 500).astype('<i2'), 2); pk.add(name + '.n', np.c_[s8(to_three(m['n'][u])), np.zeros(len(p), np.int8)], 4, True); pk.add(name + '.c', np.c_[u8(srgb8(paint(m)[u])), u8(ao[u])], 4, True)
     pk.add(name + '.i', tri.astype('<u4' if len(p) > 65535 else '<u2').ravel(), 1); return dict(mid=[round(float(v), 4) for v in to_three(mid)], half=round(float(half), 5), n=len(tri))
 
 
@@ -175,7 +181,7 @@ def boxes(B, calls, own):
 
 
 # ---------------------------------------------------------------- земля
-W = None; FREE = None; WEEDS = []
+W = None; FREE = None; WEEDS = []; HERD = []
 
 
 def axis(size, n): return (np.arange(n) + .5) / n * size - size / 2
@@ -184,9 +190,12 @@ def axis(size, n): return (np.arange(n) + .5) / n * size - size / 2
 def strip(size, n, i0, i1):
     """полоса карты, строка 0 на юге: цвет и что растёт (густота, вид, рост; дальше у травы вытоптанность, а на пашне и грядках направление борозды)"""
     X, Y = np.meshgrid(CX + axis(size, n), CY + axis(size, n)[i0:i1]); z, C = W.ground(X, Y); m = W.m; f = FREE(X.ravel(), Y.ravel()).reshape(X.shape); fld = m['field'] > .5
-    g = (1 - np.clip(m['dirt'] * 1.25, 0, 1)) * (1 - m['beds']) * (1 - m['ravine'] * .8) * (1 - m['wet']) * f; k = np.zeros(X.shape, np.uint8)
+    patch = fbm(X * .5, Y * .5, 3, 88)
+    # склоны оврага к маю наполовину затянуло травой, голая глина остаётся пятнами
+    turf = m['ravine'] * sm(.36, .56, patch) * (.85 if MAY else 0); C = C * (1 - turf[..., None]) + V.lin('#4c7437') * (.62 + .6 * patch[..., None]) * turf[..., None]
+    g = (1 - np.clip(m['dirt'] * 1.25, 0, 1)) * (1 - m['beds']) * (1 - m['ravine'] * .8 + turf * .8) * (1 - m['wet']) * f; k = np.zeros(X.shape, np.uint8)
     for a, b in KIND.items(): k[(m['kind'] == a) & fld & (m['bnd'] > .85) & (m['ravine'] < .2) & (m['road'] > 2.6)] = b
-    patch = fbm(X * .5, Y * .5, 3, 88); lush = np.zeros(X.shape)
+    lush = np.zeros(X.shape)
     for _, sx, sy, q in WEEDS: lush = np.maximum(lush, 1 - sm(q * .5, q, np.hypot(X - sx, Y - sy)))
     worn = (1 - sm(5, 26, m['road'])) * (np.hypot(X - 4, Y - 20) > 45); h = (.65 + .9 * patch + 1.1 * lush) * (1 - .42 * worn * (1 - lush))
     g = g * np.where(fld, np.where(m['bnd'] < .6, .9, 0), 1.) * np.clip(.45 + .75 * patch, 0, 1); k[(m['beds'] > .5) & f] = BED; k[m['wet'] > .5] = WATER; g[k > 0] = 1
@@ -197,6 +206,10 @@ def strip(size, n, i0, i1):
     for r in NOWROWS:
         if r['место'] != 'роща': continue
         a, b = r['размер']; w = 1 - sm(1.0, 1.22, np.hypot((X - r['x']) / a, (Y - r['y']) / b) + (patch - .5) * .5); t = w[..., None]; C = C * (1 - t) + V.lin('#55702c') * (.62 + .6 * patch[..., None]) * t; in_ = w > .5; k[in_] = 0; g[in_] = np.clip(.5 + .7 * patch, 0, 1)[in_]; h[in_] = (.6 + .7 * patch)[in_]; last[in_] = .15
+    # под стадом луг, а не озимь
+    if HERD:
+        d = np.min([np.hypot(X - x, Y - y) for x, y in HERD], 0); w = (1 - sm(7, 11, d + (patch - .5) * 7)) * (m['field'] > .02); t = w[..., None]; n1 = fbm(X * .22, Y * .22, 5, 41)[..., None]
+        C = C * (1 - t) + (V.lin('#5d7431') * (1 - n1) + V.lin('#8d8a44') * n1) * (.72 + .5 * patch[..., None]) * t; in_ = w > .5; k[in_] = 0; g[in_] = np.clip(.55 + .6 * patch, 0, 1)[in_]; h[in_] = (.5 + .5 * patch)[in_]; last[in_] = .1
     return u8(srgb8(C)), np.dstack([u8(g), k * 16, u8(h / 2.65), u8(last)])
 
 
@@ -235,6 +248,7 @@ def main():
             kinds[nm] = []
             for tag, (v, f, c) in (('', vfc), ('.far', coarse(*vfc, .115 if nm[:3] in ('hor', 'cow') else .085 if nm[:3] in ('man', 'she') else .055))): m = lib.nrm(vert_normals(v, f)); q = f'fig.{nm}{tag}'; pk.add(q + '.p', to_three(v).astype('<f4'), 3); pk.add(q + '.n', np.c_[s8(to_three(m)), np.zeros(len(v), np.int8)], 4, True); pk.add(q + '.c', np.c_[u8(srgb8(c)), np.full(len(v), 255, np.uint8)], 4, True); pk.add(q + '.i', f.astype('<u2').ravel(), 1)
         kinds[nm].append([round(float(v), 3) for v in (M[0, 3], M[1, 3], M[2, 3], math.atan2(M[1, 0], M[0, 0]), sc)])
+    HERD.extend((q[0], q[1]) for nm, L_ in kinds.items() if nm[:3] in ('cow', 'she') for q in L_)
     # ---- плетни, деревья, дым, вода
     for k, T in grove().items(): loc['TR'].setdefault(k, []).extend(T)
     fp, fr, fs = fence[0] if fence else (np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 3))); pk.meta('fence', np.round(np.c_[fp, fr[:, 2], fr[:, 1], fs[:, 0] * 1.98], 3).tolist())

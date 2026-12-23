@@ -18,7 +18,7 @@ for (const s of cfg.shots) {
     const a = window.app; if (s.mode && s.mode !== a.key) { a.setMode(s.mode); a.resize() } if (s.js) await eval(s.js)
     if (s.go) { a.rig.jump(s.go); a.rig.aim(); a.camera.fov = s.f || 40; a.camera.updateProjectionMatrix() } if (s.p) a.look(s.p, s.t, s.f || 40); a.U.uTime.value = s.time ?? 3; a.draw()
     const sum = {}; const name = { 10: 'постройки', 12: 'стволы', 14: 'фигуры', 20: 'солома', 22: 'листва', 24: 'сердцевины крон', 25: 'плетни', 48: 'дальний лес', 58: 'вода', 60: 'земля', 61: 'земля', 71: 'небо' }
-    a.camera.updateMatrixWorld(); a.scene.traverse(o => { if (!o.isMesh || !o.visible || !o.geometry.index) return; const n = (o.geometry.isInstancedBufferGeometry ? o.geometry.instanceCount : 1) * o.geometry.index.count / 3; const k = name[o.renderOrder] || (o.renderOrder >= 40 && o.renderOrder < 45 ? (/uDeep/.test(o.material.vertexShader) ? 'вода' : 'трава') : 'прочее'); sum[k] = (sum[k] || 0) + n })
+    a.camera.updateMatrixWorld(); a.scene.traverse(o => { if (!o.isMesh || !o.visible || !o.geometry.index) return; const g = o.geometry; const n = (g.isInstancedBufferGeometry ? g.instanceCount : 1) * Math.min(g.drawRange.count, g.index.count) / 3; const k = name[o.renderOrder] || (o.renderOrder >= 40 && o.renderOrder < 45 ? (/uDeep/.test(o.material.vertexShader) ? 'вода' : 'трава') : 'прочее'); sum[k] = (sum[k] || 0) + n })
     return { url: a.renderer.domElement.toDataURL('image/jpeg', 0.94), all: a.renderer.info.render.triangles, calls: a.renderer.info.render.calls, sum, gl: a.renderer.getContext().getError() }
   }, s)
   const file = path.join(out, s.n + '.jpg'); fs.writeFileSync(file, Buffer.from(r.url.split(',')[1], 'base64')); const k = x => Math.round(x / 1e3)

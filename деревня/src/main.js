@@ -16,11 +16,12 @@ const scene = new T.Scene(); const camera = new T.PerspectiveCamera(40, 1, 0.3, 
 let broken = ''; renderer.debug.onShaderError = (gl, program, vs, fs) => { const why = [gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs), gl.getProgramInfoLog(program)].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(); broken = broken || why || 'без объяснений'; console.error('Программа не собралась:', why) }
 canvas.addEventListener('webglcontextlost', () => { if (SHOT) return; document.body.classList.remove('ready'); fail('Видеокарта сбросила картинку. Закрой другие тяжёлые вкладки и обнови страницу.') })
 
-// «Плавно» для ноутбука: чёткость сама подстраивается. «Красиво»: полная чёткость экрана и мазки гуще.
-const MODES = { smooth: { maxPixels: 3.2e6, minScale: 0.55, adapt: true, dense: 1 }, beauty: { maxPixels: 9e6, minScale: 1, adapt: false, dense: 1.6 } }
+// Оба режима рисуют в полную чёткость экрана. «Плавно»: утверждённый вид. «Красиво»: мазки мельче и гуще, видны волокна дерева, стёкла, цветы.
+// Подстройка включается только в «Плавно» и только если кадров меньше тридцати: тогда чуть падает чёткость.
+const MODES = { smooth: { maxPixels: 9e6, minScale: 0.6, adapt: true }, beauty: { maxPixels: 9e6, minScale: 1, adapt: false } }
 const app = window.app = { T, U, renderer, scene, camera, year: YEAR, key: 'smooth', mode: MODES.smooth, tris: 0, lush: 1, meter: new Meter(renderer.getContext()), tuner: new Tuner(), fly: null }
 const thin = v => { if (v !== app.lush) { app.lush = v; app.view.thin(v) } }
-app.setMode = k => { app.mode = MODES[k]; app.key = k; app.view.dense = app.mode.dense; thin(1) }
+app.setMode = k => { app.mode = MODES[k]; app.key = k; app.view.detail(k); thin(1) }
 
 app.resize = () => {
   const w = innerWidth; const h = innerHeight; const pr = +q.get('pr') || Math.min(devicePixelRatio, Math.sqrt(app.mode.maxPixels / (w * h))) * (app.mode.adapt ? app.tuner.scale : 1); renderer.setPixelRatio(pr); renderer.setSize(w, h, false)

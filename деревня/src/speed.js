@@ -16,14 +16,14 @@ export class Meter {
   }
 }
 
-// «Плавно»: если кадров мало, сначала чуть снижаем чёткость, потом густоту травы. Когда запас есть, возвращаем обратно.
+// «Плавно»: если кадров меньше тридцати, сначала чуть снижаем чёткость, потом густоту мазков. Когда запас есть, возвращаем обратно.
 export class Tuner {
   constructor () { this.reset() }
   reset () { this.scale = 1; this.grass = 1; this.wait = 1.2; this.calm = 0; this.block = 0 }
   step (dt, ms, min) {
     this.wait -= dt; this.block -= dt; if (this.wait > 0) return false
-    if (ms > 27) { this.calm = 0; this.block = 12; if (this.scale > min + 0.01) this.scale = Math.max(min, this.scale * Math.max(0.82, Math.sqrt(25 / ms))); else if (this.grass > 0.5) this.grass = Math.max(0.5, this.grass - 0.17); else return false; this.wait = 0.9; return true }
-    if (ms < 19) { this.calm += dt; if (this.calm > 2.5 && this.block < 0) { this.calm = 0; if (this.grass < 1) this.grass = Math.min(1, this.grass + 0.17); else if (this.scale < 1) this.scale = Math.min(1, this.scale + 0.06); else return false; this.wait = 1.2; return true } } else this.calm = 0
+    if (ms > 33) { this.calm = 0; this.block = 12; if (this.scale > min + 0.01) this.scale = Math.max(min, this.scale * Math.max(0.82, Math.sqrt(30 / ms))); else if (this.grass > 0.5) this.grass = Math.max(0.5, this.grass - 0.17); else return false; this.wait = 0.9; return true }
+    if (ms < 24) { this.calm += dt; if (this.calm > 2.5 && this.block < 0) { this.calm = 0; if (this.grass < 1) this.grass = Math.min(1, this.grass + 0.17); else if (this.scale < 1) this.scale = Math.min(1, this.scale + 0.06); else return false; this.wait = 1.2; return true } } else this.calm = 0
     return false
   }
 }
@@ -55,5 +55,5 @@ export async function flight (app, { stage, stopped }) {
 
 export function summary (res, app) {
   const n = v => Math.round(v); const name = { smooth: 'плавно', beauty: 'красиво' }; const part = r => `${name[r.mode]} ${n(r.fps)} кадров/с (внизу ${n(r.low)})${r.mode === 'smooth' ? `, чёткость ${n(r.sharp * 100)}%${r.grass < 0.99 ? `, мазки ${n(r.grass * 100)}%` : ''}` : ''}${r.gpu ? `, кадр ${r.gpu.toFixed(1)} мс` : ''}`
-  return `Деревня ${app.year}, черновик 1: ${res.map(part).join('; ')}. Экран ${n(innerWidth * devicePixelRatio)}×${n(innerHeight * devicePixelRatio)}, рисуем ${res[0].w}×${res[0].h} и ${res[res.length - 1].w}×${res[res.length - 1].h}. Видеокарта: ${app.meter.name}.`
+  return `Деревня ${app.year}, черновик 2: ${res.map(part).join('; ')}. Экран ${n(innerWidth * devicePixelRatio)}×${n(innerHeight * devicePixelRatio)}, рисуем ${res[0].w}×${res[0].h} и ${res[res.length - 1].w}×${res[res.length - 1].h}. Видеокарта: ${app.meter.name}.`
 }

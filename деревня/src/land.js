@@ -22,8 +22,8 @@ export class Land {
     return data(o, n, n, { type: T.HalfFloatType, filter: T.LinearFilter })
   }
 
-  uniforms (near, far, rich) {
-    return { uHn: { value: this.relief(this.hn, N, 1) }, uHf: { value: this.relief(this.hf, M, this.step) }, uCn: { value: data(this.cn, 1024, 1024) }, uCf: { value: data(this.cf, 1024, 1024) }, uGn: { value: tex(near, { wrap: T.ClampToEdgeWrapping }) }, uGf: { value: tex(far, { wrap: T.ClampToEdgeWrapping }) }, uLand: { value: new T.Vector4(this.cx, this.cy, this.half, this.far) }, uWater: { value: this.water }, uRich: { value: rich } }
+  uniforms (near, far, rich, green) {
+    return { uHn: { value: this.relief(this.hn, N, 1) }, uHf: { value: this.relief(this.hf, M, this.step) }, uCn: { value: data(this.cn, 1024, 1024) }, uCf: { value: data(this.cf, 1024, 1024) }, uGn: { value: tex(near, { wrap: T.ClampToEdgeWrapping }) }, uGf: { value: tex(far, { wrap: T.ClampToEdgeWrapping }) }, uLand: { value: new T.Vector4(this.cx, this.cy, this.half, this.far) }, uWater: { value: this.water }, uRich: { value: rich }, uGreen: { value: V(...green) } }
   }
 
   // земля для показа: подробный квадрат кусками по 128 метров и дальняя земля, которая под ним чуть утоплена
@@ -53,14 +53,14 @@ function sparse (H, n, err, most, put) {
 
 // чтение земли в шейдере: b — место на карте
 export const LAND = /* glsl */`
-uniform sampler2D uHn, uHf, uCn, uCf, uGn, uGf; uniform vec4 uLand; uniform float uWater, uRich;
+uniform sampler2D uHn, uHf, uCn, uCf, uGn, uGf; uniform vec4 uLand; uniform float uWater, uRich; uniform vec3 uGreen;
 vec2 onMap(vec2 w) { return vec2(w.x, -w.y) - uLand.xy; }
 float rim(vec2 b) { return max(abs(b.x), abs(b.y)); }
 vec4 relief(vec2 w) { vec2 b = onMap(w); return rim(b) < uLand.z - 1. ? textureLod(uHn, (b + uLand.z + .5) / 513., 0.) : textureLod(uHf, ((b + uLand.w) / (uLand.w / 128.) + .5) / 257., 0.); }
 vec3 slope(vec4 r) { return vec3(r.y, sqrt(max(1. - r.y * r.y - r.z * r.z, .01)), r.z); }
 vec4 cover(vec2 w) { vec2 b = onMap(w); return rim(b) < uLand.z ? textureLod(uCn, b / uLand.z * .5 + .5, 0.) : textureLod(uCf, b / uLand.w * .5 + .5, 0.); }
 vec3 mapLod(vec2 w, float l) { vec2 b = onMap(w); return toLin(rim(b) < uLand.z ? textureLod(uGn, b / uLand.z * .5 + .5, l).rgb : textureLod(uGf, b / uLand.w * .5 + .5, max(l - 2.8, 0.)).rgb); }
-vec3 tune(vec3 c) { float g = dot(c, vec3(.3, .6, .1)); c = max(mix(vec3(g), c, uRich), 0.); float gr = sat((c.g - c.r) / max(c.g, .001) * 5. + .55); return c * mix(vec3(1.36, 1.10, 1.14), vec3(1.02, 1.04, .92), gr); }
+vec3 tune(vec3 c) { float g = dot(c, vec3(.3, .6, .1)); c = max(mix(vec3(g), c, uRich), 0.); float gr = sat((c.g - c.r) / max(c.g, .001) * 5. + .55); return c * mix(vec3(1.36, 1.10, 1.14), uGreen, gr); }
 `
 // мягкая карта цвета, только для закраски точки
 export const SOFT = /* glsl */`vec3 mapSoft(vec2 w, float bias) { vec2 b = onMap(w); vec3 f = texture(uGf, b / uLand.w * .5 + .5, bias - 1.).rgb, n = texture(uGn, b / uLand.z * .5 + .5, bias).rgb; return toLin(mix(f, n, 1. - smoothstep(uLand.z - 14., uLand.z - 3., rim(b)))); }`

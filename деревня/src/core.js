@@ -33,11 +33,12 @@ export const sunDir = (az, el) => { const a = az * Math.PI / 180; const e = el *
 export const U = {
   uEye: { value: V(0, 0, 0) }, uSun: { value: V(0, 1, 0) }, uTime: { value: 0 }, uPx: { value: 0.001 }, uSh: { value: null }, uShM: { value: new T.Matrix4() }, uShR: { value: new T.Vector2() },
   uBrush: { value: null }, uDaub: { value: null }, uFluff: { value: null }, uClip: { value: -1e4 },
-  uSunC: { value: V(4, 2.5, 1) }, uSkyC: { value: V(0.38, 0.46, 0.9) }, uLowC: { value: V(0.34, 0.24, 0.17) }, uHazeA: { value: V(0.46, 0.52, 0.7) }, uHazeB: { value: V(1.1, 0.76, 0.44) }, uHaze: { value: new T.Vector3(60, 520, 0.92) }, uShade: { value: 0.2 }, uSail: { value: new T.Vector2(0.31, 0.12) }
+  uSunC: { value: V(4, 2.5, 1) }, uSkyC: { value: V(0.38, 0.46, 0.9) }, uLowC: { value: V(0.34, 0.24, 0.17) }, uHazeA: { value: V(0.46, 0.52, 0.7) }, uHazeB: { value: V(1.1, 0.76, 0.44) }, uHaze: { value: new T.Vector3(60, 520, 0.92) }, uShade: { value: 0.2 }, uSail: { value: new T.Vector2(0.31, 0.12) },
+  uFine: { value: 0 }, uDome: { value: null }      // подробности вблизи (режим «Красиво») и готовая картинка неба
 }
 export const HEAD = /* glsl */`
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
-uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uEye, uSun, uSunC, uSkyC, uLowC, uHazeA, uHazeB, uHaze; uniform vec2 uSail; uniform float uTime, uPx, uShade, uClip; uniform sampler2DShadow uSh; uniform mat4 uShM; uniform vec2 uShR; uniform sampler2D uBrush, uDaub, uFluff;
+uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uEye, uSun, uSunC, uSkyC, uLowC, uHazeA, uHazeB, uHaze; uniform vec2 uSail; uniform float uTime, uPx, uShade, uClip, uFine; uniform sampler2DShadow uSh; uniform mat4 uShM; uniform vec2 uShR; uniform sampler2D uBrush, uDaub, uFluff, uDome;
 #define sat(x) clamp(x, 0., 1.)
 vec3 toLin(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(vec3(.04045), c)); }
 vec3 toS(vec3 c) { c = sat(c); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(vec3(.0031308), c)); }
@@ -50,6 +51,7 @@ vec3 daub(vec2 p, float d) { float l = max(log2(d / 34.), 0.), f = floor(l), t =
 vec3 rot(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 float sunAt(vec3 p) { vec3 q = (uShM * vec4(p, 1.)).xyz; vec2 e = abs(q.xy - .5); return max(e.x, e.y) < .499 && q.z < 1. ? texture(uSh, q) : 1.; }
 float sunSoft(vec3 p, float r) { vec3 q = (uShM * vec4(p, 1.)).xyz; vec2 e = abs(q.xy - .5); if (max(e.x, e.y) > .495 || q.z > 1.) return 1.; float s = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += texture(uSh, vec3(q.xy + vec2(x, y) * uShR * r, q.z)); return s / 9.; }
+vec3 dome(vec3 d) { return textureLod(uDome, vec2(atan(d.x, -d.z) / 6.283185 + .5, (asin(clamp(d.y, -1., 1.)) + .15) / 1.7208), 0.).rgb; }
 // тени облаков медленно плывут над деревней
 float cloud(vec2 p) { float n = textureLod(uFluff, p / 540. + vec2(uTime * -.0016, uTime * .0005) + uSail, 0.).r; return mix(1., uShade, smoothstep(.52, .62, n)); }
 vec3 haze(vec3 c, vec3 P) { vec3 v = P - uEye; float d = length(v), h = (1. - exp(-max(d - uHaze.x, 0.) / uHaze.y)) * uHaze.z; float s = pow(sat(dot(normalize(v.xz), normalize(uSun.xz)) * .5 + .5), 2.); return mix(c, mix(uHazeA, uHazeB, s), h); }
@@ -58,16 +60,22 @@ vec3 curve(vec3 c) { return 1.06 * (1. - exp(-c * 1.18)); }
 vec3 paint(vec3 alb, vec3 n, float vis, float ao, vec2 j, vec3 P) {
   vec3 E = uSunC * (sat(dot(n, uSun)) * vis) + mix(uLowC, uSkyC, n.y * .5 + .5) * ao; vec3 c = alb * E * (.80 + .40 * j.x); c *= mix(vec3(1.15, .97, .80), vec3(.86, .99, 1.22), j.y); return toS(curve(haze(c, P))); }
 `
-// мазок: лежит вдоль направления X, шириной поперёк, один цвет на весь мазок. corner: угол прямоугольника от -1 до 1
+// мазок: лежит вдоль направления X, шириной поперёк, один цвет на весь мазок. corner: угол прямоугольника от -1 до 1.
+// Слово flat у цвета не ставить: из-за него браузер в Windows прогоняет каждый мазок через лишнюю ступень видеокарты, а цвет у всех углов и так один.
 export const DAB_V = /* glsl */`
-out vec2 vUv; flat out vec4 vC; out float vT;
+int dabId() { return gl_VertexID >> 2; }
+vec2 dabCorner() { int k = gl_VertexID & 3; return vec2(k == 1 || k == 2 ? 1. : -1., k > 1 ? 1. : -1.); }
+out vec2 vUv; out vec4 vC; out float vT, vS;
+// brush.png: сверху шестнадцать мазков, снизу штампы тонкой кисти по четыре в ряд (kist.py). stamp: какой ряд брать, -1 обычный мазок
+float stamp = -1.;
+vec2 cell(float k, vec2 uv) { uv = mix(vec2(.012), vec2(.988), uv); return stamp < 0. ? (vec2(mod(k, 4.), floor(k / 4.)) + uv) * vec2(.25, .0681818) : vec2((mod(k, 4.) + uv.x) * .25, .2727273 + (stamp + uv.y) * .1818182); }
 void put(vec2 corner, vec3 A, vec3 X, vec3 N, float len, float wid, float face, float lift, float rnd, vec3 S) {
   vec3 E = uEye - A; float d = length(E); E /= max(d, .001); wid = max(wid, uPx * d * 1.35); vec3 Y = normalize(cross(N, X)), Yv = normalize(cross(E, X)); Y = normalize(mix(Y, Yv * (dot(Y, Yv) < 0. ? -1. : 1.), face)); vec3 P = A + X * (corner.x * len) + Y * (corner.y * wid) + E * lift + S;
-  gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.); float k = floor(fract(rnd * 91.7) * 16.); vec2 uv = corner * .5 + .5; if (fract(rnd * 37.3) > .5) uv.y = 1. - uv.y; vUv = (vec2(mod(k, 4.), floor(k / 4.)) + mix(vec2(.012), vec2(.988), uv)) * .25; vT = corner.x * .5 + .5; }
-void none() { gl_Position = vec4(2., 2., 2., 1.); vUv = vec2(0.); vC = vec4(0.); vT = 0.; }
+  gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.); float k = floor(fract(rnd * 91.7) * 16.); vec2 uv = corner * .5 + .5; if (fract(rnd * 37.3) > .5) uv.y = 1. - uv.y; vUv = cell(k, uv); vS = step(0., stamp); vT = corner.x * .5 + .5; }
+void none() { gl_Position = vec4(2., 2., 2., 1.); vUv = vec2(0.); vC = vec4(0.); vT = vS = 0.; }
 `
-export const DAB_F = /* glsl */`in vec2 vUv; flat in vec4 vC; in float vT; out vec4 o;
-void main() { vec4 b = texture(uBrush, vUv); if (b.r < .22) discard; o = vec4(vC.rgb * (.90 + .20 * b.g) * mix(1. - vC.a, 1. + vC.a * .35, vT), smoothstep(.22, .62, b.r)); }`
+export const DAB_F = /* glsl */`in vec2 vUv; in vec4 vC; in float vT, vS; out vec4 o;
+void main() { vec4 b = texture(uBrush, vUv); if (b.r < .22) discard; vec3 c = vC.rgb * mix(.90 + .20 * b.g, .52 + .96 * b.g, vS) * mix(vec3(1.), mix(vec3(1.07, 1., .88), vec3(.93, 1., 1.10), b.b), vS); o = vec4(c * mix(1. - vC.a, 1. + vC.a * .35, vT), smoothstep(.22, .62, b.r)); }`
 export const LAY = { side: T.DoubleSide, alphaToCoverage: true }
 
 // ---------------------------------------------------------------- материал, его двойник для тени и двойник для отражения в пруду
@@ -86,21 +94,27 @@ export function shadowMap (renderer, scene, box, size) {
 
 // ---------------------------------------------------------------- сетки
 export function still (geo, m, order = 10) { const o = new T.Mesh(geo, m); o.matrixAutoUpdate = false; o.frustumCulled = false; o.renderOrder = order; return o }
-export const QUAD = { p: new T.BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2), i: new T.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1) }
-export function inst (attrs, count) { const g = new T.InstancedBufferGeometry(); g.setAttribute('corner', QUAD.p); g.setIndex(QUAD.i); for (const [k, a] of Object.entries(attrs)) g.setAttribute(k, a); g.instanceCount = count; return g }
+// Мазок это четыре вершины подряд: какой он по счёту и какой у вершины угол, видеокарта узнаёт из номера вершины (dabId, dabCorner).
+// Размножать копиями один прямоугольник нельзя: видеокарты AMD считают такие копии в несколько раз медленнее.
+const LONG = 131072; let chain = null
+function links () { if (!chain) { const a = new Uint32Array(LONG * 6); for (let i = 0, k = 0, v = 0; i < LONG; i++, v += 4) { a[k++] = v; a[k++] = v + 1; a[k++] = v + 2; a[k++] = v; a[k++] = v + 2; a[k++] = v + 3 } chain = new T.BufferAttribute(a, 1) } return chain }
+export const span = (g, count, from = 0) => { if (from + count > LONG) throw new Error(`мазков больше, чем помещается: ${from + count}`); g.setDrawRange(from * 6, count * 6) }
+export function quads (count, from = 0, copies = 1) { const g = new T.InstancedBufferGeometry(); g.setIndex(links()); span(g, count, from); g.instanceCount = copies; return g }
+// таблица чисел для видеокарты: по четыре числа в клетке, 256 или 1024 клетки в строке
+export function table (a, wide = 256) { const h = Math.max(1, Math.ceil(a.length / 4 / wide)); const whole = a instanceof Uint32Array; const o = new (whole ? Uint32Array : Float32Array)(wide * h * 4); o.set(a); const t = new T.DataTexture(o, wide, h, whole ? T.RGBAIntegerFormat : T.RGBAFormat, whole ? T.UnsignedIntType : T.FloatType); t.internalFormat = whole ? 'RGBA32UI' : 'RGBA32F'; t.minFilter = t.magFilter = T.NearestFilter; t.needsUpdate = true; return t }
 
 // много отдельных мазков, которые стоят на своих местах: плетни, дальний лес
 export class Dabs {
   constructor () { this.p = []; this.d = []; this.n = []; this.c = [] }
   add (x, y, z, dx, dy, dz, nx, ny, nz, len, wid, c, rnd, ao = 1) { this.p.push(x, y, z, rnd); this.d.push(dx, dy, dz, len); this.n.push(nx, ny, nz, wid); this.c.push(c[0], c[1], c[2], ao) }
-  // участками, чтобы не рисовать то, что за кадром
-  tiles (material, order, key) {
-    const by = new Map(); for (let i = 0; i < this.p.length / 4; i++) { const k = key(this.p[i * 4], this.p[i * 4 + 2]); if (!by.has(k)) by.set(k, []); by.get(k).push(i) }
-    return [...by.values()].map(L => {
-      const box = new T.Box3(); let far = 0; for (const i of L) { box.expandByPoint(V(this.p[i * 4], this.p[i * 4 + 1], this.p[i * 4 + 2])); far = Math.max(far, this.d[i * 4 + 3]) }
-      const cut = a => { const r = new Float32Array(L.length * 4); L.forEach((i, k) => { for (let j = 0; j < 4; j++) r[k * 4 + j] = a[i * 4 + j] }); return new T.InstancedBufferAttribute(r, 4) }
-      const g = inst({ iP: cut(this.p), iD: cut(this.d), iN: cut(this.n), iC: cut(this.c) }, L.length); g.boundingSphere = box.getBoundingSphere(new T.Sphere()); g.boundingSphere.radius += far * 1.5; const m = new T.Mesh(g, material); m.renderOrder = order; m.matrixAutoUpdate = false; return m
+  // участками, чтобы не рисовать то, что за кадром. Все числа лежат в одной таблице: по четыре клетки на мазок
+  tiles (make, order, key) {
+    const n = this.p.length / 4; const by = new Map(); for (let i = 0; i < n; i++) { const k = key(this.p[i * 4], this.p[i * 4 + 2]); if (!by.has(k)) by.set(k, []); by.get(k).push(i) }
+    const a = new Float32Array(n * 16); let at = 0; const parts = [...by.values()].map(L => {
+      const box = new T.Box3(); let far = 0; const from = at; for (const i of L) { box.expandByPoint(V(this.p[i * 4], this.p[i * 4 + 1], this.p[i * 4 + 2])); far = Math.max(far, this.d[i * 4 + 3]); [this.p, this.d, this.n, this.c].forEach((s, q) => { for (let j = 0; j < 4; j++) a[at * 16 + q * 4 + j] = s[i * 4 + j] }); at++ }
+      return { from, n: L.length, ball: box.getBoundingSphere(new T.Sphere()), far }
     })
+    const material = make(table(a, 1024)); return parts.map(q => { const g = quads(q.n, q.from); g.boundingSphere = q.ball; g.boundingSphere.radius += q.far * 1.5; const m = still(g, material, order); m.frustumCulled = true; return m })
   }
 }
 
