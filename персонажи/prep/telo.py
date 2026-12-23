@@ -1,4 +1,4 @@
-"""Готовое тело и готовая ходьба. Тело: MakeHuman (сетка, сложение, скелет, привязка к костям), взято из пакета anny. Ходьба: Universal Animation Library, Quaternius.
+"""Готовое тело и готовые движения. Тело: MakeHuman (сетка, сложение, скелет, привязка к костям), взято из пакета anny. Движения: Universal Animation Library, Quaternius.
 И то и другое CC0, источники записаны в ../ИСТОЧНИКИ.md. Координаты: x влево от человека, y вверх, z вперёд, метры, ступни на нуле."""
 import gzip, json, os
 import numpy as np
@@ -21,6 +21,22 @@ def grip(wrist, middle, index, pinky):
     """как повёрнута кисть: столбцы вдоль пальцев, из ладони, к указательному"""
     x = unit(middle - wrist); y = unit(np.cross(index - pinky, x)); return np.stack([x, y, np.cross(x, y)], -1)
 def blend(A, B, k): U, _, W = np.linalg.svd(A * (1 - k) + B * k); return U @ W
+
+
+# сложение: из чего смешать тело (MakeHuman) и какого оно роста. Годится для любого года, одежда отдельно
+def macro(sex, age, muscle='average', weight='average', k=1.): return {f'macrodetails/caucasian-{sex}-{age}': k, f'macrodetails/universal-{sex}-{age}-{muscle}muscle-{weight}weight': k}
+def both(*l):
+    d = {}
+    for q in l:
+        for a, b in q.items(): d[a] = d.get(a, 0) + b
+    return d
+KINDS = {
+    'muzhik': (both(macro('male', 'young', k=.75), {'macrodetails/caucasian-male-young': .25, 'macrodetails/universal-male-young-averagemuscle-minweight': .25}), 1.72),
+    'baba': (macro('female', 'young'), 1.60),
+    'starik': (both(macro('male', 'old', k=.65), macro('male', 'young', weight='min', k=.35)), 1.65),
+    'paren': (both(macro('male', 'young', k=.5), macro('male', 'young', weight='min', k=.38), macro('male', 'child', k=.12)), 1.73),
+    'devochka': (macro('female', 'child'), 1.28),
+    'malchik': (macro('male', 'child'), 1.20)}
 
 
 class Body:
@@ -50,6 +66,9 @@ class Body:
         for b, x in full.items():
             to = b if b in ID else 'pelvis' if b == 'Root' else 'hand_' + b[-1]; s.w[:, ID[to]] += x[:n]
         s.w /= np.maximum(s.w.sum(1, keepdims=True), 1e-9); s.H = height
+        # куда смотрят локоть и колено, ладонь, сколько тела под тазом, когда сидит, и кольца подола: у бёдер, у колен, у щиколоток
+        s.fold = {'upper': unit(np.array([0, -.15, -1.])), 'thigh': np.array([0., 0., 1.])}; s.palm = {'l': -1, 'r': 1}; k = height / 1.72; s.seat = .098 * k
+        turn = np.arange(8) / 8 * 2 * np.pi; hip = s.j[ID['thigh_l']][1]; ys = [hip + .02 * k, s.j[ID['calf_l']][1] + .02 * k, s.j[ID['foot_l']][1] + .05 * k]; ring = lambda y, a, b: np.stack([np.sin(turn) * a * k, np.full(8, y), np.cos(turn) * b * k + .01 * k], -1); s.hem = dict(y=ys, p=[ring(ys[0], .185, .150), ring(ys[1], .240, .215), ring(ys[2], .300, .275)])
 
 
 class Clip:
@@ -69,32 +88,6 @@ class Clip:
             M = np.tile(np.eye(4), (s.n, 1, 1)); M[:, :3, :3] = mat3(track(i, 'rotation', [0, 0, 0, 1])); M[:, :3, 3] = track(i, 'translation', [0, 0, 0]); cache[i] = world(up[i]) @ M if i in up else M; return cache[i]
         by = {n.get('name'): i for i, n in enumerate(N)}; sk = g['skins'][0]; inv = acc(sk['inverseBindMatrices']).reshape(-1, 4, 4).transpose(0, 2, 1); s.rest, s.move = {}, {}
         for j, m in zip(sk['joints'], inv): b = np.linalg.inv(m); b[:3, :3] = unit(b[:3, :3].T).T; s.rest[N[j]['name']] = b; s.move[N[j]['name']] = world(j)
-
-
-def walk(body, clips, share=.5, arms=.05, nod=0., tall=0.):
-    """ходьба на теле body: две записи, смешанные в доле share. Для каждого кадра матрица кости из покоя в мир (ступни на земле).
-    tall: насколько выпрямить спину. Возвращает матрицы, скорость, на которой ступни не скользят, и проверку"""
-    clip = clips[0]; n = clip.n; m = len(BONES); src = {b[0]: b[2] for b in BONES}; J = body.j; R = np.zeros((n, m, 3, 3)); head = lambda b: clip.rest[b if '.' in b else src[b]][:3, 3]
-    for i, (b, _, sb, to) in enumerate(BONES):
-        A = np.eye(3); q = b[-1]
-        if to and not b.startswith('hand'): A = between(J[ID[to]] - J[i], head(to) - head(b))
-        if b.startswith(('hand', 'lowerarm')):      # ладонь смотрит туда же, куда в записи, предплечье докручивается на полпути
-            Q = q.upper(); H = grip(head('hand_' + q), *(head(f'DEF-f_{f}.01.{Q}') for f in ('middle', 'index', 'pinky'))) @ body.hand[q].T; A = H if b.startswith('hand') else blend(A, H, .5)
-            if b.startswith('lower'): A = between(A @ unit(J[ID[to]] - J[i]), head(to) - head(b)) @ A
-        D = [c.move[sb][:, :3, :3] @ c.rest[sb][:3, :3].T for c in clips]; R[:, i] = np.array([blend(D[0][f], D[-1][f], share) for f in range(n)]) @ A
-        if arms and b.split('_')[0] in ('upperarm', 'lowerarm', 'hand'): R[:, i] = spin([0, 0, 1], arms if q == 'l' else -arms) @ R[:, i]      # руки чуть шире: под рубахой тело толще
-        if tall and b.split('_')[0] in ('spine', 'neck', 'head', 'clavicle'): R[:, i] = spin([1, 0, 0], -tall) @ R[:, i]
-        if nod and b in ('neck_01', 'head'): R[:, i] = R[:, i] @ spin([1, 0, 0], -nod * (.5 if b == 'neck_01' else 1))
-    leg = lambda f: sum(np.linalg.norm(f(a) - f(b)) for a, b in (('thigh_l', 'calf_l'), ('calf_l', 'foot_l'))); k = leg(lambda b: J[ID[b]]) / leg(head); P = np.zeros((n, m, 3)); hip = clips[0].move[src['pelvis']][:, :3, 3] * (1 - share) + clips[-1].move[src['pelvis']][:, :3, 3] * share; P[:, 0] = J[0] + (hip - head('pelvis')) * k
-    for i in range(1, m): u = UP[i]; P[:, i] = P[:, u] + np.einsum('nij,j->ni', R[:, u], J[i] - J[u])
-    sole = {}
-    for q in 'lr':
-        pts = body.v[(body.w[:, ID['foot_' + q]] + body.w[:, ID['ball_' + q]] > .9) & (body.v[:, 1] < .02)]; w = body.w[(body.w[:, ID['foot_' + q]] + body.w[:, ID['ball_' + q]] > .9) & (body.v[:, 1] < .02)]; sole[q] = sum(w[None, :, ID[b + q], None] * (np.einsum('nij,vj->nvi', R[:, ID[b + q]], pts - J[ID[b + q]]) + P[:, None, ID[b + q]]) for b in ('foot_', 'ball_')) / (w[:, [ID['foot_' + q], ID['ball_' + q]]].sum(1)[None, :, None])
-    low = np.minimum(sole['l'][..., 1].min(1), sole['r'][..., 1].min(1)); fix = np.fft.irfft(np.fft.rfft(low) * (np.arange(n // 2 + 1) < 5), n); P[..., 1] -= fix[:, None]
-    # скорость: опорная ступня едет назад ровно так, как человек идёт вперёд
-    v = []; dt = clip.time / n
-    for q in 'lr': S = sole[q]; c = S[..., 1].argmin(1); y = S[np.arange(n), c, 1] - fix; z = S[np.arange(n), c, 2]; z2 = S[(np.arange(n) + 1) % n, c, 2]; own = y < .012; v += list(((z - z2) / dt)[own])
-    speed = float(np.median(v)); M = np.zeros((n, m, 3, 4)); M[..., :3] = R; M[..., 3] = P - np.einsum('nmij,mj->nmi', R, J); return M, speed, dict(low=(low - fix), slip=np.array(v) - speed, k=k)
 
 
 def pose(v, w, M): return np.einsum('vm,mij,vj->vi', w, M, np.c_[v, np.ones(len(v))])
