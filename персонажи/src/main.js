@@ -1,4 +1,4 @@
-// Проба людей: двор 1898 года из сцены «Движка», перед избой ходит Гриша. Код «Движка» взят как есть, здесь только человек, камера и кнопки.
+// Проба людей: двор 1898 года из сцены «Движка», восемь жителей за делом. Код «Движка» взят как есть, здесь только люди, камера и кнопки.
 import './style.css'
 import { T, U, bin, image, json, watch } from '../../деревня/src/core.js'
 import village from '../../деревня/src/village.js'
@@ -17,7 +17,7 @@ const scene = new T.Scene(); const camera = new T.PerspectiveCamera(34, 1, 0.12,
 renderer.debug.onShaderError = (gl, program, vs, fs) => { const why = [gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs), gl.getProgramInfoLog(program)].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(); broken = broken || why || 'без объяснений'; console.error('Программа не собралась:', why) }
 
 const MODES = { smooth: { minScale: 0.6, adapt: true }, beauty: { minScale: 1, adapt: false } }
-const app = window.app = { T, U, renderer, scene, camera, year: YEAR, key: 'smooth', mode: MODES.smooth, tris: 0, meter: new Meter(renderer.getContext()), tuner: new Tuner(), cast: CAST }
+const app = window.app = { T, U, renderer, scene, camera, year: YEAR, key: 'smooth', mode: MODES.smooth, tris: 0, meter: new Meter(renderer.getContext()), tuner: new Tuner(), cast: CAST, Folk }
 const frustum = new T.Frustum(); const VP = new T.Matrix4(); const thin = v => { if (v !== app.lush) { app.lush = v; app.view.thin(v) } }
 app.setMode = k => { app.mode = MODES[k]; app.key = k; app.view.detail(k); app.folk.near = NEAR[k]; thin(1) }
 app.resize = () => { const w = innerWidth; const h = innerHeight; const pr = +q.get('pr') || Math.min(devicePixelRatio, Math.sqrt(9e6 / (w * h))) * (app.mode.adapt ? app.tuner.scale : 1); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); camera.aspect = w / h; if (!SHOT) camera.fov = 2 * Math.atan(Math.tan(17 * Math.PI / 180) * Math.min(Math.max(1, 1.45 / camera.aspect), 1.9)) * 180 / Math.PI; camera.updateProjectionMatrix(); app.view.size(renderer.domElement.width, renderer.domElement.height) }
@@ -29,8 +29,10 @@ app.look = (p, t, fov = 40) => { camera.position.set(p[0], p[2], -p[1]); camera.
 // для снимков: человек i, повёрнутый к нам на turn; high: на какой высоте в долях роста центр кадра
 app.close = (i, { turn = 0, up = 0.05, dist = 4.5, high = 0.5, fov = 34, time = U.uTime.value } = {}) => { const m = app.folk.where(app.folk.men[i], time); const b = m.at; const a = m.yaw + turn; const y = b.y + m.head.H * high; camera.position.set(b.x + Math.sin(a) * dist, y + up * dist, b.z + Math.cos(a) * dist); camera.fov = fov; camera.up.set(0, 1, 0); camera.lookAt(b.x, y, b.z); camera.updateProjectionMatrix() }
 
+// для проверки: один житель в восьми точках движения рядом, без травы
+app.row = (who, act, { n = 8, gap = 1.3, turn = 0, ...more } = {}) => { const f = app.folk; f.meshes.forEach(m => m.removeFromParent()); const T_ = f.info.who[who].acts[act].time; const az = turn * 180 / Math.PI; const list = Array.from({ length: n }, (_, i) => { const x = 11 + (i - (n - 1) / 2) * gap; const s = Math.sin(turn); const c = Math.cos(turn); return { who, act, at: [x, -12], az: 180 - az, way: act === 'sidit' ? null : [[x - 30 * s, -12 + 30 * c], [x, -12], [x + 30 * s, -12 - 30 * c], [x + 30 * s + 40 * c, -12 - 30 * c + 40 * s], [x - 30 * s + 40 * c, -12 + 30 * c + 40 * s]], late: i * T_ / n, look: 0, ...more } }); app.folk = new Folk(f.pk, f.picture, app.land, list); app.scene.add(...app.folk.meshes); for (const m of app.folk.men) if (m.way) { let best = 0; let d = 1e9; for (let k = 0; k < m.way.long; k += 0.05) { m.way.at(k, m.at); const e = Math.hypot(m.at.x - m.home[0], m.at.z - 12); if (e < d) { d = e; best = k } } m.start = best } app.view.thin(0) }
 // прежние простые фигуры рядом с нашими убираем, гусей сдвигаем с дороги, по которой он идёт
-function clear (figures) { for (const [n, list] of Object.entries(figures)) { if (/^man/.test(n)) figures[n] = list.filter(([x, y]) => Math.hypot(x - 7, y + 7) > 17); if (/^goose/.test(n)) for (const g of list) if (g[0] > 0 && g[0] < 8 && g[1] < -6 && g[1] > -11) { g[0] -= 11.5; g[1] += 0.4 } } }
+function clear (figures) { for (const [n, list] of Object.entries(figures)) { if (/^man/.test(n)) figures[n] = list.filter(([x, y]) => Math.hypot(x - 3, y + 10) > 24); if (/^goose/.test(n)) for (const g of list) if (g[0] > 0 && g[0] < 8 && g[1] < -6 && g[1] > -11) { g[0] -= 11.5; g[1] += 0.4 } } }
 
 async function boot () {
   const show = SHOT ? () => {} : progress(); watch(__TOTAL__, show); const [pk, men, picture, plants, rows, near, far, brush, daub] = await Promise.all([bin(`${YEAR}.bin`), bin('lyudi.bin'), image('lyudi.jpg'), bin('trees.bin'), json('postroiki.json'), image(`${YEAR}-near.jpg`), image(`${YEAR}-far.jpg`), image('brush.png'), image('daub.png')])
