@@ -12,7 +12,9 @@ from common import A, lib, fbm, sm, Pack, u8, s8, srgb8, to_three, arrays, occlu
 from models import detail, euler_axes, quat
 import village as V
 from legche import STEPS, lighter
-K.OUT = DEST; P, L = V.P, V.LST
+from models import refine
+import barskoe
+K.OUT = DEST; P, L = V.P, V.LST; STONE = barskoe.Stone(V, YEAR)      # каменная церковь и усадьба: строим сами, в исходнике они набросаны коробками
 
 # ---------------------------------------------------------------- краски месяца: чем заменить цвета исходника
 # Правило для всех лет, пока крыши соломенные: трава и склоны не жёлтые, иначе с высоты крыши в них теряются.
@@ -80,6 +82,12 @@ def build(level):
         return np.zeros(x.shape), np.zeros(x.shape + (3,))
     keep = {k: getattr(V, k) for k in ('izba', 'barn', 'shed', 'cellar', 'stack', 'well', 'cart', 'church', 'mill', 'manor', 'stove', 'verst', 'poles', 'scatter', 'add_sdf', 'tree', 'apples', '_thatch', 'person', 'horse', 'cow', 'sheep', 'goose', 'hen', 'MB')}; build_, straw_, sdf_ = lib.MB.build, V.A0.add_straw, A.sdf
     for k in ('izba', 'barn', 'shed', 'cellar', 'stack', 'well', 'cart', 'church', 'mill', 'manor', 'stove', 'verst'): setattr(V, k, named(k, keep[k]))
+    # церковь, барский дом и конюшня исходника собираются впустую: так остальная деревня остаётся прежней до последней жерди
+    skip = lambda f, when: lambda mb, *a, **k: f(lib.MB() if when(k) else mb, *a, **k)
+    if STONE.church: V.church = skip(keep['church'], lambda k: True)
+    if STONE.manor: V.manor = skip(keep['manor'], lambda k: True); V.barn = (lambda f: lambda mb, M, *a, **k: keep['barn'](lib.MB(), M, *a, **k) if k.get('seed') == 210 else f(mb, M, *a, **k))(V.barn)
+    # возы на большой дороге едут сами (src/obozy.js), стоит только воз во дворе
+    if YEAR in MOVING: V.cart = (lambda f: lambda mb, M, *a, **k: f(mb, M, *a, **k) if math.hypot(M[0, 3] - 14.3, M[1, 3] - 1.6) < 2 else keep['cart'](lib.MB(), M, *a, **k))(V.cart)
     V.poles = tagged('poles', keep['poles']); V.MB = Rec; lib.MB.build = lambda s, *a, **k: s; V.Big.ground = ground
     # скаты в исходнике выпуклые и на рёбрах расходятся, между ними чёрная щель: сшиваем соседние скаты полосой соломы
     def hipped(mb, M, L_, W_, z0, h, dens=60, **k):
@@ -96,7 +104,7 @@ def build(level):
     A.sdf = V.sdf = lib.sdf = lambda p, res=.02, k=.03, pad=.08: sdf_(p, res * 1.9, max(k, res * 1.2), max(pad, res * 3))
     for k in ('horse', 'cow', 'sheep', 'goose', 'hen'): setattr(V, k, labelled(k, keep[k]))
     V.person = labelled('man', keep['person']); V.person = (lambda f: lambda kind='woman', **k: f(kind, **{**k, 'res': .019}))(V.person)      # лицо и шапка должны читаться
-    V.add_sdf = lambda mb, fig, M, mat='painted', sc=1.: FIG.append((fig, np.asarray(M, float), sc)); V.tree = lambda *a: (Rec(), Rec(), None); V.apples = lambda *a, **k: Rec()
+    V.add_sdf = lambda mb, fig, M, mat='painted', sc=1.: None if YEAR in MOVING and fig[0][:5] == 'horse' and P.near(M[0, 3], M[1, 3], P.dense(P.BIG))[0] < 5 else FIG.append((fig, np.asarray(M, float), sc)); V.tree = lambda *a: (Rec(), Rec(), None); V.apples = lambda *a, **k: Rec()
     try:
         with detail(level): V.build((0., 10., 0.), 0., 60., grid=(0., 2., 0., 2., 1.))
     except Stop as e:
@@ -112,6 +120,7 @@ def build(level):
 # ---------------------------------------------------------------- чья это постройка
 ROWS = json.load(open(LIST, encoding='utf-8')); assert ROWS == json.loads(json.dumps(L.rows())), 'список построек в main и на карте разошлись'
 NOWROWS = [r for r in ROWS if r['обычно'] and (r['с'] or 0) <= YEAR and (r['по'] is None or YEAR <= r['по'])]      # пока выбора в сцене нет, стоит обычный путь
+MOVING = {1898}      # годы, где по дороге едут настоящие возы
 SMALL = {'двор': 34, 'усадьба': 44, 'церковь': 22, 'кладбище': 20, 'мост': 13, 'роща': 0}
 
 
@@ -182,7 +191,8 @@ def open_sky(p, n, tri):
     return g
 
 
-def pack_solid(pk, name, m, base, rays):
+def pack_solid(pk, name, m, base, rays, stone=False):
+    if stone: m = dict(m, p=m['p'] - base); m = refine(m, m['p'].copy(), m['i'].copy(), 1.6, .12, 3); m['p'] = m['p'] + base      # у больших гладких стен тень считается не только по углам
     p = m['p'] - base; ao, _ = occlusion(p, m['n'], p, m['i'], rays); tri = m['i']
     # вывернутые грани и грани, которых никто не увидит
     g1, g2 = open_sky(p, lib.nrm(m['n'][tri].mean(1)), tri); bad = np.unique(tri[g2 > g1 * 1.6 + .04]); m['n'][bad] *= -1; tri = tri[(g1 > 0) | (g2 > 0)]
@@ -248,12 +258,14 @@ def main():
     global W, FREE
     from concurrent.futures import ProcessPoolExecutor
     from PIL import Image
-    loc, calls, straw, figs, fence = build(1); B = loc['B']; W, FREE = loc['W'], loc['free']; WEEDS.extend(q for q in loc['STUFF'] if q[0] == 'weeds'); pk = Pack()
+    loc, calls, straw, figs, fence = build(1); B = loc['B']; W, FREE = loc['W'], STONE.free(loc['free']); known = {}
+    def part(owner_): return lambda kind, M: (NOW.__setitem__(0, len(calls)), known.__setitem__(len(calls), owner_), calls.append((kind, np.asarray(M, float))))
+    STONE.build(B, part, W); NOW[0] = None; STONE.trees(loc['TR'], loc['H']); WEEDS.extend(STONE.weeds); WEEDS.extend(q for q in loc['STUFF'] if q[0] == 'weeds'); pk = Pack()
     if any(r['id'] == 'церковь-1' for r in NOWROWS): logs(B, loc['at'])
     base = {r['id']: np.array([r['x'], r['y'], loc['H'](r['x'], r['y'])], float) for r in NOWROWS}
     # ---- постройки: каждая кучка граней получает хозяина из списка
     who = []; own = {}
-    for t, (kind, M) in enumerate(calls): own[t] = owner(kind, M[0, 3], M[1, 3]) if needed(kind, M) else 'нет'
+    for t, (kind, M) in enumerate(calls): own[t] = known.get(t) or (owner(kind, M[0, 3], M[1, 3]) if needed(kind, M) else 'нет')
     for i, t in enumerate(B.tag): q = B.V[i].mean(0); who.append(own[t] if t is not None else owner('misc', q[0], q[1]))
     if '-v' in sys.argv: print({k: sum(1 for t, c in enumerate(calls) if (own[t], c[0]) == k) for k in sorted({(own[t], c[0]) for t, c in enumerate(calls)}, key=str)})
     # общая мелочь (колодцы, возы, снопы) разбросана по всей деревне: делим её на квадраты, чтобы дальние рисовались проще
@@ -262,7 +274,7 @@ def main():
     objs = []
     for id_ in [r['id'] for r in NOWROWS] + rest:
         idx = [i for i, w in enumerate(who) if w == id_]; o = dict(id=id_, at=[round(float(v), 3) for v in to_three(base[id_])]); key = id_; objs.append(o)
-        if idx: o['solid'] = pack_solid(pk, key, arrays(take(B, idx)), base[id_], 40)
+        if idx: o['solid'] = pack_solid(pk, key, arrays(take(B, idx)), base[id_], 40, id_ in STONE.ids)
         S = [s for s in straw if s[0] is not None and own[s[0]] == id_]
         if S:
             p, X, N, s, tn = (np.concatenate(q) for q in zip(*[(a, b, c, d, np.full(len(a), t)) for _, a, b, c, d, t in S])); e = lib.euler_from_axes(lib.nrm(X), lib.nrm(np.cross(N, X)), lib.nrm(np.cross(X, np.cross(N, X)))); X, Y, Z = euler_axes(e); o_ = np.random.default_rng(5).permutation(len(p)); p, X, Y, Z, s, tn = (q[o_] for q in (p, X, Y, Z, s, tn))
@@ -283,7 +295,7 @@ def main():
     trees = {}
     for (k, s), T in loc['TR'].items(): trees.setdefault(f'{k}{5 if k == "birch" else s}', []).extend([round(float(v), 2) for v in t] for t in T if np.hypot(t[0] - CX, t[1] - CY) < 330)
     pk.meta('trees', trees)
-    pk.meta('smoke', [[round(float(v), 2) for v in s] for s in loc['SMOKE']]); pk.meta('objects', objs); pk.meta('figures', kinds); pk.meta('boxes', boxes(B, calls, own)); pk.meta('beds', [[round(float(v), 2) for v in b[:5]] + [b[5]] for b in loc['BEDS']]); pk.meta('year', YEAR); pk.meta('camera', json.load(open(os.path.join(MAP, 'camera.json')))); pk.meta('water', P.WATER); pk.meta('oak', list(P.OAK))
+    pk.meta('smoke', [[round(float(v), 2) for v in s] for s in loc['SMOKE']]); pk.meta('objects', objs); pk.meta('figures', kinds); pk.meta('boxes', boxes(B, calls, own)); pk.meta('beds', [[round(float(v), 2) for v in b[:5]] + [b[5]] for b in loc['BEDS']]); pk.meta('year', YEAR); pk.meta('camera', json.load(open(os.path.join(MAP, 'camera.json')))); pk.meta('water', P.WATER); pk.meta('oak', list(P.OAK)); pk.meta('road', [[round(float(v), 2) for v in q] for q in P.dense(P.BIG)])
     gy = np.arange(-150, -30, 2.) + 1; gx = np.arange(-172, 100, 1.); X, Y = np.meshgrid(gx, gy); bs = V.pd(X, Y, P.BIG, 300)[1]; side = np.sign(V.pd(np.array([0.]), np.array([-86.]), P.BIG, 300)[1][0]); ok = (np.sign(bs) == side) & (W.height(X, Y) < P.WATER + .3); pk.meta('pond', [[float(y - 1), float(y + 1), float(gx[a].min() - 1), float(gx[a].max() + 1)] for y, a in zip(gy, ok) if a.any()])
     # ---- рельеф и карты
     g = np.arange(513.) - 256; X, Y = np.meshgrid(CX + g, CY + g); g2 = np.linspace(-FAR / 2, FAR / 2, 257); X2, Y2 = np.meshgrid(CX + g2, CY + g2)

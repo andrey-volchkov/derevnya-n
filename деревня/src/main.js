@@ -8,6 +8,7 @@ import { start, progress, fail } from './ui.js'
 import { MOWN, PEOPLE } from './people.js'
 import { NEAR } from '../../персонажи/src/lyudi.js'
 import { Crowd } from './crowd.js'
+import { ROAD, Teams } from './obozy.js'
 
 const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const READY = Object.keys(__SIZES__).map(Number); const YEAR = READY.find(y => y === +q.get('god')) || READY[0]; const canvas = document.querySelector('#view')
 const attrs = { antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: SHOT }; const context = canvas.getContext('webgl2', attrs)
@@ -38,12 +39,12 @@ app.draw = () => {
 app.look = (p, t, fov = 40) => { camera.position.set(p[0], p[2], -p[1]); camera.fov = fov; camera.up.set(0, 1, 0); camera.lookAt(t[0], t[2], -t[1]); camera.updateProjectionMatrix() }
 
 async function boot () {
-  const show = SHOT ? () => {} : progress(); const people = PEOPLE[YEAR]; watch((__SIZES__[YEAR] || 14e6) + (people ? __LYUDI__ : 0), show)
-  const [pk, plants, rows, near, far, brush, daub, men, clothes] = await Promise.all([bin(`${YEAR}.bin`), bin('trees.bin'), json('postroiki.json'), image(`${YEAR}-near.jpg`), image(`${YEAR}-far.jpg`), image('brush.png'), image('daub.png'), ...(people ? [bin('lyudi.bin'), image('lyudi.jpg')] : [])])
+  const show = SHOT ? () => {} : progress(); const people = PEOPLE[YEAR]; const road = people && ROAD[YEAR]; watch((__SIZES__[YEAR] || 14e6) + (people ? __LYUDI__ : 0), show)
+  const [pk, plants, rows, near, far, brush, daub, men, clothes, carts] = await Promise.all([bin(`${YEAR}.bin`), bin('trees.bin'), json('postroiki.json'), image(`${YEAR}-near.jpg`), image(`${YEAR}-far.jpg`), image('brush.png'), image('daub.png'), ...(people ? [bin('lyudi.bin'), image('lyudi.jpg')] : []), ...(road ? [bin('obozy.bin')] : [])])
   show(1); if (!SHOT) await new Promise(a => setTimeout(a, 60))
   app.view = await village({ renderer, scene, camera, year: YEAR, pk, plants, rows, maps: { near, far, brush, daub }, dolls: !people, mown: MOWN[YEAR] }); app.land = app.view.land
-  if (people) { app.folk = new Crowd(men, clothes, app.land, people); app.folk.near = NEAR[app.key]; app.view.join(app.folk); app.cast = people }
-  app.rig = new Rig(camera, app.land, { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence }); if (people) app.rig.folk = app.folk.men
+  if (people) { app.folk = new Crowd(men, clothes, app.land, people, road ? app.teams = new Teams(carts, app.land, pk.head.road, road) : null); app.folk.near = NEAR[app.key]; app.view.join(app.folk); app.cast = app.folk.men }
+  app.rig = new Rig(camera, app.land, { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence }); if (people) app.rig.folk = [...app.folk.men, ...(road ? app.teams.teams.flatMap(q => [q.horse, q.tail]) : [])]
   document.title = `Деревня N: ${app.view.look.title}`; document.querySelector('#when').textContent = app.view.look.title; app.rig.jump(POINTS[q.get('t')] ? q.get('t') : 'prud'); app.resize(); addEventListener('resize', app.resize); app.view.warm(); app.draw(); if (broken) throw new Error(broken)
 }
 

@@ -7,9 +7,9 @@ const { page, close } = await open({ query: `?shot&god=${process.argv[2] || 1898
 await page.waitForFunction(() => window.app, null, { timeout: 60000 }); const fault = await page.evaluate(() => window.app.ready.then(() => window.app.folk ? '' : 'в этом году настоящих людей нет', e => String(e.stack || e))); if (fault) { console.log(fault); await close(); process.exit(1) }
 const res = await page.evaluate(() => {
   const a = window.app; const R = a.rig; const F = a.folk; const herd = Object.entries(a.view.figures).filter(([k]) => !/^(man|hen|goose)/.test(k)).flatMap(([k, l]) => l.map(q => [k, q[0], -q[1], /cow|horse/.test(k) ? 1.3 : 0.7]));
-  // воз стоит за лошадью; две последние пасутся без возов
-  for (const [k, l] of Object.entries(a.view.figures)) if (/^horse[0-3]/.test(k)) for (const q of l) herd.push(['воз', q[0] - 3.2 * Math.cos(q[3]), -(q[1] - 3.2 * Math.sin(q[3])), 1.7]); const spots = Object.keys(a.points).map(k => [k, R.spot(k)[0]]); const out = []
+  const spots = Object.keys(a.points).map(k => [k, R.spot(k)[0]]); const out = []
   F.men.forEach((m, i) => {
+    if (m.ride) return // эти едут или идут при возе, их путь проверяется вместе с возом
     const bad = {}; const note = (k, d, p) => { if (!bad[k] || d < bad[k][0]) bad[k] = [+d.toFixed(2), +p.x.toFixed(1), +(-p.z).toFixed(1)] }; const long = m.way ? m.way.long / (m.act.speed * m.tall) : 0; let steep = 0; let last = null
     for (let t = 0; t <= long; t += long ? Math.min(0.25, long) : 1) {
       m.side = m.slip = 0; F.where(m, t - m.late); const p = m.at; const { x, z } = p; const g = a.land.height(x, z)
@@ -19,14 +19,31 @@ const res = await page.evaluate(() => {
       if (g < a.land.water + 0.12) note('вода', g - a.land.water, p); for (const [k, hx, hz, r] of herd) { const q = Math.hypot(x - hx, z - hz) - r; if (q < 0) note(k, q, p) } for (const [k, c] of spots) { const q = Math.hypot(x - c.x, z - c.z, c.y - Math.min(c.y, g + 1.5)); if (q < 3.4) note('камера ' + k, q, p) }
       if (last) steep = Math.max(steep, Math.abs(g - last.g) / Math.max(0.05, Math.hypot(x - last.x, z - last.z))); last = { x, z, g }
     }
-    if (steep > 0.55) bad['круто'] = +steep.toFixed(2); out.push([`${i} ${m.who} ${m.act ? a.cast[i].act : ''}`, m.way ? `${Math.round(m.way.long)} м, ${Math.round(long)} с` : 'на месте', bad])
+    if (steep > 0.55) bad['круто'] = +steep.toFixed(2); out.push([`${i} ${m.who} ${a.cast[i]?.who === m.who && typeof a.cast[i].act === 'string' ? a.cast[i].act : ''}`, m.way ? `${Math.round(m.way.long)} м, ${Math.round(long)} с` : 'на месте', bad])
   })
   // час жизни: не наступают ли друг на друга и не отступают ли при этом в стену, плетень или воду
-  const met = {}; const L = F.free; const hit = (k, d, t) => { const q = met[k] ||= { d: 9, s: 0, t }; q.d = Math.min(q.d, d); q.s += 0.05 }
+  const met = {}; const L = F.free; const G = a.teams ? a.teams.teams : []; const hit = (k, d, t) => { const q = met[k] ||= { d: 9, s: 0, t }; q.d = Math.min(q.d, d); q.s += 0.05 }
   for (let t = 0; t < 3600; t += 0.05) {
-    F.part(t); for (const m of L) F.where(m, t); for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const d = Math.hypot(L[i].at.x - L[j].at.x, L[i].at.z - L[j].at.z); if (d < 0.5) hit(`${F.men.indexOf(L[i])} ${L[i].who} и ${F.men.indexOf(L[j])} ${L[j].who}`, d, t) }
+    for (const o of G) a.teams.where(o, t); F.part(t); for (const m of L) F.where(m, t);
+    // человек и воз: воз с лошадью это прямоугольник 5,4 на 1,9 м, рядом ещё возчик
+    for (const o of G) for (const m of L) { const dx = m.at.x - o.place.x; const dz = m.at.z - o.place.z; if (Math.abs(dx) + Math.abs(dz) > 9) continue; const u = Math.abs(dx * o.cos - dz * o.sin - 1.35) - 2.75; const v = Math.abs(dx * o.sin + dz * o.cos) - 0.95; const q = Math.max(u, v); if (q < 0.3) hit(`${F.men.indexOf(m)} ${m.who} и воз ${o.row}`, q, t) } for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const d = Math.hypot(L[i].at.x - L[j].at.x, L[i].at.z - L[j].at.z); if (d < 0.5) hit(`${F.men.indexOf(L[i])} ${L[i].who} и ${F.men.indexOf(L[j])} ${L[j].who}`, d, t) }
     for (const m of L) { if (Math.abs(m.side) < 0.1) continue; const { x, z } = m.at; const name = `${F.men.indexOf(m)} ${m.who}: `; if (a.land.height(x, z) < a.land.water + 0.05) hit(name + 'вода', 0, t); for (const o of R.near(x, z)) { if (o.t === 0) { const dx = x - o.x; const dz = -(z - o.z); const q = Math.max(Math.abs(dx * o.c + dz * o.s) - o.u, Math.abs(-dx * o.s + dz * o.c) - o.v); if (q < 0.2 && a.land.height(x, z) < o.y1) hit(name + 'стена', q, t) } else if (o.t === 3) { const ax = o.x1 - o.x; const az = o.z1 - o.z; const k = Math.min(1, Math.max(0, ((x - o.x) * ax + (z - o.z) * az) / (ax * ax + az * az))); const q = Math.hypot(x - o.x - ax * k, z - o.z - az * k); if (q < 0.25) hit(name + 'плетень', q, t) } } for (const [k, hx, hz, r] of herd) { const q = Math.hypot(x - hx, z - hz) - r; if (q < -0.2) hit(name + k, q, t) } }
   }
+  // сами возы: полчаса пути каждого, не задевают ли стены, стволы, плетни, воду и встречных и не подходят ли к камере на точке обзора
+  const cart = {}; const note = (k, d, o, t) => { const q = cart[k]; if (!q || d < q[0]) cart[k] = [+d.toFixed(2), +o.place.x.toFixed(1), +(-o.place.z).toFixed(1), Math.round(t)] }
+  const inside = (o, x, z) => { const dx = x - o.place.x; const dz = z - o.place.z; return Math.max(Math.abs(dx * o.cos - dz * o.sin - 1.35) - 2.75, Math.abs(dx * o.sin + dz * o.cos) - 0.95) }
+  // если воз лишь проходит рядом с точкой обзора, камера отступает сама; замечание только тому, кто едет прямо в неё
+  for (let t = 0; t < 1800; t += 0.1) {
+    for (const o of G) a.teams.where(o, t)
+    for (const o of G) {
+      if (!o.show) continue; const name = `воз ${o.row}: `
+      for (const q of G) if (q !== o && q.show) for (const u of [-1.3, 0, 1.4, 2.8, 4.1]) for (const v of [-0.85, 0.85]) { const d = inside(q, o.place.x + o.cos * u + o.sin * v, o.place.z - o.sin * u + o.cos * v); if (d < 0.35) note(name + 'другой воз ' + q.row, d, o, t) }
+      if (o.fast ? Math.round(t * 10) % 2 : Math.round(t * 10) % 5) continue; const { x, z } = o.place; const cx = x + o.cos * 1.35; const cz = z - o.sin * 1.35; if (a.land.height(x, z) < a.land.water + 0.1) note(name + 'вода', 0, o, t); if (Math.abs(o.tilt) > 0.4 || Math.abs(o.roll) > 0.4) note(name + 'круто', -Math.max(Math.abs(o.tilt), Math.abs(o.roll)), o, t)
+      for (const [k, c] of spots) { const q = inside(o, c.x, c.z); if (q < 0.5) note(name + 'камера ' + k, q, o, t) }
+      for (const w of R.near(cx, cz)) { if (w.t === 0) { for (const u of [-1.3, 1.4, 4.1]) for (const v of [-0.95, 0.95]) { const dx = x + o.cos * u + o.sin * v - w.x; const dz = -(z - o.sin * u + o.cos * v - w.z); const q = Math.max(Math.abs(dx * w.c + dz * w.s) - w.u, Math.abs(-dx * w.s + dz * w.c) - w.v); if (q < 0.4 && a.land.height(x, z) < w.y1) note(name + 'стена', q, o, t) } } else if (w.t === 2) { const q = inside(o, w.x, w.z) - w.r + 0.5; if (q < 0.4) note(name + 'ствол', q, o, t) } else if (w.t === 3) for (let k = 0; k <= 1; k += 0.1) { const q = inside(o, w.x + (w.x1 - w.x) * k, w.z + (w.z1 - w.z) * k); if (q < 0.4) note(name + 'плетень', q, o, t) } }
+    }
+  }
+  for (const o of G) { const bad = Object.entries(cart).filter(([k]) => k.startsWith(`воз ${o.row}: `)); out.push([`воз ${o.row} ${o.fast ? 'бричка' : o.load}`, 'полчаса', Object.fromEntries(bad.map(([k, v]) => [k.slice(k.indexOf(':') + 2), v]))]) }
   for (const [k, q] of Object.entries(met)) out.push([k, `${q.s.toFixed(1)} с из часа`, { ближе: [+q.d.toFixed(2), q.s < 10 ? 'на ' + q.t.toFixed(0) + ' с' : 'на ' + q.t.toFixed(0) + ' с, долго', q.s < 10 ? 'мелочь' : ''] }]); return out
 })
 let n = 0; for (const [who, way, bad] of res) { const b = Object.entries(bad); n += b.filter(([, v]) => v[2] !== 'мелочь').length; console.log(who.padEnd(22), way.padEnd(16), b.length ? b.map(([k, v]) => `${k} ${v}`).join('; ') : 'чисто') }

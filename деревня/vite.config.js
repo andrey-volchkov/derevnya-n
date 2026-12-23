@@ -7,14 +7,14 @@ const DATA = new URL('./public/data/', import.meta.url)
 const stamp = () => { const h = createHash('sha1'); if (existsSync(DATA)) for (const f of readdirSync(DATA).sort()) h.update(f).update(readFileSync(new URL(f, DATA))); return h.digest('hex').slice(0, 10) }
 
 // Сколько байт весит каждый год: по этому числу прибывают лепестки на заставке.
-const sizes = () => { const o = {}; if (!existsSync(DATA)) return o; const all = readdirSync(DATA); const size = f => statSync(new URL(f, DATA)).size; const common = all.filter(f => !/^(\d|lyudi)/.test(f)).reduce((a, f) => a + size(f), 0); for (const f of all) { const y = /^(\d+)/.exec(f); if (y) o[y[1]] = (o[y[1]] || common) + size(f) } return o }
+const sizes = () => { const o = {}; if (!existsSync(DATA)) return o; const all = readdirSync(DATA); const size = f => statSync(new URL(f, DATA)).size; const common = all.filter(f => !/^(\d|lyudi|obozy)/.test(f)).reduce((a, f) => a + size(f), 0); for (const f of all) { const y = /^(\d+)/.exec(f); if (y) o[y[1]] = (o[y[1]] || common) + size(f) } return o }
 
 // Звук делает своя сфера в соседней папке «звук». Здесь только кладём его рядом со страницей: список звуков года, записи и откуда они.
 const SOUND = new URL('../звук/', import.meta.url); const lists = existsSync(SOUND) ? readdirSync(SOUND).filter(f => /^\d+\.json$/.test(f)) : []
 const sound = { name: 'zvuk', apply: 'build', generateBundle () { for (const f of [...lists, 'istochniki.json', ...readdirSync(new URL('sounds/', SOUND)).map(f => 'sounds/' + f)]) this.emitFile({ type: 'asset', fileName: 'zvuk/' + f, source: readFileSync(new URL(f, SOUND)) }) } }
 
-// Люди одни на все годы, но нужны не каждому: их вес считаем отдельно
-const men = () => existsSync(DATA) ? readdirSync(DATA).filter(f => /^lyudi/.test(f)).reduce((a, f) => a + statSync(new URL(f, DATA)).size, 0) : 0
+// Люди и возы одни на все годы, но нужны не каждому: их вес считаем отдельно
+const men = () => existsSync(DATA) ? readdirSync(DATA).filter(f => /^(lyudi|obozy)/.test(f)).reduce((a, f) => a + statSync(new URL(f, DATA)).size, 0) : 0
 
 // Страница лежит в подпапке GitHub Pages, поэтому все пути относительные.
 export default defineConfig({
