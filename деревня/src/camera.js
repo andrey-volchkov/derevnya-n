@@ -86,9 +86,11 @@ export class Rig {
   spot (key) { const q = POINTS[key]; const [x, y] = q.at; const p = new T.Vector3(x, q.z ?? this.land.height(x, -y) + q.h, -y); const a = q.az * Math.PI / 180; const e = q.pitch * Math.PI / 180; return [p, p.clone().add(new T.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)).multiplyScalar(q.far))] }
   jump (key) { this.glide = null; const [p, t] = this.spot(key); this.solve(p); this.put(p, t) }
 
-  // плавный переезд: дугой над крышами, высоту дуги подбираем так, чтобы ничего не задеть
-  go (key, calm = false) {
-    const [p1, t1] = this.spot(key); this.solve(p1); const p0 = this.pos.clone(); const t0 = this.target().clone(); if (calm) { this.put(p1, t1); return }
+  // плавный переезд к точке обзора или в любое место карты: дугой над крышами, высоту дуги подбираем так, чтобы ничего не задеть
+  go (key, calm = false) { this.ride(...this.spot(key), calm, key) }
+  fly ([x, y, z], [u, v, w], { calm = false } = {}) { this.ride(new T.Vector3(x, z, -y), new T.Vector3(u, w, -v), calm) }
+  ride (p1, t1, calm, key = null) {
+    this.solve(p1); const p0 = this.pos.clone(); const t0 = this.target().clone(); if (calm) { this.put(p1, t1); return }
     const p = new T.Vector3(); let arc = 0; const at = k => { const e = ease(k); p.lerpVectors(p0, p1, e); p.y += arc * 4 * e * (1 - e); return p }
     for (; arc < 48; arc += 1.5) { let ok = true; for (let i = 2; i < 200 && ok; i++) { at(i / 200); ok = this.sdf(p.x, p.y, p.z) > (i < 24 || i > 176 ? 0 : 0.12) && p.y > this.floor(p.x, p.z) - 0.05 } if (ok) break }
     this.glide = { t: 0, len: clamp(1.4 + p0.distanceTo(p1) / 42, 1.6, 6.5), at, t0, t1, key, fast: p0.distanceTo(p1) }
@@ -103,7 +105,7 @@ export class Rig {
   pan (right, ahead) { this.stop(); const g = this.goal; const s = Math.sin(this.yaw); const c = Math.cos(this.yaw); const p = { x: g.tx + right * c - ahead * s, z: g.tz - right * s - ahead * c }; this.fence(p, 6); g.tx = p.x; g.tz = p.z }
 
   update (dt) {
-    if (this.folk.length) this.men = this.folk.filter(m => Math.abs(m.at.x - this.pos.x) < 14 && Math.abs(m.at.z - this.pos.z) < 14)
+    if (this.folk.length) this.men = this.folk.filter(m => !m.gone && Math.abs(m.at.x - this.pos.x) < 14 && Math.abs(m.at.z - this.pos.z) < 14)
     this.free_ = Math.max(0, this.free_ - dt * 9)
     if (this.glide) {
       // точка едет по дуге, а камера идёт за ней теми же мелкими шагами, поэтому и в переезде ничего не задевает

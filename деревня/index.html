@@ -18,9 +18,16 @@
   </div>
 
   <main id="ui" hidden>
-    <header><h1>Деревня N</h1><p><span id="when"></span>, черновик</p><nav id="years" aria-label="Годы"></nav></header>
+    <header><h1>Деревня N</h1><p><span id="when"></span>, черновик</p><nav id="years" aria-label="Годы"></nav><button type="button" id="askOn" hidden></button></header>
     <p id="hint">Тяни мышью, чтобы осмотреться. Колесо приближает, правая кнопка и стрелки двигают.</p>
     <nav id="points" aria-label="Точки с лучшими видами"></nav>
+    <section id="ask" hidden>
+      <div id="places"></div>
+      <p id="line" role="status"></p>
+      <p id="askHint"></p>
+      <button type="button" id="askBack" hidden>Показать все места</button>
+      <button type="button" id="again" hidden></button>
+    </section>
     <div id="tools">
       <div id="sound" hidden>
         <button type="button" id="soundWho" hidden>Откуда звуки</button><input type="range" id="volume" min="0" max="1.5" step="0.05" value="1" aria-label="Громкость" hidden>

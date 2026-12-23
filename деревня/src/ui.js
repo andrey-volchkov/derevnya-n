@@ -2,6 +2,7 @@
 import { POINTS } from './camera.js'
 import { flight, summary } from './speed.js'
 import { sound } from './sound.js'
+import { QUESTIONS } from './questions.js'
 
 const $ = s => document.querySelector(s); const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const NS = 'http://www.w3.org/2000/svg'; const PETALS = 12
@@ -18,12 +19,22 @@ const plural = (n, one, two, many) => n % 10 === 1 && n % 100 !== 11 ? one : n %
 
 export function fail (text, details = '') { $('#loadNote').textContent = text; const d = $('#loadWhy'); d.hidden = !details; d.value = details; d.onfocus = () => d.select() }
 
+// вопрос года: кнопка под годами, а пока он задан, всё лишнее с экрана уходит. Начать сразу: ?god=1898&vybor
+function question (app, touched) {
+  const ask = $('#askOn'); const line = $('#line'); const again = $('#again'); ask.textContent = QUESTIONS[app.year].name; ask.hidden = false
+  app.stage = (state, words = '') => { document.body.classList.toggle('asking', state === 'ask'); $('#ask').hidden = state === 'free'; $('#hint').classList.add('gone'); ask.hidden = state === 'ask'; again.hidden = state !== 'after'; again.textContent = words; if (state !== 'ask') line.textContent = '' }
+  const begin = back => { touched(); $('#view').focus({ preventScroll: true }); app.story.begin(back) }; ask.onclick = () => begin(false); again.onclick = () => begin(true)
+  addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('asking')) app.story.end() }); if (new URLSearchParams(location.search).has('vybor')) setTimeout(() => begin(false), 1800)
+}
+
 export function start (app, rig, first) {
+  app.calm = calm.matches; calm.addEventListener('change', () => { app.calm = calm.matches });
   const ui = $('#ui'); const points = $('#points'); const mark = key => points.querySelectorAll('button').forEach(b => { if (b.dataset.point === key) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current') })
   for (const [key, p] of Object.entries(POINTS)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.point = key; b.textContent = p.name; b.onclick = () => { rig.go(key, calm.matches); mark(key) }; points.append(b) } mark(first)
   // годы: ссылка ведёт в то же место деревни, если мы на точке обзора
   const years = $('#years'); for (const y of app.years) { const a = document.createElement('a'); a.textContent = y; const to = () => { const p = points.querySelector('[aria-current]'); a.href = `?god=${y}${p ? '&t=' + p.dataset.point : ''}` }; to(); a.onpointerdown = a.onfocus = a.onmouseenter = to; if (y === app.year) a.setAttribute('aria-current', 'page'); years.append(a) }
-  const hint = $('#hint'); const touched = () => { hint.classList.add('gone'); mark(null) }; if (matchMedia('(pointer: coarse)').matches) hint.textContent = 'Веди пальцем, чтобы осмотреться. Двумя пальцами приближай и двигай.'; rig.listen($('#view'), touched)
+  const hint = $('#hint'); const touched = () => { hint.classList.add('gone'); mark(null); app.story?.touched() }; if (matchMedia('(pointer: coarse)').matches) hint.textContent = 'Веди пальцем, чтобы осмотреться. Двумя пальцами приближай и двигай.'; rig.listen($('#view'), touched)
+  if (app.story) question(app, touched)
 
   const paint = () => { for (const b of document.querySelectorAll('#modes button')) { const on = b.dataset.mode === app.key; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1 } }
   $('#modes').onclick = e => { const m = e.target.dataset.mode; if (m && m !== app.key) { app.setMode(m); app.tuner.reset(); app.resize(); paint() } }

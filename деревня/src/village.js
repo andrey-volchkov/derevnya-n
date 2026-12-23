@@ -46,12 +46,17 @@ vec2 wave(vec2 q) { return nz(q * 2.2) * 3.6; }
 // неровность контура привязана к самим предметам, а не к экрану: при движении камеры край не плывёт
 vec2 wobble(vec2 px1) { float z = 1.; for (int i = 0; i < 5; i++) z = min(z, textureLod(uDep, vUv + vec2(i == 1 ? 3. : i == 2 ? -3. : 0., i == 3 ? 3. : i == 4 ? -3. : 0.) * px1, 0.).r); vec4 h = uInv * vec4(vec3(vUv, z) * 2. - 1., 1.); vec3 P = h.xyz / h.w, d = P - uEye; float l = length(d); if (z > .99998) { d /= l; return wave(vec2(atan(d.x, -d.z), asin(d.y)) * 34.); }
   vec2 q = vec2(P.x * .8 - P.z * .6, P.y + (P.z * .8 + P.x * .6) * .6); float k = log2(max(l, .5) / 34.), f = floor(k), s = exp2(-f); return mix(wave(q * s), wave(q * s * .5 + 9.), smoothstep(.2, .8, k - f)); }
+// лучи к освещённым местам: сколько пути взгляд проходит внутри столба света
+vec3 beams(vec3 c) { vec4 h = uInv * vec4(vec3(vUv, textureLod(uDep, vUv, 0.).r) * 2. - 1., 1.); vec3 v = h.xyz / h.w - uEye; float L = min(length(v), 1200.), s = 0.; v = normalize(v);
+  for (int i = 0; i < 4; i++) { vec4 q = uAsk[i]; float r = q.z * .92; if (q.w < .01) continue; vec3 C = vec3(q.x, uAskY[i], q.y), w = uEye - C, a = v - uRay * dot(v, uRay), b = w - uRay * dot(w, uRay); float A = max(dot(a, a), 1e-5), B = dot(a, b), D = B * B - A * (dot(b, b) - r * r); if (D <= 0.) continue; D = sqrt(D); float t0 = max((-B - D) / A, 0.), t1 = min((D - B) / A, L); if (t1 <= t0) continue;
+    vec3 M = uEye + v * (t0 + t1) * .5 - C; float up = dot(M, uRay), side = dot(M, normalize(cross(uRay, v))) / r; float w1 = min((t1 - t0) * sqrt(A) / (2. * r), 1.); s += q.w * w1 * sqrt(w1) * smoothstep(-1., 8., up) * exp(-max(up, 0.) / (60. + r * 3.)) * (.55 + .9 * vn(vec2(side * 3.4 + float(i) * 9., up * .012 + uTime * .05))); }
+  return c + (1. - c * .72) * vec3(1., .80, .47) * min(s, 1.4) * .46 * uBeam; }
 void main() { vec2 e = 1. / uRes; float sc = uRes.y / 1200.; vec2 g = gl_FragCoord.xy / sc, u = vUv + wobble(sc * e) * sc * e * (1. - .4 * uFine); vec3 c = oil(u);
   // рельеф краски: свет ложится сбоку на край мазка
   vec3 W = vec3(.3, .59, .11); float a = dot(px(u + vec2(-1.3, 1.3) * sc * e), W), b = dot(px(u + vec2(1.3, -1.3) * sc * e), W); c *= 1. + clamp((b - a) * .55, -.10, .13);
   // холст
   float t = sin(g.x * 1.9 + vn(g * .06) * 5.) * sin(g.y * 1.9 + vn(g * .06 + 9.) * 5.) * .5 + (h21(floor(gl_FragCoord.xy)) - .5) * .5; c *= 1. + .035 * t;
-  vec2 v = vUv - .5; c *= 1. - .42 * smoothstep(.30, .85, length(v * vec2(1.05, 1.))); float l = dot(c, W); c = mix(vec3(l), c, 1.14); c = mix(c, c * c * (3. - 2. * c), .32); o = vec4(c, 1.); }`
+  vec2 v = vUv - .5; c *= 1. - .42 * smoothstep(.30, .85, length(v * vec2(1.05, 1.))); float l = dot(c, W); c = mix(vec3(l), c, 1.14); c = mix(c, c * c * (3. - 2. * c), .32); c *= 1. - .13 * uGloom; if (uBeam > .001) c = beams(c); o = vec4(c, 1.); }`
 
 // небо под мазками считаем один раз и дальше берём с готовой картинки: облака стоят на месте
 const DOME = 'void main() { o = vec4(dome(normalize(vD)), 1.); }'

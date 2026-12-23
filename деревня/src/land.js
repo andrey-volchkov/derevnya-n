@@ -13,8 +13,8 @@ export class Land {
   height (x, z) { const u = x - this.cx; const v = -z - this.cy; return Math.max(Math.abs(u), Math.abs(v)) < this.half - 1 ? this.grid(this.hn, N, u + this.half, v + this.half) : this.grid(this.hf, M, (u + this.far) / this.step, (v + this.far) / this.step) }
   // густота 0..1, вид (0 трава, 1 рожь ... 9 грядка, 10 вода), рост в метрах, вытоптанность или направление борозды
   cover (x, z) { const u = x - this.cx; const v = -z - this.cy; const near = Math.max(Math.abs(u), Math.abs(v)) < this.half; const h = near ? this.half : this.far; const a = near ? this.cn : this.cf; const i = clamp(Math.floor((u / h * 0.5 + 0.5) * 1024), 0, 1023); const j = clamp(Math.floor((v / h * 0.5 + 0.5) * 1024), 0, 1023); const k = (j * 1024 + i) * 4; return [a[k] / 255, Math.round(a[k + 1] / 16), a[k + 2] / 255 * 2.65, a[k + 3] / 255] }
-  // скошенные полосы: [[x, y от, y до, ширина], ...] в метрах карты, рожь в них становится жнивьём. Звать до uniforms
-  mow (rows) { const k = this.half / 512; for (const [x, y0, y1, w] of rows) for (let y = y0; y < y1; y += k) for (let u = x - w / 2; u < x + w / 2; u += k) { const i = (Math.floor((y - this.cy + this.half) / k) * 1024 + Math.floor((u - this.cx + this.half) / k)) * 4 + 1; if (Math.round(this.cn[i] / 16) === 1) this.cn[i] = 112 } }
+  // скошенные полосы: [[x, y от, y до, ширина], ...] в метрах карты, рожь в них становится жнивьём. now: косим на глазах, когда всё уже нарисовано
+  mow (rows, now = false) { const k = this.half / 512; for (const [x, y0, y1, w] of rows) for (let y = y0; y < y1; y += k) for (let u = x - w / 2; u < x + w / 2; u += k) { const i = (Math.floor((y - this.cy + this.half) / k) * 1024 + Math.floor((u - this.cx + this.half) / k)) * 4 + 1; if (Math.round(this.cn[i] / 16) === 1) this.cn[i] = 112 } if (now) this.crops.needsUpdate = true }
   low (x0, z0, s) { let a = 1e9; let b = -1e9; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) { const h = this.height(x0 + s * i / 4, z0 + s * j / 4); if (h < a) a = h; if (h > b) b = h } return [a - 0.6, b + 1.4] }
 
   // высота и наклон для видеокарты
@@ -25,7 +25,7 @@ export class Land {
   }
 
   uniforms (near, far, rich, green) {
-    return { uHn: { value: this.relief(this.hn, N, 1) }, uHf: { value: this.relief(this.hf, M, this.step) }, uCn: { value: data(this.cn, 1024, 1024) }, uCf: { value: data(this.cf, 1024, 1024) }, uGn: { value: tex(near, { wrap: T.ClampToEdgeWrapping }) }, uGf: { value: tex(far, { wrap: T.ClampToEdgeWrapping }) }, uLand: { value: new T.Vector4(this.cx, this.cy, this.half, this.far) }, uWater: { value: this.water }, uRich: { value: rich }, uGreen: { value: V(...green) } }
+    return { uHn: { value: this.relief(this.hn, N, 1) }, uHf: { value: this.relief(this.hf, M, this.step) }, uCn: { value: this.crops = data(this.cn, 1024, 1024) }, uCf: { value: data(this.cf, 1024, 1024) }, uGn: { value: tex(near, { wrap: T.ClampToEdgeWrapping }) }, uGf: { value: tex(far, { wrap: T.ClampToEdgeWrapping }) }, uLand: { value: new T.Vector4(this.cx, this.cy, this.half, this.far) }, uWater: { value: this.water }, uRich: { value: rich }, uGreen: { value: V(...green) } }
   }
 
   // земля для показа: подробный квадрат кусками по 128 метров и дальняя земля, которая под ним чуть утоплена

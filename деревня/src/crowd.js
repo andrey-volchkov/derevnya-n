@@ -4,12 +4,12 @@ import { Folk } from '../../персонажи/src/lyudi.js'
 
 const SEE = 4.4; const NOW = 2.4; const STEP = 0.42; const MOST = 0.6 // с какого расстояния замечают друг друга, с какого уже не передумывают, насколько отступают вдвоём и самое большее, метры
 export class Crowd extends Folk {
-  constructor (pk, picture, land, list, teams = null) { super(pk, picture, land, teams ? [...list, ...teams.crew()] : list); this.teams = teams; if (teams) { teams.shadow(this); this.meshes.push(...teams.meshes) } this.met = new Map(); this.clock = null; this.free = this.men.filter(m => m.way && m.act.speed > 0.5 && !m.ride); for (const m of this.men) { m.side = 0; m.slip = 0; m.push = 0 } }
+  constructor (pk, picture, land, list, teams = null) { super(pk, picture, land, teams ? [...list, ...teams.crew()] : list); this.teams = teams; if (teams) { teams.shadow(this); this.meshes.push(...teams.meshes) } this.met = new Map(); this.clock = null; this.free = this.men.filter(m => m.way && m.act.speed > 0.5 && !m.ride && !m.flock && !m.led); for (const m of this.men) { m.side = 0; m.slip = 0; m.push = 0 } }
   // при возе: сидит на передке или идёт рядом с лошадью. Место берёт у воза, шаг считает от пройденного возом пути
   aboard (m) { const { team: o, spot, sits } = m.ride; const a = m.act; this.teams.point(o, ...spot, m.at); m.yaw = Math.atan2(o.cos, -o.sin); if (sits) m.at.y -= 0.45; else { m.at.y = this.land.height(m.at.x, m.at.z) + 0.045; m.ph = ((o.way / (a.speed * m.tall) / a.time + m.late) % 1 + 1) % 1 * a.frames } return m }
   where (m, t) {
-    super.where(m, t); if (m.ride) return this.aboard(m); if (!m.side && !m.slip) return m
-    m.at.x -= Math.cos(m.yaw) * m.side; m.at.z += Math.sin(m.yaw) * m.side; m.at.y += this.land.height(m.at.x, m.at.z) - this.land.height(m.at.x + Math.cos(m.yaw) * m.side, m.at.z - Math.sin(m.yaw) * m.side); m.yaw -= Math.atan2(m.slip, m.act.speed * m.tall); return m
+    if (m.led && this.led) return this.led.where(m, t); super.where(m, t); if (m.ride) return this.aboard(m); if (!m.side && !m.slip) return m
+    m.at.x -= Math.cos(m.yaw) * m.side; m.at.z += Math.sin(m.yaw) * m.side; m.at.y += this.land.height(m.at.x, m.at.z) - this.land.height(m.at.x + Math.cos(m.yaw) * m.side, m.at.z - Math.sin(m.yaw) * m.side); m.yaw -= Math.atan2(m.slip, m.speed) * m.go; return m
   }
   part (t) {
     const L = this.free; const dt = this.clock === null ? 9 : t - this.clock; this.clock = t; const jump = dt < 0 || dt > 0.5; if (jump) this.met.clear()
@@ -26,11 +26,12 @@ export class Crowd extends Folk {
       }
       const k = Math.min(1, (SEE - d) / (SEE - 1.5)); const p = k * k * (3 - 2 * k) * STEP; a.push += p * q.a; b.push += p * q.b
     }
-    for (const m of L) { const to = Math.max(-MOST, Math.min(MOST, m.push)); if (jump) { m.side = to; m.slip = 0; continue } for (let left = dt; left > 1e-6; left -= 0.02) { const h = Math.min(left, 0.02); m.slip += (16 * (to - m.side) - 8 * m.slip) * h; m.side += m.slip * h } }
+    for (const m of L) { const to = Math.max(-MOST, Math.min(MOST, m.push)); if (jump) { m.side = to; m.slip = 0; continue } for (let left = dt * m.go; left > 1e-6; left -= 0.02) { const h = Math.min(left, 0.02); m.slip += (16 * (to - m.side) - 8 * m.slip) * h; m.side += m.slip * h } }
   }
   update (t, ...a) {
     if (this.teams) this.teams.update(t, ...a); this.part(t); super.update(t, ...a)
     if (this.teams) { const c = this.caps.image; for (const m of this.men) if (m.ride && (m.ride.sits || !m.ride.team.show)) c.data[m.row * c.width * 4 + 12] = 0 }      // тень седока рисует сам воз
+    for (const m of this.men) if (m.gone) { m.seen = false; this.caps.image.data[m.row * this.caps.image.width * 4 + 12] = 0 }
   }
   pick (near = this.near) { for (const m of this.men) if (m.ride && !m.ride.team.show) m.seen = false; const n = super.pick(near); if (this.teams) this.teams.pick(near); return n }
 }
