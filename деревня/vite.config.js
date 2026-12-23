@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 const DATA = new URL('./public/data/', import.meta.url)
 const stamp = () => { const h = createHash('sha1'); if (existsSync(DATA)) for (const f of readdirSync(DATA).sort()) h.update(f).update(readFileSync(new URL(f, DATA))); return h.digest('hex').slice(0, 10) }
 
-// Сколько байт весит каждый год: по этому числу прибывают лепестки на заставке.
+// Сколько байт весит каждый год: по этому числу закрашивается год на заставке.
 const sizes = () => { const o = {}; if (!existsSync(DATA)) return o; const all = readdirSync(DATA); const size = f => statSync(new URL(f, DATA)).size; const common = all.filter(f => !/^(\d|lyudi|obozy|zhivnost)/.test(f)).reduce((a, f) => a + size(f), 0); for (const f of all) { const y = /^(\d+)/.exec(f); if (y) o[y[1]] = (o[y[1]] || common) + size(f) } return o }
 
 // Звук делает своя сфера в соседней папке «звук». Здесь только кладём его рядом со страницей: список звуков года, записи и откуда они.

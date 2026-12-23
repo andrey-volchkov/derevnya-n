@@ -4,7 +4,9 @@ import { T, U, bin, image, json, watch } from './core.js'
 import village from './village.js'
 import { POINTS, Rig } from './camera.js'
 import { Meter } from './speed.js'
-import { start, progress, fail } from './ui.js'
+import { opening, start, progress, fail } from './ui.js'
+import { look } from './years.js'
+import { Entry, font } from './kraska.js'
 import { MOWN, PEOPLE } from './people.js'
 import { NEAR } from '../../персонажи/src/lyudi.js'
 import { Crowd } from './crowd.js'
@@ -14,6 +16,7 @@ import { QUESTIONS } from './questions.js'
 import { LIFE } from './melochi.js'
 
 const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const READY = Object.keys(__SIZES__).map(Number); const YEAR = READY.find(y => y === +q.get('god')) || READY[0]; const canvas = document.querySelector('#view')
+const PLACE = POINTS[q.get('t')] ? q.get('t') : 'prud'; const face = look(YEAR); const LINE = ['Деревня N', face.line].filter(Boolean).join('. '); opening(YEAR, LINE, face.cream)
 const attrs = { antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: SHOT }; const context = canvas.getContext('webgl2', attrs)
 if (!context) { fail('Браузер не включил трёхмерную графику. Проверь в настройках браузера, что включено аппаратное ускорение, или открой страницу в Chrome или Edge.'); throw new Error('нет WebGL2') }
 const renderer = new T.WebGLRenderer({ canvas, context, ...attrs }); renderer.outputColorSpace = T.LinearSRGBColorSpace; renderer.toneMapping = T.NoToneMapping; renderer.info.autoReset = false
@@ -46,13 +49,16 @@ async function boot () {
   if (people) { app.folk = new Crowd(men, clothes, app.land, people, road ? app.teams = new Teams(carts, app.land, pk.head.road, road) : null); app.folk.near = NEAR[LOOK]; app.view.join(app.folk); app.cast = app.folk.men }
   app.rig = new Rig(camera, app.land, { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence }); if (people) app.rig.folk = [...app.folk.men, ...(road ? app.teams.teams.flatMap(q => [q.horse, q.tail]) : [])]
   app.choice = new Choice(app); if (asks) app.story = asks.make(app)
-  document.title = `Деревня N: ${app.view.look.title}`; document.querySelector('#when').textContent = app.view.look.title; app.rig.jump(POINTS[q.get('t')] ? q.get('t') : 'prud'); app.resize(); addEventListener('resize', app.resize); app.view.warm(); app.draw(); if (broken) throw new Error(broken)
+  document.title = `Деревня N: ${face.title}`; app.rig.jump(PLACE); app.resize(); addEventListener('resize', () => { app.resize(); app.entry?.resize() })
+  // год в небе: только при обычном входе. Со ссылки на точку обзора или сразу на вопрос его нет
+  if (!SHOT && !q.has('t') && !q.has('vybor')) { await font(); app.entry = new Entry(app, LINE, face.cream) }
+  app.view.warm(); app.draw(); if (broken) throw new Error(broken)
 }
 
 // шаг времени: камера, вопрос года и то, что за ним следует
-app.stage = () => {}; app.tick = dt => { app.rig.update(dt); app.story?.step(dt); app.choice.step(dt) }
+app.stage = () => {}; app.tick = dt => { app.rig.update(dt); if (app.entry && !app.entry.step(dt)) app.entry = null; app.story?.step(dt); app.choice.step(dt) }
 const loop = now => {
   const dt = app.meter.tick(now); U.uTime.value = now / 1000; if (app.fly) app.fly(); else app.tick(dt)
   app.draw(); app.hear && app.hear(); app.onFrame && app.onFrame(now); requestAnimationFrame(loop)
 }
-app.ready = boot(); app.ready.then(() => { document.body.classList.add('ready'); if (SHOT) return; start(app, app.rig, POINTS[q.get('t')] ? q.get('t') : 'prud'); requestAnimationFrame(loop) }).catch(e => { console.error(e); app.error = String(e.stack || e); if (broken) fail('Видеокарта не приняла часть рисунка. Скопируй строку ниже и пришли её в ветку «Движок».', `${app.meter.name}: ${broken}`.slice(0, 900)); else fail(`Не получилось собрать деревню: ${e.message}. Обнови страницу.`) })
+app.ready = boot(); app.ready.then(() => { document.body.classList.add('ready'); if (SHOT) return; start(app, app.rig, PLACE); requestAnimationFrame(loop) }).catch(e => { console.error(e); app.error = String(e.stack || e); if (broken) fail('Видеокарта не приняла часть рисунка. Скопируй строку ниже и пришли её в ветку «Движок».', `${app.meter.name}: ${broken}`.slice(0, 900)); else fail(`Не получилось собрать деревню: ${e.message}. Обнови страницу.`) })

@@ -10,7 +10,7 @@ export class Pack {
   arr (k) { const e = this.head[k]; return new TYPES[e.t](this.b, this.base + e.o, e.n * e.c) }
   at (k, C = T.BufferAttribute) { const e = this.head[k]; return new C(this.arr(k), e.c, e.norm ?? false) }
 }
-// все файлы идут через один счётчик: по нему прибывают лепестки на заставке
+// все файлы идут через один счётчик: по нему закрашивается год на заставке
 let all = 1; let got = 0; let tell = () => {}; export const watch = (bytes, f) => { all = bytes; tell = f }
 const grab = async name => { const r = await fetch(`data/${name}?v=${__DATA__}`); if (!r.ok) throw new Error(`не загрузился файл ${name}`); return r.body.pipeThrough(new TransformStream({ transform (c, k) { got += c.length; tell(Math.min(got / all, 0.99)); k.enqueue(c) } })) }
 export const bin = async name => new Pack(await new Response((await grab(name)).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())

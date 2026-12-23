@@ -4,7 +4,7 @@
 import { fileURLToPath } from 'node:url'
 import { open } from '../../сцена/tools/page.mjs'
 
-const root = fileURLToPath(new URL('../dist', import.meta.url)); const { page, close } = await open({ query: `?god=${process.argv[2] || 1800}`, width: 480, height: 300, root })
+const root = fileURLToPath(new URL('../dist', import.meta.url)); const { page, close } = await open({ query: `?god=${process.argv[2] || 1800}&t=prud`, width: 480, height: 300, root })
 await page.waitForFunction(() => document.body.classList.contains('ready') || window.app?.error, null, { timeout: 230000 }); const err = await page.evaluate(() => window.app.error); if (err) { console.log('Сбой:', err); await close(); process.exit(1) }
 await page.evaluate(() => { const a = window.app; a.renderer.render = () => {}; a.testTime = { lap: 1.5, warm: 0.3, rest: 0.1, look: 0.15 } })
 

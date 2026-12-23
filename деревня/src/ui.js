@@ -3,17 +3,14 @@ import { POINTS } from './camera.js'
 import { flight, summary } from './speed.js'
 import { sound } from './sound.js'
 import { QUESTIONS } from './questions.js'
+import { coat, paint } from './kraska.js'
 
 const $ = s => document.querySelector(s); const calm = matchMedia('(prefers-reduced-motion: reduce)')
-const NS = 'http://www.w3.org/2000/svg'; const PETALS = 12
+const WORDS = { '#askBack': 'Показать все места', '#soundWho': 'Откуда звуки', '#soundOn': 'Звук', '#test': 'Проверить скорость', '#runStop': 'Остановить', '#copy': 'Скопировать строку', '#close': 'Закрыть', '#whoClose': 'Закрыть' }
 
-// солнце с наличника: двенадцать лепестков, прибывают вместе с загрузкой
-export function progress () {
-  const g = $('#sun'); const list = []; const half = k => Math.PI * (0.5 + k) / PETALS
-  for (let i = 0; i < PETALS; i++) { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', 'M0 -20C9 -40 9 -62 0 -84C-9 -62 -9 -40 0 -20Z'); p.setAttribute('transform', `rotate(${half(i) * 180 / Math.PI - 90})`); g.append(p); list.push(p) }
-  const c = document.createElementNS(NS, 'circle'); c.setAttribute('r', 11); c.setAttribute('cy', -2); g.append(c)
-  return f => { list.forEach((p, i) => p.classList.toggle('on', f * PETALS > i + 0.4)); if (f >= 0.999) $('#loadNote').textContent = 'Кладём мазки' }
-}
+// заставка: год закрашивается вместе с загрузкой. dark: небо у этого года тёмное, пишем светлым
+export function opening (year, line, dark) { document.body.classList.toggle('dark', dark); coat($('#loadYear'), String(year)); $('#loadLine').textContent = line; $('#year').textContent = year }
+export const progress = () => f => { paint($('#loadYear'), f); if (f >= 0.999) $('#loadNote').textContent = 'Кладём мазки' }
 
 const plural = (n, one, two, many) => n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? two : many
 
@@ -21,20 +18,23 @@ export function fail (text, details = '') { $('#loadNote').textContent = text; c
 
 // вопрос года: кнопка под годами, а пока он задан, всё лишнее с экрана уходит. Начать сразу: ?god=1898&vybor
 function question (app, touched) {
-  const ask = $('#askOn'); const line = $('#line'); const again = $('#again'); ask.textContent = QUESTIONS[app.year].name; ask.hidden = false
-  app.stage = (state, words = '') => { document.body.classList.toggle('asking', state === 'ask'); $('#ask').hidden = state === 'free'; $('#hint').classList.add('gone'); ask.hidden = state === 'ask'; again.hidden = state !== 'after'; again.textContent = words; if (state !== 'ask') line.textContent = '' }
+  const ask = $('#askOn'); const line = $('#line'); const again = $('#again'); coat(ask, QUESTIONS[app.year].name); ask.hidden = false
+  app.stage = (state, words = '') => { document.body.classList.toggle('asking', state === 'ask'); $('#ask').hidden = state === 'free'; $('#hint').classList.add('gone'); ask.hidden = state === 'ask'; again.hidden = state !== 'after'; if (words) coat(again, words); if (state !== 'ask') line.textContent = '' }
   const begin = back => { touched(); $('#view').focus({ preventScroll: true }); app.story.begin(back) }; ask.onclick = () => begin(false); again.onclick = () => begin(true)
   addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('asking')) app.story.end() }); if (new URLSearchParams(location.search).has('vybor')) setTimeout(() => begin(false), 1800)
 }
 
 export function start (app, rig, first) {
+  for (const [id, text] of Object.entries(WORDS)) coat($(id), text)
   app.calm = calm.matches; calm.addEventListener('change', () => { app.calm = calm.matches });
   const ui = $('#ui'); const points = $('#points'); const mark = key => points.querySelectorAll('button').forEach(b => { if (b.dataset.point === key) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current') })
-  for (const [key, p] of Object.entries(POINTS)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.point = key; b.textContent = p.name; b.onclick = () => { rig.go(key, calm.matches); mark(key) }; points.append(b) } mark(first)
-  // годы: ссылка ведёт в то же место деревни, если мы на точке обзора
-  const years = $('#years'); for (const y of app.years) { const a = document.createElement('a'); a.textContent = y; const to = () => { const p = points.querySelector('[aria-current]'); a.href = `?god=${y}${p ? '&t=' + p.dataset.point : ''}` }; to(); a.onpointerdown = a.onfocus = a.onmouseenter = to; if (y === app.year) a.setAttribute('aria-current', 'page'); years.append(a) }
-  const hint = $('#hint'); const touched = () => { hint.classList.add('gone'); mark(null); app.story?.touched() }; if (matchMedia('(pointer: coarse)').matches) hint.textContent = 'Веди пальцем, чтобы осмотреться. Двумя пальцами приближай и двигай.'; rig.listen($('#view'), touched)
+  for (const [key, p] of Object.entries(POINTS)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.point = key; coat(b, p.name); b.onclick = () => { rig.go(key, calm.matches); mark(key) }; points.append(b) } mark(first)
+  // другие годы: если мы на точке обзора, ссылка ведёт на то же место. Через пруд начинается любой год, поэтому там сначала вход
+  const years = $('#years'); for (const y of app.years) { if (y === app.year) continue; const a = coat(document.createElement('a'), `${y} год`); const to = () => { const p = points.querySelector('[aria-current]')?.dataset.point; a.href = `?god=${y}${p && p !== 'prud' ? '&t=' + p : ''}` }; to(); a.onpointerdown = a.onfocus = a.onmouseenter = to; years.append(a) }
+  const hint = $('#hint'); const touched = () => { hint.classList.add('gone'); mark(null); app.entry?.leave(true); app.story?.touched() }; if (matchMedia('(pointer: coarse)').matches) hint.textContent = 'Веди пальцем, чтобы осмотреться. Двумя пальцами приближай и двигай.'; rig.listen($('#view'), touched)
   if (app.story) question(app, touched)
+  // подсказка ждёт конца входа
+  const tip = () => setTimeout(() => hint.classList.add('gone'), 12000); if (app.entry) { mark(null); app.entry.then = own => { tip(); if (!own) { rig.go(first, app.calm); mark(first) } } } else tip()
 
   let shown = 0; app.onFrame = now => { if (now - shown < 500) return; shown = now; const n = Math.round(1000 / app.meter.ms); $('#rate').textContent = `${n} ${plural(n, 'кадр', 'кадра', 'кадров')} в секунду` }
 
@@ -43,13 +43,13 @@ export function start (app, rig, first) {
   // проверка скорости
   const run = $('#run'); let stop = false; $('#runStop').onclick = () => { stop = true }
   $('#test').onclick = async () => {
-    const p = rig.pos.clone(); const t = rig.target().clone(); const parts = app.meter.ext ? 2 : 1; stop = false; ui.hidden = true; run.hidden = false; $('#runStop').focus()
-    const res = await flight(app, { stopped: () => stop, stage: (i, f) => { $('#runText').textContent = ['Облетаем деревню', 'Смотрим, что сколько стоит'][i]; $('#runBar i').style.transform = `scaleX(${(i + f) / parts})` } })
+    const p = rig.pos.clone(); const t = rig.target().clone(); stop = false; ui.hidden = true; run.hidden = false; $('#runStop').focus()
+    const res = await flight(app, { stopped: () => stop, stage: (i, f) => { const text = $('#runText'); coat(text, ['Облетаем деревню', 'Смотрим, что сколько стоит'][i]); paint(text, f) } })
     run.hidden = true; ui.hidden = false; rig.put(p, t); if (!res) { $('#test').focus(); return }
     const n = Math.round(res.fps); $('#resultFps').textContent = n; $('#resultWord').textContent = `${plural(n, 'кадр', 'кадра', 'кадров')} в секунду`; $('#resultLow').textContent = Math.round(res.low)
-    $('#resultLine').value = summary(res, app); $('#copy').textContent = 'Скопировать строку'; $('#result').showModal()
+    $('#resultLine').value = summary(res, app); coat($('#copy'), WORDS['#copy']); $('#result').showModal()
   }
-  $('#copy').onclick = async () => { const a = $('#resultLine'); a.select(); try { await navigator.clipboard.writeText(a.value); $('#copy').textContent = 'Скопировано' } catch { $('#copy').textContent = 'Нажми Ctrl+C' } }
+  $('#copy').onclick = async () => { const a = $('#resultLine'); a.select(); try { await navigator.clipboard.writeText(a.value); coat($('#copy'), 'Скопировано') } catch { coat($('#copy'), 'Нажми Ctrl+C') } }
   $('#close').onclick = () => { $('#result').close(); $('#test').focus() }
-  ui.hidden = false; setTimeout(() => hint.classList.add('gone'), 14000)
+  ui.hidden = false
 }
