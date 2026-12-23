@@ -1,0 +1,127 @@
+// Общие кирпичики: загрузка, числа, свет, тень, мазок, экранный проход. Взято из живой пробы «Визуала» и расширено на всю деревню.
+import * as T from 'three'
+export { T }
+
+// ---------------------------------------------------------------- файлы
+const TYPES = { f4: Float32Array, i1: Int8Array, u1: Uint8Array, i2: Int16Array, u2: Uint16Array, u4: Uint32Array }
+export class Pack {
+  constructor (b) { const n = new Uint32Array(b, 0, 1)[0]; this.b = b; this.base = 8 + n; this.head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8, n))) }
+  has (k) { return k in this.head }
+  arr (k) { const e = this.head[k]; return new TYPES[e.t](this.b, this.base + e.o, e.n * e.c) }
+  at (k, C = T.BufferAttribute) { const e = this.head[k]; return new C(this.arr(k), e.c, e.norm ?? false) }
+}
+// все файлы идут через один счётчик: по нему прибывают лепестки на заставке
+let all = 1; let got = 0; let tell = () => {}; export const watch = (bytes, f) => { all = bytes; tell = f }
+const grab = async name => { const r = await fetch(`data/${name}?v=${__DATA__}`); if (!r.ok) throw new Error(`не загрузился файл ${name}`); return r.body.pipeThrough(new TransformStream({ transform (c, k) { got += c.length; tell(Math.min(got / all, 0.99)); k.enqueue(c) } })) }
+export const bin = async name => new Pack(await new Response((await grab(name)).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+export const image = async name => createImageBitmap(await new Response(await grab(name)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
+export const json = async name => new Response(await grab(name)).json()
+
+// ---------------------------------------------------------------- картинки для видеокарты
+export function tex (im, { wrap = T.RepeatWrapping, mips = true, aniso = 8 } = {}) { const t = new T.Texture(im); t.colorSpace = T.NoColorSpace; t.wrapS = t.wrapT = wrap; t.flipY = false; t.generateMipmaps = mips; t.minFilter = mips ? T.LinearMipmapLinearFilter : T.LinearFilter; t.anisotropy = aniso; t.needsUpdate = true; return t }
+export function data (a, w, h, { format = T.RGBAFormat, type = T.UnsignedByteType, filter = T.NearestFilter, wrap = T.ClampToEdgeWrapping, mips = false } = {}) { const t = new T.DataTexture(a, w, h, format, type); t.magFilter = filter; t.minFilter = mips ? T.LinearMipmapLinearFilter : filter; t.generateMipmaps = mips; t.wrapS = t.wrapT = wrap; t.needsUpdate = true; return t }
+
+// ---------------------------------------------------------------- числа
+export const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
+export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)); export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t) }
+export const lin = h => [1, 3, 5].map(i => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 })
+export const col = h => new T.Vector3(...lin(h))
+export const V = (x, y, z) => new T.Vector3(x, y, z)
+export const sunDir = (az, el) => { const a = az * Math.PI / 180; const e = el * Math.PI / 180; return V(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)) } // азимут от севера по часовой
+
+// ---------------------------------------------------------------- свет: общие для всех материалов величины. Цвета света ставит год (years.js)
+export const U = {
+  uEye: { value: V(0, 0, 0) }, uSun: { value: V(0, 1, 0) }, uTime: { value: 0 }, uPx: { value: 0.001 }, uSh: { value: null }, uShM: { value: new T.Matrix4() }, uShR: { value: new T.Vector2() },
+  uBrush: { value: null }, uDaub: { value: null }, uFluff: { value: null }, uClip: { value: -1e4 },
+  uSunC: { value: V(4, 2.5, 1) }, uSkyC: { value: V(0.38, 0.46, 0.9) }, uLowC: { value: V(0.34, 0.24, 0.17) }, uHazeA: { value: V(0.46, 0.52, 0.7) }, uHazeB: { value: V(1.1, 0.76, 0.44) }, uHaze: { value: new T.Vector3(60, 520, 0.92) }, uShade: { value: 0.2 }, uSail: { value: new T.Vector2(0.31, 0.12) },
+  uFine: { value: 0 }, uDome: { value: null }      // подробности вблизи (режим «Красиво») и готовая картинка неба
+}
+export const HEAD = /* glsl */`
+precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
+uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uEye, uSun, uSunC, uSkyC, uLowC, uHazeA, uHazeB, uHaze; uniform vec2 uSail; uniform float uTime, uPx, uShade, uClip, uFine; uniform sampler2DShadow uSh; uniform mat4 uShM; uniform vec2 uShR; uniform sampler2D uBrush, uDaub, uFluff, uDome;
+#define sat(x) clamp(x, 0., 1.)
+vec3 toLin(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(vec3(.04045), c)); }
+vec3 toS(vec3 c) { c = sat(c); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(vec3(.0031308), c)); }
+float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec3 h13(float p) { vec3 q = fract(vec3(p) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p) { float s = 0., a = .5; for (int i = 0; i < 5; i++) { s += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.1; a *= .5; } return s / .97; }
+uvec3 pcg(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v; }
+vec3 daub(vec2 p, float d) { float l = max(log2(d / 34.), 0.), f = floor(l), t = smoothstep(.35, .65, l - f), s = 8. * exp2(f); mat2 R = mat2(.97, -.24, .24, .97); return mix(texture(uDaub, R * p / s + f * .37).rgb, texture(uDaub, R * p / (s * 2.) + (f + 1.) * .37).rgb, t); }
+vec3 rot(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+float sunAt(vec3 p) { vec3 q = (uShM * vec4(p, 1.)).xyz; vec2 e = abs(q.xy - .5); return max(e.x, e.y) < .499 && q.z < 1. ? texture(uSh, q) : 1.; }
+float sunSoft(vec3 p, float r) { vec3 q = (uShM * vec4(p, 1.)).xyz; vec2 e = abs(q.xy - .5); if (max(e.x, e.y) > .495 || q.z > 1.) return 1.; float s = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += texture(uSh, vec3(q.xy + vec2(x, y) * uShR * r, q.z)); return s / 9.; }
+vec3 dome(vec3 d) { return textureLod(uDome, vec2(atan(d.x, -d.z) / 6.283185 + .5, (asin(clamp(d.y, -1., 1.)) + .15) / 1.7208), 0.).rgb; }
+// тени облаков медленно плывут над деревней
+float cloud(vec2 p) { float n = textureLod(uFluff, p / 540. + vec2(uTime * -.0016, uTime * .0005) + uSail, 0.).r; return mix(1., uShade, smoothstep(.52, .62, n)); }
+vec3 haze(vec3 c, vec3 P) { vec3 v = P - uEye; float d = length(v), h = (1. - exp(-max(d - uHaze.x, 0.) / uHaze.y)) * uHaze.z; float s = pow(sat(dot(normalize(v.xz), normalize(uSun.xz)) * .5 + .5), 2.); return mix(c, mix(uHazeA, uHazeB, s), h); }
+vec3 curve(vec3 c) { return 1.06 * (1. - exp(-c * 1.18)); }
+// краска: один цвет на мазок, свет солнца, свет неба, лёгкий разнобой тона и тепла от мазка к мазку
+// склоны к солнцу освещаем не сильнее, чем в полтора раза ярче ровной земли: иначе трава и глина на них золотые, как крыши
+float slopeSun(vec3 n) { return .42 / max(dot(n, uSun), .42); }
+vec3 paint(vec3 alb, vec3 n, float vis, float ao, vec2 j, vec3 P) {
+  vec3 E = uSunC * (sat(dot(n, uSun)) * vis) + mix(uLowC, uSkyC, n.y * .5 + .5) * ao; vec3 c = alb * E * (.80 + .40 * j.x); c *= mix(vec3(1.15, .97, .80), vec3(.86, .99, 1.22), j.y); return toS(curve(haze(c, P))); }
+`
+// мазок: лежит вдоль направления X, шириной поперёк, один цвет на весь мазок. corner: угол прямоугольника от -1 до 1.
+// Слово flat у цвета не ставить: из-за него браузер в Windows прогоняет каждый мазок через лишнюю ступень видеокарты, а цвет у всех углов и так один.
+export const DAB_V = /* glsl */`
+int dabId() { return gl_VertexID >> 2; }
+vec2 dabCorner() { int k = gl_VertexID & 3; return vec2(k == 1 || k == 2 ? 1. : -1., k > 1 ? 1. : -1.); }
+out vec2 vUv; out vec4 vC; out float vT, vS;
+// brush.png: сверху шестнадцать мазков, снизу штампы тонкой кисти по четыре в ряд (kist.py). stamp: какой ряд брать, -1 обычный мазок
+float stamp = -1.;
+vec2 cell(float k, vec2 uv) { uv = mix(vec2(.012), vec2(.988), uv); return stamp < 0. ? (vec2(mod(k, 4.), floor(k / 4.)) + uv) * vec2(.25, .0681818) : vec2((mod(k, 4.) + uv.x) * .25, .2727273 + (stamp + uv.y) * .1818182); }
+void put(vec2 corner, vec3 A, vec3 X, vec3 N, float len, float wid, float face, float lift, float rnd, vec3 S) {
+  vec3 E = uEye - A; float d = length(E); E /= max(d, .001); wid = max(wid, uPx * d * 1.35); vec3 Y = normalize(cross(N, X)), Yv = normalize(cross(E, X)); Y = normalize(mix(Y, Yv * (dot(Y, Yv) < 0. ? -1. : 1.), face)); vec3 P = A + X * (corner.x * len) + Y * (corner.y * wid) + E * lift + S;
+  gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.); float k = floor(fract(rnd * 91.7) * 16.); vec2 uv = corner * .5 + .5; if (fract(rnd * 37.3) > .5) uv.y = 1. - uv.y; vUv = cell(k, uv); vS = step(0., stamp); vT = corner.x * .5 + .5; }
+void none() { gl_Position = vec4(2., 2., 2., 1.); vUv = vec2(0.); vC = vec4(0.); vT = vS = 0.; }
+`
+export const DAB_F = /* glsl */`in vec2 vUv; in vec4 vC; in float vT, vS; out vec4 o;
+void main() { vec4 b = texture(uBrush, vUv); if (b.r < .22) discard; vec3 c = vC.rgb * mix(.90 + .20 * b.g, .52 + .96 * b.g, vS) * mix(vec3(1.), mix(vec3(1.07, 1., .88), vec3(.93, 1., 1.10), b.b), vS); o = vec4(c * mix(1. - vC.a, 1. + vC.a * .35, vT), smoothstep(.22, .62, b.r)); }`
+export const LAY = { side: T.DoubleSide, alphaToCoverage: true }
+
+// ---------------------------------------------------------------- материал, его двойник для тени и двойник для отражения в пруду
+export const mat = (vert, frag, { uniforms = {}, side = T.DoubleSide, ...rest } = {}) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, uniforms: { ...U, ...uniforms }, vertexShader: HEAD + vert, fragmentShader: HEAD + frag, side, ...rest })
+export const depth = (vert, { uniforms = {}, cut = false } = {}) => mat(vert, cut ? 'in vec2 vUv; out vec4 o; void main() { if (texture(uBrush, vUv).r < .22) discard; o = vec4(1.); }' : 'out vec4 o; void main() { o = vec4(1.); }', { uniforms, colorWrite: false })
+export const mirror = (vert, frag, o = {}) => mat(vert, frag, { ...o, defines: { MIRROR: 1 } })
+
+// тень солнца считается один раз на всю деревню, для неё отдельная облегчённая сцена
+export function shadowMap (renderer, scene, box, size) {
+  const d = new T.DepthTexture(size, size, T.UnsignedIntType); d.compareFunction = T.LessEqualCompare; d.minFilter = d.magFilter = T.LinearFilter; const rt = new T.WebGLRenderTarget(size, size, { depthTexture: d, format: T.RedFormat, type: T.UnsignedByteType })
+  const c = new T.OrthographicCamera(); const mid = box.getCenter(V(0, 0, 0)); c.position.copy(mid).addScaledVector(U.uSun.value, 600); c.up.set(0, 1, 0); c.lookAt(mid); c.updateMatrixWorld(); const inv = c.matrixWorld.clone().invert(); const b = new T.Box3()
+  for (let i = 0; i < 8; i++) b.expandByPoint(V(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(inv)); c.left = b.min.x; c.right = b.max.x; c.bottom = b.min.y; c.top = b.max.y; c.near = 1; c.far = -b.min.z; c.updateProjectionMatrix(); c.matrixWorldInverse.copy(inv)
+  U.uEye.value.copy(c.position); U.uPx.value = 0; U.uSh.value = null; renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, c); renderer.setRenderTarget(null)      // мазки развёрнуты к солнцу, а не к зрителю
+  U.uSh.value = d; U.uShM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(inv); U.uShR.value.set(1 / (c.right - c.left), 1 / (c.top - c.bottom)); return rt
+}
+
+// ---------------------------------------------------------------- сетки
+export function still (geo, m, order = 10) { const o = new T.Mesh(geo, m); o.matrixAutoUpdate = false; o.frustumCulled = false; o.renderOrder = order; return o }
+// Мазок это четыре вершины подряд: какой он по счёту и какой у вершины угол, видеокарта узнаёт из номера вершины (dabId, dabCorner).
+// Размножать копиями один прямоугольник нельзя: видеокарты AMD считают такие копии в несколько раз медленнее.
+const LONG = 131072; let chain = null
+function links () { if (!chain) { const a = new Uint32Array(LONG * 6); for (let i = 0, k = 0, v = 0; i < LONG; i++, v += 4) { a[k++] = v; a[k++] = v + 1; a[k++] = v + 2; a[k++] = v; a[k++] = v + 2; a[k++] = v + 3 } chain = new T.BufferAttribute(a, 1) } return chain }
+export const span = (g, count, from = 0) => { if (from + count > LONG) throw new Error(`мазков больше, чем помещается: ${from + count}`); g.setDrawRange(from * 6, count * 6) }
+export function quads (count, from = 0, copies = 1) { const g = new T.InstancedBufferGeometry(); g.setIndex(links()); span(g, count, from); g.instanceCount = copies; return g }
+// таблица чисел для видеокарты: по четыре числа в клетке, 256 или 1024 клетки в строке
+export function table (a, wide = 256) { const h = Math.max(1, Math.ceil(a.length / 4 / wide)); const whole = a instanceof Uint32Array; const o = new (whole ? Uint32Array : Float32Array)(wide * h * 4); o.set(a); const t = new T.DataTexture(o, wide, h, whole ? T.RGBAIntegerFormat : T.RGBAFormat, whole ? T.UnsignedIntType : T.FloatType); t.internalFormat = whole ? 'RGBA32UI' : 'RGBA32F'; t.minFilter = t.magFilter = T.NearestFilter; t.needsUpdate = true; return t }
+
+// много отдельных мазков, которые стоят на своих местах: плетни, дальний лес
+export class Dabs {
+  constructor () { this.p = []; this.d = []; this.n = []; this.c = [] }
+  add (x, y, z, dx, dy, dz, nx, ny, nz, len, wid, c, rnd, ao = 1) { this.p.push(x, y, z, rnd); this.d.push(dx, dy, dz, len); this.n.push(nx, ny, nz, wid); this.c.push(c[0], c[1], c[2], ao) }
+  // участками, чтобы не рисовать то, что за кадром. Все числа лежат в одной таблице: по четыре клетки на мазок
+  tiles (make, order, key) {
+    const n = this.p.length / 4; const by = new Map(); for (let i = 0; i < n; i++) { const k = key(this.p[i * 4], this.p[i * 4 + 2]); if (!by.has(k)) by.set(k, []); by.get(k).push(i) }
+    const a = new Float32Array(n * 16); let at = 0; const parts = [...by.values()].map(L => {
+      const box = new T.Box3(); let far = 0; const from = at; for (const i of L) { box.expandByPoint(V(this.p[i * 4], this.p[i * 4 + 1], this.p[i * 4 + 2])); far = Math.max(far, this.d[i * 4 + 3]); [this.p, this.d, this.n, this.c].forEach((s, q) => { for (let j = 0; j < 4; j++) a[at * 16 + q * 4 + j] = s[i * 4 + j] }); at++ }
+      return { from, n: L.length, ball: box.getBoundingSphere(new T.Sphere()), far }
+    })
+    const material = make(table(a, 1024)); return parts.map(q => { const g = quads(q.n, q.from); g.boundingSphere = q.ball; g.boundingSphere.radius += q.far * 1.5; const m = still(g, material, order); m.frustumCulled = true; return m })
+  }
+}
+
+// ---------------------------------------------------------------- экранный проход
+const TRI = new T.BufferGeometry(); TRI.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); const flatCam = new T.Camera()
+export class Pass { constructor (frag, uniforms) { this.m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, uniforms: { ...U, ...uniforms }, vertexShader: 'in vec3 position; out vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: HEAD + 'in vec2 vUv; out vec4 o;' + frag, depthTest: false, depthWrite: false }); this.u = this.m.uniforms; this.s = new T.Scene(); const q = new T.Mesh(TRI, this.m); q.frustumCulled = false; this.s.add(q) } run (renderer, to = null) { renderer.setRenderTarget(to); renderer.render(this.s, flatCam); renderer.setRenderTarget(null) } }
+export function full (frag, uniforms, order) { const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, uniforms: { ...U, uInv: { value: new T.Matrix4() }, ...uniforms }, depthWrite: false, vertexShader: HEAD + 'in vec3 position; uniform mat4 uInv; out vec3 vD; void main() { vec4 a = uInv * vec4(position.xy, 1., 1.); vD = a.xyz / a.w - uEye; gl_Position = vec4(position.xy, 1., 1.); }', fragmentShader: HEAD + 'in vec3 vD; out vec4 o;' + frag }); const s = new T.Mesh(TRI, m); s.frustumCulled = false; s.renderOrder = order; s.onBeforeRender = (r, sc, cam) => { m.uniforms.uInv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); m.uniformsNeedUpdate = true }; return s }
+export const target = (w, h, samples = 4, depth = true) => new T.WebGLRenderTarget(w, h, { samples, format: T.RGBAFormat, type: T.UnsignedByteType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, ...(depth ? { depthTexture: new T.DepthTexture(w, h, T.UnsignedIntType) } : {}) })

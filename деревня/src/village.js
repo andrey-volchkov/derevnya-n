@@ -1,0 +1,197 @@
+// Деревня одного года, собранная из списка построек и карты, в утверждённом виде «ожившая живопись».
+import { T, U, V, Dabs, LAY, Pass, clamp, col, data, depth, full, lin, mat, mirror, rng, shadowMap, still, sunDir, target, tex } from './core.js'
+import { Land, LAND, SOFT } from './land.js'
+import { Crowns, SKY, Wattle, fluff, leafPaint, leafShade, meadow, ripples, roof, setMat, sky, smoke } from './strokes.js'
+import { look as lookOf } from './years.js'
+
+// Насколько подробно рисуем. leaf и straw: насколько гуще кроны и крыши и предел густоты, near: до какого расстояния подробные фигуры и стволы,
+// oil: крупность размывки краски, glass: чёткость отражения в пруду. Мельчат мазки земли, воды, плетней и неба в strokes.js.
+const DETAIL = {
+  smooth: { fine: 0, leaf: [1.3, 1], straw: [1.2, 0.96], near: 1, oil: 0.72, glass: 0.36 },
+  beauty: { fine: 1, leaf: [3.2, 1.7], straw: [2.7, 1.7], near: 1.9, oil: 0.40, glass: 0.6 }
+}
+const CLIP = '\n#ifdef MIRROR\nif (vP.y < uClip) discard;\n#endif\n'
+const GROUND_V = 'in vec3 position; out vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }'
+const GROUND_F = LAND + SOFT + 'in vec3 vP; out vec4 o; void main() {' + CLIP + /* glsl */`
+  float d = distance(vP, uEye); vec3 k = daub(vP.xz, d), a = tune(mapSoft(vP.xz + (k.rb - .5) * min(d * .05, 9.), 1.5)); vec3 n = normalize(slope(relief(vP.xz)) + vec3(0., .4, 0.)); float vis = sunSoft(vP + vec3(0., .12, 0.), .14) * cloud(vP.xz) * slopeSun(n); o = vec4(paint(a, n, vis, .95, mix(vec2(.5), k.rb, 1. - .5 * smoothstep(50., 140., d)), vP), 1.); }`
+// постройки: цвет крупными мазками вдоль стены
+const SOLID_V = 'in vec4 position, aN, aC; in vec2 aU; out vec3 vP, vN, vC; out vec2 vU; out float vA, vK; void main() { vec4 w = modelMatrix * vec4(position.xyz, 1.); vP = w.xyz; vN = aN.xyz; vC = toLin(aC.rgb); vA = aC.a; vU = aU * .002; vK = position.w * 32.767; gl_Position = projectionMatrix * viewMatrix * w; }'
+const SOLID_F = 'in vec3 vP, vN, vC; in vec2 vU; in float vA, vK; out vec4 o; void main() {' + CLIP + /* glsl */`
+  vec3 n = normalize(vN), E = uEye - vP; if (dot(n, E) < 0.) n = -n; vec2 q = abs(n.y) > .75 ? vP.xz : vec2(abs(n.x) > abs(n.z) ? vP.z : vP.x, vP.y); vec3 k = texture(uDaub, q / 4.2).rgb; float g = dot(vC, vec3(.33)); vec3 a = mix(vec3(g), vC, 1.18) * vec3(1.16, 1.06, 1.) + vec3(.012, .009, .016);
+  int m = int(vK + .5); float near = uFine * (1. - smoothstep(26., 80., length(E)));
+  // вблизи у дерева видны волокна, трещины и сучки, у соломы под крышей стебли
+  if (near > .01 && (m == 1 || m == 6)) { float f = near * (m == 1 ? 1. : .45); vec3 t = texture(uDaub, vU * vec2(.21, 1.7)).rgb; a *= 1. + f * ((t.r - .5) * .60 + (t.b - .5) * .30); a *= 1. - f * (.45 * smoothstep(.70, .88, vn(vU * vec2(1.3, 42.))) + .40 * smoothstep(.84, .94, vn(vU * vec2(3.1, 11.) + 17.))); }
+  if (near > .01 && m == 3) a *= 1. + near * (vn(vec2((q.x + q.y * .2) * 26., q.y * 2.)) - .5) * .7;
+  float vis = sunSoft(vP + n * .12, .07) * cloud(vP.xz); vec3 c = paint(a, n, vis, mix(.45, 1., vA), mix(vec2(.5), k.rb, .85), vP);
+  if (near > .01 && m == 4) { vec3 R = reflect(-normalize(E), n); R.y = abs(R.y); c = mix(c, dome(R), near * (.28 + .5 * pow(1. - sat(dot(n, normalize(E))), 3.))); }      // в стёклах вечернее небо
+  o = vec4(c, 1.); }`
+// то, что повторяется много раз: фигуры, стволы, сердцевины крон. iT место и рост, iR поворот
+const HERD = 'in vec4 iT; in vec2 iR; vec3 turn(vec3 p) { return vec3(p.x * iR.x + p.z * iR.y, p.y, p.z * iR.x - p.x * iR.y); }'
+const FOLK_V = HERD + 'in vec3 position; in vec4 aN, aC; out vec3 vP, vN, vC; out vec2 vU; out float vA, vK; void main() { vP = turn(position) * iT.w + iT.xyz; vN = turn(aN.xyz); vC = toLin(aC.rgb) * 1.25; vA = 1.; vU = vec2(0.); vK = 0.; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }'
+const WOOD_V = HERD + 'in vec3 position; in vec4 aN; in vec2 aA; uniform vec3 uBark; uniform float uBirch; out vec3 vP, vN, vC; out vec2 vU; out float vA, vK; void main() { vP = turn(position) * iT.w + iT.xyz; vN = turn(aN.xyz); vU = vec2(position.y * 1.6, atan(aN.x, aN.z) * .30); vK = 1. - uBirch; float s = step(.62, vn(vec2(position.y * 3.1, atan(aN.x, aN.z) * 1.4))) * uBirch; vC = uBark * (.7 + .6 * aA.x) * (1. - .75 * s); vA = aA.y * .8; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }'
+const CORE_V = HERD + 'in vec3 position; in vec4 aN; uniform vec3 uTone; out vec3 vP, vN, vC; out float vA; void main() { vP = turn(position) * .93 * iT.w + iT.xyz; vN = turn(aN.xyz); vC = uTone; vA = 1.; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }'
+const CORE_F = 'in vec3 vP, vN, vC; in float vA; out vec4 o; void main() {' + CLIP + 'vec3 n = normalize(vN), k = texture(uDaub, vec2(vP.x + vP.z, vP.y) / 6.).rgb; o = vec4(paint(vC, n, sunAt(vP + n * .5) * .55 * cloud(vP.xz), .62, k.rb, vP), 1.); }'
+const POND_V = 'in vec3 position; out vec3 vP; out vec4 vQ; void main() { vP = position; vQ = projectionMatrix * viewMatrix * vec4(position, 1.); gl_Position = vQ; }'
+const POND_F = 'in vec3 vP; in vec4 vQ; out vec4 o; uniform sampler2D uMirror; uniform vec3 uDeep; void main() { vec2 u = vQ.xy / vQ.w * .5 + .5; vec3 k = daub(vP.xz * vec2(.35, 1.), distance(vP, uEye)), E = normalize(uEye - vP), r = vec3(0.); for (int i = -2; i <= 2; i++) r += textureLod(uMirror, clamp(u + vec2((k.r - .5) * .012, float(i) * .009 + (k.b - .5) * .03), .004, .996), 0.).rgb; o = vec4(mix(uDeep, r / 5., mix(.42, .92, pow(1. - sat(E.y), 3.))) * (.90 + .16 * k.g), 1.); }'
+
+// обработка картинки в два прохода. Первый: средний цвет и пестрота квадрата вокруг каждой точки. Девять сглаженных проб дают то же, что двадцать пять отдельных
+const BLOCK = /* glsl */`uniform sampler2D uImg; uniform vec2 uStep;
+void main() { vec3 m = vec3(0.), q = vec3(0.); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 c = textureLod(uImg, vUv + vec2(x, y) * uStep * 1.72, 0.).rgb; m += c; q += c * c; } m /= 9.; q = abs(q / 9. - m * m); o = vec4(m, sat(log2(1. + 1400. * (q.r + q.g + q.b)) / 8.)); }`
+const POST = /* glsl */`uniform sampler2D uImg, uBlk, uDep, uNz; uniform vec2 uRes, uStep; uniform mat4 uInv;
+vec3 px(vec2 u) { return textureLod(uImg, u, 0.).rgb; }
+// второй: из четырёх квадратов вокруг точки берём самый ровный. Внутри мазка гладко, край мазка остаётся
+vec3 oil(vec2 u) { vec3 b = vec3(0.); float w = 0.; for (int s = 0; s < 4; s++) { vec4 k = textureLod(uBlk, u + vec2(s % 2 == 0 ? -2. : 2., s < 2 ? -2. : 2.) * uStep, 0.); float x = exp2(k.a * 8.) - 1., f = 1. / (1. + x * x * x); b += k.rgb * f; w += f; } return b / w; }
+vec2 nz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return textureLod(uNz, (i + f + .5) / 64., 0.).rg - .5; }
+vec2 wave(vec2 q) { return nz(q * 2.2) * 3.6; }
+// неровность контура привязана к самим предметам, а не к экрану: при движении камеры край не плывёт
+vec2 wobble(vec2 px1) { float z = 1.; for (int i = 0; i < 5; i++) z = min(z, textureLod(uDep, vUv + vec2(i == 1 ? 3. : i == 2 ? -3. : 0., i == 3 ? 3. : i == 4 ? -3. : 0.) * px1, 0.).r); vec4 h = uInv * vec4(vec3(vUv, z) * 2. - 1., 1.); vec3 P = h.xyz / h.w, d = P - uEye; float l = length(d); if (z > .99998) { d /= l; return wave(vec2(atan(d.x, -d.z), asin(d.y)) * 34.); }
+  vec2 q = vec2(P.x * .8 - P.z * .6, P.y + (P.z * .8 + P.x * .6) * .6); float k = log2(max(l, .5) / 34.), f = floor(k), s = exp2(-f); return mix(wave(q * s), wave(q * s * .5 + 9.), smoothstep(.2, .8, k - f)); }
+void main() { vec2 e = 1. / uRes; float sc = uRes.y / 1200.; vec2 g = gl_FragCoord.xy / sc, u = vUv + wobble(sc * e) * sc * e * (1. - .4 * uFine); vec3 c = oil(u);
+  // рельеф краски: свет ложится сбоку на край мазка
+  vec3 W = vec3(.3, .59, .11); float a = dot(px(u + vec2(-1.3, 1.3) * sc * e), W), b = dot(px(u + vec2(1.3, -1.3) * sc * e), W); c *= 1. + clamp((b - a) * .55, -.10, .13);
+  // холст
+  float t = sin(g.x * 1.9 + vn(g * .06) * 5.) * sin(g.y * 1.9 + vn(g * .06 + 9.) * 5.) * .5 + (h21(floor(gl_FragCoord.xy)) - .5) * .5; c *= 1. + .035 * t;
+  vec2 v = vUv - .5; c *= 1. - .42 * smoothstep(.30, .85, length(v * vec2(1.05, 1.))); float l = dot(c, W); c = mix(vec3(l), c, 1.14); c = mix(c, c * c * (3. - 2. * c), .32); o = vec4(c, 1.); }`
+
+// небо под мазками считаем один раз и дальше берём с готовой картинки: облака стоят на месте
+const DOME = 'void main() { o = vec4(dome(normalize(vD)), 1.); }'
+function heavens (renderer) { const rt = target(2048, 768, 0, false); rt.texture.wrapS = T.RepeatWrapping; new Pass(SKY + 'void main() { float a = (vUv.x - .5) * 6.283185, e = vUv.y * 1.7208 - .15; o = vec4(toS(curve(heaven(vec3(sin(a) * cos(e), sin(e), -cos(a) * cos(e))))), 1.); }', {}).run(renderer, rt); U.uDome.value = rt.texture }
+
+const geometry = (pk, key, extra = {}, count = 0) => { const g = new T.BufferGeometry(); g.setAttribute('position', pk.at(key + 'p')); g.setAttribute('aN', pk.at(key + 'n')); for (const [k, v] of Object.entries(extra)) g.setAttribute(k, pk.at(v)); const i = pk.at(key + 'i'); g.setIndex(count ? new T.BufferAttribute(i.array.slice(0, count * 3), 1) : i); return g }
+
+// части картинки, которые проверка скорости прячет по одной, чтобы узнать цену каждой. Прячет камера: у каждой части свой слой
+const PART = { 'трава': 1, 'листва': 2, 'дома': 3 }
+const part = (name, list) => { for (const m of list) m.layers.set(PART[name]); return list }
+
+// постройка: вблизи все детали, дальше списки граней полегче. Точки у всех трёх общие
+const FAR = [24, 70]
+class Body {
+  constructor (g, o, { n, mid, half }) { this.g = g; this.n = n; this.mid = V(...mid.map((c, i) => c + o.at[i])); this.r = half; this.now = 0; this.step(0) }
+  range (k) { let from = 0; for (let i = 0; i < k; i++) from += this.n[i]; return [from * 3, this.n[k] * 3] }
+  step (k) { this.now = k; this.g.setDrawRange(...this.range(k)) }
+  part (k) { const g = new T.BufferGeometry(); for (const [a, b] of Object.entries(this.g.attributes)) g.setAttribute(a, b); g.setIndex(this.g.index); g.boundingSphere = this.g.boundingSphere; g.setDrawRange(...this.range(k)); return g }
+  pick (eye, near) { const d = this.mid.distanceTo(eye) - this.r; const k = d < FAR[0] * near ? 0 : d < FAR[1] * near ? 1 : 2; if (k !== this.now) this.step(k) }
+}
+
+// стая одинаковых предметов: вблизи подробная сетка, вдали простая, за кадром не рисуются
+class Herd {
+  constructor (levels, list, mid, radius, material, order) {
+    this.list = list.map(([x, y, z, rz, s]) => ({ at: [x, z, -y, s], r: [Math.cos(rz), Math.sin(rz)], ball: new T.Sphere(V(x, z + mid * s, -y), radius * s) })); this.levels = levels.map(([g, far]) => {
+      const q = new T.InstancedBufferGeometry(); q.setIndex(g.index); for (const [k, a] of Object.entries(g.attributes)) q.setAttribute(k, a); const at = new T.InstancedBufferAttribute(new Float32Array(list.length * 4), 4); const r = new T.InstancedBufferAttribute(new Float32Array(list.length * 2), 2); at.setUsage(T.DynamicDrawUsage); r.setUsage(T.DynamicDrawUsage); q.setAttribute('iT', at); q.setAttribute('iR', r); q.instanceCount = 0; const m = still(q, material, order); m.visible = false; return { m, at, r, far, key: '', ids: [] }
+    })
+  }
+  put (l) { const key = l.ids.join(); if (key !== l.key) { l.key = key; l.ids.forEach((i, k) => { l.at.set(this.list[i].at, k * 4); l.r.set(this.list[i].r, k * 2) }); l.at.needsUpdate = l.r.needsUpdate = true; l.m.geometry.instanceCount = l.ids.length } l.m.visible = l.ids.length > 0 }
+  pick (eye, frustum, near = 1) { for (const l of this.levels) l.ids.length = 0; this.list.forEach((t, i) => { if (!frustum.intersectsSphere(t.ball)) return; const d = t.ball.center.distanceTo(eye) - t.ball.radius; const l = this.levels.find((q, j) => d < (j < this.levels.length - 1 ? q.far * near : q.far)); if (l) l.ids.push(i) }); for (const l of this.levels) this.put(l) }
+  all (level, material) { const h = new Herd([[this.levels[level].m.geometry, 1e9]], [], 0, 0, material, 10); h.list = this.list; const l = h.levels[0]; l.at.array = new Float32Array(this.list.length * 4); l.at.count = this.list.length; l.r.array = new Float32Array(this.list.length * 2); l.r.count = this.list.length; l.ids = this.list.map((_, i) => i); h.put(l); return l.m }
+}
+
+// всходы: цвета, шаг в ряду, мазков на кустик, насколько раскрыт, длина и ширина мазка
+const SPROUT = [
+  { tone: ['#5e9676', '#82b48c', '#4b8064'], step: 0.42, n: 5, open: 0.95, len: 0.15, wid: 0.075 }, { tone: ['#5c9a4a', '#7fb45e', '#4c8646'], step: 0.24, n: 3, open: 0.3, len: 0.15, wid: 0.028 },
+  { tone: ['#4c7c3e', '#6d9a4c', '#7a5046'], step: 0.32, n: 4, open: 0.8, len: 0.13, wid: 0.055 }, { tone: ['#6aa048', '#8cbc5a', '#578c40'], step: 0.34, n: 4, open: 0.85, len: 0.14, wid: 0.06 },
+  { tone: ['#5a9444', '#7cb054', '#48803c'], step: 0.2, n: 3, open: 0.35, len: 0.17, wid: 0.04 }
+]
+// к вечеру топят не в одной избе: к дымам с карты добавляем ещё, примерно у половины остальных изб
+function smokes (head) { const r = rng(9); const out = head.smoke.slice(); for (const [kind, x, y, , top] of head.boxes) if (kind === 'izba' && !out.some(q => Math.hypot(q[0] - x, q[1] - y) < 9) && r() < 0.5) out.push([x, y, top - 0.2]); return out }
+
+export default async function village ({ renderer, scene, camera, year, pk, plants, rows, maps }) {
+  const look = lookOf(year); const L = look.light; const v = a => V(...a); U.uSun.value.copy(sunDir(...look.sun)); U.uSunC.value = v(L.sun); U.uSkyC.value = v(L.sky); U.uLowC.value = v(L.low); U.uHazeA.value = v(L.hazeFar); U.uHazeB.value = v(L.hazeSun); U.uHaze.value = v(L.haze); U.uShade.value = L.shade; U.uSail.value.set(...L.clouds)
+  U.uBrush.value = tex(maps.brush, { wrap: T.ClampToEdgeWrapping, aniso: 4 }); U.uDaub.value = tex(maps.daub); U.uFluff.value = fluff()
+  const land = new Land(pk); const G = land.uniforms(maps.near, maps.far, look.rich, look.green); const shade = new T.Scene(); const glass = new T.Scene(); const picks = []; const add = (...m) => scene.add(...m)
+
+  // ---- земля
+  const ground = land.meshes(mat(GROUND_V, GROUND_F, { uniforms: G }), 0.08); add(...ground); const groundM = mirror(GROUND_V, GROUND_F, { uniforms: G }); for (const g of ground) glass.add(still(g.geometry, groundM, 60))
+  const grass = meadow(land, G, look); add(...part('трава', grass.map(r => r.m)))
+
+  // ---- постройки: идём по списку, берём те, что стоят в этом году, и ставим их готовые тела
+  const here = rows.filter(r => r['обычно'] && (r['с'] || 0) <= year && (r['по'] === null || year <= r['по'])); const model = new Map(pk.head.objects.map(o => [o.id, o])); const lost = here.filter(r => !model.has(r.id)); if (lost.length) console.warn('Нет тел для построек:', lost.map(r => r.id).join(', '))
+  const solid = mat(SOLID_V, SOLID_F); const solidM = mirror(SOLID_V, SOLID_F); const solidS = depth(SOLID_V); const roofs = []; const bodies = []
+  for (const o of [...here.map(r => model.get(r.id)).filter(Boolean), ...pk.head.objects.filter(o => o.id.startsWith('общее'))]) {
+    const key = o.id; if (o.solid) { const g = geometry(pk, key + '.', { aC: key + '.c', aU: key + '.u' }); g.boundingSphere = new T.Sphere(V(0, 0, 0), 1.74); const body = new Body(g, o, o.solid); bodies.push(body); for (const [s, m, step] of [[scene, solid, 0], [glass, solidM, 2], [shade, solidS, 0]]) { const q = still(step || s === shade ? body.part(step) : g, m, 10); q.frustumCulled = true; q.matrix.makeScale(o.solid.half, o.solid.half, o.solid.half).setPosition(...o.solid.mid.map((c, i) => c + o.at[i])); q.matrixWorldNeedsUpdate = true; if (s === scene) part('дома', [q]); s.add(q) } }
+    if (o.straw) { const r = roof(pk, key, o); roofs.push(r); add(...part('дома', [r.m])) }
+  }
+
+  // ---- плетни
+  const fence = new Wattle(pk.head.fence); add(...fence.draws.map(b => b.m)); shade.add(fence.all())
+
+  // ---- грядки: всходы рядами по тёмной земле. Капуста, лук, свёкла, репа, конопля
+  const r = rng(5); const cell = q => (x, z) => Math.floor(x / q) * 1000 + Math.floor(z / q); const beds = new Dabs()
+  for (const [n, [cx, cy, rz, hu, hv, kind]] of pk.head.beds.entries()) {
+    const f = SPROUT[kind === 'hemp' ? 4 : n % 4]; const c = Math.cos(rz); const s = Math.sin(rz); const tone = f.tone.map(lin)
+    for (let u = 0.2375 + Math.ceil((-hu + 0.12 - 0.2375) / 0.95) * 0.95; u < hu - 0.12; u += 0.95) for (let v = -hv + 0.2; v < hv - 0.15; v += f.step) {
+      if (r() < 0.06) continue; const a = u + (r() - 0.5) * 0.1; const b = v + (r() - 0.5) * 0.08; const x = cx + c * a - s * b; const z = -(cy + s * a + c * b); const y = land.height(x, z) + 0.05; const g = 0.8 + 0.4 * r()
+      for (let j = 0; j < f.n; j++) { const q = (j + r() * 0.6) / f.n * 6.283; const X = [Math.cos(q) * f.open, 1 - 0.55 * f.open, Math.sin(q) * f.open]; const l = f.len * g; beds.add(x + X[0] * l * 0.8, y + X[1] * l * 0.8, z + X[2] * l * 0.8, ...X, 0.1, 0.9, 0.3, l, f.wid * g, tone[Math.floor(r() * 3)], r(), 0.75 + 0.25 * r()) }
+    }
+  }
+  if (beds.p.length) add(...beds.tiles(setMat(0.9, 0.3), 26, cell(64)))
+
+  // ---- деревья: ствол, тёмная сердцевина, мазки листвы
+  const crowns = []; const BARK = { oak: '#5d4c3c', apple: '#6d5d4b', willow: '#6e604c', birch: '#ddd8ca' }
+  for (const [name, list] of Object.entries(pk.head.trees)) {
+    const k = name.replace(/\d/, ''); const I = plants.head.kinds[name]; const K = name + '.'; const place = list.map(([x, y, z, s, rz]) => [x, y, z, rz, s]); const tone = col(look.leaves[k][0]).lerp(col(look.leaves[k][1]), 0.22); const bark = { uBark: { value: col(BARK[k]) }, uBirch: { value: k === 'birch' ? 1 : 0 } }; const ball = [I.oval[1], Math.hypot(I.oval[3], I.oval[4]) * 1.1]
+    const g = f => geometry(plants, K + 'w', { aA: K + 'wa' }, Math.ceil(I.wood * f)); const wood = new Herd([[g(1), 55], [g(0.3), 130], [g(0.1), 420]], place, I.oval[1] * 0.6, I.ps, mat(WOOD_V, SOLID_F, { uniforms: bark }), 12); const coreU = { uTone: { value: tone } }
+    const core = new Herd([[geometry(plants, K + 'b'), 60], [geometry(plants, K + 'f'), 1e9]], place, ...ball, mat(CORE_V, CORE_F, { uniforms: coreU }), 24); const leaf = new Crowns(plants, name, list, look); crowns.push(leaf); picks.push(wood, core)
+    add(...wood.levels.map(l => l.m), ...part('листва', [...core.levels.map(l => l.m), ...leaf.draws.map(b => b.m)])); shade.add(wood.all(1, depth(WOOD_V, { uniforms: bark })), core.all(1, depth(CORE_V, { uniforms: coreU })), ...leaf.all(0.3, leafShade)); glass.add(core.all(1, mirror(CORE_V, CORE_F, { uniforms: coreU })), ...leaf.all(Math.min(0.1, 260 / I.n), u => leafPaint(mirror, u)))
+  }
+
+  // ---- люди и скотина простыми фигурами, для масштаба
+  const folk = mat(FOLK_V, SOLID_F); const folkS = depth(FOLK_V); const folkM = mirror(FOLK_V, SOLID_F); for (const [name, list] of Object.entries(pk.head.figures)) { const k = 'fig.' + name; const h = new Herd([[geometry(pk, k + '.', { aC: k + '.c' }), 55], [geometry(pk, k + '.far.', { aC: k + '.far.c' }), 330]], list, 0.9, 1.6, folk, 14); picks.push(h); add(...h.levels.map(l => l.m)); shade.add(h.all(0, folkS)); if (/goose|horse|man|cow/.test(name)) glass.add(h.all(1, folkM)) }
+
+  // ---- дальний лес: по пять крупных мазков на дерево
+  const wood = new Dabs(); const F = pk.arr('forest'); const [dark, mid, top] = look.leaves.oak.slice(0, 3).map(lin); const mix = (a, b, t) => a.map((q, i) => q + (b[i] - q) * t)
+  for (let i = 0; i < F.length; i += 4) { const s = F[i + 3] * 6.4; const g = mix(mix(dark, mid, 0.25), mid, r()); for (let j = 0; j < 5; j++) { const a = r() * 6.28; const q = r() * 0.5; wood.add(F[i] + Math.cos(a) * s * q, F[i + 1] + s * (0.45 + 0.75 * r() * (1 - q)), F[i + 2] + Math.sin(a) * s * q, Math.cos(a) * 0.8, r() - 0.5, Math.sin(a) * 0.8, 0, 0.8, 0.6, s * (0.42 + 0.2 * r()), s * 0.26, r() > 0.8 ? mix(g, top, 0.5) : g, r(), 0.8) } }
+  const woods = wood.tiles(setMat(0.9, 0.1), 48, (x, z) => Math.floor((Math.atan2(x, z) + Math.PI) * 2.2) * 10 + (Math.hypot(x, z) > 700 ? 1 : 0)); add(...woods); for (const m of woods) { const q = still(m.geometry, m.material, 48); q.frustumCulled = true; glass.add(q) }
+
+  // ---- небо и дым
+  heavens(renderer); const vault = sky(); add(full(DOME, {}, 70), vault.m, smoke(smokes(pk.head))); glass.add(full(DOME, {}, 70))
+
+  // ---- пруд: отражение рисуем отдельно и мельче, а вода берёт из него цвет мазками
+  const shine = target(512, 320, 0); const water = { uMirror: { value: shine.texture }, uDeep: { value: V(0.17, 0.21, 0.17) } }; const pond = land.pond; const wp = []; for (const [y0, y1, x0, x1] of pond) wp.push(x0 - 3, land.water, -y0, x1 + 3, land.water, -y0, x1 + 3, land.water, -y1, x0 - 3, land.water, -y0, x1 + 3, land.water, -y1, x0 - 3, land.water, -y1); const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.BufferAttribute(new Float32Array(wp), 3)); const lake = still(pg, mat(POND_V, POND_F, { uniforms: water }), 58); add(lake); const waves = ripples(land, G, water); add(...waves.map(w => w.m))
+  // какой кусок экрана занимает вода. Ищем её по рельефу полосами по шесть метров: кроме пруда, она есть и на дне оврага.
+  // Каждую полосу проецируем на экран и обрезаем по его краям. Пусто: воды не видно, отражение не нужно
+  const strips = []; const wide = f => k => Math[f](k / 64) * 64; const [low, high] = [wide('floor'), wide('ceil')]; const Z = [low(-Math.max(...pond.map(q => q[1]))), high(-Math.min(...pond.map(q => q[0])))]; const X = [low(Math.min(...pond.map(q => q[2])) - 3), high(Math.max(...pond.map(q => q[3])) + 3)]
+  const wetAt = (x, z) => { for (let i = 0; i <= 6; i += 2) for (let j = 0; j <= 6; j += 2) if (land.height(x + i, z + j) < land.water + 0.1) return true; return false }
+  for (let z = Z[0]; z < Z[1]; z += 6) for (let x = X[0], from = null; x <= X[1] + 6; x += 6) { const on = x <= X[1] && wetAt(x, z); if (on && from === null) from = x; if (!on && from !== null) { strips.push([[from - 1, z - 1], [x + 1, z - 1], [x + 1, z + 7], [from - 1, z + 7]].map(([a, b]) => new T.Vector4(a, land.water, b, 1))); from = null } }
+  const EDGES = [q => q[3] + q[0], q => q[3] - q[0], q => q[3] + q[1], q => q[3] - q[1], q => q[3] + q[2]]; const spot = [0, 0, 0, 0]; const corner4 = new T.Vector4()
+  const lakeOnScreen = () => {
+    spot[0] = spot[1] = 1; spot[2] = spot[3] = -1
+    for (const s of strips) {
+      let p = s.map(c => corner4.copy(c).applyMatrix4(VP).toArray())
+      for (const e of EDGES) { const out = []; for (let i = 0; i < p.length; i++) { const a = p[i]; const b = p[(i + 1) % p.length]; const ea = e(a); const eb = e(b); if (ea >= 0) out.push(a); if (ea >= 0 !== eb >= 0) out.push(a.map((v, k) => v + (b[k] - v) * ea / (ea - eb))) } p = out; if (!p.length) break }
+      for (const [x, y, , w] of p) { const k = 1 / Math.max(w, 1e-6); spot[0] = Math.min(spot[0], x * k); spot[1] = Math.min(spot[1], y * k); spot[2] = Math.max(spot[2], x * k); spot[3] = Math.max(spot[3], y * k) }
+    }
+    return spot[2] > spot[0] && spot[3] > spot[1]
+  }
+  // отражение рисуем только в этом куске, с запасом на рябь: она берёт цвет чуть в стороне
+  const crop = () => { const W = shine.width; const H = shine.height; const x0 = Math.max(0, Math.floor((spot[0] * 0.5 + 0.485) * W) - 2); const y0 = Math.max(0, Math.floor((spot[1] * 0.5 + 0.455) * H) - 2); const x1 = Math.min(W, Math.ceil((spot[2] * 0.5 + 0.515) * W) + 2); const y1 = Math.min(H, Math.ceil((spot[3] * 0.5 + 0.545) * H) + 2); shine.scissor.set(x0, y0, x1 - x0, y1 - y0); shine.scissorTest = true }
+  const flipped = new T.PerspectiveCamera(); flipped.matrixAutoUpdate = flipped.matrixWorldAutoUpdate = false; const turnOver = new T.Matrix4().set(1, 0, 0, 0, 0, -1, 0, 2 * land.water, 0, 0, 1, 0, 0, 0, 0, 1); U.uClip.value = land.water - 0.02
+
+  // ---- тень солнца, один раз
+  const sh = shadowMap(renderer, shade, new T.Box3(V(-150, -9, -240), V(155, 32, 130)), 4096); shade.traverse(o => { if (o.isMesh) o.material.dispose() }); shade.clear()
+
+  let rt = null; let half = null; const rn = rng(1); const noiseT = data(new Uint8Array(64 * 64 * 4).map(() => rn() * 256), 64, 64, { filter: T.LinearFilter, wrap: T.RepeatWrapping })
+  const step = { value: new T.Vector2() }; const block = new Pass(BLOCK, { uImg: { value: null }, uStep: step }); const post = new Pass(POST, { uImg: { value: null }, uBlk: { value: null }, uDep: { value: null }, uNz: { value: noiseT }, uRes: { value: new T.Vector2() }, uStep: step, uInv: { value: new T.Matrix4() } })
+  const frustum = new T.Frustum(); const VP = new T.Matrix4(); let lush = 1; const eye = V(0, 0, 0); let D = DETAIL.smooth; let w = 0; let h = 0; let off = null; camera.layers.enableAll()
+  return {
+    land, look, here, crowns, bodies, sh, shine, strips,
+    detail (mode) { D = DETAIL[mode]; U.uFine.value = D.fine; for (const q of [...grass, ...waves, fence, vault]) q.detail(mode); if (w) this.size(w, h) },
+    size (w_, h_) { w = w_; h = h_; if (!rt || rt.width !== w || rt.height !== h) { if (rt) { rt.depthTexture.dispose(); rt.dispose(); half.dispose() } rt = target(w, h); half = target(w, h, 0, false); block.u.uImg.value = post.u.uImg.value = rt.texture; post.u.uBlk.value = half.texture; post.u.uDep.value = rt.depthTexture; post.u.uRes.value.set(w, h) } const s = Math.max(h / 1000 * D.oil, D.fine ? 0.55 : 0.75); step.value.set(s / w, s / h); shine.setSize(Math.round(w * D.glass), Math.round(h * D.glass)) },
+    pick () { VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(VP); eye.copy(camera.position); for (const b of bodies) b.pick(eye, D.near); for (const p of picks) p.pick(eye, frustum, D.near); fence.pick(eye, frustum); for (const g of grass) g.pick(eye, frustum, lush); for (const g of roofs) g.pick(eye, D.straw[0] * lush, D.straw[1]); for (const c of crowns) c.pick(eye, frustum, D.leaf[0] * lush, D.leaf[1]); lake.visible = lakeOnScreen(); for (const q of waves) { if (lake.visible) q.pick(eye, frustum, lush); else q.m.visible = false } },
+    draw () {
+      this.pick()
+      if (lake.visible && off !== 'пруд') { flipped.projectionMatrix.copy(camera.projectionMatrix); flipped.projectionMatrixInverse.copy(camera.projectionMatrixInverse); flipped.matrixWorldInverse.multiplyMatrices(camera.matrixWorldInverse, turnOver); flipped.matrixWorld.copy(flipped.matrixWorldInverse).invert(); U.uEye.value.set(eye.x, 2 * land.water - eye.y, eye.z); crop(); renderer.setRenderTarget(shine); renderer.clear(); renderer.render(glass, flipped); U.uEye.value.copy(eye) }
+      renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); if (off === 'обработка') return; block.run(renderer, half); post.u.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); post.run(renderer)
+    },
+    // первый кадр со всеми предметами сразу, пока висит заставка: иначе каждый новый дом или дерево, попав в кадр, на миг задерживает картинку
+    warm () {
+      this.pick(); const all = []; for (const s of [scene, glass]) s.traverse(o => { if (o.isMesh) { all.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false } })
+      shine.scissor.set(0, 0, 1, 1); shine.scissorTest = true; renderer.setRenderTarget(shine); renderer.render(glass, camera); rt.scissor.set(0, 0, 1, 1); rt.scissorTest = true; renderer.setRenderTarget(rt); renderer.render(scene, camera); rt.scissorTest = false; rt.scissor.set(0, 0, w, h); renderer.setRenderTarget(null)
+      for (const [o, v, c] of all) { o.visible = v; o.frustumCulled = c }
+    },
+    // спрятать одну часть картинки на время замера; без имени всё возвращается
+    without (name = null) { off = name; camera.layers.enableAll(); if (PART[name]) camera.layers.disable(PART[name]) },
+    get wet () { return lake.visible },
+    // реже мазки, если ноутбук не успевает
+    thin (k) { lush = k }
+  }
+}
