@@ -47,5 +47,5 @@ export function ride (m, time) {
  */
 export function crowd (way, people, { wide = 2.2, gap = 1.1, v = 1.15, late = 0, stops, seed = 1 } = {}) {
   let s = seed * 7919 % 2147483647 || 1; const r = () => (s = s * 48271 % 2147483647) / 2147483647; const row = Math.max(1, Math.floor(wide / gap) + 1); const out = []
-  for (let i = 0, k = 0; i < people.length; k++) { const n = Math.min(row - k % 2, people.length - i) || 1; for (let j = 0; j < n && i < people.length; j++, i++) out.push({ act: 'tolpa', ...people[i], way, stops, v, late, flock: true, beat: r() * 1.45, off: (n > 1 ? j - (n - 1) / 2 : (r() - 0.5) * wide / gap * 0.6) * gap + (r() - 0.5) * 0.2, back: k * gap * 1.3 + (r() - 0.5) * 0.26 }) } return out
+  for (let i = 0, k = 0; i < people.length; k++) { const n = Math.min(row - k % 2, people.length - i) || 1; for (let j = 0; j < n && i < people.length; j++, i++) out.push({ act: 'tolpa', ...people[i], way, stops, v, late, flock: true, beat: r() * 1.45, off: (n > 1 ? j - (n - 1) / 2 : (r() - 0.5) * wide / gap * 0.6) * gap + (r() - 0.5) * 0.2, back: k * gap * 1.45 + (r() - 0.5) * 0.26 }) } return out
 }
