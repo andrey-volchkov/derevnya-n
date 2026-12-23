@@ -17,11 +17,12 @@ if YR:
         A = np.array(path, float); l = np.r_[0, np.cumsum(np.hypot(*np.diff(A, axis=0).T))]; full = l[len(P.RAVINE) - 1]; t = min(full * k, l[-1]); n = np.searchsorted(l, t); f = (t - l[n - 1]) / (l[n] - l[n - 1]); return [tuple(a) for a in A[:n]] + [tuple(A[n - 1] + (A[n] - A[n - 1]) * f)]
     RAV = _cut(P.RAVINE + P.RAV1950[1:], LST.RAVLEN[YR])
     PH = {i: LST.phase(rows, YR) for i, rows in LST.Y.items()}; CO = {c[0]: LST.phase(c[4], YR) for c in LST.C}; PIC = {i for i, p in PH.items() if p and p[2] == "pic"}; OV = LST.stoves(YR); BASE = {h["id"]: h for h in P.yards()}; OLDXY = {(x, y): f"к{i + 1}" for i, (x, y, _) in enumerate(P.OLD)}
-    LIFE = {1800: .6, 1812: .6, 1825: .7, 1837: .7, 1849: .7, 1861: .8, 1873: .9, 1933: .12, 1938: .6, 1942: .3, 1943: 0., 1950: .4}.get(YR, 1.)
-    WAR_ = YR == 1943
-    TRENCH = [[(-13, 9), (-9, 13.5), (-11, 18), (-6, 22), (-8, 27), (-2, 31), (-4, 37)], [(20, -20), (26, -17), (31, -21), (38, -18), (45, -23), (52, -20)], [(-20, 74), (-14, 78), (-9, 73), (-2, 77), (4, 72)], [(98, 20), (94, 27), (99, 33), (94, 40), (98, 47)]] if WAR_ else []
-    _c = np.random.default_rng(43); CRAT = [(float(_c.uniform(-110, 130)), float(_c.uniform(-45, 150)), float(_c.uniform(1.4, 3.4))) for _ in range(75)] if WAR_ else []
-else: PH = {}; CO = {}; PIC = {f"к{i}" for i in range(1, 10)}; OV = []; LIFE = 1.; WAR_ = False; TRENCH = []; CRAT = []
+    LIFE = {1800: .6, 1812: .6, 1825: .7, 1837: .7, 1849: .7, 1861: .8, 1873: .9, 1933: .12, 1938: .6, 1942: .3, 1943: .2, 1944: 0., 1950: .4}.get(YR, 1.)
+    WAR_ = YR == 1944; FRONT = YR in (1943, 1944)      # 1943: начало остановки, полдеревни стоит; 1944: её конец, одни печи
+    TRENCH = [[(-13, 9), (-9, 13.5), (-11, 18), (-6, 22), (-8, 27), (-2, 31), (-4, 37)], [(20, -20), (26, -17), (31, -21), (38, -18), (45, -23), (52, -20)], [(-20, 74), (-14, 78), (-9, 73), (-2, 77), (4, 72)], [(98, 20), (94, 27), (99, 33), (94, 40), (98, 47)]] if FRONT else []
+    if YR == 1943: TRENCH = [TRENCH[0][:3], TRENCH[1], TRENCH[3]]      # пока избы у дуба стоят, окоп идёт только до забора
+    _c = np.random.default_rng(43); CRAT = [(float(_c.uniform(-110, 130)), float(_c.uniform(-45, 150)), float(_c.uniform(1.4, 3.4))) for _ in range(75)] + [(q["x"], q["y"], 4.5) for q in LST.rows() if q["место"] == "воронка" and q["обычно"]] if WAR_ else []
+else: PH = {}; CO = {}; PIC = {f"к{i}" for i in range(1, 10)}; OV = []; LIFE = 1.; WAR_ = FRONT = False; TRENCH = []; CRAT = []
 has = lambda k: not YR or CO.get(k) is not None
 
 
@@ -141,7 +142,7 @@ class Big(World):
     def crop(s, x, y):
         if not YR or YR < 1931: return super().crop(x, y)
         q = 420.; wx = x + 40 * (fbm(x * .006, y * .006, 2, 9) - .5); wy = y + 40 * (fbm(x * .006 + 7, y * .006, 2, 9) - .5); ci = np.floor(wx / q).astype(np.int64); cj = np.floor(wy / q).astype(np.int64); a = -.35 + 1.1 * _h(ci, cj, 5); w = 75 + 50 * _h(ci, cj, 6); u = x * np.cos(a) + y * np.sin(a); k = np.floor(u / w).astype(np.int64); f = u / w - k; h = _h(k, ci * 73 + cj * 131, 77)
-        names = ["clover", "fallow", "clover", "clover", "hemp"] if WAR_ else ["rye", "stub", "rye", "oat", "fallow", "potato", "clover", "buck"]; return np.array(names)[np.minimum((h * len(names)).astype(int), len(names) - 1)], f, a
+        names = ["clover", "fallow", "clover", "clover", "hemp"] if FRONT else ["rye", "stub", "rye", "oat", "fallow", "potato", "clover", "buck"]; return np.array(names)[np.minimum((h * len(names)).astype(int), len(names) - 1)], f, a
 
     def ground(s, x, y):
         z = s.height(x, y); n1 = fbm(x * .22, y * .22, 5, 41); n2 = fbm(x * 1.7, y * 1.7, 4, 42); n3 = fbm(x * 9, y * 9, 3, 43)
@@ -197,7 +198,7 @@ class Big(World):
         pond = (dv < 48) & (x < 96); mud = np.where(pond, 1 - sm(.0, .55, np.abs(z - P.WATER) + (n1 - .5) * .5), 0); mud = np.where(pond & (z < P.WATER), 1., mud); C = C * (1 - mud[..., None]) + lin("#4a3b28") * (.6 + .7 * n2[..., None]) * mud[..., None]
         for i in OV:
             hx, hy = BASE[i]["x"], BASE[i]["y"]; m = np.hypot(x - hx, y - hy) < 16
-            if m.any(): k_ = (.9 if WAR_ else .35) * (1 - sm(4.5, 9.5, np.hypot(x[m] - hx, y[m] - hy) + (n1[m] - .5) * 7)); C[m] = C[m] * (1 - k_[:, None]) + lin("#302b28") * (.45 + .9 * n2[m][:, None]) * k_[:, None]; mdirt[m] = np.maximum(mdirt[m], k_)
+            if m.any(): k_ = (.9 if FRONT else .35) * (1 - sm(4.5, 9.5, np.hypot(x[m] - hx, y[m] - hy) + (n1[m] - .5) * 7)); C[m] = C[m] * (1 - k_[:, None]) + lin("#302b28") * (.45 + .9 * n2[m][:, None]) * k_[:, None]; mdirt[m] = np.maximum(mdirt[m], k_)
         for tr in TRENCH: d, _ = pd(x, y, tr, 5); k_ = 1 - sm(1.5, 2.8, d + (n2 - .5) * .9); C = C * (1 - k_[..., None]) + lin("#4a3827") * (.6 + .8 * n3[..., None]) * k_[..., None]; mdirt = np.maximum(mdirt, k_)
         for cx, cy, r in CRAT:
             q_ = np.hypot(x - cx, y - cy) / r; m = q_ < 2.4
@@ -496,7 +497,7 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
         for u_ in (-6, -3, 1, 4): B.box((u_, -3.6, 1.7), (1.1, .5, 1.6), mi["soot"], M=I)
         stove(B, I @ place(-3, 0)); B.box((0, 0, .15), (16, 6.6, .3), mi["soot"], M=I)
     c, s = math.cos(rz), math.sin(rz); il = lambda u, v: (P.INN[0] + u * c - v * s, P.INN[1] + u * s + v * c);
-    if not WAR_: barn(B, at(*il(-9, 11), rz + math.pi / 2), L=14, W=5.4, rows=10, seed=201, dens=26); shed(B, at(*il(4, 17), rz), 13, 4, 202); FEN.append([il(9.5, -2), il(13, -2), il(13, 18)])
+    if not FRONT: barn(B, at(*il(-9, 11), rz + math.pi / 2), L=14, W=5.4, rows=10, seed=201, dens=26); shed(B, at(*il(4, 17), rz), 13, 4, 202); FEN.append([il(9.5, -2), il(13, -2), il(13, 18)])
     d, q = P.near(*P.SMITHY, lanes[-2]); rz = math.atan2(q[0] - P.SMITHY[0], -(q[1] - P.SMITHY[1]));
     if has("кузница"): ROOF[0] = "plank"; barn(B, at(*P.SMITHY, rz), L=6, W=4.6, rows=9, seed=203); ROOF[0] = None; B.box((1.6, .6, 4.6), (.8, .8, 2.6), mi["brick"], M=at(*P.SMITHY, rz)); SMOKE.append((*P.SMITHY, H(*P.SMITHY) + 6))
     if has("баня"): barn(B, at(16, -52, .5), L=4.2, W=3.4, rows=8, roofh=2.2, seed=204, dens=36); B.box((1., .4, 3.9), (.45, .45, 1.6), mi["brick"], M=at(16, -52, .5))   # баня
@@ -506,7 +507,7 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
         for k in range(3): B.box((l / 2, -.36 + .36 * k, 0), (l, .32, .06), mi["grey"], M=K)
         for u in (.5, l * .5, l - .3):
             for v in (-.6, .6): B.cyl((u, v, -2), (u, v, .15), .06, .06, 6, mi["grey"], M=K)
-    for x, y, a in ((9.5, -62, .4), (-30, -69, 2.)) if not WAR_ else ():   # лодки
+    for x, y, a in ((9.5, -62, .4), (-30, -69, 2.)) if not FRONT else ():   # лодки
         K = place(x, y, zw - .08, a); u, v = np.meshgrid(np.linspace(-1, 1, 13), np.linspace(-1, 1, 9), indexing="ij"); w = (1 - np.abs(u) ** 2.4) * .55; B.grid(np.stack([u * 1.9, v * w, .42 * np.abs(v) ** 2.2 + .12 * u * u], -1), mi["wood"], M=K); B.box((0, 0, .3), (.25, .95, .04), mi["grey"], M=K)
     bx, by = P.BRIDGE; T0d = lanes[0]; i0 = np.hypot(T0d[:, 0] - bx, T0d[:, 1] - by).argmin(); v = T0d[min(i0 + 1, len(T0d) - 1)] - T0d[max(i0 - 1, 0)]; a = math.atan2(v[1], v[0]); zb = max(H(bx - 9 * math.cos(a), by - 9 * math.sin(a)), H(bx + 9 * math.cos(a), by + 9 * math.sin(a))) + .12; K = place(bx, by, zb, a)
     big_ = not YR or (YR >= 1826 and not WAR_); hw = 1.7 if big_ else .8
@@ -526,7 +527,7 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
     else:
         xc = A0.cross
         if YR >= 1930: A0.cross = lambda *a, **k: None
-        church(B, Kc, ruined=YR >= 1943); A0.cross = xc
+        church(B, Kc, ruined=YR >= 1944); A0.cross = xc
     for mx, my, ms, mf, ma_ in [m_ for m_ in W.L["mills"] if has("мельница1" if m_[0] == -66 else "мельница2")]: mill(B, at(mx, my, 0, ms), ma_, mf)
     x, y, s_, rz = W.L["manor"]; mg_ = CO["барский сад"][0] if YR and CO["барский сад"] else None
     if not YR or YR <= 1905: manor(B, at(x, y, rz, s_))
@@ -540,19 +541,20 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
     for i in range(6):
         for j in range(4 if not YR or mg_ is not None else 0): u, w = -14 + i * 6.5, 14 + j * 6; (YR and mg_ == 1873 and i > 2) or T("apple", 1 + (i + j) % 3, x + u * math.cos(rz) - w * math.sin(rz), y + u * math.sin(rz) + w * math.cos(rz), r.uniform(1.3, 1.7) * (.35 if YR == 1800 else .8 if YR == 1812 else 1))
     kx, ky, ka, kb = P.CEM; FEN.append([(kx - ka, ky - kb), (kx + ka, ky - kb), (kx + ka, ky + kb), (kx - ka, ky + kb), (kx - ka, ky - kb)])
-    for i in range({1800: 14, 1812: 18, 1825: 24, 1837: 30, 1849: 46, 1861: 50, 1873: 54, 1886: 58, 1898: 64, 1905: 68, 1914: 72, 1919: 80, 1926: 84, 1930: 86, 1933: 118, 1938: 122, 1942: 124, 1943: 150, 1950: 156}.get(YR, 64)):
+    for i in range({1800: 14, 1812: 18, 1825: 24, 1837: 30, 1849: 46, 1861: 50, 1873: 54, 1886: 58, 1898: 64, 1905: 68, 1914: 72, 1919: 80, 1926: 84, 1930: 86, 1933: 118, 1938: 122, 1942: 124, 1943: 142, 1944: 150, 1950: 156}.get(YR, 64)):
         x, y = kx + r.uniform(-ka + 1.5, ka - 1.5), ky + r.uniform(-kb + 1.5, kb - 1.5); K = at(x, y, r.normal(0, .15)); h_ = r.uniform(1.0, 1.7); K = K @ np.array(Matrix.Rotation(r.normal(0, .07), 4, "Y")); B.box((0, 0, h_ / 2), (.10, .08, h_), mi["grey"], M=K); B.box((0, 0, h_ * .72), (.6, .07, .09), mi["grey"], M=K)
         if i % 2: B.box((-.2, 0, h_ + .08), (.5, .22, .03), mi["grey"], rot=(0, -.6, 0), M=K); B.box((.2, 0, h_ + .08), (.5, .22, .03), mi["grey"], rot=(0, .6, 0), M=K)
     for a in (.3, 1.6, 2.9, 4.4): T("birch", 5, kx + 11 * math.cos(a), ky + 7 * math.sin(a), .8)
 
     if YR:   # чего нет в 1898 году
-        for i in OV: h = BASE[i]; Ks = at(h["x"], h["y"], h["rz"]); stove(B, Ks); [B.cyl((r.uniform(-5, 5), r.uniform(-3, 3), .2), (r.uniform(-5, 5), r.uniform(-3, 3), .3), .13, .1, 7, mi["char"], M=Ks) for _ in range(12 if WAR_ else 0)]
-        if has("школа"): ROOF[0] = "#5c615f"; Kq = at(*P.SCHOOL, .2); izba(B, Kq, L=15, W=7.4, rows=14, white=True, win=(-6.2, -4.4, -2.6, -.8), door=3.4, roofh=3.2, paint="cream", shut=None, dens=30, seed=220, detail=1, wall2="white"); ROOF[0] = None; SMOKE.append((*P.SCHOOL, H(*P.SCHOOL) + 8)) if YR not in (1933,) else None
-        elif YR == 1943: stove(B, at(*P.SCHOOL, .2)); B.box((0, 3.4, .8), (14, .5, 1.6), mi["brick"], M=at(*P.SCHOOL, .2))
+        for i in OV: h = BASE[i]; Ks = at(h["x"], h["y"], h["rz"]); stove(B, Ks); [B.cyl((r.uniform(-5, 5), r.uniform(-3, 3), .2), (r.uniform(-5, 5), r.uniform(-3, 3), .3), .13, .1, 7, mi["char"], M=Ks) for _ in range(12 if FRONT else 0)]
+        if has("школа") and YR < 1887: ROOF[0] = dict(tint="std", hip=.6); Kq = at(*P.SCHOOL, .2); izba(B, Kq, L=8.4, W=4.8, rows=11, white=False, win=(-2.7, -1.1), door=2.3, roofh=3.4, paint="cream", shut=None, dens=30, seed=220, detail=1); ROOF[0] = None; SMOKE.append((*P.SCHOOL, H(*P.SCHOOL) + 7))
+        elif has("школа"): ROOF[0] = "#5c615f"; Kq = at(*P.SCHOOL, .2); izba(B, Kq, L=15, W=7.4, rows=14, white=True, win=(-6.2, -4.4, -2.6, -.8), door=3.4, roofh=3.2, paint="cream", shut=None, dens=30, seed=220, detail=1, wall2="white"); ROOF[0] = None; SMOKE.append((*P.SCHOOL, H(*P.SCHOOL) + 8)) if YR not in (1933,) else None
+        elif YR == 1944: stove(B, at(*P.SCHOOL, .2)); B.box((0, 3.4, .8), (14, .5, 1.6), mi["brick"], M=at(*P.SCHOOL, .2))
         if has("коровник"):
             Kq = at(75, 66, .35)
             for n_, L_, rf in (((0, 34, dict(tint="std", hip=.4)), (13, 26, "plank")) if YR < 1943 else ((0, 38, "shingle"),)): ROOF[0] = rf; barn(B, Kq @ place(0, n_), L=L_, W=7.5, rows=9, roofh=3.4, dens=26, seed=230 + n_); ROOF[0] = None
-        for x, y, a in (((-38, 14, 1.4), (-34.5, 25, 1.7), (-43, 2, 1.1)) if YR in (1942, 1943) else ()): K = at(x, y, a); B.lathe([(2.4, 0), (2.0, .7), (1.1, 1.15), (.05, 1.3)], 14, mi["clay"], M=K); B.box((0, -2.1, .7), (1.0, .3, 1.4), mi["grey"], M=K); B.cyl((.6, .4, 1), (.6, .4, 2.1), .1, .1, 7, mi["soot"], M=K); SMOKE.append((x, y, H(x, y) + 2.2)) if x == -38 else None
+        for x, y, a in (((-38, 14, 1.4), (-34.5, 25, 1.7), (-43, 2, 1.1)) if YR in (1942, 1943, 1944) else ()): K = at(x, y, a); B.lathe([(2.4, 0), (2.0, .7), (1.1, 1.15), (.05, 1.3)], 14, mi["clay"], M=K); B.box((0, -2.1, .7), (1.0, .3, 1.4), mi["grey"], M=K); B.cyl((.6, .4, 1), (.6, .4, 2.1), .1, .1, 7, mi["soot"], M=K); SMOKE.append((x, y, H(x, y) + 2.2)) if x == -38 else None
         if has("могила"): K = at(-2, 118); B.box((0, 0, .15), (3, 5, .3), mi["clay"], M=K); B.box((0, 1.6, 1.2), (.7, .7, 2.2), mi["painted"], col="#8f2b22", M=K, taper=.6)
         if has("столбы"):
             for p_, a_, b_ in ((lanes[2], 0, 1.), (lanes[0], 0, .40), (lanes[1], 0, .28)):
@@ -562,13 +564,14 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
             for i in range(60):
                 for j in (0, 4): T("birch", 5, 92 + i * 2.6, 176 - i * 2.9 + j, .26)
         if WAR_: tank(B, at(92, -8, .7)); tank(B, at(-86, 40, 2.4))
+        if YR == 1943: tank(B, at(9.5, 32, 1.9)); tank(B, at(14.5, 9, 1.6))      # улица с машинами: на неё ложится свет выбора
     # ---- дорога живая: обоз, прохожие, верстовой столб
     full = not YR or 1886 <= YR <= 1926
     cart(B, at(14.3, 1.6, 1.78)) if full else None; hv = horse(); add_sdf(B, hv, at(14.0, 4.75, 1.72)) if full else None; bays = [hv, horse("#8a5a34"), horse("#3b2a20"), horse("#b9a58a")]; LOADS = [(14.3, 1.6, 1.78)] if full else []; big = lanes[-2]; ln_ = np.r_[0, np.cumsum(np.hypot(*np.diff(big, axis=0).T))]
     def road(sv, off):
         i = min(np.searchsorted(ln_, sv), len(big) - 2); v = big[i + 1] - big[i]; a = math.atan2(v[1], v[0]); return big[i][0] - math.sin(a) * off, big[i][1] + math.cos(a) * off, a
     s0 = ln_[np.hypot(big[:, 0] - 86, big[:, 1] + 78).argmin()]; men = [person("man", c2=c) for c in ("#a8392b", "#d9d0ba", "#3f5a78", "#6d6458")]; wom = [person("woman", c1=a, c3=b) for a, b in (("#7d2a2a", "#e2b33c"), ("#3b5a45", "#e9e2d2"), ("#2f3a5e", "#c9402f"), ("#5a2f4a", "#f0e8da"))]; kid = person("woman", c1="#8a5a3a", c3="#d9803a", c2="#e6dcc6", res=.02)
-    for i, sv in enumerate((s0 - 40, s0 - 29, s0 - 17, s0 - 5, s0 + 8, s0 + 66, s0 - 118, s0 + 150)[:int(round(8 * LIFE)) if YR not in (1933, 1942) else 0]):
+    for i, sv in enumerate((s0 - 40, s0 - 29, s0 - 17, s0 - 5, s0 + 8, s0 + 66, s0 - 118, s0 + 150)[:int(round(8 * LIFE)) if YR not in (1933, 1942, 1943) else 0]):
         x, y, a = road(sv, 1.8 if i != 5 else -2.2); a += 0 if i != 5 else math.pi; cart(B, at(x, y, a)); add_sdf(B, bays[i % 4], at(x + 3.2 * math.cos(a), y + 3.2 * math.sin(a), a)); LOADS.append((x, y, a)) if i % 2 == 0 else None; add_sdf(B, men[i % 4], at(x + 1.5 * math.cos(a) - 1.4 * math.sin(a), y + 1.5 * math.sin(a) + 1.4 * math.cos(a), a - math.pi / 2 + math.pi))
     for i, (sv, off) in enumerate(((s0 + 24, -3), (s0 + 25, -4), (s0 + 45, 3), (s0 + 12, -3), (s0 + 13, -4.2), (s0 + 14, -3.2))[:6 if LIFE > .5 else 0]): x, y, a = road(sv, off); add_sdf(B, (men + wom)[i % 8], at(x, y, a + (math.pi / 2 if i < 3 else -math.pi / 2)))
     x, y, a = road(s0 - 52, 9); verst(B, at(x, y, a)); add_sdf(B, horse("#8a5a34", graze=True), at(18.6, -9.6, 2.7)); add_sdf(B, horse("#b9a58a", graze=True), at(24, -8, .5))
@@ -633,7 +636,7 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
 
     # ---- деревья
     T("oak", 2, *P.OAK, 1.15, .4)
-    for i, (x, y) in enumerate(() if YR and (YR < 1837 or YR >= 1943) else ((-15.5, 5.6), (-18.6, 7.4), (-10.6, 8.2), (-14.8, 12.4), (-18.9, 11.8), (-9.8, 11.2))): T("apple", 1 + i % 3, x, y, r.uniform(1.15, 1.45))
+    for i, (x, y) in enumerate(() if YR and (YR < 1837 or YR >= 1944) else ((-15.5, 5.6), (-18.6, 7.4), (-10.6, 8.2), (-14.8, 12.4), (-18.9, 11.8), (-9.8, 11.2))): T("apple", 1 + i % 3, x, y, r.uniform(1.15, 1.45))
     for x, y, sc in ((28.5, 1.0, 1.1), (19.8, 18.8, 1.2), (3.5, 39, 1.2), (-14, 57, 1.4), (-37, 40, 1.6), (-42, 46, 1.4), (-33, 46, 1.5), (-4, 74, 1.5), (14, 78, 1.4), (30, 42, 1.4)): W.busy(x, y, 2.2) or any(US.hit((x, y, 0, 1, 1), b[:5]) for b in W.beds_) or T("willow", 3 if x > 0 else 4, x, y, sc)
     for a in (.3, 1.4, 2.5, 3.6, 4.4, 5.4): T("birch", 5, cx + 15 * math.cos(a) - 4, cy + 12 * math.sin(a), .8)
     for i in range(46):   # ракиты вокруг пруда и по ручью

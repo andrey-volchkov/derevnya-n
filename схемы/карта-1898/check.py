@@ -7,13 +7,14 @@ def paths():
     ys = list(L.ASK)
     for c in itertools.product(*[list(L.ASK[y][1]) for y in ys]):
         p = dict(zip(ys, c)); t = p[1873]
-        if p[1873] == "кирпич" and (p[1800] != "овраг" or p[1898] == "роща"): continue      # глину нашли только в овраге; рощу сожгли в печах
-        if t == "извоз" and p[1849] != "ракиты": continue
-        if p[1898] == "засадить" and t not in ("сады", "кирпич"): continue
-        if p[1898] == "склон" and t == "сады": continue
+        if p[1873] == "кирпич" and (p[1800] != "овраг" or p[1886] == "роща"): continue      # глину нашли только в овраге; рощу сожгли в печах
+        if t == "извоз" and p[1849] != "искать": continue      # обозы сворачивают сюда по ракитам
+        if p[1886] == "засадить" and t not in ("сады", "кирпич"): continue
+        if p[1886] == "склон" and t == "сады": continue
         yield p
 
 
+d_ = lambda a, b: math.hypot(a["x"] - b["x"], a["y"] - b["y"])
 def run():
     R = L.rows(); ids = [r["id"] for r in R]; assert len(ids) == len(set(ids)); n = 0
     for r in R:
@@ -31,13 +32,13 @@ def run():
                 for pre in ({d: q for d, q in c.items() if d < y}, {d: q for d, q in c.items() if d <= y}):
                     on = [r["id"] for r in v if L.seen(r, y, pre)]; n += 1
                     if len(on) > 1: bad.add((k, y, tuple(on), str(pre)))
-                    if k == "церковь" and not on and not (y == 1950 and pre.get(1950) == "разобрать"): bad.add((k, y, "пусто", str(pre)))
+                    if k in must and not on and not (k == "забор" and (y < 1837 or y > 1943)) and not (k == "к4" and (y < 1838 or y > 1943)) and not (k == "к1" and 1943 < y < 1949) and not (k == "о2" and 1943 < y < 1950): bad.add((k, y, "пусто", str(pre)))
     print("проверено", n, "сочетаний, двоится или пропало:", len(bad)); [print("  ", b) for b in sorted(bad, key=str)[:12]]
     # разные места не стоят друг на друге
-    houses = [r for r in R if r["вид"] != "общая" or r["место"] in ("амбар", "двор", "двор2", "кузница", "кузница2", "кузница3", "школа", "печи", "баня", "колодец")]
+    houses = [r for r in R if r["вид"] != "общая" or r["место"] in ("амбар", "двор", "двор2", "кузница", "кузница2", "кузница3", "школа", "печи", "баня", "колодец", "воронка")]
     close = set()
     for a, b in itertools.combinations(houses, 2):
-        if a["место"] == b["место"] or (a["по"] or 1950) < (b["с"] or 0) or (b["по"] or 1950) < (a["с"] or 0): continue
+        if a["место"] == b["место"] or "воронка" in (a["место"], b["место"]) and d_(a, b) > 9 or (a["по"] or 1950) < (b["с"] or 0) or (b["по"] or 1950) < (a["с"] or 0): continue
         d = math.hypot(a["x"] - b["x"], a["y"] - b["y"])
         if d < 13 and any(all(any(p[k] in s[k] for k in [q]) for s in (x, z) for q in s) for x in a["если"] or [{}] for z in b["если"] or [{}] for p in P): close.add((a["место"], b["место"], round(d)))
     print("ближе 13 метров:", sorted(close))

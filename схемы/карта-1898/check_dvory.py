@@ -4,7 +4,7 @@ if "YEAR" not in os.environ:
     from concurrent.futures import ThreadPoolExecutor
     import plan98, postroiki as L
     run = lambda y: subprocess.run([sys.executable, __file__], env=dict(os.environ, YEAR=str(y)), capture_output=True, text=True)
-    with ThreadPoolExecutor(4) as ex: R = list(ex.map(run, L.STOPS))
+    with ThreadPoolExecutor(4) as ex: R = list(ex.map(run, sorted(L.STOPS + [1944])))
     for q in R: print(q.stdout.strip() or q.stderr[-600:])
     sys.exit(any(q.returncode for q in R))
 import numpy as np
