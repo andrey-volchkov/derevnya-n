@@ -1,0 +1,2 @@
+const { chromium } = require('playwright')
+;(async () => { const b = await chromium.launch(); await Promise.all(process.argv.slice(2).map(async s => { const p = await b.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1.5 }); p.on('pageerror', e => console.log(s, e.message)); await p.goto('file://' + __dirname + '/ui.html?' + s); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300); await p.screenshot({ path: 'out-' + s.replace(/\W/g, '') + '.jpg', type: 'jpeg', quality: 93 }) })); await b.close() })()

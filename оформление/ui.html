@@ -1,0 +1,59 @@
+<!doctype html><meta charset=utf-8><style>
+@font-face{font-family:Al;font-weight:500;src:url(node_modules/@fontsource/alegreya/files/alegreya-cyrillic-500-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:Al;font-weight:500;src:url(node_modules/@fontsource/alegreya/files/alegreya-latin-500-normal.woff2);unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:As;font-weight:500;src:url(node_modules/@fontsource/alegreya-sans/files/alegreya-sans-cyrillic-500-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:As;font-weight:500;src:url(node_modules/@fontsource/alegreya-sans/files/alegreya-sans-latin-500-normal.woff2);unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:Mk;src:url(node_modules/@fontsource/marck-script/files/marck-script-cyrillic-400-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:Mk;src:url(node_modules/@fontsource/marck-script/files/marck-script-latin-400-normal.woff2);unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:Os;src:url(node_modules/@fontsource/old-standard-tt/files/old-standard-tt-cyrillic-400-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:Os;src:url(node_modules/@fontsource/old-standard-tt/files/old-standard-tt-latin-400-normal.woff2);unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:Ab;src:url(node_modules/@fontsource/abril-fatface/files/abril-fatface-latin-400-normal.woff2)}
+*{box-sizing:border-box}body{margin:0;width:1920px;height:1080px;overflow:hidden;position:relative;background:#222}
+#bg{position:absolute;inset:0;width:1920px;height:1080px}.a{position:absolute}
+.dn{position:absolute;inset:auto 0 0;height:210px;background:linear-gradient(transparent,rgb(20 14 9/.6))}
+.up{position:absolute;inset:0 0 auto;height:210px;background:linear-gradient(rgb(20 14 9/.42),transparent)}
+/* нитка */
+.n{font:500 30px/1.2 Al;color:#f4ebd6;text-shadow:0 1px 2px rgb(20 12 6/.75),0 2px 14px rgb(20 12 6/.6)}
+/* кисть */
+.k{font-family:Mk;color:#fbf2dc;word-spacing:-.28em;-webkit-text-stroke:1.6px;filter:url(#oil)}
+.ks{font:500 27px/1.2 As;color:#f6ecd4;text-shadow:0 1px 3px rgb(20 12 6/.9),0 0 14px rgb(20 12 6/.7)}
+/* печать */
+.pp{background:#e9dcbd url(paper.png) 0 0/1100px;color:#211a15;box-shadow:0 2px 3px rgb(15 9 4/.45),0 12px 26px rgb(15 9 4/.42)}
+</style><body><img id=bg><div id=r></div>
+<svg width=0 height=0 style="position:absolute"><filter id=oil x="-5%" y="-20%" width="110%" height="140%">
+<feTurbulence type=fractalNoise baseFrequency=".05 .32" numOctaves=3 seed=4 result=n />
+<feDisplacementMap in=SourceGraphic in2=n scale=2.6 result=d />
+<feColorMatrix in=n type=matrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 0 0 0 .1" result=h0 />
+<feComposite in=h0 in2=d operator=in result=h1 /><feGaussianBlur in=h1 stdDeviation=.8 result=h />
+<feDiffuseLighting in=h surfaceScale=1.7 diffuseConstant=1.12 lighting-color="#fff" result=l><feDistantLight azimuth=225 elevation=62 /></feDiffuseLighting>
+<feComposite in=l in2=d operator=in result=l2 /><feBlend in=l2 in2=d mode=multiply result=p />
+<feGaussianBlur in=d stdDeviation=2.2 result=s0 /><feOffset in=s0 dx=2 dy=3 result=s1 /><feColorMatrix in=s1 type=matrix values="0 0 0 0 .08 0 0 0 0 .05 0 0 0 0 .03 0 0 0 .75 0" result=s />
+<feComposite in=p in2=d operator=in result=q /><feMerge><feMergeNode in=s /><feMergeNode in=q /></feMerge></filter>
+<filter id=pencil><feTurbulence type=fractalNoise baseFrequency=".9" numOctaves=2 seed=3 result=n /><feDisplacementMap in=SourceGraphic in2=n scale=3 result=d /><feColorMatrix in=n type=matrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3 0 0 -.75" result=m /><feComposite in=d in2=m operator=in /></filter></svg>
+<script>
+const q=new URLSearchParams(location.search),K=q.get('k'),near=q.has('near');bg.src='kadr/'+(near?'near':'over')+'.jpg'
+let sd=5;const R=()=>{sd=sd*16807%2147483647;return sd/2147483647}
+const G={1:'..XX..|.XXX..|XXXX..|..XX..|..XX..|..XX..|..XX..|..XX..|..XX..|..XX..|..XX..|..XX..|XXXXXX',8:'..XXXX..|.XX..XX.|XX....XX|XX....XX|.XX..XX.|..XXXX..|.XX..XX.|XX....XX|XX....XX|XX....XX|XX....XX|.XX..XX.|..XXXX..',9:'..XXXX..|.XX..XX.|XX....XX|XX....XX|XX....XX|.XX..XXX|..XXXXXX|......XX|......XX|XX....XX|XX....XX|.XX..XX.|..XXXX..'}
+// нитка: тёмный край, красное тело, светлая жилка и перехваты кручения
+const th=(x1,y1,x2,y2,w)=>{const t=R()*.12,c=[`#d42a20`,`#e0372a`,`#ea4433`][R()*3|0],dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy),ux=dx/l,uy=dy/l;let s=`<path d="M${x1+1} ${y1+1.8}L${x2+1} ${y2+1.8}" stroke="rgb(15 6 3/.5)" stroke-width="${w+.6}"/><path d="M${x1} ${y1}L${x2} ${y2}" stroke="#7d130b" stroke-width="${w}"/><path d="M${x1} ${y1}L${x2} ${y2}" stroke="${c}" stroke-width="${w*.74}"/>`;for(let k=w*.5;k<l-w*.2;k+=w*.72){const x=x1+ux*k,y=y1+uy*k,a=w*.26;s+=`<path d="M${x-ux*a*.6-uy*a} ${y-uy*a*.6+ux*a}L${x+ux*a*.6+uy*a} ${y+uy*a*.6-ux*a}" stroke="rgb(255 150 120/.5)" stroke-width="${w*.17}"/>`}return s}
+const stitch=(s,p)=>{let x=0,o='';const j=()=>(R()-.5)*p*.13;for(const ch of s){const g=G[ch].split('|');g.forEach((r,y)=>[...r].forEach((c,i)=>{if(c!=='X')return;const X=x+i*p,Y=y*p,m=p*.1;o+=th(X+m+j(),Y+p-m+j(),X+p-m+j(),Y+m+j(),p*.42)+th(X+m+j(),Y+m+j(),X+p-m+j(),Y+p-m+j(),p*.42)}));x+=(g[0].length+1.5)*p}return[o,x]}
+const svg=(x,y,w,h,s,st='')=>`<svg class=a style="left:${x}px;top:${y}px;overflow:visible;${st}" width=${w} height=${h} fill=none stroke-linecap=round>${s}</svg>`
+// шов: прошитое красным, дальше проколы в холсте
+const seam=(w,f,p=17,t=4.6,needle)=>{let o='';for(let x=0;x<w;x+=p){if(x+p*.62<=w*f)o+=th(x+1,(R()-.5)*1.4,x+p*.66,(R()-.5)*1.4,t);else for(const d of[1,p*.66])o+=`<circle cx=${x+d} cy=0 r=1.9 fill="rgb(18 9 5/.8)"/><circle cx=${x+d+.6} cy=1.1 r=1.9 stroke="rgb(255 240 215/.35)" stroke-width=.7 />`}
+ if(needle){const x=w*f;o+=`<path d="M${x-4} 0Q${x+9} -9 ${x+22} -5" stroke="#8c140d" stroke-width=3 /><path d="M${x-4} 0Q${x+9} -9 ${x+22} -5" stroke="#cf3327" stroke-width=2 /><g transform="translate(${x+17} -3.5) rotate(-13)"><path d="M1 2.6L58 2" stroke="rgb(10 5 2/.5)" stroke-width=3 /><path d="M0 -2.2Q-3 0 0 2.2L60 .4L60 -.4Z" fill="#e8e6e0" stroke="#5d5a55" stroke-width=.7 /><path d="M3 0h9" stroke="#3b2a22" stroke-width=1.5 /></g>`}return o}
+const Y=[1800,1812,1825,1837,1849,1861,1873,1886,1898,1905,1914,1919,1926,1930,1933,1938,1942,1943,1950]
+let h=''
+if(K==='n'){const[d,w]=stitch('1898',6.6);let line='';const W=430,X=y=>(y-1800)/150*W;for(let x=0;x<W;x+=12){if(x+8<X(1898))line+=th(x,0,x+7.6,0,3.1);else line+=`<circle cx=${x} cy=0 r=1.4 fill="rgb(18 9 5/.85)"/><circle cx=${x+7.6} cy=0 r=1.4 fill="rgb(18 9 5/.85)"/>`}
+ for(const y of Y){if(y<1898)line+=`<circle cx=${X(y)} cy=0 r=4.4 fill="#741009"/><circle cx=${X(y)-.6} cy=-.8 r=3.2 fill="#cf3327"/>`;else if(y>1898)line+=`<circle cx=${X(y)} cy=0 r=3.2 fill="rgb(18 9 5/.8)" stroke="rgb(244 235 214/.75)" stroke-width=1.3 />`;else line+=`<circle cx=${X(y)} cy=1 r=8.5 fill="#5d0d07"/><circle cx=${X(y)} cy=0 r=7.4 fill="#cf3327"/><path d="M${X(y)-4} 3Q${X(y)} -6 ${X(y)+5} -2M${X(y)-5} -1Q${X(y)+1} 5 ${X(y)+5} 2" stroke="#f08a70" stroke-width=1.5 />`}
+ h=`<div class=up></div><div class=dn></div>`+svg(44,42,w,90,d)+`<div class="a n" style="left:${44+w+16}px;top:47px;font-size:34px;line-height:1.12">Деревня N<br><span style="font-size:25px">август, жатва</span></div>`+svg(46,166,W,20,line)
+ +`<div class="a n" style="right:44px;top:42px;font-size:29px">Звук<div style="height:10px"></div>${`<svg width=62 height=8 style="display:block;overflow:visible" fill=none stroke-linecap=round>${seam(62,1,16,4)}</svg>`}</div>`
+ +(near?`<div class="a n" style="left:0;right:0;text-align:center;bottom:62px;font-size:62px">Последний сноп</div>`:`<div class="a n" style="left:0;right:0;text-align:center;bottom:58px;font-size:60px">Последний сноп. Кому его нести?</div>
+ <div class="a n" style="left:862px;top:232px;transform:translateX(-50%);text-align:center;white-space:nowrap;font-size:29px"><div style="font-size:60px;line-height:1">Барину</div>Он вынесет водки</div>`+svg(752,338,222,10,seam(222,.62,17,4.8,1)))}
+if(K==='k')h=`<div class=up></div><div class=dn style="height:260px"></div><div class="a k" style="right:52px;bottom:40px;font-size:58px;line-height:.95;transform:rotate(-5deg);text-align:center;color:#ff7350">Деревня N<br><span style="font-size:70px">1898 г.</span></div>`
+ +`<div class="a k" style="right:50px;top:34px;font-size:46px;padding:0 10px 8px">Звук</div><svg class="a k" style="right:50px;top:88px" width=100 height=16 fill=none><path d="M4 9Q40 3 94 6" stroke="#dba23f" stroke-width=7 stroke-linecap=round /></svg>`
+ +(near?`<div class="a k" style="left:80px;bottom:56px;font-size:98px;line-height:1">Последний сноп</div>`:`<div class="a k" style="left:80px;bottom:52px;font-size:84px;line-height:.98">Последний сноп.<br>Кому его нести?</div><div class="a k" style="left:862px;top:212px;font-size:82px;line-height:1;transform:translateX(-50%);padding:0 12px">Барину</div><div class="a ks" style="left:862px;top:300px;transform:translateX(-50%);white-space:nowrap;font-size:30px">Он вынесет водки</div><svg class="a k" style="left:740px;top:340px" width=250 height=30 fill=none><path d="M8 14Q60 5 118 12T168 13" stroke="#e4452c" stroke-width=13 stroke-linecap=round /></svg>`)
+if(K==='p'){const cal=`<div class="a" style="left:44px;top:34px;width:236px"><div style="position:absolute;left:5px;right:-5px;top:14px;height:226px;transform:rotate(.8deg)" class=pp></div><div class=pp style="position:relative;height:234px;text-align:center;font:29px/1 Os;padding-top:32px;clip-path:polygon(0 1%,4% 2.6%,9% .6%,15% 2.2%,22% .8%,30% 2.4%,38% .7%,47% 2.1%,55% .6%,63% 2.5%,72% .9%,80% 2.2%,88% .7%,95% 2.4%,100% .9%,100% 100%,0 100%)">августъ<div style="font:96px/1.02 Ab;letter-spacing:-1px;margin:5px 0 9px">1898</div><div style="border-top:2px solid;margin:0 22px;padding-top:12px;font-size:28px">Деревня N</div></div><div style="position:absolute;left:0;right:0;top:0;height:12px;background:linear-gradient(#6d6258,#2f2822);box-shadow:0 2px 4px #0008"></div></div>`
+ const strip=(s,st)=>`<div class="a pp" style="left:50%;transform:translateX(-50%) rotate(-.35deg);white-space:nowrap;font-family:Os;${st}">${s}</div>`
+ h=cal+`<div class="a pp" style="right:44px;top:36px;font:28px/1 Os;padding:13px 22px 15px;border-left:3px dotted #211a1599">Выключить звук</div>`+(near?strip('Последний сноп','bottom:44px;font-size:60px;line-height:1;padding:17px 46px 23px'):strip('Последний сноп. Кому его нести?','bottom:44px;font-size:56px;line-height:1;padding:18px 46px 24px')+`<div class="a pp" style="left:862px;top:226px;transform:translateX(-50%) rotate(.6deg);text-align:center;white-space:nowrap;font:29px/1.1 Os;padding:12px 30px 25px"><div style="font-size:56px;line-height:1.05">Барину</div>Он вынесет водки</div>`+svg(756,336,220,20,'<path d="M2 5Q50 -1 92 6T138 3M136 5Q80 10 14 9" stroke="#b4281c" stroke-width=5.5 />','filter:url(#pencil)'))}
+r.innerHTML=h
+</script>
