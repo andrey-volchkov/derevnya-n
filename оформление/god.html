@@ -1,0 +1,50 @@
+<!doctype html><meta charset=utf-8><style>
+@font-face{font-family:Al;src:url(node_modules/@fontsource/alegreya/files/alegreya-cyrillic-500-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:Al;src:url(node_modules/@fontsource/alegreya/files/alegreya-latin-500-normal.woff2);unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:Ab;src:url(node_modules/@fontsource/abril-fatface/files/abril-fatface-latin-400-normal.woff2)}
+@font-face{font-family:Or;src:url(node_modules/@fontsource/oranienbaum/files/oranienbaum-latin-400-normal.woff2)}
+*{box-sizing:border-box}body{margin:0;width:1920px;height:2180px;position:relative;background:#1d1712;overflow:hidden}
+.f{position:absolute;left:0;width:1920px;height:1080px;overflow:hidden}.f img,.f canvas{position:absolute;inset:0;width:1920px;height:1080px}
+.n{position:absolute;font:30px/1.2 Al;color:#f4ebd6;text-shadow:0 1px 2px rgb(20 12 6/.75),0 2px 14px rgb(20 12 6/.6);white-space:nowrap}
+.dn{position:absolute;inset:auto 0 0;height:210px;background:linear-gradient(transparent,rgb(20 14 9/.6))}.up{position:absolute;inset:0 0 auto;height:210px;background:linear-gradient(rgb(20 14 9/.42),transparent)}
+</style><body>
+<div class=f style="top:0"><img src=kadr/day.jpg><div class=dn style="height:150px"></div><canvas id=A width=2880 height=1620></canvas><div class=n id=cap></div></div>
+<div class=f style="top:1100px"><img src=kadr/over.jpg><div class=up></div><div class=dn></div><canvas id=B width=2880 height=1620></canvas>
+<div class=n id=cor></div><div class=n style="right:44px;top:42px">Звук</div>
+<div class=n style="left:862px;top:232px;transform:translateX(-50%);text-align:center"><div style="font-size:60px;line-height:1">Барину</div>Он вынесет водки</div>
+<div class=n style="left:0;right:0;text-align:center;bottom:58px;font-size:60px">Последний сноп. Кому его нести?</div></div>
+<script>
+const v=new URLSearchParams(location.search).get('v');let sd=7;const R=()=>{sd=sd*16807%2147483647;return sd/2147483647}
+const ctx=id=>{const c=document.getElementById(id).getContext('2d');c.scale(1.5,1.5);c.lineCap='round';c.lineJoin='round';return c}
+const NS='http://www.w3.org/2000/svg';const pts=(d,st)=>{const p=document.createElementNS(NS,'path');p.setAttribute('d',d);const L=p.getTotalLength(),o=[];for(let s=0;s<=L;s+=st){const q=p.getPointAtLength(s);o.push([q.x,q.y])}return o}
+const poly=(c,P)=>{c.beginPath();P.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]))}
+// кручёная нитка по точкам
+const rope=(c,P,w)=>{c.save();c.shadowColor='rgb(20 8 4/.6)';c.shadowBlur=w*1.5*1.5;c.shadowOffsetX=w*.5;c.shadowOffsetY=w*.9;c.strokeStyle='#7a120b';c.lineWidth=w;poly(c,P);c.stroke();c.restore();c.strokeStyle='#d5301f';c.lineWidth=w*.8;poly(c,P);c.stroke()
+ let acc=0;for(let i=1;i<P.length;i++){const[x,y]=P[i],dx=x-P[i-1][0],dy=y-P[i-1][1],l=Math.hypot(dx,dy)||1;acc+=l;if(acc<w*.62)continue;acc=0;const a=dx/l*w*.38,b=dy/l*w*.38;for(const[col,o,lw]of[['rgb(110 14 8/.75)',0,.17],['rgb(255 150 118/.6)',.24,.15]]){c.strokeStyle=col;c.lineWidth=w*lw;c.beginPath();const X=x+dx/l*w*o,Y=y+dy/l*w*o;c.moveTo(X-a*.8-b*.85,Y-b*.8+a*.85);c.lineTo(X+a*.8+b*.85,Y+b*.8-a*.85);c.stroke()}}}
+const run=(c,x0,x1,y,p,w)=>{for(let x=x0;x+p*.6<=x1;x+=p)rope(c,[[x,y+R()-.5],[x+p*.3,y],[x+p*.62,y+R()-.5]],w)}
+const hole=(c,x,y,r)=>{c.fillStyle='rgb(18 9 5/.85)';c.beginPath();c.arc(x,y,r,0,7);c.fill();c.strokeStyle='rgb(255 240 215/.35)';c.lineWidth=.8;c.beginPath();c.arc(x+.5,y+.7,r,.3,2.6);c.stroke()}
+const holes=(c,x0,x1,y,p,r)=>{for(let x=x0;x<x1;x+=p){hole(c,x,y,r);hole(c,x+p*.62,y,r)}}
+const needle=(c,x,y,s,a)=>{c.save();c.translate(x,y);c.rotate(a);c.scale(s,s);c.shadowColor='#0008';c.shadowBlur=5;c.shadowOffsetY=5;const g=c.createLinearGradient(0,-3,0,3);g.addColorStop(0,'#fff');g.addColorStop(1,'#8c8a86');c.fillStyle=g;c.beginPath();c.moveTo(0,-2.4);c.quadraticCurveTo(-4,0,0,2.4);c.lineTo(66,0);c.fill();c.shadowColor='transparent';c.strokeStyle='#3b2a22';c.lineWidth=1.6;c.beginPath();c.moveTo(3,0);c.lineTo(13,0);c.stroke();c.restore()}
+// год одной ниткой: нитка идёт строчкой, поднимается, пишет цифры и уходит дальше
+const one=(X,Y,k)=>{const f=(...a)=>a.map((n,i)=>i%2?Y+n*k:X+n*k).map(n=>n.toFixed(1)).join(' ');return'M'+f(-46,100)+'C'+f(-20,100,14,62,30,2)+'C'+f(29,30,22,66,20,86)+'C'+f(18,101,30,102,42,97)
+ +'C'+f(66,88,98,50,99,24)+'C'+f(99,-6,62,-6,63,22)+'C'+f(64,46,101,50,101,76)+'C'+f(101,107,58,107,60,77)+'C'+f(62,56,84,50,104,46)
+ +'C'+f(126,42,156,36,158,16)+'C'+f(150,-6,118,-2,117,25)+'C'+f(116,52,148,52,157,22)+'C'+f(158,50,152,78,140,92)+'C'+f(132,104,150,104,164,94)
+ +'C'+f(186,80,216,48,217,24)+'C'+f(217,-6,180,-6,181,22)+'C'+f(182,46,219,50,219,76)+'C'+f(219,107,176,107,178,77)+'C'+f(180,58,206,54,222,70)+'C'+f(234,84,240,100,262,100)}
+// гладь: цифры залиты плотными блестящими стежками
+const satin=(c,s,x,y,size,font,st,ang,[lo,mid,hi])=>{const W=Math.ceil(size*3),H=Math.ceil(size*1.6),m=document.createElement('canvas');m.width=W;m.height=H;const g=m.getContext('2d');g.font=`${size}px ${font}`;g.letterSpacing=size*.02+'px';g.fillText(s,size*.2,size*1.1);const w=g.measureText(s).width,D=g.getImageData(0,0,W,H).data,on=(a,b)=>{a|=0;b|=0;return a>=0&&b>=0&&a<W&&b<H&&D[(b*W+a)*4+3]>120},ox=x-size*.2,oy=y-size*1.1
+ c.save();c.shadowColor='rgb(20 8 4/.65)';c.shadowBlur=size*.05;c.shadowOffsetX=size*.02;c.shadowOffsetY=size*.035;c.font=`${size}px ${font}`;c.letterSpacing=size*.02+'px';c.fillStyle=lo;c.fillText(s,x,y);c.restore()
+ const ca=Math.cos(ang),sa=Math.sin(ang);for(let t=-W;t<W+H;t+=st){let a=null;for(let u=-W;u<W+H;u+=.7){const X=u*ca-t*sa,Y=u*sa+t*ca,i=on(X,Y);if(i&&a===null)a=u;if(!i&&a!==null){const j=()=>(R()-.5)*st*.9,p=[a*ca-t*sa+ox+j(),a*sa+t*ca+oy],q=[u*ca-t*sa+ox+j(),u*sa+t*ca+oy],G=c.createLinearGradient(...p,...q),b=.32+R()*.2;G.addColorStop(0,lo);G.addColorStop(b*.6,mid);G.addColorStop(b,hi);G.addColorStop(Math.min(.95,b+.32),mid);G.addColorStop(1,lo);c.strokeStyle=G;c.lineWidth=st*.86;c.beginPath();c.moveTo(...p);c.lineTo(...q);c.stroke();a=null}}}return w}
+const RED=['#8d150d','#d32d1e','#ff7a5c'],LIN=['#8d7d63','#e9dcc0','#fffaf0']
+const text=(c,s,x,y,size,font,fill,sh=1)=>{c.save();c.font=`${size}px ${font}`;if(sh){c.shadowColor='rgb(20 8 4/.55)';c.shadowBlur=size*.07;c.shadowOffsetY=size*.025}c.fillStyle=fill;c.fillText(s,x,y);const w=c.measureText(s).width;c.restore();return w}
+document.fonts.load('20px Al','я1');Promise.all(['20px Al','20px Ab','20px Or'].map(f=>document.fonts.load(f,'1я'))).then(()=>{const a=ctx('A'),b=ctx('B');const put=(e,s)=>e.style.cssText=s
+ const Y=[1800,1812,1825,1837,1849,1861,1873,1886,1898,1905,1914,1919,1926,1930,1933,1938,1942,1943,1950]
+ if(v==='1'){const k=2.7,x=760,y=70,e=x+262*k;run(a,-10,x-46*k-8,y+100*k,24,7);rope(a,pts(one(x,y,k),2),10);holes(a,e+72,1930,y+100*k,24,2.4);needle(a,e+4,y+100*k-1,1.3,-.06);cap.innerHTML='Деревня N. Август, жатва';put(cap,`left:${x+20}px;top:${y+100*k+22}px;font-size:46px;text-shadow:0 1px 3px rgb(20 12 6/.95),0 0 12px rgb(20 12 6/.85),0 0 34px rgb(20 12 6/.8)`)
+  const q=.8,X=96,Z=40,E=X+262*q;run(b,30,X-46*q-3,Z+100*q,12,3.6);rope(b,pts(one(X,Z,q),1),4.6);holes(b,E+8,E+230,Z+100*q,12,1.5);cor.innerHTML='Деревня N<br><span style="font-size:25px">август, жатва</span>';put(cor,`left:${E+14}px;top:36px`)}
+ if(v==='2'){const w=satin(a,'1898',700,325,330,'Ab',2.5,-.42,RED);run(a,-10,686,325,24,7);holes(a,700+w+30,1930,325,24,2.4);cap.innerHTML='Деревня N. Август, жатва';put(cap,'left:708px;top:346px;font-size:46px;text-shadow:0 1px 3px rgb(20 12 6/.95),0 0 12px rgb(20 12 6/.85),0 0 34px rgb(20 12 6/.8)')
+  const W=satin(b,'1898',44,124,104,'Ab',1.5,-.42,RED);run(b,44,44+W,148,12,3.6);holes(b,44+W+4,44+W+210,148,12,1.5);cor.innerHTML='Деревня N<br><span style="font-size:25px">август, жатва</span>';put(cor,`left:${44+W+22}px;top:50px`)}
+ if(v==='3'){const S=400,s='1898',x0=640,y=348;const draw=(c,x,y,S,fill,w,amp,x1,x2,mul)=>{c.font=`${S}px Or`;const xs=[];let x_=x;for(const ch of s){xs.push(x_);x_+=c.measureText(ch).width+S*.015}xs.push(x_);[...s].forEach((ch,i)=>text(c,ch,xs[i],y,S,'Or',fill));const P=[];for(let t=x1;t<=x2;t+=2){const u=(t-x)/(xs[4]-x),sm=q=>{q=Math.max(0,Math.min(1,q));return q*q*(3-2*q)};P.push([t,y-S*.36+Math.sin(u*Math.PI*2.2+.5)*amp*sm((u+.7)/.7)*sm((1.6-u)/.6)+S*.24*sm(-u/.7)])}rope(c,P,w);[1,3].forEach(i=>{c.save();c.beginPath();c.rect(xs[i]-2,y-S,xs[i+1]-xs[i],S*1.2);c.clip();c.shadowColor='transparent';text(c,s[i],xs[i],y,S,'Or',fill,0);c.restore()});return[P[P.length-1],xs[4]]}
+  const[e]=draw(a,x0,y,S,'#2c2b52',9,64,-10,1640);needle(a,e[0]-2,e[1],1.4,-.1);cap.innerHTML='Деревня N. Август, жатва';put(cap,`left:${x0+8}px;top:${y+16}px;font-size:46px;text-shadow:0 1px 3px rgb(20 12 6/.95),0 0 12px rgb(20 12 6/.85),0 0 34px rgb(20 12 6/.8)`)
+  const[,X]=draw(b,60,136,124,'#f6eedb',4,20,-10,330);cor.innerHTML='Деревня N<br><span style="font-size:25px">август, жатва</span>';put(cor,`left:${X+66}px;top:58px`)}
+ // строчка под ответом
+ run(b,752,888,342,17,4.8);holes(b,892,970,342,17,1.9);needle(b,888,341,.95,-.12);run(b,1814,1878,92,16,4);document.body.dataset.ok=1})
+</script>
