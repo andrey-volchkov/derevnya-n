@@ -5,3 +5,7 @@
 ## Без нитки (23.12.2026)
 Год стоит в самой сцене: A солома, D солнце, C годовые кольца (B, цифры из света на земле, не читается и не показан).
 `node tex.cjs` рисует цифры в `tex-*.png`, `cp mask-E.png tex-D.png`; `PAGE=<ветка движка>/сцена/tools/page.mjs ROOT=<собранная деревня> node scena.mjs ACD` снимает кадры в `kadr/`; `node novoe.cjs A C D` добавляет надписи и экран выбора.
+
+## Краской неба (23.12.2026, вечер)
+E шрифт Kurale, F шрифт Cormorant Infant. `node slova.cjs`, потом
+`node scena.mjs EF '{"cam":[[-6,-165,24],[45,0,43]],"fov":44,"up":0.255}'` (PAGE и ROOT как выше) и `node novoe.cjs E F`.

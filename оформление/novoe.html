@@ -7,15 +7,19 @@
 @font-face{font-family:E;src:url(node_modules/@fontsource/yeseva-one/files/yeseva-one-latin-400-normal.woff2);unicode-range:U+0-FF,U+2000-206F}
 @font-face{font-family:P;src:url(node_modules/@fontsource/prata/files/prata-cyrillic-400-normal.woff2);unicode-range:U+0400-04FF}
 @font-face{font-family:P;src:url(node_modules/@fontsource/prata/files/prata-latin-400-normal.woff2);unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:K;src:url(node_modules/@fontsource/kurale/files/kurale-cyrillic-400-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:K;src:url(node_modules/@fontsource/kurale/files/kurale-latin-400-normal.woff2);unicode-range:U+0-FF,U+2000-206F}
+@font-face{font-family:I;src:url(node_modules/@fontsource/cormorant-infant/files/cormorant-infant-cyrillic-700-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:I;src:url(node_modules/@fontsource/cormorant-infant/files/cormorant-infant-latin-700-normal.woff2);unicode-range:U+0-FF,U+2000-206F}
 *{box-sizing:border-box}body{margin:0;width:1920px;height:2180px;position:relative;background:#1d1712;overflow:hidden;font-feature-settings:"lnum"}
 .f{position:absolute;left:0;width:1920px;height:1080px;overflow:hidden}.bg,canvas{position:absolute;inset:0;width:1920px;height:1080px}
 .n{position:absolute;color:#f8efdb;text-shadow:0 1px 3px rgb(18 11 6/.85),0 2px 18px rgb(18 11 6/.7);white-space:nowrap;line-height:1.15}
 .dn{position:absolute;inset:auto 0 0;height:230px;background:linear-gradient(transparent,rgb(18 13 9/.62))}.up{position:absolute;inset:0 0 auto;height:220px;background:linear-gradient(rgb(18 13 9/.5),transparent)}
 .a{transform:translate(-50%,-50%);text-align:center}.cap{left:0;right:0;text-align:center;bottom:52px}.q{left:0;right:0;text-align:center;bottom:52px}
-body.A{font-family:V;font-weight:600}body.C,body.D{font-family:E}.C .s,.D .s{font-family:P}
+body.A{font-family:V;font-weight:600}body.E{font-family:K}body.F{font-family:I}.E .top,.F .top{display:none}body.C,body.D{font-family:E}.C .s,.D .s{font-family:P}
 .big{position:relative;display:inline-block;font-size:74px;line-height:1}
 </style><body>
-<div class=f style="top:0"><img class=bg id=bg><div class=dn></div><div class="n cap" style="font-size:58px">Деревня N. Август, жатва</div></div>
+<div class=f style="top:0"><img class=bg id=bg><div class="dn top"></div><div class="n cap top" style="font-size:58px">Деревня N. Август, жатва</div></div>
 <div class=f style="top:1100px"><img class=bg src=kadr/over.jpg><div class=up></div><div class=dn></div><canvas id=c width=2880 height=1620></canvas><div id=ui></div></div>
 <script>
 const v=new URLSearchParams(location.search).get('v');document.body.className=v;bg.src=`kadr/${v}.jpg`
@@ -42,6 +46,13 @@ if(v==='C'){let sd=5;const R=()=>{sd=sd*16807%2147483647;return sd/2147483647};c
  // кольца нарастают вокруг места, пока держишь
  x.save();x.shadowColor='rgb(18 11 6/.8)';x.shadowBlur=5;const n=10;for(let i=0;i<n;i++){const on=i/n<F,last=i===Math.floor(F*n);const q=94+i*8.5+R()*3;ring(862,262,q,1.95,on?`rgb(255 226 170/${.95-.03*i})`:'rgb(255 236 200/.0)',i%4===0?3.4:1.9);if(last)ring(862,262,q+8,1.95,'rgb(255 226 170/.95)',2.6,3.4)}x.restore()
  h+=ans(T('a','left:862px;top:262px;font-size:31px','<div style="font-size:74px;line-height:1.1">Барину</div><span class=s>Он вынесет водки</span>'))}
+if(v==='E'||v==='F'){const k=v==='F'?1.16:1,font=v==='E'?'K':'I',px=n=>`font-size:${Math.round(n*k)}px`;await document.fonts.load(`20px ${font}`,'Я1')
+ h=T('',`left:64px;top:36px;${px(96)};line-height:1;letter-spacing:${v==='E'?2:0}px`,'1898')+T('',`left:68px;top:148px;${px(32)}`,'Деревня N')+T('',`right:64px;top:52px;${px(34)}`,'Звук')+T('q',`bottom:60px;${px(66)}`,'Последний сноп. Кому его нести?')
+ h+=T('a',`left:1300px;top:452px;${px(50)}`,'Себе')+T('a',`left:618px;top:772px;${px(50)}`,'В хату у оврага')+T('a',`left:862px;top:322px;${px(36)}`,'Он вынесет водки')
+ // слово закрашивается охрой, пока держишь
+ const S=Math.round(92*k),X=862,Y=276,s='Барину';x.font=`${S}px ${font}`;const w=x.measureText(s).width,x0=X-w/2;x.save();x.shadowColor='rgb(18 11 6/.8)';x.shadowBlur=20;x.shadowOffsetY=3;x.fillStyle='#f8efdb';x.fillText(s,x0,Y);x.restore()
+ const o=document.createElement('canvas');o.width=2880;o.height=1620;const g=o.getContext('2d');g.scale(1.5,1.5);let sd=11;const R=()=>{sd=sd*16807%2147483647;return sd/2147483647};g.lineCap='round';for(let i=0;i<300;i++){const y=Y-S*.85+S*1.15*(i%60)/59,c=['#e9b04a','#dfa03a','#f0c063','#d8953a'][R()*4|0],e=x0+w*F+(R()-.5)*34;const a=x0-10+(e-x0)*R()*.8;g.strokeStyle=c;g.lineWidth=2.5+R()*3;g.beginPath();g.moveTo(a,y+R()*2);g.lineTo(Math.max(a+6,a+(e-a)*(.4+.6*R())),y+R()*2);g.stroke();if(i<60){g.strokeStyle='#e3a742';g.beginPath();g.moveTo(x0-10,y);g.lineTo(e,y);g.stroke()}}
+ g.globalCompositeOperation='destination-in';g.font=x.font;g.fillText(s,x0,Y);x.drawImage(o,0,0,1920,1080)}
 ui.innerHTML=h
 if(v==='A'){// слово наливается соломой, пока держишь
  const e=w,t=document.createElement('div');t.textContent=e.textContent;t.style.cssText=`position:absolute;left:-10px;top:0;padding:0 10px;width:calc(100% + 20px);background:url(tex-soloma.png) center/420px;-webkit-background-clip:text;color:transparent;text-shadow:none;clip-path:inset(0 ${(1-F)*100}% -20px 0)`;e.append(t)}
