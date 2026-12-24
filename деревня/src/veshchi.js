@@ -4,9 +4,9 @@
 import { T, V } from './core.js'
 
 const OIL = 24      // метров: сколько вещей склеиваем в одну сетку
-const AFLOAT = /^(lodka|mostki)$/; const PLUMB = /^(golubyatnya|krest|versta|srub|stan|seti|gorshki|pugalo|kacheli|podsolnuhi|malvy|luk|konovyaz|lestnitsa|grabli|borona|koleso|soha)/; const GREEN = /^(podsolnuhi|malvy|tykvy|krest|pugalo|seti|gorshki|golubyatnya|konovyaz|kozly)/
+const AFLOAT = /^(lodka|mostki)$/; const PLUMB = /^(golubyatnya|krest|versta|srub|stan|seti|gorshki|pugalo|kacheli|podsolnuhi|malvy|luk|konovyaz|lestnitsa|grabli|borona|koleso|soha|gnezdo|molbert|zontik)/; const GREEN = /^(podsolnuhi|malvy|tykvy|krest|pugalo|seti|gorshki|golubyatnya|konovyaz|kozly|molbert)/
 // насколько вещь мешает пройти: полуширины по её осям, высота. 0: не мешает. Чего здесь нет, берём по размерам самой вещи
-const BULK = { koloda: [0.55, 0.55, 0.9], srub: [2.9, 2.4, 2.2], shalash: [1.6, 1.4, 2.3], kacheli: 0, luk: 0, malvy: [1.1, 0.25, 1.9], tykvy: [1.2, 1, 0.6], brevna: [2.8, 1, 1.2], mostki: 0, lodka: 0, krest: [0.55, 0.55, 3.8], stol: [1, 1, 1.3], versta: [0.2, 0.2, 3.2], pugalo: [0.3, 0.9, 2.1], golubyatnya: [0.95, 0.85, 4.7], lestnitsa: 0, grabli: [0.8, 0.3, 1.8], koleso: [0.5, 0.2, 1] }
+const BULK = { koloda: [0.55, 0.55, 0.9], srub: [2.9, 2.4, 2.2], shalash: [1.6, 1.4, 2.3], kacheli: 0, luk: 0, gnezdo: 0, zontik: 0, malvy: [1.1, 0.25, 1.9], tykvy: [1.2, 1, 0.6], brevna: [2.8, 1, 1.2], mostki: 0, lodka: 0, krest: [0.55, 0.55, 3.8], stol: [1, 1, 1.3], versta: [0.2, 0.2, 3.2], pugalo: [0.3, 0.9, 2.1], golubyatnya: [0.95, 0.85, 4.7], lestnitsa: 0, grabli: [0.8, 0.3, 1.8], koleso: [0.5, 0.2, 1] }
 
 // [вещь, x, y, куда повёрнута (градусы против часовой, 0 на восток), рост, выше земли на столько метров]
 export const THINGS = {
@@ -48,9 +48,11 @@ export const THINGS = {
     // большая дорога: крест, сломанная телега, постоялый двор, кузница
     ['krest', 77.2, -75, -78], ['telega_bez_kolesa', 86.8, -89.6, 66], ['konovyaz', 115.9, -15.6, -105], ['koryto', 120.4, -8.4, 165], ['stanok_kuznechny', 109.8, -41, -20], ['koleso', 112.9, -48, -108],
     // холм и поле
-    ['zhernova', -62.4, 79.6, 20], ['tachka', -84.6, 103.8, -30], ['suslon', -57.4, 20.6, 0], ['suslon', -52.2, 20.2, 50], ['suslon', -58.2, 25, 100], ['suslon', 154, -28, 0],
-    ['suslon', 155.2, -19, 37], ['suslon', 156.4, -10, 74], ['suslon', 163, -27.2, 111], ['suslon', 164.2, -18.2, 148], ['suslon', 165.4, -9.2, 185], ['suslon', 172, -26.4, 222],
-    ['suslon', 173.2, -17.4, 259], ['suslon', 174.4, -8.4, 296], ['suslon', 181, -25.6, 333], ['suslon', 182.2, -16.6, 370], ['suslon', 183.4, -7.6, 407],
+    ['zhernova', -62.4, 79.6, 20], ['tachka', -84.6, 103.8, -30],
+    // гнездо аистов, художник, красный зонтик: ДЕТАЛИ.md, 3, 10, 12
+    ['gnezdo', 1.7, -0.45, -60, 1.25, 6.75], ['molbert', 4.5, -121.2, 0], ['zontik', 110.7, -45.3, -18], ['suslon', -57.4, 20.6, 0], ['suslon', -52.2, 20.2, 50], ['suslon', -58.2, 25, 100],
+    ['suslon', 154, -28, 0], ['suslon', 155.2, -19, 37], ['suslon', 156.4, -10, 74], ['suslon', 163, -27.2, 111], ['suslon', 164.2, -18.2, 148], ['suslon', 165.4, -9.2, 185],
+    ['suslon', 172, -26.4, 222], ['suslon', 173.2, -17.4, 259], ['suslon', 174.4, -8.4, 296], ['suslon', 181, -25.6, 333], ['suslon', 182.2, -16.6, 370], ['suslon', 183.4, -7.6, 407],
     // под усадьбой и дальние дворы
     ['polennitsa', 13.6, 135.1, -115], ['podsolnuhi', 10.6, 131, 200], ['kadki', -13.8, 153.8, 174], ['telega', 17.6, 167.8, 40], ['gorshki', 19.8, 152.6, 0], ['malvy', -29.5, 128.7, 11],
     ['podsolnuhi', 78, -119, 150], ['luk', 82.4, -126.5, -103], ['kozly', 30, -134, 0], ['rozvalni', 146.2, 59, 20], ['tykvy', 150.6, 38.6, 0]
@@ -77,7 +79,7 @@ function bulk (box, o) {
 export function lay (pk, land, list) {
   const K = pk.head.veshchi; const all = list.map(q => { if (!K[q[0]]) throw new Error('нет вещи ' + q[0]); return stand(land, K[q[0]].box, q) }); const boxes = all.map(o => bulk(K[o.name].box, o)).filter(Boolean)
   const spots = []; all.forEach(o => {
-    if (AFLOAT.test(o.name) || o.name === 'luk') return; const b = bulk(K[o.name].box, o) || (o.name === 'kacheli' ? [0, o.x + 2.55 * Math.cos(o.a), o.y + 2.55 * Math.sin(o.a), 0, 0, 0.7, 1.1, o.a] : null); if (!b) return
+    if (AFLOAT.test(o.name) || o.name === 'luk' || o.name === 'gnezdo') return; const b = bulk(K[o.name].box, o) || (o.name === 'kacheli' ? [0, o.x + 2.55 * Math.cos(o.a), o.y + 2.55 * Math.sin(o.a), 0, 0, 0.7, 1.1, o.a] : o.name === 'zontik' ? [0, o.x, o.y, 0, 0, 2, 1.4, o.a] : null); if (!b) return
     const green = GREEN.test(o.name); land.trample(b[1], b[2], b[5] + 0.1, b[6] + 0.1, o.a, green ? 0.45 : 0); spots.push([b[1], b[2], b[5] + 0.5, b[6] + 0.5, o.a, green ? 0.35 : 0.72])
   }); return { all, boxes, spots }
 }

@@ -65,6 +65,10 @@ export const PEOPLE = {
     { who: 'baba', act: 'sidit', at: [21.44, 13.41], az: 280, bench: false, late: 5 },
     { who: 'baba', act: 'sidit', at: [0.27, 24.55], az: 111, bench: false, late: 8 },
     { who: 'starik', act: 'sidit', at: [2.15, 84.95], az: 278, late: 11 },
-    { who: 'muzhik', act: 'sidit', at: [117.81, -17.59], az: 286, bench: false, late: 2 }
+    { who: 'muzhik', act: 'sidit', at: [117.81, -17.59], az: 286, bench: false, late: 2 },
+    // художник на том берегу пишет деревню; барышня из усадьбы с красным зонтиком у кузницы, кузнец забыл про работу. Мольберт и зонтик в veshchi.js
+    { who: 'paren', act: 'stoit', at: [5.3, -122.1], az: 322, late: 1, dye: { top: '#efe8d6', low: '#6b6a78', hat: '#e6cf96' } },
+    { who: 'baba', act: 'stoit', at: [110.7, -45.3], az: 108, late: 3, dye: { top: '#ffffff', low: '#f6ecdc', hat: '#e9d7b0' } },
+    { who: 'muzhik', act: 'stoit', at: [112.3, -45.9], az: 288, late: 0, dye: { top: '#8c5a48', low: '#4a4440' } }
   ]
 }

@@ -714,6 +714,50 @@ def stupa():
     k.grid(np.array([[(.28 * math.cos(t), .28 * math.sin(t), z) for t in a] for z in (0, .12)]), WOOD, col=lin('#c39a62'), smooth=True, M=M); k.disc(np.array([0, 0, .02]), np.array([0, 0, 1.]), .275, '#b7a27a', M, False, 16); k.litter(0, 0, .5, 40, ('#d9b56c', '#c9a055'), .06, .012); return k
 
 
+# ---------------------------------------------------------------- отсылки, которые выбрал Андрей (ДЕТАЛИ.md)
+@thing
+def gnezdo():
+    """гнездо аистов на коньке крыши: один стоит на одной ноге, другой запрокинул голову и щёлкает. Ноль на коньке"""
+    k = Kit(44); g = k.g; n = 420; a = g.uniform(0, TAU, n); z = g.uniform(-.10, .42, n); r = (.62 + .55 * z) * g.uniform(.80, 1.06, n); t = a + math.pi / 2 + g.normal(0, .35, n); k.turn([(.45, -.12), (.72, .10), (.86, .36), (.70, .40), (.30, .30), (.01, .28)], 18, '#5f4f3e')
+    k.stems(np.c_[r * np.cos(a), r * np.sin(a), z] - np.c_[np.cos(t), np.sin(t), 0 * t] * .3, np.c_[np.cos(t), np.sin(t), g.normal(0, .16, n)], np.c_[np.cos(a), np.sin(a), 0 * a + .4], .62, .017, (*OLD, *BARK, '#8f8468')); n = 90; a = g.uniform(0, TAU, n); r = .6 * np.sqrt(g.uniform(0, 1, n)); b = g.uniform(0, TAU, n); k.stems(np.c_[r * np.cos(a), r * np.sin(a), np.full(n, .36)], np.c_[np.cos(b), np.sin(b), g.uniform(0, .3, n)], np.tile([0, 0, 1.], (n, 1)), .34, .018, RYE)
+    def stork(M, back):
+        leg, ink = '#b5472f', '#2b2826'; k.log((0, .03, 0), (.02, .03, .50), .016, col=leg, n=6, M=M)
+        if back: k.log((0, -.05, 0), (.02, -.05, .50), .016, col=leg, n=6, M=M)
+        else: k.tube([(.02, -.05, .52), (.10, -.05, .36), (-.06, -.05, .33)], .015, 6, FLAT, col=leg, M=M)
+        B = M @ at(0, 0, .66, 0, -.30, 0); k.blob((0, 0, 0), (.30, .150, .160), WHITE, (9, 13), B)
+        for s in (-1, 1): k.blob((-.13, s * .105, .02), (.27, .055, .115), ink, (7, 10), B)
+        k.stems([(-.22, y, -.02) for y in (-.05, 0, .05)], [(-1, y, -.22) for y in (-.12, 0, .12)], [(0, 0, 1.)] * 3, .24, .045, ink, B, FLAT)
+        neck = [(.20, 0, .76), (.31, 0, .92), (.24, 0, 1.06), (.12, 0, 1.12)] if back else [(.20, 0, .76), (.34, 0, .90), (.33, 0, 1.06), (.36, 0, 1.20)]; k.tube(neck, [.085, .058, .046, .042], 9, FLAT, col=WHITE, M=M); h = np.array(neck[-1]); d = np.array([-.62, 0, .55]) if back else np.array([.97, 0, -.22]); k.blob(h, (.075, .055, .058), WHITE, (7, 9), M)
+        for e in ((-.05, .05) if back else (0,)): k.log(h + d * .05, h + d * .36 + [0, 0, e], .022, .006, leg, n=6, M=M)
+        for s in (-1, 1): k.blob(h + [.02, s * .047, .015], .013, ink, (4, 6), M)
+    stork(at(.22, .12, .36, 0, 0, .5), False); stork(at(-.28, -.20, .36, 0, 0, 2.5), True); return k
+
+
+@thing
+def molbert():
+    """мольберт художника: холст смотрит на минус y, на нём тот же вид, что на экране (holst.png снят с этого места), рядом ящик с красками"""
+    from PIL import Image
+    k = Kit(45); W, H = 1.24, .86; T = at(0, 0, 1.02, -.16)
+    for s in (-1, 1): k.log((s * .46, -.12, 0), (s * .12, .16, 1.98), .022, .018, NEW, n=6)
+    k.log((0, .85, 0), (0, .17, 1.75), .022, .018, NEW, n=6); k.board((0, -.03, -.02), (1.02, .10, .035), NEW, M=T); im = np.asarray(Image.open(os.path.join(HERE, 'holst.png')).convert('RGB'), float) / 255; h, w = im.shape[:2]
+    k.plain((0, .015, H / 2), (W + .03, .025, H + .03), '#d9d0bd', M=T); X, Z = np.linspace(-W / 2, W / 2, w + 1), np.linspace(H, 0, h + 1)
+    for j in range(h):      # каждый мазок отдельный, края неровные
+        for i in range(w): q = k.g.normal(0, .004, 4); c = np.array(lin('#%02x%02x%02x' % tuple(int(v * 255) for v in im[j, i]))) * k.g.uniform(.9, 1.1); k.add([(X[i] + q[0], -.002, Z[j + 1] + q[1]), (X[i + 1] + q[2], -.002, Z[j + 1] + q[1]), (X[i + 1] + q[2], -.002, Z[j] + q[3]), (X[i] + q[0], -.002, Z[j] + q[3])], [[0, 1, 2, 3]], FLAT, col=c, smooth=False, M=T)
+    B = at(-.95, -.35, 0, 0, 0, .4)
+    for x in (-.2, .2):
+        for s in (-1, 1): k.log((x, -s * .18, 0), (x, s * .16, .46), .014, col=NEW, n=5, M=B)
+    k.plain((0, 0, .50), (.56, .38, .07), '#7a5a3c', M=B); k.plain((0, .20, .66), (.56, .03, .30), '#8a6846', M=B); [k.blob((-.21 + .07 * i, -.06 + .05 * (i % 2), .545), (.030, .026, .014), c, (4, 7), B) for i, c in enumerate(('#e8e2d2', '#c79a3c', '#a83c30', '#4f7434', '#3a6f96', '#6b5644', '#2b2826'))]
+    return k
+
+
+@thing
+def zontik():
+    """красный зонтик: ноль под ногами у того, кто его держит, рукоять у плеча"""
+    k = Kit(46); M = at(.02, -.24, 1.12, .10, -.16); k.log((0, 0, -.18), (0, 0, .98), .012, col='#4a3426', n=6, M=M); n = 9; R = .66; T = np.linspace(0, 1, 6); dome = lambda t: (R * math.sin(t * 1.22) / math.sin(1.22), .92 - .34 * t ** 2)
+    for i in range(n): a0, a1 = TAU * i / n, TAU * (i + 1) / n; k.grid(np.array([[(dome(t)[0] * math.cos(a) * (1 - .10 * t * math.sin(math.pi * f)), dome(t)[0] * math.sin(a) * (1 - .10 * t * math.sin(math.pi * f)), dome(t)[1] + .035 * t * math.sin(math.pi * f)) for f, a in zip((0, .33, .67, 1), np.linspace(a0, a1, 4))] for t in T]), FLAT, col=np.array(lin('#b32a24')) * (1.0 if i % 2 else .86), smooth=True, M=M)
+    a = np.linspace(0, TAU, 37); k.tube([((R - .01) * math.cos(t) * (1 - .10 * abs(math.sin(n * t / 2))), (R - .01) * math.sin(t) * (1 - .10 * abs(math.sin(n * t / 2))), .575 + .035 * abs(math.sin(n * t / 2))) for t in a], .014, 5, FLAT, col='#e6d9c4', M=M); k.log((0, 0, .92), (0, 0, 1.02), .010, .004, '#e6d9c4', n=5, M=M); return k
+
+
 # ---------------------------------------------------------------- упаковка
 ERR = (0., .014, .045); FACE = 2      # насколько может сдвинуться контур вблизи, подальше, издали, метры
 
