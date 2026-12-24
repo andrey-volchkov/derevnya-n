@@ -9,11 +9,12 @@
 // Всё остальное модуль считает сам: что слышно с этого места, насколько громко, глухо и с какой стороны.
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)); const soft = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) }
+const all = s => s.kind === 'vezde'
 const STEP = 100; const AHEAD = 0.6 // мс между пересчётами; на сколько секунд вперёд ставим звук в очередь
 
 export class Zvuk {
   constructor (base = './', { context = null, random = Math.random } = {}) {
-    this.base = base; this.ctx = context; this.rnd = random; this.list = []; this.at = { x: 0, y: 0, h: 2, az: 0 }; this.volume = 1; this.off = new Set(); this.on = false; this.lost = []; this.act = null
+    this.base = base; this.ctx = context; this.rnd = random; this.list = []; this.at = { x: 0, y: 0, h: 2, az: 0 }; this.volume = 1; this.off = new Set(); this.on = false; this.lost = []; this.act = null; this.solo = false; this.beds = {}
     this.sleep = () => { if (this.on) document.hidden ? this.ctx.suspend() : this.ctx.resume() }
   }
 
@@ -27,9 +28,10 @@ export class Zvuk {
 
   async build (god, progress) {
     const c = this.ctx; const data = await (await fetch(`${this.base}${god}.json`)).json()
-    this.out = new GainNode(c, { gain: 0 }); this.dry = new GainNode(c); this.far = new GainNode(c); const echo = new ConvolverNode(c, { buffer: this.echo(), disableNormalization: true })
+    this.out = new GainNode(c, { gain: 0 }); this.dry = new GainNode(c); this.far = new GainNode(c); this.page = new GainNode(c); if (this.solo) this.dry.gain.value = this.far.gain.value = 0 // page мимо dry: фон и реплики страницы слышны, когда деревня умолкла
+     const echo = new ConvolverNode(c, { buffer: this.echo(), disableNormalization: true })
     const guard = new DynamicsCompressorNode(c, { threshold: -9, ratio: 10, knee: 8, attack: 0.004, release: 0.25 }) // чтобы совпавшие удары не хрипели
-    this.dry.connect(this.out); this.far.connect(echo).connect(this.out); this.out.connect(guard).connect(c.destination)
+    this.dry.connect(this.out); this.far.connect(echo).connect(this.out); this.page.connect(this.out); this.out.connect(guard).connect(c.destination)
     for (const s of data.sounds) { if (s.kind !== 'fon' && s.kind !== 'vezde' && !(s.path || s.at)?.length) continue // места ещё нет, значит, молчит
       const run = { n: 0, t: 0, quiet: s.first || 0 }; for (let i = 0; i < (s.path ? s.count || 1 : s.kind === 'wave' ? s.at.length : 1); i++) this.list.push(this.channel(s, i, run)) }
     const names = [...new Set(data.sounds.flatMap(s => s.files))]; const got = {}; let n = 0
@@ -41,7 +43,7 @@ export class Zvuk {
 
   channel (s, i, run) {
     const c = this.ctx; const p = { ...s, i, mute: new GainNode(c, { gain: this.off.has(s.name) ? 0 : 1 }), gain: new GainNode(c, { gain: 0 }), next: 0, ends: 0, last: -1, spot: null, level: 0, left: 0 }
-    if (s.kind === 'fon' || s.kind === 'vezde') { if (s.kind === 'vezde') p.gain.gain.value = s.gainTo; p.mute.connect(p.gain).connect(this.dry); return p }
+    if (s.kind === 'fon' || s.kind === 'vezde') { if (s.kind === 'vezde') p.gain.gain.value = s.scene && s.scene !== this.act ? 0 : s.gainTo; p.mute.connect(p.gain).connect(s.page ? this.page : this.dry); return p }
     p.lp = new BiquadFilterNode(c, { type: 'lowpass', frequency: 12000, Q: 0.4 }); p.pan = new StereoPannerNode(c); p.send = new GainNode(c, { gain: 0 }); p.mute.connect(p.lp).connect(p.pan).connect(p.gain).connect(this.dry); p.lp.connect(p.send).connect(this.far)
     if (s.path) { p.len = [0]; for (let k = 1; k < s.path.length; k++) p.len.push(p.len[k - 1] + Math.hypot(s.path[k][0] - s.path[k - 1][0], s.path[k][1] - s.path[k - 1][1])); p.way = (s.from || 0) + i * p.len.at(-1) / (s.count || 1) }
     if (s.kind === 'wave') { p.spot = s.at[i]; p.run = run; p.done = 0; p.delay = Math.hypot(p.spot[0] - s.at[0][0], p.spot[1] - s.at[0][1]) / s.speed + this.rnd() * 0.8; p.rate = 0.87 + (i * 0.37 % 1) * 0.26 }
@@ -65,9 +67,9 @@ export class Zvuk {
   tick () {
     const c = this.ctx; const now = c.currentTime; const e = this.ear()
     for (const s of this.list) {
-      if (!s.buf?.length || s.kind === 'vezde') continue // vezde звучит только через once
+      if (!s.buf?.length || s.kind === 'vezde') continue // vezde звучит только через once, громкость ему меняет scene()
       if (s.scene && s.scene !== this.act) { s.level = s.reach = 0; s.went = false; if (s.kind === 'fon' && s.next > now + AHEAD) s.next = 0; s.gain.gain.setTargetAtTime(0, now, 0.8); continue }
-      if (s.kind === 'fon') { let v = s.base; for (const [x, y, r, k] of s.spots || []) v += k * (1 - soft(Math.hypot(x - e[0], y - e[1]) / r)); v = Math.max(0, v + (s.up || 0) * soft(e[2] / 60)); s.level = v * s.gainTo; s.gain.gain.setTargetAtTime(s.level, now, 0.35); this.loop(s, now); continue }
+      if (s.kind === 'fon') { let v = s.base; for (const [x, y, r, k] of s.spots || []) v += k * (1 - soft(Math.hypot(x - e[0], y - e[1]) / r)); v = Math.max(0, v + (s.up || 0) * soft(e[2] / 60)); s.level = v * s.gainTo * this.share(s, now); s.gain.gain.setTargetAtTime(s.level, now, 0.35); this.loop(s, now); continue }
       let where = s.spot
       if (s.path) where = s.here = this.onPath(s, now); else if (s.kind === 'loop') { let best = -1; for (const p of s.at) { const f = this.force(s, p, e)[0]; if (f > best) { best = f; where = p } } }
       if (s.kind === 'event') { s.reach = Math.max(...s.at.map(p => this.force(s, p, e)[0])) * s.gainTo; if (now >= s.next && now >= s.ends) where = this.event(s, now, e) || where }
@@ -113,13 +115,24 @@ export class Zvuk {
   }
 
   // ---------------------------------------------------------------- управление
-  // звуки с полем scene молчат, пока их не позовут: scene('kolodec'), потом scene(null). Стихают плавно
-  scene (name) { this.act = name }
+  // звуки с полем scene молчат, пока их не позовут: scene('kolodec'), потом scene(null). Стихают плавно.
+  // solo: страница одна, вся деревня умолкает, чтобы ночью не пел петух. scene(null, { sec: 10 }) возвращает деревню за 10 секунд
+  scene (name, { solo = false, sec = solo ? 1.2 : 4 } = {}) {
+    this.act = name; this.beds = {}; if (!this.dry) { this.solo = solo; return }
+    const t = this.ctx.currentTime; for (const s of this.list) if (s.kind === 'vezde' && s.scene) s.gain.gain.setTargetAtTime(s.scene === name ? s.gainTo : 0, t, s.scene === name ? 0.02 : 0.5)
+    if (solo !== this.solo) { this.solo = solo; for (const n of [this.dry, this.far]) this.ramp(n.gain, solo ? 0 : 1, sec) }
+  }
+
+  // фон страницы до доли k за sec секунд: bed(0.2, 4) это тишина перед последней фразой. Третьим можно назвать один звук: bed(0, 12, 'v-kostry'). Новая сцена возвращает всё как было
+  bed (k, sec = 3, id = '') { const t = this.ctx?.currentTime || 0; const was = this.beds[id]; this.beds[id] = { from: was ? this.along(was, t) : 1, to: k, t, sec } }
+  along (b, t) { return b.from + (b.to - b.from) * soft((t - b.t) / Math.max(0.01, b.sec)) }
+  share (s, t) { let k = 1; if (s.scene) for (const id of ['', s.id]) if (this.beds[id]) k *= this.along(this.beds[id], t); return k }
+
   // один раз и сейчас. У звука с местом второе число это место [x, y], у звука kind: 'vezde' номер записи с единицы: once('pushka', 2); без него берётся любая
   once (id, what) {
-    const s = this.list.find(q => q.id === id); if (!this.on || !s?.buf?.length) return false; const t = this.ctx.currentTime; const all = s.kind === 'vezde'
-    if (!all) { s.spot = what || s.spot || s.at[0]; s.jump = true; s.went = true }
-    let i = all && what ? Math.min(s.buf.length, what) - 1 : Math.floor(this.rnd() * s.buf.length); if (!(all && what) && s.buf.length > 1 && i === s.last) i = (i + 1) % s.buf.length; s.last = i
+    const s = this.list.find(q => q.id === id); if (!this.on || !s?.buf?.length || (all(s) && s.scene && s.scene !== this.act)) return false; const t = this.ctx.currentTime; const any = all(s)
+    if (!any) { s.spot = what || s.spot || s.at[0]; s.jump = true; s.went = true }
+    let i = any && what ? Math.min(s.buf.length, what) - 1 : Math.floor(this.rnd() * s.buf.length); if (!(any && what) && s.buf.length > 1 && i === s.last) i = (i + 1) % s.buf.length; s.last = i
     s.busy = t + this.play(s, s.buf[i], t + 0.03, this.between(1 - (s.vary ?? 0.06), 1 + (s.vary ?? 0.06))); return true
   }
 
@@ -129,7 +142,8 @@ export class Zvuk {
     return new Promise(resolve => setTimeout(() => { clearInterval(this.timer); this.out.disconnect(); for (const s of this.list) { s.mute.disconnect(); s.gain.disconnect() } this.list = []; resolve() }, sec * 1000 + 100))
   }
 
-  fade (v, sec = 0.3) { const g = this.out.gain; const t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(v, t + sec) }
+  ramp (g, v, sec) { const t = this.ctx.currentTime; const a = g.value; g.cancelScheduledValues(t); g.setValueAtTime(a, t); g.linearRampToValueAtTime(v, t + sec) }
+  fade (v, sec = 0.3) { this.ramp(this.out.gain, v, sec) }
   setVolume (v) { this.volume = v; if (this.on && this.out) this.fade(v, 0.1) }
   stop () { if (!this.on) return; this.on = false; this.fade(0, 0.5); setTimeout(() => { if (!this.on) this.ctx.suspend() }, 600) }
   mute (name, yes) { yes ? this.off.add(name) : this.off.delete(name); for (const s of this.list) if (s.name === name) s.mute.gain.setTargetAtTime(yes ? 0 : 1, this.ctx.currentTime, 0.08) }

@@ -2,6 +2,11 @@
   "god": 1800, "kogda": "Май 1800 года",
   "zametka": "Места поставил «Движок» по карте 1800 года. gde это подсказка словами, модуль её не читает.",
   "sounds": [
+    {"id": "f-nachalo", "name": "Перед рассветом", "kind": "fon", "files": ["f-nachalo"], "gainTo": 0.9, "scene": "nachalo", "page": true, "whole": true, "base": 1, "spots": [], "gde": "начало, темнота: scene('nachalo', { solo: true }). Рассвет: scene(null, { sec: 12 })"},
+    {"id": "n-petuh", "name": "Далёкий петух", "kind": "vezde", "files": ["n-petuh"], "gainTo": 0.65, "scene": "nachalo", "page": true, "vary": 0, "gde": "7 секунд, на 4-й отвечает второй, дальше"},
+    {"id": "n-dver", "name": "Скрипнула дверь, шаги", "kind": "vezde", "files": ["n-dver"], "gainTo": 0.61, "scene": "nachalo", "page": true, "vary": 0, "gde": "6 секунд"},
+    {"id": "n-zov", "name": "Негромко зовут", "kind": "vezde", "files": ["n-zov"], "gainTo": 0.58, "scene": "nachalo", "page": true, "vary": 0, "gde": "5 секунд, «Вставай», потом «Вставай, пора»"},
+    {"id": "n-vedra", "name": "Человек с вёдрами", "kind": "vezde", "files": ["n-vedra"], "gainTo": 0.72, "scene": "nachalo", "page": true, "vary": 0, "gde": "18 секунд: идёт в гору справа налево, на 13,6 ставит вёдра, переводит дух"},
     {"id": "veter", "name": "Ветер", "kind": "fon", "files": ["veter"], "gainTo": 0.45, "base": 0.26, "up": 0.45, "spots": [[-24, 95, 70, 0.4], [-6, -165, 70, 0.12]], "gde": "весь фон, spots по желанию: холм сильнее"},
     {"id": "pticy", "name": "Птицы", "kind": "fon", "files": ["pticy"], "gainTo": 0.5, "base": 0.45, "up": -0.25, "spots": [[-88, 50, 50, 0.4], [-68, 216, 45, 0.35], [-15, 20, 35, 0.2], [-28, 108, 40, 0.2]], "gde": "весь фон, spots по желанию: сады и роща сильнее"},
     {"id": "listva", "name": "Листва", "kind": "loop", "files": ["listva"], "gainTo": 0.3, "ref": 9, "far": 90, "at": [[-15.5, 19.5], [20, 19], [4, 39], [-14, 57], [-36, 45], [7, 4], [43, -123], [91, -113], [73, -129], [76, -45], [86, -42], [105, -81], [0, -122], [-17, -126], [-46, -50], [-58, -48], [97, -4], [110, 34], [-88, 50], [-25, 108], [-55, 125], [-72, 216]], "gde": "старый дуб, деревья у пруда и на улице"},
@@ -28,6 +33,17 @@
     {"id": "golosa", "name": "Голоса у ямы", "kind": "loop", "files": ["shodka"], "gainTo": 0.8, "scene": "kopayut", "ref": 11, "far": 120, "at": [[33.6, 57, 1.5], [-42.6, -0.8, 1.5]], "gde": "та же запись сходки, тише: слышно вместе с заступами, пока камера смотрит в небо"},
     {"id": "zastup", "name": "Заступ", "kind": "event", "files": ["zastup-1", "zastup-2", "zastup-3"], "gainTo": 0.95, "scene": "kopayut", "ref": 9, "far": 90, "at": [[33.6, 57], [-42.6, -0.8]], "wait": [9999, 9999], "first": 9999, "vary": 0.06, "gde": "там, где копают. Если копают в такт жесту: once('zastup') на каждый удар, а wait поставить [9999, 9999] и first тоже"},
     {"id": "vedro-derevnya", "name": "Ведро в колодце", "kind": "event", "files": ["vedro-derevnya"], "gainTo": 0.85, "scene": "posredi", "ref": 13, "far": 110, "at": [[33.6, 57, 0.8]], "wait": [14, 30], "first": 1, "vary": 0.03, "gde": "колодец посреди деревни, если выбрали его"},
-    {"id": "vedro-ovrag", "name": "Ведро в овраге", "kind": "event", "files": ["vedro-ovrag"], "gainTo": 0.85, "scene": "ovrag", "ref": 15, "far": 150, "at": [[-42.6, -0.8]], "wait": [16, 34], "first": 1, "vary": 0.03, "gde": "колодец в овраге, если выбрали его. Отклик от склонов уже в записи"}
+    {"id": "vedro-ovrag", "name": "Ведро в овраге", "kind": "event", "files": ["vedro-ovrag"], "gainTo": 0.85, "scene": "ovrag", "ref": 15, "far": 150, "at": [[-42.6, -0.8]], "wait": [16, 34], "first": 1, "vary": 0.03, "gde": "колодец в овраге, если выбрали его. Отклик от склонов уже в записи"},
+    {"id": "f-derevnya", "name": "Вечер у колодца", "kind": "fon", "files": ["f-derevnya"], "gainTo": 0.9, "scene": "str-derevnya", "page": true, "whole": true, "base": 1, "spots": [], "gde": "страница «посреди деревни»: scene('str-derevnya', { solo: true })"},
+    {"id": "d-zastup", "name": "Заступ глубоко внизу", "kind": "vezde", "files": ["d-zastup"], "gainTo": 0.68, "scene": "str-derevnya", "page": true, "vary": 0, "gde": "8 секунд"},
+    {"id": "d-vorot", "name": "Поднимают землю", "kind": "vezde", "files": ["d-vorot"], "gainTo": 0.65, "scene": "str-derevnya", "page": true, "vary": 0, "gde": "8 секунд"},
+    {"id": "d-kamen", "name": "Железо по камню", "kind": "vezde", "files": ["d-kamen"], "gainTo": 0.65, "scene": "str-derevnya", "page": true, "vary": 0, "gde": "4 секунды"},
+    {"id": "d-voda", "name": "Вода пошла", "kind": "vezde", "files": ["d-voda"], "gainTo": 0.72, "scene": "str-derevnya", "page": true, "vary": 0, "gde": "9 секунд: две капли, на 4,5 всплеск, снова капли"},
+    {"id": "d-glotok", "name": "Первый глоток", "kind": "vezde", "files": ["d-glotok"], "gainTo": 0.68, "scene": "str-derevnya", "page": true, "vary": 0, "gde": "запасной конец вместо d-voda или после неё, 6 секунд"},
+    {"id": "f-ovrag", "name": "Утро в овраге", "kind": "fon", "files": ["f-ovrag"], "gainTo": 0.95, "scene": "str-ovrag", "page": true, "whole": true, "base": 1, "spots": [], "gde": "страница «в овраге»: scene('str-ovrag', { solo: true })"},
+    {"id": "o-kopayut", "name": "Копают мокрую землю", "kind": "vezde", "files": ["o-kopayut"], "gainTo": 0.65, "scene": "str-ovrag", "page": true, "vary": 0, "gde": "9 секунд"},
+    {"id": "o-gora", "name": "В гору с вёдрами", "kind": "vezde", "files": ["o-gora"], "gainTo": 0.68, "scene": "str-ovrag", "page": true, "vary": 0, "gde": "10 секунд, на 5,5 оступился"},
+    {"id": "o-stavit", "name": "Поставил вёдра", "kind": "vezde", "files": ["o-stavit"], "gainTo": 0.68, "scene": "str-ovrag", "page": true, "vary": 0, "gde": "6 секунд"},
+    {"id": "o-opyat", "name": "Поднял и пошёл дальше", "kind": "vezde", "files": ["o-opyat"], "gainTo": 0.65, "scene": "str-ovrag", "page": true, "vary": 0, "gde": "запасной конец после o-stavit, 9 секунд"}
   ]
 }

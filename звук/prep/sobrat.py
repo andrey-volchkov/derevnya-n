@@ -321,5 +321,7 @@ MAKE = {
 }
 
 if __name__ == '__main__':
-    for name in sys.argv[1:] or MAKE:
-        make, db, kb = MAKE[name]; x = make(); x = x if db is None else loud(x, db); save(x, f'{OUT}/{name}.mp3', kb); print(f'{name:12s} {len(x) / SR:5.1f} с')
+    from stranicy import MAKE as MORE  # начало и живые страницы
+    ALL = {**MAKE, **MORE}
+    for name in sys.argv[1:] or ALL:
+        make, db, kb = ALL[name]; x = make(); x = x if db is None else loud(x, db); save(x, f'{OUT}/{name}.mp3', kb); print(f'{name:12s} {len(x) / SR:5.1f} с')
