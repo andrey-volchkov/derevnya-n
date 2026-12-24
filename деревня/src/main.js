@@ -93,7 +93,7 @@ async function boot () {
 
 const FALL = new T.Vector3(0.55, -1.25, 0.3)      // куда и как быстро несёт снег, метров в секунду
 // шаг времени: камера, вопрос года и то, что за ним следует
-app.stage = () => {}; app.chose = key => remember(app.year, key); app.tick = dt => { for (const f of breaths.splice(0)) f(); U.uDrop.value.addScaledVector(FALL, dt); if (app.leap.on) { app.leap.move(dt); return } if (app.nebo.on) app.nebo.move(dt); else app.rig.update(dt); app.nebo.step(dt); app.leap.step(dt); if (app.entry && !app.entry.step(dt)) app.entry = null; app.story?.step(dt); app.choice.step(dt) }
+app.stage = () => {}; app.chose = key => remember(app.year, key); app.tick = dt => { for (const f of breaths.splice(0)) f(); U.uDrop.value.addScaledVector(FALL, dt); if (app.entry && !app.entry.step(dt)) app.entry = null; if (app.leap.on) { app.leap.move(dt); return } if (app.nebo.on) app.nebo.move(dt); else app.rig.update(dt); app.nebo.step(dt); app.leap.step(dt); app.story?.step(dt); app.choice.step(dt) }
 const loop = now => {
   const dt = app.meter.tick(now); U.uTime.value = now / 1000; if (app.fly) app.fly(); else app.tick(dt)
   app.draw(); app.hear && app.hear(); app.onFrame && app.onFrame(now); requestAnimationFrame(loop)
