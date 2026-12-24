@@ -1,0 +1,101 @@
+// Черновик всей деревни: один год, собранный из списка построек. Год в адресе: ?god=1898, точка обзора: ?t=dvor
+// Следующий год собирается на этой же странице, пока камера в небе: raise его строит, enter ставит на место прежнего, сам переход в perehod.js
+import './style.css'
+import { T, U, bin, image, json, watch } from './core.js'
+import village, { SOLID_F } from './village.js'
+import { POINTS, Rig } from './camera.js'
+import { Meter } from './speed.js'
+import { opening, start, progress, fail } from './ui.js'
+import { look } from './years.js'
+import { Entry, font } from './kraska.js'
+import { MOWN, PEOPLE } from './people.js'
+import { things } from './veshchi.js'
+import { NEAR } from '../../персонажи/src/lyudi.js'
+import { Crowd } from './crowd.js'
+import { FIELD, ROAD, Teams } from './obozy.js'
+import { Choice } from './choice.js'
+import { QUESTIONS } from './questions.js'
+import { LIFE } from './melochi.js'
+import { Carry, Veil } from './podvizh.js'
+import { Nebo } from './nebo.js'
+import { remember, trails } from './pamyat.js'
+import { Perehod } from './perehod.js'
+
+const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const READY = Object.keys(__SIZES__).map(Number); const YEAR = READY.find(y => y === +q.get('god')) || READY[0]; const canvas = document.querySelector('#view')
+const PLACE = POINTS[q.get('t')] ? q.get('t') : 'prud'; const face = look(YEAR); const LINE = face.line || 'Деревня N'; opening(YEAR, LINE, face.cream)
+const attrs = { antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: SHOT }; const context = canvas.getContext('webgl2', attrs)
+if (!context) { fail('Браузер не включил трёхмерную графику. Проверь в настройках браузера, что включено аппаратное ускорение, или открой страницу в Chrome или Edge.'); throw new Error('нет WebGL2') }
+const renderer = new T.WebGLRenderer({ canvas, context, ...attrs }); renderer.outputColorSpace = T.LinearSRGBColorSpace; renderer.toneMapping = T.NoToneMapping; renderer.info.autoReset = false
+const camera = new T.PerspectiveCamera(40, 1, 0.3, 6000)
+
+// видеокарта не приняла программу: запоминаем причину, чтобы показать её словами, а не пустым экраном
+let broken = ''; renderer.debug.onShaderError = (gl, program, vs, fs) => { const why = [gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs), gl.getProgramInfoLog(program)].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(); broken = broken || why || 'без объяснений'; console.error('Программа не собралась:', why) }
+canvas.addEventListener('webglcontextlost', () => { if (SHOT) return; document.body.classList.remove('ready'); fail('Видеокарта сбросила картинку. Закрой другие тяжёлые вкладки и обнови страницу.') })
+
+// Вид один, самый подробный, в полную чёткость экрана. Режим «Плавно» Андрей убрал 23 декабря 2026. Под слабый компьютер страница сама не подстраивается. scale: доля чёткости, её меняет только проверка скорости
+const LOOK = 'beauty'; const MOST = 9e6      // самое большое число точек на экране
+const app = window.app = { T, U, renderer, scene: null, camera, year: YEAR, years: READY, scale: 1, tris: 0, points: POINTS, meter: new Meter(renderer.getContext()), fly: null }
+
+app.resize = () => {
+  const w = innerWidth; const h = innerHeight; const pr = +q.get('pr') || Math.min(devicePixelRatio, Math.sqrt(MOST / (w * h))) * app.scale; renderer.setPixelRatio(pr); renderer.setSize(w, h, false)
+  camera.aspect = w / h; if (!SHOT) camera.fov = 2 * Math.atan(Math.tan(20 * Math.PI / 180) * Math.min(Math.max(1, 1.45 / camera.aspect), 1.9)) * 180 / Math.PI; camera.updateProjectionMatrix(); app.view.size(renderer.domElement.width, renderer.domElement.height)
+}
+app.draw = () => {
+  camera.updateMatrixWorld(); U.uEye.value.copy(camera.position); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height
+  renderer.info.reset(); app.meter.begin(); app.view.draw(); app.meter.end(); app.tris = renderer.info.render.triangles; app.calls = renderer.info.render.calls
+}
+// для снимков: камера в координатах карты (x на восток, y на север, z вверх)
+app.look = (p, t, fov = 40) => { camera.position.set(p[0], p[2], -p[1]); camera.fov = fov; camera.up.set(0, 1, 0); camera.lookAt(t[0], t[2], -t[1]); camera.updateProjectionMatrix() }
+
+// одежда у каждого года своя, поэтому и файл жителей свой; 1898-й был первым, у него имя без года
+const folkOf = year => year === 1898 ? 'lyudi' : 'lyudi-' + year
+// жители года: свои, гонимый гусем и те, кого ведёт рассказ
+const people = year => { const life = LIFE[year]; return PEOPLE[year] && [...PEOPLE[year], ...(life?.chase ? [{ ...life.chase.who, way: life.chase.way, tale: true }] : []), ...(QUESTIONS[year]?.cast || [])] }
+// файлы: общие для всех лет загружаем один раз, а год целиком можно попросить заранее
+const kept = {}; const keep = (name, get) => kept[name] ??= get(name); const parcels = {}
+app.load = year => parcels[year] ??= Promise.all([bin(`${year}.bin`), keep('trees.bin', bin), keep('postroiki.json', json), image(`${year}-near.jpg`), image(`${year}-far.jpg`), keep('brush.png', image), keep('daub.png', image), LIFE[year] ? keep('zhivnost.bin', bin) : null, keep('veshchi.bin', bin), ...(PEOPLE[year] ? [bin(folkOf(year) + '.bin'), image(folkOf(year) + '.jpg')] : [null, null]), PEOPLE[year] && ROAD[year] ? keep('obozy.bin', bin) : null]).catch(e => { delete parcels[year]; throw e })
+
+/** собрать год. pause: отдать кадр, если на экране в это время что-то показывают */
+async function raise (year, pause = null) {
+  const [pk, plants, rows, near, far, brush, daub, beasts, goods, men, clothes, carts] = await app.load(year); delete parcels[year]; const life = LIFE[year]; const list = people(year); const road = list && ROAD[year]; const asks = QUESTIONS[year]; const scene = new T.Scene()
+  const view = await village({ renderer, scene, camera, year, pk, plants, rows, maps: { near, far, brush, daub }, dolls: !list, mown: MOWN[year], life, beasts, goods, things: things(year), trails: trails(year), pause }); view.detail(LOOK); const { land } = view
+  const w = { year, scene, view, land, goods, folk: null, teams: null, plough: null, veil: null, cast: null, ground: { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence } }
+  if (list) {
+    const fields = [FIELD[year]].flat().filter(Boolean)
+    w.folk = new Crowd(men, clothes, land, list, road ? w.teams = new Teams(carts, land, pk.head.road, road) : null, road && fields.length ? w.plough = new Teams(carts, land, [...fields[0].way, fields[0].way[0]], [{ bare: true, to: 1, at: 0, duga: '#8d7350', ...fields[0] }], true) : null); w.folk.near = NEAR[LOOK]; view.join(w.folk); w.cast = w.folk.men
+    // вещи, которые двигаются: портрет на плечах и всё, что понадобится рассказу года
+    if (life?.carry || asks?.things) w.veil = new Veil(land, SOLID_F); if (life?.carry) w.folk.tale = new Carry(goods, w.veil, w.folk, life.carry)
+    if (w.veil) scene.add(...w.veil.meshes)
+  }
+  return w
+}
+/** поставить собранный год на место прежнего */
+function enter (w) {
+  const { ground, ...rest } = w; Object.assign(app, rest); if (app.rig) app.rig.settle(w.land, ground); else app.rig = new Rig(camera, w.land, ground); if (w.folk) app.rig.folk = [...w.folk.men, ...(w.teams ? w.teams.teams.flatMap(q => [q.horse, q.tail]) : [])]
+  if (app.choice) { app.choice.renew(); app.nebo.renew() } else { app.choice = new Choice(app); app.nebo = new Nebo(app) } const had = app.veil?.meshes.length; app.story = QUESTIONS[w.year]?.make(app) || null; if (app.veil) app.scene.add(...app.veil.meshes.slice(had))
+  app.answered = false; document.title = `Деревня N: ${look(w.year).title}`
+}
+// кадр, который отдаёт сборка
+const breaths = []; const pause = () => new Promise(done => breaths.push(done))
+/** следующий год, пока камера в небе: собрать, прогреть, поставить, прежний разобрать */
+app.turn = async (year, ready = () => true) => {
+  const w = await raise(year, pause); w.view.size(renderer.domElement.width, renderer.domElement.height); await w.view.warm(pause); while (!ready()) await pause()
+  const old = app.view; enter(w); await pause(); old.gone(); app.tidy?.()
+}
+
+async function boot () {
+  const show = SHOT ? () => {} : progress(); watch((__SIZES__[YEAR] || 14e6) + (PEOPLE[YEAR] ? __LYUDI__[YEAR] : 0) + (LIFE[YEAR] ? __ZVERI__ : 0), show); await app.load(YEAR); show(1); watch(1, () => {}); if (!SHOT) await new Promise(a => setTimeout(a, 60))
+  enter(await raise(YEAR)); app.leap = new Perehod(app); app.rig.jump(PLACE); app.resize(); addEventListener('resize', () => { app.resize(); app.entry?.resize() })
+  // год в небе: только при обычном входе. Со ссылки на точку обзора или сразу на вопрос его нет
+  if (!SHOT && !q.has('t') && !q.has('vybor')) { await font(); app.entry = new Entry(app, LINE, face.cream) }
+  app.view.warm(); app.draw(); if (broken) throw new Error(broken)
+}
+
+const FALL = new T.Vector3(0.55, -1.25, 0.3)      // куда и как быстро несёт снег, метров в секунду
+// шаг времени: камера, вопрос года и то, что за ним следует
+app.stage = () => {}; app.chose = key => remember(app.year, key); app.tick = dt => { for (const f of breaths.splice(0)) f(); U.uDrop.value.addScaledVector(FALL, dt); if (app.entry && !app.entry.step(dt)) app.entry = null; if (app.leap.on) { app.leap.move(dt); return } if (app.nebo.on) app.nebo.move(dt); else app.rig.update(dt); app.nebo.step(dt); app.leap.step(dt); app.story?.step(dt); app.choice.step(dt) }
+const loop = now => {
+  const dt = app.meter.tick(now); U.uTime.value = now / 1000; if (app.fly) app.fly(); else app.tick(dt)
+  app.draw(); app.hear && app.hear(); app.onFrame && app.onFrame(now); requestAnimationFrame(loop)
+}
+app.ready = boot(); app.ready.then(() => { document.body.classList.add('ready'); if (SHOT) return; start(app, app.rig, PLACE); requestAnimationFrame(loop) }).catch(e => { console.error(e); app.error = String(e.stack || e); if (broken) fail('Видеокарта не приняла часть рисунка. Скопируй строку ниже и пришли её в ветку «Движок».', `${app.meter.name}: ${broken}`.slice(0, 900)); else fail(`Не получилось собрать деревню: ${e.message}. Обнови страницу.`) })
