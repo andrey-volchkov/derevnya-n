@@ -27,6 +27,7 @@ class Field:
 def folds(p, k=1.):
     """мягкий шум складок, вытянутый вниз"""
     q = p * V(1, .38, 1) * k; return (np.sin(q[:, 0] * 41 + 2.1 * np.sin(q[:, 1] * 31) + 1.3) * np.cos(q[:, 2] * 37 + 1.7 * np.sin(q[:, 0] * 23 + q[:, 1] * 17)) + .5 * np.sin(q[:, 0] * 83 - q[:, 2] * 71 + q[:, 1] * 47)) / 1.5
+def tatters(a): return np.maximum(np.sin(a * 5 + .7), 0) ** 2 + .7 * np.maximum(np.sin(a * 13 + 2.), 0) ** 3 + .35 * np.sin(a * 29)      # рваный край по кругу
 def round_(c, r, y, m=64): t = np.arange(m + 1) / m * 2 * np.pi; return np.stack([c[0] + r * np.sin(t), np.full(m + 1, y), c[2] + r * np.cos(t)], -1)
 
 
@@ -55,18 +56,18 @@ class Figure:
     def cuffs(s, name, at, r=.055):
         for q in 'lr': a, w = s.J['lowerarm_' + q], s.J['hand_' + q]; u = unit(w - a); x = unit(np.cross(u, V(0, 1, 0))); z = np.cross(u, x); t = np.arange(29) / 28 * 2 * np.pi; [s.line(name, w - u * d * s.k + r * s.k * (np.cos(t)[:, None] * x + np.sin(t)[:, None] * z), .0055 * s.k ** .5, s.trim, .018) for d in at]
 
-    # ------------------------------------------------------------ рубаха навыпуск. hem: высота подола в долях роста, belt: подпоясана, full_: просторнее, sleeve: длина рукава
-    def rubaha(s, hem=.427, belt=True, full_=1., puff=1., sleeve=1., collar=.040, tail=True, tuck=0, trim=True, dye=TOP):
+    # ------------------------------------------------------------ рубаха навыпуск. hem: высота подола в долях роста, belt: подпоясана, full_: просторнее, sleeve: длина рукава, thick: насколько ткань толще рубашечной (шуба, шинель)
+    def rubaha(s, hem=.427, belt=True, full_=1., puff=1., sleeve=1., collar=.040, tail=True, tuck=0, trim=True, dye=TOP, thick=0.):
         J, k = s.J, s.k; waist = s.belt = J['spine_01'][1] + .012 * k; hem = s.hem = hem * s.H; neck = J['neck_01'] + V(0, -.012, -.004) * k; bx = np.abs(s.b.v[(np.abs(s.b.v[:, 1] - J['thigh_l'][1]) < .012) & (np.abs(s.b.v[:, 0]) < .24 * k)][:, 0]).max() / k; end = hem if tail else waist - (.045 if tuck else .10) * k
         def f(p):
-            y = p[:, 1] / k; out = (.016 + .016 * step(1.36, 1.15, y) * full_ + .010 * bump(p[:, 1:2], (waist + .055 * k,), (.045 * k,)) * (belt or tuck)) * k; arm = np.maximum(seg(p, J['upperarm_l'], J['lowerarm_l'])[1] * (p[:, 0] > 0), seg(p, J['upperarm_r'], J['lowerarm_r'])[1] * (p[:, 0] < 0)); out = out + .006 * arm * k * puff
+            y = p[:, 1] / k; out = (.016 + .016 * step(1.36, 1.15, y) * full_ + .010 * bump(p[:, 1:2], (waist + .055 * k,), (.045 * k,)) * (belt or tuck)) * k; arm = np.maximum(seg(p, J['upperarm_l'], J['lowerarm_l'])[1] * (p[:, 0] > 0), seg(p, J['upperarm_r'], J['lowerarm_r'])[1] * (p[:, 0] < 0)); out = out + .006 * arm * k * puff + thick * k
             if tuck: out = .012 * k + (out - .012 * k) * step(tuck, tuck + .055 * k, p[:, 1])      # заправлена: ниже пояса прилегает
             d = s.d2(p) - out; d = d + .011 * k * bump(p[:, 1:2], (waist,), (.017 * k,)) * belt - .0055 * k * folds(p / k) * step(1.40, 1.25, y) * (step(tuck, tuck + .04 * k, p[:, 1]) if tuck else 1)
             for q in 'lr':      # рукав: просторный, собран у запястья
-                a, w = J['lowerarm_' + q], J['hand_' + q]; w = a + (w - a) * sleeve; r, h = seg(p, a, w); u = unit(w - a); far = (p - w) @ u; side = (p[:, 0] > 0) == (q == 'l'); d = np.where(side, smin(d, smax(r - ((.058 + .006 * np.sin(h * 3.1) - .020 * step(.72, 1., h)) * puff + .003 * folds(p / k, 1.6)) * k, far + .012 * k, .012 * k), .02 * k), d); d = np.where(side, smax(d, far + .012 * k, .010 * k), d)
+                a, w = J['lowerarm_' + q], J['hand_' + q]; w = a + (w - a) * sleeve; r, h = seg(p, a, w); u = unit(w - a); far = (p - w) @ u; side = (p[:, 0] > 0) == (q == 'l'); d = np.where(side, smin(d, smax(r - ((.058 + .006 * np.sin(h * 3.1) - .020 * step(.72, 1., h)) * puff + .003 * folds(p / k, 1.6) + thick * .7) * k, far + .012 * k, .012 * k), .02 * k), d); d = np.where(side, smax(d, far + .012 * k, .010 * k), d)
             y = p[:, 1]
             if tail:
-                g = np.clip((waist - y) / (waist - hem), 0, 1.2); L = (waist - hem) / (.30 * k); e = np.hypot(p[:, 0] / ((bx + .062 * g * L ** .5) * k), (p[:, 2] - .010 * k) / ((.118 + .055 * g * L ** .5) * k)); a = np.arctan2(p[:, 0], p[:, 2]); t = smin((e - 1) * (.135 + .05 * g) * k, s.d2(p) + .3 * step(.29 * k, .36 * k, np.abs(p[:, 0])) - (.020 + .020 * g) * k, .05 * k) - (.006 * np.sin(a * 9 + 1) + .004 * np.sin(a * 17 + 2)) * g * k; t = smax(t, y - waist + .01 * k, .02 * k)
+                g = np.clip((waist - y) / (waist - hem), 0, 1.2); L = (waist - hem) / (.30 * k); e = np.hypot(p[:, 0] / ((bx + thick + .062 * g * L ** .5) * k), (p[:, 2] - .010 * k) / ((.118 + thick + .055 * g * L ** .5) * k)); a = np.arctan2(p[:, 0], p[:, 2]); t = smin((e - 1) * (.135 + .05 * g) * k, s.d2(p) + .3 * step(.29 * k, .36 * k, np.abs(p[:, 0])) - (.020 + thick + .020 * g) * k, .05 * k) - (.006 * np.sin(a * 9 + 1) + .004 * np.sin(a * 17 + 2)) * g * k; t = smax(t, y - waist + .01 * k, .02 * k)
                 d = smin(smax(d, waist - .015 * k - y, .015 * k), t, .014 * k if belt else .05 * k); d = smax(d, hem + .008 * k * np.sin(a * 3 + 1) - y, .006 * k)
             else: d = smax(d, end - y, .01)
             if belt: d = d - .007 * k * step(.014 * k, .010 * k, np.abs(y - waist))
@@ -76,7 +77,7 @@ class Figure:
         def w(p):
             # подол едет за бёдрами, как и порты под ним: ноги его не протыкают. Сзади раньше, чтобы сидя он лёг под ноги
             w = s.weights(p); body = np.hypot(p[:, 0], p[:, 2]) < .30 * k; m = (step(waist, waist - .10 * k, p[:, 1]) * body)[:, None]; y = J['thigh_l'][1]; back = step(.02 * k, -.08 * k, p[:, 2]); low = np.zeros_like(w); g = step(y + .05 * k, min(hem + .02 * k, y - .12 * k), p[:, 1]) * (1 - back) + step(y + .09 * k, y - .03 * k, p[:, 1]) * back; side = step(-.10 * k, .10 * k, p[:, 0]); low[:, ID['thigh_l']] = g * side; low[:, ID['thigh_r']] = g * (1 - side); low[:, 0] = 1 - g; return w * (1 - m) + low * m
-        s.add('рубаха', f, (-.62 * k, end - .03, -.26 * k), (.62 * k, neck[1] + .08, .34 * k), .0068 * k ** .5, tone, w, dye, soft=24)
+        s.cloth = f; s.add('рубаха', f, (-.62 * k, end - .03, -.26 * k), (.62 * k, neck[1] + .08, .34 * k), .0068 * k ** .5, tone, w, dye, soft=24)
         if belt:
             for dy in (-.008, 0, .008): s.line('рубаха', round_((0, 0, 0), .2, waist + dy * k, 40), .0052, s.trim * (1.12 if dy > 0 else .92), .045)
             for x, l in ((.085, .17), (.103, .21)): s.line('рубаха', np.array([(x, 0, .16), (x + .012, -l * .5, .19), (x + .006, -l, .20)]) * k + V(0, waist, 0), .0055, s.trim, .035)
@@ -129,15 +130,15 @@ class Figure:
         return z
 
     # ------------------------------------------------------------ юбка и сарафан: широкий колокол на полосах подола (dvizh.hem), ноги внутри
-    def skirt(s, name, top, tone, dye=LOW, grow=0., front=None, bottom=0., share=1., under=None):
-        """top: верх; grow: на сколько шире нижней вещи; front: полуширина передника, тогда берём только кусок спереди; under: (полуширина, низ) того, что спрятано под передником, там юбки нет, иначе она просвечивает"""
+    def skirt(s, name, top, tone, dye=LOW, grow=0., front=None, bottom=0., share=1., under=None, rag=0.):
+        """top: верх; grow: на сколько шире нижней вещи; front: полуширина передника, тогда берём только кусок спереди; under: (полуширина, низ) того, что спрятано под передником, там юбки нет, иначе она просвечивает; rag: на сколько оборван низ"""
         J, k = s.J, s.k; h = s.b.hem; y0, y1, y2 = h['y']; bot = y2 + bottom; P = h['p']; rx = [P[i][2][0] for i in range(3)]; rz = [P[i][0][2] - .01 * k for i in range(3)]; ys = [y2, y1, y0]
         def shell(p):
             y, a = p[:, 1], np.arctan2(p[:, 0], p[:, 2]); g = np.clip((y0 - y) / (y0 - y2), 0, 1.05); A = np.interp(y, ys, rx[::-1]); B = np.interp(y, ys, rz[::-1]); e = np.hypot(p[:, 0] / A, (p[:, 2] - .01 * k) / B); d = (e - 1) * np.minimum(A, B) * .92 - (.010 * np.sin(a * 11 + .6) + .005 * np.sin(a * 23 + 2.)) * k * g ** .8; return d
         def f(p):
             y = p[:, 1]; up = s.d2(p) - .027 * k; t = np.clip((y - y0) / (top - y0), 0, 1.1); up = np.where(top > y0 + .25 * k, smin(up, (np.hypot(p[:, 0] / (rx[0] + (.152 * k - rx[0]) * t), (p[:, 2] - (.01 + .02 * t) * k) / (rz[0] + (.118 * k - rz[0]) * t)) - 1) * .13 * k, .05 * k), up) + .5 * step(.195 * k, .23 * k, np.abs(p[:, 0])); d = np.where(y > y0 + .06 * k, up, shell(p) + 0); m = step(y0 - .02 * k, y0 + .09 * k, y); d = shell(p) * (1 - m) + smin(up, shell(p) + .03 * k, .03 * k) * m; d = d - grow
             if front: d = smax(d, -(d + grow), .002); d = smax(d, np.abs(p[:, 0]) - front * (1 + .25 * np.clip((y0 - y) / (y0 - y2), 0, 1)), .008); d = smax(d, .02 - p[:, 2], .01)
-            return smax(smax(d, y - top, .008), bot - y, .005)
+            return smax(smax(d, y - top, .008), bot - y + (rag * k * tatters(np.arctan2(p[:, 0], p[:, 2])) if rag else 0), .005)
         def w(p): z = s.weights(p); g = step(J['thigh_l'][1] + .10 * k, J['thigh_l'][1], p[:, 1])[:, None]; pel = np.zeros_like(z); pel[:, 0] = 1; z = z * (1 - g) + pel * g; m = step(y0 + .08 * k, y0 - .08 * k, p[:, 1])[:, None]; return z * (1 - m) + s.strips(p) * m
         s.add(name, f, (-.40 * k, bot - .02, -.36 * k), (.40 * k, top + .03, .40 * k), (.0060 if front else .0085) * k ** .5, tone, w, dye, share, soft=5, drop=(lambda v: shell(v) < grow * .55) if front else under and (lambda v: (v[:, 2] > 0) & (np.abs(v[:, 0]) < (under[0] - .022 * k) * (1 + .25 * np.clip((y0 - v[:, 1]) / (y0 - y2), 0, 1))) & (v[:, 1] > y2 + under[1] + .03 * k)))
 
