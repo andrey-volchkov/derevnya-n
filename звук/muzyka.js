@@ -9,14 +9,14 @@
 //   m.show('1800-1812', ctx, 1)                // послушать кусок отдельно от перехода
 
 // from, to: секунды записи. gain: во сколько раз громче. in: за сколько секунд нарастает. down: до какой доли стихает на спуске и за сколько секунд
-// far: 0 рядом, 1 издалека (без верха, с отзвуком). words: по каким словам в имени файла узнаём запись, long: если имя другое, узнаём по длине
+// far: 0 рядом, 1 издалека (без верха, с отзвуком). words: по каким словам в имени файла узнаём запись, long: её длина. Совпали имя и длина: точно она, лишний файл с похожим именем её не затрёт. Имя другое: узнаём по длине до долей секунды
 export const PIECES = {
   '1800-1812': { name: 'Бортнянский, «Херувимская песнь № 7»', from: 9.8, to: 35.6, gain: 1.3, in: 0.4, down: [0.4, 5], far: 0, words: ['херувимск', 'бортнянск'], long: 283.8 },
   '1812-1837': { name: '«Не шуми ты, мати зелёная дубравушка»', from: 4, to: 40.8, gain: 0.6, in: 2, down: [0.6, 5], far: 0.55, words: ['дубрав', 'не шуми'], long: 166.6 },
   '1837-1861': { name: 'Лирический романс', from: 9.3, to: 49, gain: 0.8, in: 1.2, down: [0.7, 6], far: 0, words: ['романс'], long: 210.8 },
   '1861-1873': { name: '«Рассказ ямщика»', from: 43.2, to: 68.5, gain: 0.4, in: 1, far: 0.7, snap: true, words: ['ямщик'], long: 347.6 },
   '1873-1886': { name: 'Чайковский, «Октябрь. Осенняя песнь»', from: 2.3, to: 38, gain: 5, in: 0.3, down: [0.6, 5], far: 0.6, words: ['октябр', 'осенн', 'чайковск'], long: 285.7 },
-  '1886-1898': { name: 'Южнорусский плясовой наигрыш', from: 3.66, to: 34, gain: 0.95, in: 0, down: [0.6, 6], far: 0, words: ['наигрыш', 'плясов'], long: 381.1 }
+  '1886-1898': { name: 'Южнорусский плясовой наигрыш', from: 3.66, to: 34, gain: 0.95, in: 0, down: [0.6, 6], far: 0, words: ['плясовой наигрыш'], long: 381.1 }
 }
 
 const plain = s => s.normalize('NFC').toLowerCase().replaceAll('ё', 'е').replace(/[_\s]+/g, ' ')
@@ -26,24 +26,27 @@ const length = file => new Promise(yes => { const a = new Audio(); const url = U
 // бывает, что внутри файла .mp3 лежит m4a: говорим браузеру правду, иначе он может его не открыть
 const honest = async f => { const head = new TextDecoder('latin1').decode(await f.slice(4, 8).arrayBuffer()); return head === 'ftyp' ? new File([f], f.name, { type: 'audio/mp4' }) : f }
 
+// насколько файл похож на запись этого перехода: 3 имя и длина, 2 только имя, 1 только длина, 0 не она
+const rate = (key, name, long) => { const p = PIECES[key]; const n = p.words.some(w => plain(name).includes(w)); const d = Math.abs(p.long - long); return !(long > p.from + 5) ? 0 : n ? (d < 1.2 ? 3 : 2) : d < 0.4 ? 1 : 0 }
+
 export class Muzyka {
   constructor () { this.files = {}; this.set = {}; this.now = null; document.addEventListener('visibilitychange', () => { const el = this.now?.el; if (!el) return; if (document.hidden) el.pause(); else el.play().catch(() => {}) }) }
 
   // ---- записи в браузере
-  async open () { const r = indexedDB.open('derevnya-muzyka', 1); r.onupgradeneeded = () => r.result.createObjectStore('zapisi'); this.db = await done(r); const s = this.store(); const [keys, all] = await Promise.all([done(s.getAllKeys()), done(s.getAll())]); keys.forEach((k, i) => { if (PIECES[k]) this.files[k] = all[i] }) }
+  async open () { const r = indexedDB.open('derevnya-muzyka', 1); r.onupgradeneeded = () => r.result.createObjectStore('zapisi'); this.db = await done(r); const s = this.store(); const [keys, all] = await Promise.all([done(s.getAllKeys()), done(s.getAll())]); this.rates = {}; await Promise.all(keys.map(async (k, i) => { if (!PIECES[k]) return; const v = rate(k, all[i].name, await length(all[i])); if (v) { this.files[k] = all[i]; this.rates[k] = v } })) }
   store (mode = 'readonly') { return this.db.transaction('zapisi', mode).objectStore('zapisi') }
   has (key) { return !!this.files[key] }
   async add (files) {
     const took = []; const unknown = []; navigator.storage?.persist?.().catch(() => {})
     for (const raw of files) {
       const f = await honest(raw)
-      const n = plain(f.name); let key = Object.keys(PIECES).find(k => PIECES[k].words.some(w => n.includes(w))); const long = await length(f)
-      if (!key && long) key = Object.keys(PIECES).find(k => Math.abs(PIECES[k].long - long) < 1.2); if (!key || !(long > PIECES[key].from + 5)) { unknown.push(f.name); continue }
-      await done(this.store('readwrite').put(f, key)); this.files[key] = f; this.drop(key); took.push(key)
+      const long = await length(f); let key = null; let v = 0; for (const k of Object.keys(PIECES)) { const q = rate(k, f.name, long); if (q > v) { v = q; key = k } }
+      if (!key || v < (this.rates[key] || 0)) { unknown.push(f.name); continue }
+      await done(this.store('readwrite').put(f, key)); this.files[key] = f; this.rates[key] = v; this.drop(key); if (!took.includes(key)) took.push(key)
     }
     return { took, unknown }
   }
-  async clear () { this.out(0.2); await done(this.store('readwrite').clear()); for (const k of Object.keys(this.set)) this.drop(k); this.files = {} }
+  async clear () { this.out(0.2); await done(this.store('readwrite').clear()); for (const k of Object.keys(this.set)) this.drop(k); this.files = {}; this.rates = {} }
   drop (key) { const el = this.set[key]; delete this.set[key]; if (el && el !== this.now?.el) { el.removeAttribute('src'); URL.revokeObjectURL(el.url) } }
 
   // запись ставим на нужное место заранее, чтобы она вступила без задержки
