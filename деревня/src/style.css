@@ -33,10 +33,13 @@ button:focus-visible, a:focus-visible, #view:focus-visible, textarea:focus-visib
 #loadYear { top: calc(24.5vh - var(--h) * .014); font-size: calc(var(--h) * .781); color: color-mix(in srgb, var(--blue) 18%, var(--sky)); display: block; }
 #loadYear { transition: --f .5s ease-out; } #loadYear::after { background-image: var(--sin); }
 .dark #loadYear::after { background-image: linear-gradient(var(--blue), var(--blue)); }
-#loadLine { top: calc(24.5vh + var(--h) * .721); font-size: calc(var(--h) * .15); }
+#loadLine { --line: .2; top: calc(24.5vh + var(--h) * (.869 - .818 * var(--line))); font-size: calc(var(--h) * var(--line)); -webkit-text-stroke: calc(var(--h) * .0081) currentColor; }
 #loadNote { position: absolute; left: 50%; translate: -50% 0; bottom: calc(60 * var(--u)); width: max-content; max-width: min(88vw, 40em); }
 #loadWhy { position: absolute; left: 50%; translate: -50% 0; bottom: calc(200 * var(--u)); width: min(760px, 88vw); padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-size: 20px; resize: none; }
-.ready #load { opacity: 0; visibility: hidden; }
+.ready #load { opacity: 0; visibility: hidden; pointer-events: none; }
+/* небо заставки сходит мазками (kraska.js, Veil), надписи на нём тем временем уступают место тем же надписям в небе */
+#loadSky { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+#load.strokes { background: transparent; } .ready #load.strokes { opacity: 1; visibility: visible; } .ready #loadNote { visibility: hidden; }
 
 /* ---------- поверх картины: углы и низ чуть притемнены, чтобы слова читались на небе и на траве */
 #ui { text-shadow: var(--soft); }
@@ -44,8 +47,11 @@ button:focus-visible, a:focus-visible, #view:focus-visible, textarea:focus-visib
 #ui::before, #ui > * { transition: opacity .9s; }
 .entry #ui::before, .entry #ui > * { opacity: 0; }
 .entry #ui > * { visibility: hidden; }
-/* год прилетает с неба сам, остальное в углу проступает следом */
-#ui header { transition: none; } #ui header > :not(#year) { transition: opacity .9s .7s; } .entry #ui header > :not(#year) { opacity: 0; }
+/* год в углу пишут краской, когда большой начал таять: --f ведёт рваный край мазка по буквам, как в .coat. Остальное в углу проступает следом */
+#ui header { transition: none; } #ui header > * { transition: opacity .9s 1.2s; } .entry #ui header > * { opacity: 0; }
+.signing #ui header > :is(#year, #name) { transition: none; animation: pen 1.25s 1s cubic-bezier(.35, .1, .4, 1) both; mask: var(--ohra) calc((100% + 20.6em) * var(--f) - 20em) 50% / 20em 2.4em no-repeat; mask-clip: no-clip; }
+.signing #ui header > #name { animation-duration: .9s; animation-delay: 2s; } .signing #ui header > :not(#year, #name) { transition-delay: 2.4s; }
+@keyframes pen { from { --f: 0; } to { --f: 1; } }
 #ui, #ui > * { pointer-events: none; }
 #ui button, #ui a, #ui input { pointer-events: auto; }
 #ui header { position: fixed; left: var(--edge); top: calc(30 * var(--u)); display: flex; flex-flow: column; align-items: flex-start; }

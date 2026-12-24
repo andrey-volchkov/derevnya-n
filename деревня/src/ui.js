@@ -3,13 +3,13 @@ import { POINTS } from './camera.js'
 import { flight, summary } from './speed.js'
 import { sound } from './sound.js'
 import { QUESTIONS } from './questions.js'
-import { coat, paint } from './kraska.js'
+import { coat, paint, font, share } from './kraska.js'
 
 const $ = s => document.querySelector(s); const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const WORDS = { '#askBack': 'Показать все места', '#soundWho': 'Откуда звуки', '#soundOn': 'Звук', '#test': 'Проверить скорость', '#runStop': 'Остановить', '#copy': 'Скопировать строку', '#close': 'Закрыть', '#whoClose': 'Закрыть' }
 
 // заставка: год закрашивается вместе с загрузкой. dark: небо у этого года тёмное, пишем светлым
-export function opening (year, line, dark) { document.body.classList.toggle('dark', dark); coat($('#loadYear'), String(year)); $('#loadLine').textContent = line; $('#year').textContent = year }
+export function opening (year, line, dark) { document.body.classList.toggle('dark', dark); coat($('#loadYear'), String(year)); const under = $('#loadLine'); under.textContent = line; font().then(() => under.style.setProperty('--line', share(line))); $('#year').textContent = year }
 export const progress = () => f => { paint($('#loadYear'), f); if (f >= 0.999) $('#loadNote').textContent = 'Кладём мазки' }
 
 const plural = (n, one, two, many) => n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? two : many
