@@ -5,12 +5,13 @@ import village from '../../деревня/src/village.js'
 import { Rig } from '../../деревня/src/camera.js'
 import { Meter, Tuner } from '../../деревня/src/speed.js'
 import { Folk, NEAR } from './lyudi.js'
-import { CAST } from './mesto.js'
+import { CAST as CAST_1898, CAST_1800 } from './mesto.js'
 import { Look } from './kamera.js'
 import { night } from './noch.js'
 import { buttons, fail, progress } from './knopki.js'
 
-const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const YEAR = 1898; const canvas = document.querySelector('#view')
+const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const YEAR = 1898; const GOD = q.get('god') === '1800' ? 1800 : YEAR; const WHOSE = GOD === YEAR ? 'lyudi' : `lyudi-${GOD}`; const canvas = document.querySelector('#view')
+const CAST = GOD === YEAR ? CAST_1898 : CAST_1800
 const attrs = { antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: SHOT }; const context = canvas.getContext('webgl2', attrs)
 if (!context) { fail('Браузер не включил трёхмерную графику. Проверь в настройках браузера, что включено аппаратное ускорение, или открой страницу в Chrome или Edge.'); throw new Error('нет WebGL2') }
 const renderer = new T.WebGLRenderer({ canvas, context, ...attrs }); renderer.outputColorSpace = T.LinearSRGBColorSpace; renderer.toneMapping = T.NoToneMapping; renderer.info.autoReset = false
@@ -38,7 +39,7 @@ app.line = (names, { gap = 1.3, turn = 0, y = -12 } = {}) => { const f = app.fol
 function clear (figures) { for (const [n, list] of Object.entries(figures)) { if (/^man/.test(n)) figures[n] = list.filter(([x, y]) => Math.hypot(x - 3, y + 10) > 24); if (/^goose/.test(n)) for (const g of list) if (g[0] > 0 && g[0] < 8 && g[1] < -6 && g[1] > -11) { g[0] -= 11.5; g[1] += 0.4 } } }
 
 async function boot () {
-  const show = SHOT ? () => {} : progress(); watch(__TOTAL__, show); const [pk, men, picture, plants, rows, near, far, brush, daub] = await Promise.all([bin(`${YEAR}.bin`), bin('lyudi.bin'), image('lyudi.jpg'), bin('trees.bin'), json('postroiki.json'), image(`${YEAR}-near.jpg`), image(`${YEAR}-far.jpg`), image('brush.png'), image('daub.png')])
+  const show = SHOT ? () => {} : progress(); watch(__TOTAL__, show); const [pk, men, picture, plants, rows, near, far, brush, daub] = await Promise.all([bin(`${YEAR}.bin`), bin(`${WHOSE}.bin`), image(`${WHOSE}.jpg`), bin('trees.bin'), json('postroiki.json'), image(`${YEAR}-near.jpg`), image(`${YEAR}-far.jpg`), image('brush.png'), image('daub.png')])
   show(1); if (!SHOT) await new Promise(a => setTimeout(a, 60)); clear(pk.head.figures)
   app.view = await village({ renderer, scene, camera, year: YEAR, pk, plants, rows, maps: { near, far, brush, daub } }); app.night = night(scene); const land = app.land = app.view.land
   app.folk = new Folk(men, picture, land, CAST); scene.add(...app.folk.meshes); app.rig = new Rig(camera, land, { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence }); app.eye = new Look(camera, land, app.rig)

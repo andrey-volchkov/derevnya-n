@@ -8,9 +8,9 @@ git -C "$ROOT" fetch -q origin +gh-pages:refs/remotes/origin/gh-pages
 [ -e "$SITE/.git" ] || git -C "$ROOT" worktree add -q --detach "$SITE" origin/gh-pages
 git -C "$SITE" checkout -q --detach origin/gh-pages
 [ -e node_modules ] || npm ci
-# Двора в git-ветке кода нет: на чистой копии берём его со страницы деревни, людей с прошлой выкладки. Менялся prep/, значит, сначала пересобрать lyudi.bin и lyudi.jpg (README).
+# Двора в git-ветке кода нет: на чистой копии берём его со страницы деревни, людей с прошлой выкладки. Менялся prep/, значит, сначала пересобрать lyudi.bin и lyudi.jpg, а для 1800 года lyudi-1800.* (README).
 mkdir -p public/data; for f in 1898.bin 1898-near.jpg 1898-far.jpg postroiki.json trees.bin brush.png daub.png; do [ -s "public/data/$f" ] || cp "$SITE/derevnya/data/$f" public/data/; done
-for f in lyudi.bin lyudi.jpg; do [ -s "public/data/$f" ] || cp "$SITE/$NAME/data/$f" public/data/; done
+for f in lyudi.bin lyudi.jpg lyudi-1800.bin lyudi-1800.jpg; do [ -s "public/data/$f" ] || cp "$SITE/$NAME/data/$f" public/data/; done
 npx vite build
 rm -rf "${SITE:?}/$NAME"; mkdir -p "$SITE/$NAME"; cp -r dist/. "$SITE/$NAME/"
 git -C "$SITE" add -A "$NAME"

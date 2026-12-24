@@ -36,7 +36,8 @@ KINDS = {
     'starik': (both(macro('male', 'old', k=.65), macro('male', 'young', weight='min', k=.35)), 1.65),
     'paren': (both(macro('male', 'young', k=.5), macro('male', 'young', weight='min', k=.38), macro('male', 'child', k=.12)), 1.73),
     'devochka': (macro('female', 'child'), 1.28),
-    'malchik': (macro('male', 'child'), 1.20)}
+    'malchik': (macro('male', 'child'), 1.20),
+    'kucher': (both(macro('male', 'young', k=.6), macro('male', 'young', weight='max', k=.4)), 1.75)}
 
 
 class Body:
