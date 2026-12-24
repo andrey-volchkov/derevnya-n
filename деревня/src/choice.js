@@ -69,10 +69,13 @@ export class Choice {
   place (q) {
     const { camera } = this.app; const [x, y] = q.at; v.set(x, this.ground(x, y) + (q.up || 3), -y); const d = v.distanceTo(camera.position); v.project(camera); const W = innerWidth; const H = innerHeight; q.x = (v.x * 0.5 + 0.5) * W; q.y = (0.5 - v.y * 0.5) * H; q.px = clamp(q.r / (d * Math.tan(camera.fov * Math.PI / 360)) * H / 2 * 0.95, 46, H * 0.45); q.seen = v.z < 1 && q.x > -q.px * 0.4 && q.x < W + q.px * 0.4 && q.y > -q.px * 0.4 && q.y < H + q.px * 0.4
     // слова над местом, а если сверху тесно, то под ним; за край экрана не уходят
-    const w = q.el.offsetWidth / 2 + 12; const h = q.el.offsetHeight; const lift = Math.min(q.px * 0.62, 90); const x1 = clamp(q.x, w, W - w); const least = x1 - w < this.free.x ? this.free.y : 16; let top = q.y - lift - h; if (top < least) top = q.y + lift; q.el.style.transform = `translate(${x1.toFixed(1)}px, ${clamp(top, least, Math.max(least, this.free.low - h)).toFixed(1)}px) translateX(-50%)`
+    const w = q.el.offsetWidth / 2 + 12; const h = q.el.offsetHeight; const lift = Math.min(q.px * 0.62, 90); const x1 = clamp(q.x, w, W - w); const least = x1 - w < this.free.x ? this.free.y : 16; let top = q.y - lift - h; if (top < least) top = q.y + lift
+    // на узком экране соседние слова не ложатся друг на друга: чьё место дальше, те и выше
+    for (const p of this.list) { if (p === q) break; if (p.seen && Math.abs(p.box.x - x1) < p.box.w + w - 24 && top < p.box.low && top + h > p.box.top) top = q.y > p.y ? p.box.low : p.box.top - h }
+    top = clamp(top, least, Math.max(least, this.free.low - h)); q.box = { x: x1, w, top, low: top + h }; q.el.style.transform = `translate(${x1.toFixed(1)}px, ${top.toFixed(1)}px) translateX(-50%)`
   }
   /** где кончается угол с годом и где начинается строка внизу: слова у мест туда не заходят */
-  room () { const a = $('#name').getBoundingClientRect(); const b = $('#line').getBoundingClientRect(); const y = $('#year').getBoundingClientRect(); this.free = { x: Math.max(a.right, y.right) + 14, y: a.bottom + 8, low: b.top - 8 } }
+  room () { const a = $('#name').getBoundingClientRect(); const b = $('#line').getBoundingClientRect(); const y = $('#year').getBoundingClientRect(); this.free = { x: Math.max(a.right, y.right) + 14, y: Math.max(a.bottom, y.bottom) + 8, low: b.top - 8 } }
   step (dt) {
     const o = this.o; const aim = this.on ? this.over : null
     if (this.on) {

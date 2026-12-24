@@ -11,7 +11,7 @@
 // from, to: секунды записи. gain: во сколько раз громче. in: за сколько секунд нарастает. down: до какой доли стихает на спуске и за сколько секунд
 // far: 0 рядом, 1 издалека (без верха, с отзвуком). words: по каким словам в имени файла узнаём запись, long: если имя другое, узнаём по длине
 export const PIECES = {
-  '1800-1812': { name: 'Бортнянский, «Херувимская песнь № 7»', from: 9.8, to: 35.6, gain: 1.9, in: 0.4, down: [0.4, 5], far: 0, words: ['херувимск', 'бортнянск'], long: 283.8 },
+  '1800-1812': { name: 'Бортнянский, «Херувимская песнь № 7»', from: 9.8, to: 35.6, gain: 1.3, in: 0.4, down: [0.4, 5], far: 0, words: ['херувимск', 'бортнянск'], long: 283.8 },
   '1812-1837': { name: '«Не шуми ты, мати зелёная дубравушка»', from: 4, to: 40.8, gain: 0.6, in: 2, down: [0.6, 5], far: 0.55, words: ['дубрав', 'не шуми'], long: 166.6 },
   '1837-1861': { name: 'Лирический романс', from: 9.3, to: 49, gain: 0.8, in: 1.2, down: [0.7, 6], far: 0, words: ['романс'], long: 210.8 },
   '1861-1873': { name: '«Рассказ ямщика»', from: 43.2, to: 68.5, gain: 0.4, in: 1, far: 0.7, snap: true, words: ['ямщик'], long: 347.6 },
@@ -23,6 +23,9 @@ const plain = s => s.normalize('NFC').toLowerCase().replaceAll('ё', 'е').repla
 const done = r => new Promise((yes, no) => { r.onsuccess = () => yes(r.result); r.onerror = () => no(r.error) })
 const length = file => new Promise(yes => { const a = new Audio(); const url = URL.createObjectURL(file); const end = v => { URL.revokeObjectURL(url); yes(v) }; a.preload = 'metadata'; a.onloadedmetadata = () => end(a.duration); a.onerror = () => end(0); a.src = url })
 
+// бывает, что внутри файла .mp3 лежит m4a: говорим браузеру правду, иначе он может его не открыть
+const honest = async f => { const head = new TextDecoder('latin1').decode(await f.slice(4, 8).arrayBuffer()); return head === 'ftyp' ? new File([f], f.name, { type: 'audio/mp4' }) : f }
+
 export class Muzyka {
   constructor () { this.files = {}; this.set = {}; this.now = null; document.addEventListener('visibilitychange', () => { const el = this.now?.el; if (!el) return; if (document.hidden) el.pause(); else el.play().catch(() => {}) }) }
 
@@ -32,7 +35,8 @@ export class Muzyka {
   has (key) { return !!this.files[key] }
   async add (files) {
     const took = []; const unknown = []; navigator.storage?.persist?.().catch(() => {})
-    for (const f of files) {
+    for (const raw of files) {
+      const f = await honest(raw)
       const n = plain(f.name); let key = Object.keys(PIECES).find(k => PIECES[k].words.some(w => n.includes(w))); const long = await length(f)
       if (!key && long) key = Object.keys(PIECES).find(k => Math.abs(PIECES[k].long - long) < 1.2); if (!key || !(long > PIECES[key].from + 5)) { unknown.push(f.name); continue }
       await done(this.store('readwrite').put(f, key)); this.files[key] = f; this.drop(key); took.push(key)

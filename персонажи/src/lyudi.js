@@ -61,7 +61,7 @@ export class Folk {
   constructor (pk, picture, land, list) {
     this.pk = pk; this.land = land; this.near = 1; this.on = true; this.meshes = []; this.caps = numbers(SHADE, list.length); const X = V(); const Y = V(); this.axes = [X, Y]; this.pic = tex(picture, { wrap: T.ClampToEdgeWrapping, aniso: 4 }); this.picture = picture
     const info = this.info = pk.head.lyudi; if (!info.move) { const a = pk.arr('dvizh').slice(); const k = info.reach / 32767; const w = info.bones.length * 12; for (const h of Object.values(info.who)) for (const { row, frames } of Object.values(h.acts || {})) for (let i = (row + 1) * w; i < (row + frames) * w; i++) a[i] += a[i - w]      // в файле лежит, на сколько кадр отличается от прошлого
-      info.move = Float32Array.from(a, v => v * k) }
+      const move = new Float32Array(a.length); for (let i = 0; i < a.length; i++) move[i] = a[i] * k; info.move = move }
     this.table = table(info.move, info.bones.length * 3); const mesh = mat(MESH_V, MESH_F, { uniforms: { uWalk: { value: this.table }, uPic: { value: this.pic }, uHalf: { value: info.half } } }); this.mesh = mesh
     this.tally = {}; this.men = list.map((o, row) => this.man(o, row)); const need = {}; for (const m of this.men) for (const k of m.parts) need[k] = (need[k] || 0) + 1
     this.kinds = new Map(Object.entries(need).map(([name, count]) => { let from = 0; const lods = info.who[name].n.map(n => {

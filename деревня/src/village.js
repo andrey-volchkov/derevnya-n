@@ -1,5 +1,5 @@
 // Деревня одного года, собранная из списка построек и карты, в утверждённом виде «ожившая живопись».
-import { T, U, V, Dabs, LAY, Pass, TRI, clamp, col, data, depth, full, lin, links, mat, mirror, rng, shadowMap, still, sunDir, target, tex } from './core.js'
+import { T, U, V, Dabs, LAY, Pass, TRI, clamp, col, data, depth, full, lin, links, mat, mirror, programs, rng, shadowMap, still, sunDir, target, tex } from './core.js'
 import { Land, LAND, SOFT } from './land.js'
 import { Crowns, SKY, Wattle, fluff, leafPaint, leafShade, meadow, ripples, roof, setMat, sky, smoke, snowfall } from './strokes.js'
 import { look as lookOf } from './years.js'
@@ -127,10 +127,10 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
   const look = lookOf(year); const L = look.light; const v = a => V(...a); U.uSun.value.copy(sunDir(...look.sun)); U.uSunC.value = v(L.sun); U.uSkyC.value = v(L.sky); U.uLowC.value = v(L.low); U.uHazeA.value = v(L.hazeFar); U.uHazeB.value = v(L.hazeSun); U.uHaze.value = v(L.haze); U.uShade.value = L.shade; U.uSail.value.set(...L.clouds)
   U.uSnow.value = look.winter ? 1 : 0; U.uEarth.value.set(...look.earth); U.uLamp.value = 0; if (!pause) { U.uFall.value = look.fall || 0; U.uDawn.value.copy(U.uSun.value); air(look.air) }
   U.uBrush.value ??= tex(maps.brush, { wrap: T.ClampToEdgeWrapping, aniso: 4 }); U.uDaub.value ??= tex(maps.daub); U.uFluff.value ??= fluff()      // одни на все годы
-  const land = new Land(pk); if (look.winter) land.freeze(); land.mow(mown); const laid = things.length ? lay(goods, land, things) : null; if (laid) pk.head.boxes.push(...laid.boxes); for (const [x, y, u, v, a] of trails) land.trample(x, y, u * 0.8, v * 0.8, a, 0); const G = land.uniforms(laid || trails.length ? land.soil(maps.near, [...(laid ? laid.spots : []), ...trails]) : maps.near, maps.far, look.rich, look.green); const bare = [...(laid ? laid.spots : []), ...trails]; const wear = spots => { const old = G.uGn.value; G.uGn.value = tex(land.soil(maps.near, [...bare, ...spots]), { wrap: T.ClampToEdgeWrapping }); old.dispose(); land.crops.needsUpdate = true }; const shade = new T.Scene(); const glass = new T.Scene(); const picks = []; const add = (...m) => scene.add(...m); await rest()
+  const land = new Land(pk); if (look.winter) land.freeze(); await rest(); land.mow(mown); const laid = things.length ? lay(goods, land, things) : null; if (laid) pk.head.boxes.push(...laid.boxes); for (const [x, y, u, v, a] of trails) land.trample(x, y, u * 0.8, v * 0.8, a, 0); const G = land.uniforms(laid || trails.length ? land.soil(maps.near, [...(laid ? laid.spots : []), ...trails]) : maps.near, maps.far, look.rich, look.green); const bare = [...(laid ? laid.spots : []), ...trails]; const wear = spots => { const old = G.uGn.value; G.uGn.value = tex(land.soil(maps.near, [...bare, ...spots]), { wrap: T.ClampToEdgeWrapping }); old.dispose(); land.crops.needsUpdate = true }; const shade = new T.Scene(); const glass = new T.Scene(); const picks = []; const add = (...m) => scene.add(...m); await rest()
 
   // ---- земля
-  const ground = land.meshes(mat(GROUND_V, GROUND_F, { uniforms: G }), 0.08); add(...ground); const groundM = mirror(GROUND_V, GROUND_F, { uniforms: G }); for (const g of ground) glass.add(still(g.geometry, groundM, 60))
+  const ground = await land.meshes(mat(GROUND_V, GROUND_F, { uniforms: G }), 0.08, rest); await rest(); add(...ground); const groundM = mirror(GROUND_V, GROUND_F, { uniforms: G }); for (const g of ground) glass.add(still(g.geometry, groundM, 60))
   const grass = meadow(land, G, look); add(...part('трава', grass.map(r => r.m))); await rest()
 
   // ---- постройки: идём по списку, берём те, что стоят в этом году, и ставим их готовые тела
@@ -148,7 +148,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     const key = o.id; if (o.solid) { const g = geometry(pk, key + '.', { aC: key + '.c', aU: key + '.u' }); g.boundingSphere = new T.Sphere(V(0, 0, 0), 1.74); if (life) alive(g, o); stand(g, o) }
     if (o.straw) { const r = roof(pk, key, o); roofs.push(r); add(...part('дома', [r.m])) }
   }
-  await rest(); if (laid) for (const o of glue(goods, laid.all, land)) stand(o.g, o)
+  await rest(); if (laid) for (const o of glue(goods, laid.all, land)) { stand(o.g, o); if (++turn % 3 === 0) await rest() }
 
   // бельё, половики и крылья мельниц: их шевелит ветер, поэтому они отдельно от построек
   if (life) { const wash = new Wash(land, life.wash || {}, pk.head.fence).meshes(SOLID_F, depth); if (wash) { add(...part('дома', [wash.main])); shade.add(wash.shade); glass.add(wash.glass) } if (sails.length) { add(...part('дома', sails.map(q => q.main))); glass.add(...sails.map(q => q.glass)) } } await rest()
@@ -211,7 +211,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
 
   // ---- тень солнца, один раз
   await rest()
-  const sh = shadowMap(renderer, shade, new T.Box3(V(-150, -9, -240), V(155, 32, 130)), 4096); shade.traverse(o => { if (o.isMesh) o.material.dispose() }); shade.clear(); await rest()
+  const sh = await shadowMap(renderer, shade, new T.Box3(V(-150, -9, -240), V(155, 32, 130)), 4096, pause); shade.traverse(o => { if (o.isMesh) o.material.dispose() }); shade.clear(); await rest()
 
   let rt = null; let half = null; const rn = rng(1); const noiseT = data(new Uint8Array(64 * 64 * 4).map(() => rn() * 256), 64, 64, { filter: T.LinearFilter, wrap: T.RepeatWrapping })
   const step = { value: new T.Vector2() }; const block = new Pass(BLOCK, { uImg: { value: null }, uStep: step }); const post = new Pass(POST, { uImg: { value: null }, uBlk: { value: null }, uDep: { value: null }, uNz: { value: noiseT }, uRes: { value: new T.Vector2() }, uStep: step, uInv: { value: new T.Matrix4() } })
@@ -236,6 +236,8 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     // pause: то же самое, но частями, между кадрами неба
     async warm (pause = null) {
       this.pick(); const all = []; for (const s of [scene, glass]) s.traverse(o => { if (o.isMesh) all.push([o, o.visible, o.frustumCulled]) }); const size = pause ? 45 : all.length
+      // программы собираются в стороне, картинки приходят по одной за кадр
+      if (pause) { await programs(renderer, all.map(q => q[0]), scene, camera); const seen = new Set(); for (const [o] of all) for (const u of Object.values(o.material.uniforms || {})) for (const t of [u?.value].flat()) if (t?.isTexture && t.image && !t.isDepthTexture && !t.isRenderTargetTexture && !seen.has(t)) { seen.add(t); renderer.initTexture(t); if (t.image.width * t.image.height > 1e6) await pause() } }
       for (let k = 0; k < all.length; k += size) {
         all.forEach(([o], i) => { o.visible = i >= k && i < k + size; o.frustumCulled = false }); shine.scissor.set(0, 0, 1, 1); shine.scissorTest = true; renderer.setRenderTarget(shine); renderer.render(glass, camera); rt.scissor.set(0, 0, 1, 1); rt.scissorTest = true; renderer.setRenderTarget(rt); renderer.render(scene, camera); rt.scissorTest = false; rt.scissor.set(0, 0, w, h); renderer.setRenderTarget(null); if (pause) await pause()
       }

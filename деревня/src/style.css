@@ -6,7 +6,7 @@
 /* Вид надписей выбрал Андрей: слова написаны краской, без рамок, подложек и украшений. Размеры даны для экрана 1920 на 1080, --u это одна такая точка. */
 :root {
   --u: max(min(100vw / 1920, 100vh / 1080), .56px); --cream: #f8efdb; --blue: #3a4465; --sky: #cfdbe0; --dark: 18 11 6;
-  --small: max(20px, 30 * var(--u)); --mid: max(22px, 37 * var(--u)); --edge: max(16px, 64 * var(--u)); --soft: 0 1px 3px rgb(var(--dark) / .9), 0 0 7px rgb(var(--dark) / .5), 0 2px 18px rgb(var(--dark) / .7);
+  --small: max(20px, 30 * var(--u)); --tiny: max(18px, 25 * var(--u)); --mid: max(22px, 37 * var(--u)); --edge: max(16px, 64 * var(--u)); --soft: 0 1px 3px rgb(var(--dark) / .9), 0 0 7px rgb(var(--dark) / .5), 0 2px 18px rgb(var(--dark) / .7);
 }
 .dark { --sky: #1d2438; --blue: #f8efdb; }
 * { box-sizing: border-box; }
@@ -43,7 +43,7 @@ button:focus-visible, a:focus-visible, #view:focus-visible, textarea:focus-visib
 
 /* ---------- поверх картины: углы и низ чуть притемнены, чтобы слова читались на небе и на траве */
 #ui { text-shadow: var(--soft); }
-#ui::before { content: ''; position: fixed; inset: 0; background: linear-gradient(transparent calc(100% - 230 * var(--u)), rgb(18 13 9 / .62)), radial-gradient(calc(760 * var(--u)) calc(560 * var(--u)) at 0 0, rgb(18 13 9 / .58), transparent), radial-gradient(calc(760 * var(--u)) calc(460 * var(--u)) at 100% 0, rgb(18 13 9 / .58), transparent); }
+#ui::before { content: ''; position: fixed; inset: 0; background: linear-gradient(transparent calc(100% - 130 * var(--u)), rgb(18 13 9 / .55)), radial-gradient(calc(620 * var(--u)) calc(260 * var(--u)) at 0 0, rgb(18 13 9 / .58), transparent), radial-gradient(calc(520 * var(--u)) calc(230 * var(--u)) at 100% 0, rgb(18 13 9 / .58), transparent); }
 #ui::before, #ui > * { transition: opacity .9s; }
 .entry #ui::before, .entry #ui > * { opacity: 0; }
 .entry #ui > * { visibility: hidden; }
@@ -54,28 +54,30 @@ button:focus-visible, a:focus-visible, #view:focus-visible, textarea:focus-visib
 @keyframes pen { from { --f: 0; } to { --f: 1; } }
 #ui, #ui > * { pointer-events: none; }
 #ui button, #ui a, #ui input { pointer-events: auto; }
-#ui header { position: fixed; left: var(--edge); top: calc(30 * var(--u)); display: flex; flex-flow: column; align-items: flex-start; }
-#year { width: max-content; font-size: calc(111 * var(--u)); line-height: 1; }
-#name { margin-left: .1em; font-size: var(--mid); }
-#years { display: flex; gap: .8em; }
-#years, #askOn { margin: .3em 0 0 .13em; } #askOn { font-size: var(--mid); margin-left: .1em; }
+/* год, а справа от него две короткие строки: весь угол не выше самого года */
+#ui header { position: fixed; left: var(--edge); top: calc(26 * var(--u)); display: grid; grid-template: auto auto / auto auto auto; justify-content: start; align-content: center; align-items: baseline; gap: 0 .75em; font-size: var(--tiny); }
+#year { grid-row: span 2; align-self: center; width: max-content; margin-right: -.1em; font-size: max(44px, 78 * var(--u)); line-height: 1; }
+#name { grid-column: 2 / -1; justify-self: start; font-size: 1em; }
+.asking #name { grid-row: span 2; align-self: center; }
+#askOn { grid-column: 2; } #years { display: flex; gap: .7em; }
+#askOn[hidden] + #years { grid-column: 2; }
 #years:empty { display: none; }
-#hint { position: fixed; left: 50%; translate: -50% 0; bottom: calc(128 * var(--u)); width: max-content; max-width: 88vw; text-align: center; text-wrap: balance; }
+#hint { position: fixed; left: 50%; translate: -50% 0; bottom: calc(90 * var(--u)); width: max-content; max-width: 88vw; text-align: center; text-wrap: balance; }
 #hint.gone { opacity: 0 !important; }
 
-#points { position: fixed; left: var(--edge); right: var(--edge); bottom: calc(44 * var(--u)); display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25em 1.1em; font-size: max(20px, 34 * var(--u)); }
+#points { position: fixed; left: var(--edge); right: var(--edge); bottom: calc(26 * var(--u)); display: flex; flex-wrap: wrap; justify-content: center; gap: .15em 1.5em; font-size: var(--tiny); }
 
-/* звук и проверка вверху справа: внизу всю ширину занимают места деревни */
-#tools { position: fixed; right: var(--edge); top: calc(48 * var(--u)); display: flex; flex-flow: column; align-items: flex-end; gap: .4em; }
+/* вверху справа две короткие строки: звук (здесь же место для музыки, слева от слова «Звук») и под ней мелочи */
+#tools { position: fixed; right: var(--edge); top: calc(32 * var(--u)); display: flex; flex-flow: column; align-items: flex-end; gap: .15em; font-size: var(--tiny); }
 #sound { display: flex; align-items: center; gap: .9em; }
-#soundOn { font-size: max(22px, 39 * var(--u)); }
+#more { display: flex; align-items: baseline; gap: .9em; } #rate { margin-left: -.55em; }
 #volume { width: 5em; height: 1.2em; margin: 0; appearance: none; background: linear-gradient(var(--cream), var(--cream)) center / 100% 3px no-repeat; filter: drop-shadow(0 1px 2px rgb(var(--dark) / .8)); cursor: pointer; }
 #volume::-webkit-slider-thumb { appearance: none; width: .7em; height: .7em; border-radius: 50%; background: #dfa03a; }
 #volume::-moz-range-thumb { width: .7em; height: .7em; border: 0; border-radius: 50%; background: #dfa03a; }
 #rate { pointer-events: auto; }
 
 /* ---------- вопрос года: одна строка внизу, ответы у своих мест. Тот, что под рукой, крупнее, и пока его держишь, он закрашивается */
-.asking #points, .asking #years, .asking #hint, .asking #test, .asking #rate, .asking #draft { display: none; }
+.asking #soundMine, .asking #points, .asking #years, .asking #hint, .asking #more { display: none; }
 /* камера смотрит в небо (nebo.js): надписи уходят, чтобы осталась одна картина */
 #ui header, #tools { transition: opacity .9s; }
 .up #ui header, .up #tools { opacity: 0; }
@@ -89,7 +91,7 @@ button:focus-visible, a:focus-visible, #view:focus-visible, textarea:focus-visib
 #askHint { min-height: 1.15em; margin-top: .25em; }
 #askBack, #after { position: fixed; left: 50%; translate: -50% 0; }
 #askBack { bottom: calc(150 * var(--u) + var(--small)); }
-#after { bottom: calc(125 * var(--u)); font-size: max(28px, 58 * var(--u)); display: flex; flex-wrap: wrap; justify-content: center; gap: .1em 1.1em; width: max-content; max-width: 94vw; }
+#after { bottom: calc(88 * var(--u)); font-size: max(26px, 50 * var(--u)); display: flex; flex-wrap: wrap; justify-content: center; gap: .1em 1.1em; width: max-content; max-width: 94vw; }
 #places button { position: fixed; left: 0; top: 0; width: max-content; max-width: 88vw; pointer-events: none; opacity: 0; transition: opacity .6s; text-align: center; }
 #places button.lit, #places button.near { opacity: 1; }
 #places b { font-weight: inherit; line-height: 1; font-size: max(25px, 58 * var(--u)); transition: font-size .3s ease-out; }
@@ -116,10 +118,9 @@ dialog textarea { width: 100%; resize: none; padding: 0; border: 0; background: 
 #mine { width: min(92vw, 34em); } #mineList { margin: .8em 0; } #mineList li { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; padding: .2em 0; } #mineList button, #mineList i { flex: none; font-style: normal; } #mineList i { color: rgb(248 239 219 / .6); }
 #mineNote { min-height: 1.15em; margin-bottom: .6em; } #mineActs { display: flex; flex-wrap: wrap; gap: .2em 1.4em; font-size: var(--mid); }
 
-/* узкий экран: места внизу встают в два, а на телефоне в четыре ряда, и всё, что над ними, выше */
-@media (max-width: 1100px) { #points { justify-content: flex-start; } #hint { bottom: calc(44 * var(--u) + 3.6em); } #after { bottom: calc(44 * var(--u) + 2.5em); } }
+/* телефон: места внизу встают в два ряда, и всё, что над ними, выше */
 @media (max-width: 620px) {
-  :root { --edge: 18px; } #hint { bottom: calc(44 * var(--u) + 6.6em); } #after { bottom: calc(44 * var(--u) + 4.4em); } #draft { display: none; }
-  #sound { flex-flow: column-reverse; align-items: flex-end; gap: .3em; } #sound #soundWho { order: -1; }
+  :root { --edge: 18px; } #hint { bottom: calc(26 * var(--u) + 3em); } #after { bottom: calc(26 * var(--u) + 2.3em); }
+  #ui header { grid-template-columns: auto auto; } #years { grid-column: 2; } #volume { width: 2.2em; } #sound { gap: .5em; }
 }
 @media (prefers-reduced-motion: reduce) { #load, #ui::before, #ui > *, #places *, .coat, .coat::after { transition: none !important; } #line.new { animation: none; } }
