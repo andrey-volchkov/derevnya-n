@@ -10,6 +10,7 @@ import { look } from './years.js'
 import { Entry, font } from './kraska.js'
 import { MOWN, PEOPLE } from './people.js'
 import { things } from './veshchi.js'
+import { parad } from './parad.js'
 import { NEAR } from '../../персонажи/src/lyudi.js'
 import { Crowd } from './crowd.js'
 import { FIELD, ROAD, Teams } from './obozy.js'
@@ -57,8 +58,8 @@ app.load = year => parcels[year] ??= Promise.all([bin(`${year}.bin`), keep('tree
 
 /** собрать год. pause: отдать кадр, если на экране в это время что-то показывают */
 async function raise (year, pause = null) {
-  const [pk, plants, rows, near, far, brush, daub, beasts, goods, men, clothes, carts] = await app.load(year); delete parcels[year]; const life = LIFE[year]; const list = people(year); const road = list && ROAD[year]; const asks = QUESTIONS[year]; const scene = new T.Scene()
-  const view = await village({ renderer, scene, camera, year, pk, plants, rows, maps: { near, far, brush, daub }, dolls: !list, mown: MOWN[year], life, beasts, goods, things: things(year), trails: trails(year), pause }); view.detail(LOOK); const { land } = view
+  const [pk, plants, rows, near, far, brush, daub, beasts, goods, men, clothes, carts] = await app.load(year); delete parcels[year]; const life = LIFE[year]; const list = people(year); const road = list && ROAD[year]; const asks = QUESTIONS[year]; const scene = new T.Scene(); const dressed = parad(pk)
+  const view = await village({ renderer, scene, camera, year, pk, plants, rows, maps: { near, far, brush, daub }, dolls: !list, mown: MOWN[year], life, beasts, goods, things: [...things(year), ...dressed], trails: trails(year), pause }); view.detail(LOOK); const { land } = view
   const w = { year, scene, view, land, goods, folk: null, teams: null, plough: null, veil: null, cast: null, ground: { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence } }
   if (list) {
     const fields = [FIELD[year]].flat().filter(Boolean)

@@ -11,9 +11,10 @@ import common as K
 from common import A, lib, fbm, sm, Pack, u8, s8, srgb8, to_three, arrays, occlusion
 from models import detail, euler_axes, quat
 import village as V
+V.CO['забор'] = None      # жердей к дубу нет ни в одном году: вместе с общей историей ушёл и забор между братьями
 from legche import STEPS, lighter
 from models import refine
-import barskoe
+import barskoe, parad
 K.OUT = DEST; P, L = V.P, V.LST; STONE = barskoe.Stone(V, YEAR)      # каменная церковь и усадьба: строим сами, в исходнике они набросаны коробками
 
 # ---------------------------------------------------------------- краски месяца: чем заменить цвета исходника
@@ -122,17 +123,17 @@ def build(level):
 
 # ---------------------------------------------------------------- чья это постройка
 ROWS = json.load(open(LIST, encoding='utf-8')); assert ROWS == json.loads(json.dumps(L.rows())), 'список построек в main и на карте разошлись'
-NOWROWS = [r for r in ROWS if r['обычно'] and (r['с'] or 0) <= YEAR and (r['по'] is None or YEAR <= r['по'])]      # пока выбора в сцене нет, стоит обычный путь
-MOVING = {1800, 1812, 1898}      # годы, где по дороге едут настоящие возы
+NOWROWS = [r for r in ROWS if r['обычно'] and (r['с'] or 0) <= YEAR and (r['по'] is None or YEAR <= r['по']) and r['место'] != 'забор']      # пока выбора в сцене нет, стоит обычный путь. Забора между братьями больше нет: общую историю Андрей убрал 24 декабря 2026
+MOVING = {1800, 1812, 1837, 1898}      # годы, где по дороге едут настоящие возы
 SMALL = {'двор': 34, 'усадьба': 44, 'церковь': 22, 'кладбище': 20, 'мост': 13, 'роща': 0}
 
 
 def needed(kind, M):
     """колодцы у пустых мест не ставим: на лужайке он по списку, остальные только рядом с дворами этого года"""
     if kind != 'well': return True
-    if YEAR < 1813: return False      # где копать первый колодец, решает зритель в 1800 году (РЕШЕНИЯ-1800.md): в 1812-м его ставит страница, src/pamyat.js
+    if YEAR < 1813: return False      # где копать первый колодец, решает зритель в 1800 году (РЕШЕНИЯ-1800.md): в 1812-м и 1837-м его ставит страница, src/pamyat.js
     x, y = M[0, 3], M[1, 3]
-    if math.hypot(x - P.MIDWELL[0], y - P.MIDWELL[1]) < 3: return any(r['место'] == 'колодец' for r in NOWROWS)
+    if math.hypot(x - P.MIDWELL[0], y - P.MIDWELL[1]) < 3: return YEAR > 1850 and any(r['место'] == 'колодец' for r in NOWROWS)
     return any(r['вид'] != 'общая' and math.hypot(r['x'] - x, r['y'] - y) < 38 for r in NOWROWS)
 
 
@@ -177,7 +178,7 @@ def paint(m):
     """один цвет на вершину: средний цвет фактуры на краску, брёвна разного тона"""
     T = [K.MATS[x] for x in m['names']]; k = m['mat']; a = lambda i: np.array([t[i] for t in T])[k]; l0, l1, wear = a(0), a(2), a(4)
     c0 = np.array([lib.lin(t[1]) if t[1] else (1, 1, 1) for t in T])[k] * np.where(np.array([t[1] is None for t in T])[k][:, None], m['col'], 1); c1 = np.array([lib.lin(t[3]) for t in T])[k]
-    wood = np.isin(l0, (K.WOOD, K.GREY)); f = np.where(wood, .66 + .68 * m['var'], 1.); return np.clip(np.where((wear >= 0)[:, None], AVG[l1] * c1, AVG[l0] * c0 * f[:, None]), 0, 1)
+    wood = np.isin(l0, (K.WOOD, K.GREY)); f = np.where(wood, .66 + .68 * m['var'], 1.); C = np.clip(np.where((wear >= 0)[:, None], AVG[l1] * c1, AVG[l0] * c0 * f[:, None]), 0, 1); return m['dress'](m, C) if 'dress' in m else C
 
 
 def grain(m):
@@ -288,6 +289,8 @@ def main():
     who = []; own = {}
     for t, (kind, M) in enumerate(calls): own[t] = known.get(t) or (owner(kind, M[0, 3], M[1, 3]) if needed(kind, M) else 'нет')
     for i, t in enumerate(B.tag): q = B.V[i].mean(0); who.append(own[t] if t is not None else owner('misc', q[0], q[1]))
+    SHOW = parad.Parad(P, B, calls, own) if YEAR == 1837 else None      # 1837: побелено только то, что видно с дороги
+    if SHOW: pk.meta('parad', SHOW.meta())
     if '-v' in sys.argv: print({k: sum(1 for t, c in enumerate(calls) if (own[t], c[0]) == k) for k in sorted({(own[t], c[0]) for t, c in enumerate(calls)}, key=str)})
     # общая мелочь (колодцы, возы, снопы) разбросана по всей деревне: делим её на квадраты, чтобы дальние рисовались проще
     square = lambda x, y: f'общее {math.floor(x / 45)} {math.floor(y / 45)}'; own = {t: v or square(calls[t][1][0, 3], calls[t][1][1, 3]) for t, v in own.items()}
@@ -295,10 +298,15 @@ def main():
     objs = []
     for id_ in [r['id'] for r in NOWROWS] + rest:
         idx = [i for i, w in enumerate(who) if w == id_]; o = dict(id=id_, at=[round(float(v), 3) for v in to_three(base[id_])]); key = id_; objs.append(o)
-        if idx: o['solid'] = pack_solid(pk, key, arrays(take(B, idx)), base[id_], 40, id_ in STONE.ids)
+        if idx:
+            m = arrays(take(B, idx))
+            if SHOW and SHOW.mine(id_): m['dress'] = lambda m, C, id_=id_: SHOW.dress(id_, m, C)
+            o['solid'] = pack_solid(pk, key, m, base[id_], 40, id_ in STONE.ids)
         S = [s for s in straw if s[0] is not None and own[s[0]] == id_]
         if S:
-            p, X, N, s, tn = (np.concatenate(q) for q in zip(*[(a, b, c, d, np.full(len(a), t)) for _, a, b, c, d, t in S])); e = lib.euler_from_axes(lib.nrm(X), lib.nrm(np.cross(N, X)), lib.nrm(np.cross(X, np.cross(N, X)))); X, Y, Z = euler_axes(e); o_ = np.random.default_rng(5).permutation(len(p)); p, X, Y, Z, s, tn = (q[o_] for q in (p, X, Y, Z, s, tn))
+            p, X, N, s, tn = (np.concatenate(q) for q in zip(*[(a, b, c, d, np.full(len(a), t)) for _, a, b, c, d, t in S]))
+            if SHOW: tn, ok = SHOW.straw(id_, p, N, tn); p, X, N, s, tn = (q[ok] for q in (p, X, N, s, tn))
+            e = lib.euler_from_axes(lib.nrm(X), lib.nrm(np.cross(N, X)), lib.nrm(np.cross(X, np.cross(N, X)))); X, Y, Z = euler_axes(e); o_ = np.random.default_rng(5).permutation(len(p)); p, X, Y, Z, s, tn = (q[o_] for q in (p, X, Y, Z, s, tn))
             sol = arrays(take(B, idx)); ao, _ = occlusion(p - base[id_] + Z * .04 + X * .3, Z + X * .15, sol['p'] - base[id_], sol['i'], 32); q = p - base[id_]; lo, hi = q.min(0), q.max(0); mid, half = (lo + hi) / 2, (hi - lo).max() / 2
             pk.add(key + '.sp', np.c_[np.round(to_three((q - mid) / half) * 32767), np.round(s * 8000)].astype('<i2'), 4, True); pk.add(key + '.sq', np.round(np.clip(quat(to_three(X), to_three(Y), to_three(Z)), -1, 1) * 127).astype('i1'), 4, True); pk.add(key + '.ss', np.c_[u8(ao), (tn * 60).astype(np.uint8), np.random.default_rng(6).integers(0, 256, (len(p), 2), np.uint8)], 4, True); o['straw'] = dict(mid=[round(float(v), 4) for v in to_three(mid)], half=round(float(half), 5), n=len(p))
         print(f"  {key:12s} треугольников {str(o.get('solid', {}).get('n', 0)):22s}, пучков {o.get('straw', {}).get('n', 0):6d}", flush=True)

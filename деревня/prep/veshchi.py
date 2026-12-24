@@ -1194,6 +1194,89 @@ def hleb():
     k = Kit(99); a = np.linspace(-.24, .24, 6); k.cloth([[(x, y, .02 + .012 * math.sin(20 * x + 9 * y)) for x in a] for y in a], '#d8cdb6'); k.blob((0, 0, .09), (.16, .15, .085), '#8a5630', (8, 13), wob=.03, kind=FRESH); k.blob((0, 0, .125), (.115, .11, .056), '#a86f3e', (6, 11), kind=FRESH); return k
 
 
+# ---------------------------------------------------------------- 1837 год: деревню прихорошили к проезду наследника. Лицо у всего новое, изнанка сырая и подпёртая
+TES = ('#dcbd8c', '#d6b583', '#e1c698', '#d9b987'); RAW = ('#8f7a5e', '#7d6a53', '#9c8768'); LIME = '#ece8dc'; DAMP = ('#4b443a', '#574e41', '#3f3a33', '#5d5a42')
+
+
+@thing
+def zabor():
+    """звено нового забора: лицом к минус y ровный тёс, сзади жерди и кривая подпорка"""
+    k = Kit(110); L = 1.913; n = 11; w = L / n
+    for i in range(n): x = -L / 2 + w * (i + .5); k.board((x, -.02, .74), (w - .012, .026, 1.36), TES); k.board((x, -.02, 1.45), (w * .56, .026, .07), TES)
+    for z in (.38, 1.12): k.log((-L / 2 - .05, .035, z), (L / 2 + .05, .04, z + .02), .034, .028, RAW, n=6)
+    k.log((-L / 2 + .1, .09, -.1), (-L / 2 + .12, .08, 1.24), .055, .045, BARK, n=7); k.log((.25, .06, 1.10), (.42, 1.15, -.02), .038, .030, BARK, bend=.02, n=6); return k
+
+
+@thing
+def fasad():
+    """изба, у которой есть только лицо: белёная стена с окнами и полоска крыши. Лицом к минус y, сзади горбыль, распорки и небо"""
+    k = Kit(111); W = 7.2; H = 2.75; g = k.g
+    for j in range(12): z = .12 + j * .228; k.board((0, 0, z), (W, .05, .218), LIME); k.board((0, .034, z), (W - .1, .022, .20), RAW)
+    k.board((0, -.012, .13), (W + .04, .05, .26), '#a86a42')
+    BLUE = '#4a86a8'; TRIM = '#d98a3c'
+    for x in (-2.35, -.75, .85):      # окна нарисованы по доскам: за ними ничего нет
+        k.plain((x, -.034, 1.52), (.74, .012, .92), '#2e3a46'); k.plain((x, -.044, 1.52), (.05, .012, .92), LIME); k.plain((x, -.044, 1.68), (.74, .012, .05), LIME)
+        for s in (-1, 1): k.board((x + s * .62, -.05, 1.52), (.40, .03, 1.0), BLUE)
+        k.board((x, -.055, 2.08), (1.0, .05, .14), TRIM); k.board((x, -.055, 1.02), (.92, .05, .09), TRIM)
+    k.board((2.55, -.035, 1.08), (.98, .03, 1.95), TRIM); k.plain((2.90, -.056, 1.05), (.05, .02, .14), IRON); k.board((2.55, -.05, 2.10), (1.22, .05, .12), LIME)
+    # скат: полоса соломы от застрехи до конька, дальше крыши нет
+    a, b = np.array([0, -.62, 2.62]), np.array([0, .72, 4.25]); u = nrm(b - a); N = np.array([0, u[2] * -1, u[1]]); hw = lambda t: W / 2 + .45 - 1.5 * t
+    k.grid(np.array([[a + (b - a) * t + [s * hw(t), 0, 0] for s in np.linspace(-1, 1, 9)] for t in np.linspace(0, 1, 5)]), STRAW, col='#c9a860', smooth=False); k.grid(np.array([[a + (b - a) * t + [s * hw(t), .06, -.07] for s in np.linspace(-1, 1, 5)] for t in (0, 1)]), WOOD, col='#5d4a3a', smooth=False)
+    for t in np.linspace(-.02, .97, 13):
+        n = int(46 - 14 * t); x = np.linspace(-hw(t), hw(t), n) + g.normal(0, .05, n); p = a + (b - a) * t + N * .05 + np.c_[x, np.zeros(n), np.zeros(n)]; k.stems(p, np.tile(-u * 1. + N * .10, (n, 1)) + g.normal(0, .06, (n, 3)), np.tile(N, (n, 1)), .30, .075, ('#dcbb6e', '#cfab5c', '#e6ca84', '#c39d50'))
+    for s in (-1, 1): k.log((s * (hw(1) - .1), .72, 4.27), (0, .74, 4.30), .06, col=RAW, n=6)
+    k.plain((1.3, .62, 4.55), (.52, .10, .80), LIME); k.plain((1.3, .62, 4.98), (.62, .12, .10), '#b0583c')      # труба тоже плоская
+    for x in (-3.3, -1.1, 1.2, 3.2):
+        k.log((x, .10, -.1), (x + g.normal(0, .04), .14, 3.3), .07, .055, BARK, n=7); k.log((x, .16, 2.55), (x + g.normal(0, .25), 2.55, -.02), .062, .048, BARK, bend=.03, n=7)
+    for x in (-2.7, 0., 2.5): k.log((x, .10, 2.6), (x, .70, 4.15), .045, .04, RAW, n=6); k.log((x, .70, 4.15), (x + .3, 2.1, .02), .05, .04, BARK, bend=.03, n=6)
+    k.log((-3.5, .20, 1.0), (3.4, .22, 1.35), .045, .038, RAW, n=6); k.litter(0, 1.6, 2.2, 70, (*TES, *RAW), .22, .03); return k
+
+
+@thing
+def podpora():
+    """подпорки: три жерди упёрты в стену. Стена в сторону минус x, ноль под ней"""
+    k = Kit(112)
+    for y, z, x, r in ((-1.25, 2.25, 1.65, .075), (.10, 1.95, 1.35, .066), (1.35, 2.35, 1.85, .080)): k.log((.02, y, z), (x, y + k.g.normal(0, .18), -.06), r, r * 1.12, ('#6d6253', '#5b5245', '#7a6e5c'), bend=.03, n=8); k.board((.05, y, z - .02), (.05, .34, .16), RAW)
+    k.board((1.62, .1, .05), (.16, 2.9, .10), DAMP); return k
+
+
+@thing
+def gnil():
+    """что убрали с глаз: гнилые брёвна, доски, прелая солома, сквозь них трава"""
+    k = Kit(113); g = k.g
+    for y, z, L, a in ((-.55, .13, 2.5, .05), (-.15, .12, 2.2, -.08), (.35, .13, 2.7, .10), (-.32, .35, 2.1, -.03), (.10, .34, 1.9, .16)): d = np.array([math.cos(a), math.sin(a), 0]) * L / 2; r = g.uniform(.11, .15); k.log(np.array([0, y, z]) - d, np.array([.1, y, z + .02]) + d, r, r * .9, DAMP, end='#6a5f4c', bend=.03, n=9)
+    for i in range(7): k.board((g.uniform(-.9, .9), g.uniform(-.7, .7), .50 + .05 * i), (g.uniform(1.1, 1.8), .16, .03), DAMP, (g.normal(0, .16), g.normal(0, .14), g.uniform(-.7, .7)))
+    n = 260; a = g.uniform(0, TAU, n); q = np.sqrt(g.uniform(0, 1, n)); k.stems(np.c_[1.5 * q * np.cos(a) + .2, .9 * q * np.sin(a), .12 + .5 * (1 - q)], np.c_[np.cos(a), np.sin(a), g.normal(.1, .3, n)], np.tile([0, 0, 1.], (n, 1)), .42, .030, ('#5a4c36', '#6d5c3e', '#463c2e', '#7a6946'))
+    for i in range(34): a = g.uniform(0, TAU); p = np.array([1.35 * math.cos(a), .95 * math.sin(a), 0]); k.leaf(p, (g.normal(0, .3), g.normal(0, .3), 1), (math.cos(a), math.sin(a), .2), g.uniform(.45, .85), .09, ('#4f6b33', '#5f7b3a', '#42592e')[g.integers(3)], .1)
+    return k
+
+
+@thing
+def berezki():
+    """срубленные берёзки лежат кучей: белые комли в одну сторону, листва ещё живая"""
+    k = Kit(114); g = k.g
+    for i, (y, z, a) in enumerate(((-.42, .07, .10), (-.05, .07, -.04), (.36, .07, .07), (-.22, .21, -.08), (.18, .21, .03))):
+        L = g.uniform(3.1, 3.7); d = np.array([math.cos(a), math.sin(a), .03]); p = np.array([-1.7, y, z]); k.tube(np.array([p, p + d * L * .5, p + d * L]), [.052, .036, .010], 8, FLAT, col='#e9e4d8'); k.disc(p, -d, .056, '#e8c98e')
+        for t in g.uniform(.03, .6, 9): b = g.uniform(0, TAU); k.plain(p + d * L * t + [0, .045 * math.cos(b) * (1 - t * .6), .045 * math.sin(b) * (1 - t * .6)], (.07, .03, .02), '#3a322c', (b, 0, a))
+        for j in range(62): t = g.uniform(.38, 1.02); r = .50 * (1 - .55 * abs(t - .65) / .35); q = p + d * L * t + [g.normal(0, .1), g.uniform(-1, 1) * r, abs(g.normal(0, .5)) * r * .9]; k.leaf(q, g.normal(0, 1, 3) * [1, 1, .4], g.normal(0, .5, 3) + [0, 0, 1], .30, .22, ('#6d9a42', '#82ad4e', '#5a8838', '#93b257')[g.integers(4)], .12)
+    k.litter(-1.7, 0, .7, 30, ('#e8d3a4', '#d9bd86'), .10, .03); return k
+
+
+@thing
+def holmik():
+    """могила через двадцать пять лет: зарос травой, осел"""
+    k = Kit(115); g = k.g; mound(k, 1.02, .52, .34, 115, '#5d7a3c', n=(8, 21)); n = 230; a = g.uniform(0, TAU, n); q = np.sqrt(g.uniform(0, 1, n)); x, y = .98 * q * np.cos(a), .50 * q * np.sin(a); z = .32 * (1 - q ** 2) - .02
+    k.stems(np.c_[x, y, z], np.c_[np.cos(a) * .3 + g.normal(0, .15, n), np.sin(a) * .3 + g.normal(0, .15, n), np.ones(n)], np.c_[g.normal(0, 1, (n, 2)), np.zeros(n)], .26, .020, ('#54783a', '#6d9048', '#86a050', '#a59a55'), kind=FLAT)
+    for i in range(9): a = g.uniform(0, TAU); q = g.uniform(.2, .8); k.blob((.9 * q * math.cos(a), .45 * q * math.sin(a), .40), (.035, .035, .02), ('#efe9da', '#e0bf3e')[i % 2], (4, 6))
+    return k
+
+
+@thing
+def truba_belaya():
+    """белёная печная труба, с кирпичной шапкой: такие здесь первым сложил пришлый печник"""
+    k = Kit(116); k.plain((0, 0, .62), (.74, .74, 1.25), '#ebe7db'); k.plain((0, 0, 1.28), (.88, .88, .12), '#a8543a'); k.plain((0, 0, 1.39), (.76, .76, .10), '#ebe7db'); k.plain((0, 0, 1.445), (.42, .42, .02), '#2a2422'); k.plain((0, 0, .06), (.86, .86, .10), '#a8543a'); return k
+
+
 def finish(k):
     """нормали наружу: где с изнанки неба видно больше, там грань вывернута; мягкая тень по обе стороны"""
     m = arrays(k, KINDS); p, n, tri = m['p'], m['n'], m['i']; ao, f1 = occlusion(p, n, p, tri, 48); back, f2 = occlusion(p, -n, p, tri, 48); bad = f2 > f1 + .10; n = np.where(bad[:, None], -n, n); ao = np.where(bad, back, ao); wood = m['mat'] == WOOD
