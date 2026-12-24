@@ -5,6 +5,8 @@
 //     line: 'Последний сноп. Кому его нести?',                                   // одна строка внизу
 //     places: [{ key: 'barin', words: ['Барину', 'Он вынесет водки'], at: [-60, 188], r: 27, up: 9 }, ...],   // от двух до четырёх: место на карте, радиус пятна, на какой высоте середина
 //     from: [[x, y, z], [x, y, z]],                                               // откуда видны все места: где камера и куда смотрит
+//                                                                                 // строк под словом бывает две: что получат и чем заплатят
+//     glow: true,                                                                 // не обязательно: место под рукой заметно светлеет, остальные гаснут
 //     byDefault: 'barin', minute: 60,                                             // что случится, если зритель так и не выбрал, и через сколько секунд
 //     aim: key => {}, hold: (f, key) => {}                                        // не обязательно: на что навели (null: ни на что), насколько додержали, от 0 до 1
 //   })                                                                            // own: false, если решили без зрителя
@@ -37,7 +39,7 @@ export class Choice {
   ask (o) {
     this.close(true); this.o = o; this.on = true; this.fill = 0; this.clock = 0; this.left = o.minute ?? 60; this.lost = 0; this.short = false; this.over = null; this.gloom.to = 1; this.beam.to = 1
     const box = $('#places'); box.replaceChildren(); this.list = o.places.map((p, i) => {
-      const b = document.createElement('button'); b.type = 'button'; const [head, ...rest] = [p.words].flat(); b.append(coat(document.createElement('b'), head), document.createElement('span')); b.children[1].textContent = rest.join(' '); b.setAttribute('aria-label', `${[head, ...rest].join('. ')}. Держи Enter, чтобы выбрать.`)
+      const b = document.createElement('button'); b.type = 'button'; const [head, ...rest] = [p.words].flat(); b.append(coat(document.createElement('b'), head), ...rest.map(t => { const q = document.createElement('span'); q.textContent = t; return q })); b.setAttribute('aria-label', `${[head, ...rest].join('. ')}. Держи Enter, чтобы выбрать.`)
       const q = { ...p, i, el: b, word: b.firstChild, x: 0, y: 0, px: 1, seen: false }; b.onfocus = () => { if (b.matches(':focus-visible')) this.over = q }; b.onblur = () => { if (this.held?.id === 'клавиша') this.drop(); if (this.over === q) this.over = null }
       b.onkeydown = e => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); if (!e.repeat && this.on) { this.over = q; this.held = { q, id: 'клавиша' } } }; b.onkeyup = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (this.held?.id === 'клавиша') this.drop() } }
       box.append(b); this.lamp(i, p.at, p.r); return q
@@ -77,13 +79,15 @@ export class Choice {
       this.hint(this.held ? '' : this.short ? 'Держи, пока слово не закрасится целиком.' : this.clock > 6 ? finger ? 'Коснись светлого места и держи.' : 'Наведи на светлое место, нажми и держи.' : ''); if (this.fill >= 1) this.take(this.last, true); else if (this.left <= 0) this.take(this.list.find(q => q.key === o.byDefault) || this.list[0], false)
     } else if (this.chosen) this.place(this.chosen)
     const pick = this.chosen; this.list.forEach((q, i) => {
-      const mine = pick ? pick === q : aim === q; const hold = this.fill > 0 && this.last === q ? this.fill : 0; const L = this.lamps[i]; if (this.o) L.to = pick ? (mine ? 1 : 0) : this.clock < 0.25 + i * 0.55 ? 0 : mine ? 1 : aim ? 0.62 * (1 - this.fill * 0.9) : 0.86; U.uAsk.value[i].z = L.r * (1 + 0.16 * hold)
+      const mine = pick ? pick === q : aim === q; const hold = this.fill > 0 && this.last === q ? this.fill : 0; const L = this.lamps[i]; if (this.o) L.to = pick ? (mine ? 1 : 0) : this.clock < 0.25 + i * 0.55 ? 0 : mine ? 1 : (aim ? 0.62 * (1 - this.fill * 0.9) : 0.86) * (this.o.glow ? 0.62 : 1); U.uAsk.value[i].z = L.r * (1 + 0.16 * hold + (this.o?.glow && mine ? 0.14 : 0))
       q.el.classList.toggle('near', this.on ? mine : !!this.words && mine); q.el.classList.toggle('lit', this.on && L.to > 0); paint(q.word, pick === q ? 1 : hold)
     })
     this.lamps.forEach((L, i) => { L.k = near(L.k, L.to, dt, 4.2); U.uAsk.value[i].w = L.k < 0.004 ? 0 : L.k }); this.gloom.k = near(this.gloom.k, this.gloom.to, dt, this.gloom.to ? 1.5 : 0.9); this.beam.k = near(this.beam.k, this.beam.to, dt, 2.2); U.uGloom.value = this.gloom.k < 0.004 ? 0 : this.gloom.k; U.uBeam.value = this.beam.k < 0.004 ? 0 : this.beam.k
     const z = this.app.zvuk; const quiet = this.on && this.held ? 0.35 : 1; if (z?.on && z.out && quiet !== this.quiet) { this.quiet = quiet; z.fade(z.volume * quiet, quiet < 1 ? 0.5 : 0.9) }      // пока держишь, мир замирает
   }
   take (q, own) { this.on = false; this.held = null; this.over = this.aimed = null; this.chosen = q; this.words = own; this.canvas.style.cursor = ''; this.hint(''); $('#askBack').hidden = true; this.box.classList.remove('on'); if (q.el.contains(document.activeElement)) this.canvas.focus(); this.done({ key: q.key, own }) }
+  /** всё сразу: ни тучи, ни света, без перехода */
+  clear () { this.close(); for (const L of [...this.lamps, this.gloom, this.beam]) L.k = L.to = 0; U.uGloom.value = U.uBeam.value = 0; for (const a of U.uAsk.value) a.w = 0 }
   /** слова у места больше не нужны, свет остаётся */
   hush () { this.words = false }
   /** вечер снова обычный. again: сразу будет новый вопрос */

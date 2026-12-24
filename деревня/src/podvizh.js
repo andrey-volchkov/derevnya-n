@@ -3,7 +3,7 @@
 import { T, U, V, mat, quads, still } from './core.js'
 import { Trail } from './zhivnost.js'
 
-const MOST = 24; const LIFT = 0.045
+const MOST = 32; const LIFT = 0.045
 const PIECE_V = 'uniform mat3 uTurn; in vec4 position, aN, aC; in vec2 aU; out vec3 vP, vN, vC; out vec2 vU; out float vA, vK; void main() { vec4 w = modelMatrix * vec4(position.xyz, 1.); vP = w.xyz; vN = normalize(uTurn * aN.xyz); vC = toLin(aC.rgb); vA = aC.a; vU = aU * .002; vK = position.w * 32.767; gl_Position = projectionMatrix * viewMatrix * w; }'
 // тень: четыре угла, куда падают четыре точки вещи; края мягкие
 const VEIL_V = /* glsl */`uniform vec4 uSpot[${MOST * 4}]; out vec2 vQ; out vec3 vP; flat out float vS; void main() { int t = gl_InstanceID, k = gl_VertexID & 3; vec4 A = uSpot[t * 4]; if (A.w <= 0.) { gl_Position = vec4(2., 2., 2., 1.); vQ = vec2(0.); vP = vec3(0.); vS = 0.; return; } vec3 P = uSpot[t * 4 + k].xyz; P.y += .03; vQ = vec2(k == 1 || k == 2 ? 1. : -1., k > 1 ? 1. : -1.); vP = P; vS = A.w;
@@ -18,18 +18,18 @@ export class Veil {
   }
   // куда падает тень точки: идём по лучу, пока не уйдём под землю, и уточняем место. Склон бывает круче луча, поэтому шагами
   fall (p, out, w) {
-    const S = U.uSun.value; const under = k => p.y - S.y * k < this.land.height(p.x - S.x * k, p.z - S.z * k); let a = 0; let b = 0; if (!under(0)) { while (b < 14 && !under(b)) { a = b; b += 0.35 } for (let i = 0; i < 5; i++) { const m = (a + b) / 2; if (under(m)) b = m; else a = m } }
+    const S = U.uSun.value; const under = k => p.y - S.y * k < this.land.height(p.x - S.x * k, p.z - S.z * k); let a = 0; let b = 0; if (!under(0)) { while (b < 30 && !under(b)) { a = b; b += 0.35 } for (let i = 0; i < 5; i++) { const m = (a + b) / 2; if (under(m)) b = m; else a = m } }
     const x = p.x - S.x * b; const z = p.z - S.z * b; return out.set(x, this.land.height(x, z), z, w)
   }
 }
 
 export class Piece {
-  /** shade: четыре точки вещи, от которых ложится тень, в её осях [вперёд, влево, вверх], по кругу */
+  /** shade: четыре точки вещи, от которых ложится тень, в её осях [вперёд, влево, вверх], по кругу; можно несколько таких четвёрок подряд */
   constructor (pk, name, veil, shade = null) {
     const I = pk.head.veshchi[name]; this.I = I; const g = this.g = new T.BufferGeometry(); for (const [a, k] of [['position', 'p'], ['aN', 'n'], ['aC', 'c'], ['aU', 'u']]) g.setAttribute(a, pk.at(`${name}.${k}`)); g.setIndex(pk.at(name + '.i')); this.from = I.n.map((n, i) => I.n.slice(0, i).reduce((a, b) => a + b, 0) * 3); g.setDrawRange(0, I.n[0] * 3)
-    this.turn = new T.Matrix3(); this.mesh = still(g, mat(PIECE_V, veil.solidF, { uniforms: { uTurn: { value: this.turn } } }), 14); this.mesh.visible = false; this.veil = veil; this.row = shade ? veil.n++ : -1; if (this.row >= MOST) throw new Error('мало места для теней'); this.shade = shade; this.m = new T.Matrix4(); veil.meshes.push(this.mesh)
+    this.turn = new T.Matrix3(); this.mesh = still(g, mat(PIECE_V, veil.solidF, { uniforms: { uTurn: { value: this.turn } } }), 14); this.mesh.visible = false; this.veil = veil; this.rows = shade ? shade.length / 4 : 0; this.row = shade ? veil.n : -1; veil.n += this.rows; if (veil.n > MOST) throw new Error('мало места для теней'); this.shade = shade; this.m = new T.Matrix4(); veil.meshes.push(this.mesh)
   }
-  hide () { this.mesh.visible = false; if (this.row >= 0) this.veil.spots[this.row * 4].w = 0 }
+  hide () { this.mesh.visible = false; for (let i = 0; i < this.rows; i++) this.veil.spots[(this.row + i) * 4].w = 0 }
   /** поставить: место в браузере, оси вещи (вперёд, влево, вверх), рост по каждой, насколько густа тень */
   pose (p, f, l, u, size = 1, tall = size, dark = 1) {
     const h = this.I.half; const m = this.m; m.set(f.x * size, u.x * tall, -l.x * size, p.x, f.y * size, u.y * tall, -l.y * size, p.y, f.z * size, u.z * tall, -l.z * size, p.z, 0, 0, 0, 1); this.turn.setFromMatrix4(m); this.mesh.matrix.copy(m); this.mesh.matrix.scale(s3.set(h, h, h)); this.mesh.matrixWorldNeedsUpdate = true; this.mesh.visible = true

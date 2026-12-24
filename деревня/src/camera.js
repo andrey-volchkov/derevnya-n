@@ -24,7 +24,7 @@ export class Rig {
 
   // ---------------------------------------------------------------- куда нельзя
   solids ({ boxes, trees, kinds, fence }) {
-    this.cells = new Map(); const put = (o, x, z, r) => { for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) { const k = i * 4096 + j; if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push(o) } }
+    this.cells = new Map(); const put = this.block = (o, x, z, r) => { for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) { const k = i * 4096 + j; if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push(o) } }
     // дом: стены и двускатная крыша; колодец, верстовой столб и стога проще
     for (const [kind, x, y, z0, z1, hx, hy, a] of boxes) { const flat = !/izba|barn|shed|manor|church/.test(kind); put({ t: 0, x, z: -y, y0: z0, y1: z1 + 0.3, u: hx, v: hy, c: Math.cos(a), s: Math.sin(a), flat, wall: z0 + (z1 - z0) * (flat ? 1 : 0.45) }, x, -y, Math.hypot(hx, hy) + 5) }
     for (const [name, list] of Object.entries(trees)) { const o = kinds[name].oval; const trunk = /oak/.test(name) ? 0.75 : 0.45; for (const [x, y, z, s, rz] of list) { const c = Math.cos(rz); const n = Math.sin(rz); const cx = x + (o[0] * c + o[2] * n) * s; const cz = -y + (o[2] * c - o[0] * n) * s; put({ t: 1, x: cx, z: cz, y: z + o[1] * s, r: o[3] * s * 0.92 + 0.5, k: o[4] * s * 0.92 + 0.5 }, cx, cz, o[3] * s + 5); put({ t: 2, x, z: -y, r: trunk * s + 0.5, y1: z + o[1] * s }, x, -y, 4) } }
@@ -71,6 +71,9 @@ export class Rig {
 
   free (p) { const q = p.clone(); return this.sdf(p.x, p.y, p.z) > -0.05 && (!this.fence(q) || q.distanceTo(p) < 0.03) && p.y > this.floor(p.x, p.z) - 0.03 && p.y < this.top(p.x, p.z) + 0.03 }
 
+  /** препятствия, которые появились по ходу рассказа: [x, y, низ, верх, полуширины, поворот]; [] убрать */
+  extra (boxes) { for (const [k, L] of this.cells) this.cells.set(k, L.filter(o => !o.extra)); for (const [x, y, y0, y1, u, v, a] of boxes) this.block({ t: 0, x, z: -y, y0, y1, u, v, c: Math.cos(a), s: Math.sin(a), flat: true, wall: y1, extra: true }, x, -y, Math.hypot(u, v) + 5) }
+
   // идём мелкими шагами: так камера скользит вдоль стены, а не проскакивает сквозь неё
   walk (to, reach) {
     const p = this.pos; const was = p.clone(); if (this.men.length && this.sdf(p.x, p.y, p.z) < -0.01 && !this.solve(p)) p.copy(was)      // человек подошёл сам: отступаем
@@ -88,12 +91,12 @@ export class Rig {
 
   // плавный переезд к точке обзора или в любое место карты: дугой над крышами, высоту дуги подбираем так, чтобы ничего не задеть
   go (key, calm = false) { this.ride(...this.spot(key), calm, key) }
-  fly ([x, y, z], [u, v, w], { calm = false } = {}) { this.ride(new T.Vector3(x, z, -y), new T.Vector3(u, w, -v), calm) }
-  ride (p1, t1, calm, key = null) {
+  fly ([x, y, z], [u, v, w], { calm = false, long = 6.5 } = {}) { this.ride(new T.Vector3(x, z, -y), new T.Vector3(u, w, -v), calm, null, long) }
+  ride (p1, t1, calm, key = null, long = 6.5) {
     this.solve(p1); const p0 = this.pos.clone(); const t0 = this.target().clone(); if (calm) { this.put(p1, t1); return }
     const p = new T.Vector3(); let arc = 0; const at = k => { const e = ease(k); p.lerpVectors(p0, p1, e); p.y += arc * 4 * e * (1 - e); return p }
     for (; arc < 48; arc += 1.5) { let ok = true; for (let i = 2; i < 200 && ok; i++) { at(i / 200); ok = this.sdf(p.x, p.y, p.z) > (i < 24 || i > 176 ? 0 : 0.12) && p.y > this.floor(p.x, p.z) - 0.05 } if (ok) break }
-    this.glide = { t: 0, len: clamp(1.4 + p0.distanceTo(p1) / 42, 1.6, 6.5), at, t0, t1, key, fast: p0.distanceTo(p1) }
+    this.glide = { t: 0, len: clamp(1.4 + p0.distanceTo(p1) / 42, 1.6, long), at, t0, t1, key, fast: p0.distanceTo(p1) }
   }
 
   aim () { this.cam.position.copy(this.pos); this.cam.up.set(0, 1, 0); this.cam.lookAt(this.target()); this.cam.updateMatrixWorld() }

@@ -91,6 +91,7 @@ button:focus-visible, a:focus-visible, #view:focus-visible, textarea:focus-visib
 #places .near b { font-size: max(38px, 107 * var(--u)); }
 #places span { display: block; font-size: max(21px, 42 * var(--u)); line-height: 1.1; max-height: 0; opacity: 0; transition: max-height .3s ease-out, opacity .3s; }
 #places .near span { max-height: 2.3em; opacity: 1; }
+#places span + span { color: #e6d3ae; }
 
 /* ---------- проверка скорости: слова закрашиваются, пока она идёт */
 #run { position: fixed; left: 50%; translate: -50% 0; bottom: calc(44 * var(--u)); display: flex; flex-flow: column; align-items: center; gap: .3em; text-shadow: var(--soft); }

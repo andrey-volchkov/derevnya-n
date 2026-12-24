@@ -102,11 +102,22 @@ const SPROUT = [
 ]
 // к вечеру топят не в одной избе: к дымам с карты добавляем ещё, примерно у половины остальных изб
 function smokes (head) { const r = rng(9); const out = head.smoke.slice(); for (const [kind, x, y, , top] of head.boxes) if (kind === 'izba' && !out.some(q => Math.hypot(q[0] - x, q[1] - y) < 9) && r() < 0.5) out.push([x, y, top - 0.2]); return out }
+// дым идёт из самой трубы: труба это верх избы, поэтому ищем самые высокие точки её тела. bodies: [точки, место, размер]
+function chimneys (list, head, bodies) {
+  const huts = head.boxes.filter(b => b[0] === 'izba').map(([, x, y, , top, hu, hv, a]) => ({ x, y, top, r: Math.hypot(hu, hv), hu, hv, c: Math.cos(a), s: Math.sin(a), high: -1e9, pts: [] }))
+  for (const { P, k, half, mid } of bodies) for (const h of huts) {
+    if (Math.hypot(h.x - mid[0], h.y + mid[2]) > h.r + half * 1.5) continue; const g = half / 32767
+    for (let i = 0; i < P.length; i += k) { const y = P[i + 1] * g + mid[1]; if (y < h.high - 0.12) continue; const u = P[i] * g + mid[0] - h.x; const v = -(P[i + 2] * g + mid[2]) - h.y; if (Math.abs(u * h.c + v * h.s) > h.hu || Math.abs(v * h.c - u * h.s) > h.hv) continue; if (y > h.high) h.high = y; h.pts.push([u + h.x, v + h.y, y]) }
+  }
+  // две трубы или труба и конёк одной высоты: берём кучку точек вокруг самой высокой
+  for (const h of huts) { const near = h.pts.filter(q => q[2] > h.high - 0.12); const p = near.length ? [near.reduce((a, b) => b[2] > a[2] ? b : a)] : []; for (let i = 0; i < p.length; i++) for (const q of near) if (!p.includes(q) && Math.hypot(q[0] - p[i][0], q[1] - p[i][1]) < 0.6) p.push(q); const mid = k => { const v = p.map(q => q[k]); return (Math.min(...v) + Math.max(...v)) / 2 }; h.pipe = p.length ? [mid(0), mid(1), h.high - 0.1] : null }
+  return list.map(q => { let best = null; let d = 6; for (const h of huts) { const e = Math.hypot(h.x - q[0], h.y - q[1]); if (h.pipe && e < d) { d = e; best = h.pipe } } return best || q })
+}
 
 export default async function village ({ renderer, scene, camera, year, pk, plants, rows, maps, dolls = true, mown = [], life = null, beasts = null, goods = null, things = [] }) {
   const look = lookOf(year); const L = look.light; const v = a => V(...a); U.uSun.value.copy(sunDir(...look.sun)); U.uSunC.value = v(L.sun); U.uSkyC.value = v(L.sky); U.uLowC.value = v(L.low); U.uHazeA.value = v(L.hazeFar); U.uHazeB.value = v(L.hazeSun); U.uHaze.value = v(L.haze); U.uShade.value = L.shade; U.uSail.value.set(...L.clouds)
   U.uBrush.value = tex(maps.brush, { wrap: T.ClampToEdgeWrapping, aniso: 4 }); U.uDaub.value = tex(maps.daub); U.uFluff.value = fluff()
-  const land = new Land(pk); land.mow(mown); const laid = things.length ? lay(goods, land, things) : null; if (laid) pk.head.boxes.push(...laid.boxes); const G = land.uniforms(laid ? land.soil(maps.near, laid.spots) : maps.near, maps.far, look.rich, look.green); const shade = new T.Scene(); const glass = new T.Scene(); const picks = []; const add = (...m) => scene.add(...m)
+  const land = new Land(pk); land.mow(mown); const laid = things.length ? lay(goods, land, things) : null; if (laid) pk.head.boxes.push(...laid.boxes); const G = land.uniforms(laid ? land.soil(maps.near, laid.spots) : maps.near, maps.far, look.rich, look.green); const bare = laid ? laid.spots : []; const wear = spots => { const old = G.uGn.value; G.uGn.value = tex(land.soil(maps.near, [...bare, ...spots]), { wrap: T.ClampToEdgeWrapping }); old.dispose(); land.crops.needsUpdate = true }; const shade = new T.Scene(); const glass = new T.Scene(); const picks = []; const add = (...m) => scene.add(...m)
 
   // ---- земля
   const ground = land.meshes(mat(GROUND_V, GROUND_F, { uniforms: G }), 0.08); add(...ground); const groundM = mirror(GROUND_V, GROUND_F, { uniforms: G }); for (const g of ground) glass.add(still(g.geometry, groundM, 60))
@@ -164,7 +175,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
   const woods = wood.tiles(setMat(0.9, 0.1), 48, (x, z) => Math.floor((Math.atan2(x, z) + Math.PI) * 2.2) * 10 + (Math.hypot(x, z) > 700 ? 1 : 0)); add(...woods); for (const m of woods) { const q = still(m.geometry, m.material, 48); q.frustumCulled = true; glass.add(q) }
 
   // ---- небо и дым
-  heavens(renderer); const vault = sky(); add(full(DOME, {}, 70), vault.m, smoke(smokes(pk.head))); glass.add(full(DOME, {}, 70))
+  heavens(renderer); const vault = sky(); add(full(DOME, {}, 70), vault.m, smoke(chimneys(smokes(pk.head), pk.head, pk.head.objects.filter(o => o.solid && model.has(o.id)).map(o => ({ P: pk.arr(o.id + '.p'), k: pk.head[o.id + '.p'].c, half: o.solid.half, mid: o.solid.mid.map((c, i) => c + o.at[i]) }))))); glass.add(full(DOME, {}, 70))
 
   // ---- пруд: отражение рисуем отдельно и мельче, а вода берёт из него цвет мазками
   const shine = target(512, 320, 0); const water = { uMirror: { value: shine.texture }, uDeep: { value: V(0.17, 0.21, 0.17) } }; const pond = land.pond; const wp = []; for (const [y0, y1, x0, x1] of pond) wp.push(x0 - 3, land.water, -y0, x1 + 3, land.water, -y0, x1 + 3, land.water, -y1, x0 - 3, land.water, -y0, x1 + 3, land.water, -y1, x0 - 3, land.water, -y1); const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.BufferAttribute(new Float32Array(wp), 3)); const lake = still(pg, mat(POND_V, POND_F, { uniforms: water }), 58); add(lake); const waves = ripples(land, G, water); add(...waves.map(w => w.m))
@@ -194,6 +205,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
   const step = { value: new T.Vector2() }; const block = new Pass(BLOCK, { uImg: { value: null }, uStep: step }); const post = new Pass(POST, { uImg: { value: null }, uBlk: { value: null }, uDep: { value: null }, uNz: { value: noiseT }, uRes: { value: new T.Vector2() }, uStep: step, uInv: { value: new T.Matrix4() } })
   const frustum = new T.Frustum(); const VP = new T.Matrix4(); let lush = 1; const eye = V(0, 0, 0); let D = DETAIL.smooth; let w = 0; let h = 0; let off = null; let crowd = null; camera.layers.enableAll()
   return {
+    onto: null, over: () => {},      // куда положить готовую картинку вместо экрана и кто закончит кадр (perepis.js)
     land, look, here, crowns, bodies, sh, shine, strips, zoo, sails, figures: pk.head.figures,
     detail (mode) { D = DETAIL[mode]; U.uFine.value = D.fine; for (const q of [...grass, ...waves, fence, vault]) q.detail(mode); if (w) this.size(w, h) },
     size (w_, h_) { w = w_; h = h_; if (!rt || rt.width !== w || rt.height !== h) { if (rt) { rt.depthTexture.dispose(); rt.dispose(); half.dispose() } rt = target(w, h); half = target(w, h, 0, false); block.u.uImg.value = post.u.uImg.value = rt.texture; post.u.uBlk.value = half.texture; post.u.uDep.value = rt.depthTexture; post.u.uRes.value.set(w, h) } const s = Math.max(h / 1000 * D.oil, D.fine ? 0.55 : 0.75); step.value.set(s / w, s / h); shine.setSize(Math.round(w * D.glass), Math.round(h * D.glass)) },
@@ -203,7 +215,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     draw () {
       this.pick()
       if (lake.visible && off !== 'пруд') { flipped.projectionMatrix.copy(camera.projectionMatrix); flipped.projectionMatrixInverse.copy(camera.projectionMatrixInverse); flipped.matrixWorldInverse.multiplyMatrices(camera.matrixWorldInverse, turnOver); flipped.matrixWorld.copy(flipped.matrixWorldInverse).invert(); U.uEye.value.set(eye.x, 2 * land.water - eye.y, eye.z); crop(); renderer.setRenderTarget(shine); renderer.clear(); renderer.render(glass, flipped); U.uEye.value.copy(eye) }
-      renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); if (off === 'обработка') return; block.run(renderer, half); post.u.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); post.run(renderer)
+      renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); if (off === 'обработка') return; block.run(renderer, half); post.u.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); post.run(renderer, this.onto); if (this.onto) this.over()
     },
     // первый кадр со всеми предметами сразу, пока висит заставка: иначе каждый новый дом или дерево, попав в кадр, на миг задерживает картинку
     warm () {
@@ -213,6 +225,8 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     },
     // спрятать одну часть картинки на время замера; без имени всё возвращается
     without (name = null) { off = name; camera.layers.enableAll(); if (PART[name]) camera.layers.disable(PART[name]) },
+    /** вытоптать землю на глазах: spots как в land.soil, [] вернуть как было */
+    wear,
     get wet () { return lake.visible },
     // реже мазки, если ноутбук не успевает
     thin (k) { lush = k }
