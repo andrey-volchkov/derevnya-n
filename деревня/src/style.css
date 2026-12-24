@@ -76,6 +76,9 @@ button:focus-visible, a:focus-visible, #view:focus-visible, textarea:focus-visib
 
 /* ---------- вопрос года: одна строка внизу, ответы у своих мест. Тот, что под рукой, крупнее, и пока его держишь, он закрашивается */
 .asking #points, .asking #years, .asking #hint, .asking #test, .asking #rate, .asking #draft { display: none; }
+/* камера смотрит в небо (nebo.js): надписи уходят, чтобы осталась одна картина */
+#ui header, #tools { transition: opacity .9s; }
+.up #ui header, .up #tools { opacity: 0; }
 .asking #ui::before { background: linear-gradient(rgb(18 13 9 / .5), transparent calc(220 * var(--u))), linear-gradient(transparent calc(100% - 230 * var(--u)), rgb(18 13 9 / .62)); }
 #foot { position: fixed; left: 4vw; right: 4vw; bottom: calc(18 * var(--u)); text-align: center; text-wrap: balance; }
 #line { font-size: max(30px, 77 * var(--u)); line-height: 1.05; }

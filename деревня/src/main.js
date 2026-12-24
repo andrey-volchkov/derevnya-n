@@ -16,7 +16,7 @@ import { Choice } from './choice.js'
 import { QUESTIONS } from './questions.js'
 import { LIFE } from './melochi.js'
 import { Carry, Veil } from './podvizh.js'
-import { Repaint } from './perepis.js'
+import { Nebo } from './nebo.js'
 
 const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const READY = Object.keys(__SIZES__).map(Number); const YEAR = READY.find(y => y === +q.get('god')) || READY[0]; const canvas = document.querySelector('#view')
 const PLACE = POINTS[q.get('t')] ? q.get('t') : 'prud'; const face = look(YEAR); const LINE = face.line || 'Деревня N'; opening(YEAR, LINE, face.cream)
@@ -55,7 +55,7 @@ async function boot () {
     // вещи, которые двигаются: портрет на плечах и всё, что понадобится рассказу года
     if (life?.carry || asks?.things) { app.goods = goods; app.veil = new Veil(app.land, SOLID_F) } if (life?.carry) app.folk.tale = new Carry(goods, app.veil, app.folk, life.carry) }
   app.rig = new Rig(camera, app.land, { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence }); if (people) app.rig.folk = [...app.folk.men, ...(road ? app.teams.teams.flatMap(q => [q.horse, q.tail]) : [])]
-  app.choice = new Choice(app); app.repaint = new Repaint(app); if (asks) app.story = asks.make(app); if (app.veil) scene.add(...app.veil.meshes)
+  app.choice = new Choice(app); app.nebo = new Nebo(app); if (asks) app.story = asks.make(app); if (app.veil) scene.add(...app.veil.meshes)
   document.title = `Деревня N: ${face.title}`; app.rig.jump(PLACE); app.resize(); addEventListener('resize', () => { app.resize(); app.entry?.resize() })
   // год в небе: только при обычном входе. Со ссылки на точку обзора или сразу на вопрос его нет
   if (!SHOT && !q.has('t') && !q.has('vybor')) { await font(); app.entry = new Entry(app, LINE, face.cream) }
@@ -63,7 +63,7 @@ async function boot () {
 }
 
 // шаг времени: камера, вопрос года и то, что за ним следует
-app.stage = () => {}; app.tick = dt => { if (app.repaint.on) app.repaint.step(dt); else app.rig.update(dt); if (app.entry && !app.entry.step(dt)) app.entry = null; app.story?.step(dt); app.choice.step(dt) }
+app.stage = () => {}; app.tick = dt => { if (app.nebo.on) app.nebo.move(dt); else app.rig.update(dt); app.nebo.step(dt); if (app.entry && !app.entry.step(dt)) app.entry = null; app.story?.step(dt); app.choice.step(dt) }
 const loop = now => {
   const dt = app.meter.tick(now); U.uTime.value = now / 1000; if (app.fly) app.fly(); else app.tick(dt)
   app.draw(); app.hear && app.hear(); app.onFrame && app.onFrame(now); requestAnimationFrame(loop)

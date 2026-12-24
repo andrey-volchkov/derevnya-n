@@ -165,22 +165,29 @@ export const setShade = face => t => depth(SET_V, { uniforms: { uSet: { value: t
 
 // ---------------------------------------------------------------- небо: сначала гладкое, поверх него широкие мазки того же неба
 export const SKY = /* glsl */`
+// uEve: день или закат. uDrift: облака и мазки плывут вокруг, цвет мазок уносит с собой
 vec3 heaven(vec3 d) {
-  float el = d.y, az = atan(d.x, -d.z); float s = sat(dot(normalize(d.xz), normalize(uSun.xz)) * .5 + .5); vec3 low = mix(vec3(.86, .72, .66), vec3(1.45, .90, .38), pow(s, 1.5)), mid = mix(vec3(.30, .56, .72), vec3(.78, .82, .62), pow(s, 2.2)), top = vec3(.09, .29, .54);
-  vec3 c = mix(low, mid, smoothstep(.0, .13, el)); c = mix(c, top, smoothstep(.09, .60, el)); c += vec3(1., .62, .24) * pow(sat(dot(d, uSun)), 9.) * .55;
+  float el = d.y, az = atan(d.x, -d.z), E = uEve; float s = sat(dot(normalize(d.xz), normalize(uSun.xz)) * .5 + .5);
+  vec3 low = mix(mix(vec3(.86, .72, .66), vec3(1.45, .90, .38), pow(s, 1.5)), mix(vec3(1.00, .47, .25), vec3(1.90, .70, .17), pow(s, 1.5)), E), mid = mix(mix(vec3(.30, .56, .72), vec3(.78, .82, .62), pow(s, 2.2)), mix(vec3(.44, .25, .28), vec3(1.10, .44, .18), pow(s, 1.8)), E), top = mix(vec3(.09, .29, .54), vec3(.06, .11, .26), E);
+  vec3 c = mix(low, mid, smoothstep(.0, .13 + .10 * E, el)); c = mix(c, top, smoothstep(.09, .60 + .12 * E, el)); c += mix(vec3(1., .62, .24), vec3(1.2, .52, .16), E) * pow(sat(dot(d, normalize(uSun - vec3(0., .16 * E, 0.)))), 9. - 3. * E) * .55;
   // кучевые облака у горизонта, свет слева и сверху
-  vec2 p = vec2(az * 3.1 + 1.7, el * 8.5); float big = fbm(p + 4.2), den = big + .16 * (fbm(p * 3.1) - .5) - .565 + .16 * smoothstep(.02, .09, el) - .34 * smoothstep(.17, .34, el); float m = smoothstep(.0, .055, den);
-  vec2 q = p + vec2(-.16, .20); float lit = sat(.5 + 3.4 * (big + .16 * (fbm(p * 3.1) - .5) - fbm(q + 4.2) - .16 * (fbm(q * 3.1) - .5))); vec3 cl = mix(vec3(.36, .37, .60), mix(vec3(1.25, .98, .82), vec3(1.55, 1.10, .62), s), smoothstep(.20, .80, lit)); c = mix(c, mix(cl, low, smoothstep(.09, .0, el) * .75), m * .94);
-  // высокие перистые
-  vec2 h = d.xz / (el + .10); float w = smoothstep(.50, .80, fbm(vec2(h.x * .55 + h.y * .2, h.y * 1.5))) * smoothstep(.16, .40, el); return mix(c, vec3(.98, .86, .76), w * .55); }
+  vec2 p = vec2((az - uDrift) * 3.1 + 1.7, el * 8.5); float big = fbm(p + 4.2), den = big + .16 * (fbm(p * 3.1) - .5) - .565 + .16 * smoothstep(.02, .09, el) - .34 * smoothstep(.17, .34, el); float m = smoothstep(.0, .055, den);
+  vec2 q = p + vec2(-.16, .20); float lit = sat(.5 + 3.4 * (big + .16 * (fbm(p * 3.1) - .5) - fbm(q + 4.2) - .16 * (fbm(q * 3.1) - .5))); vec3 cl = mix(mix(vec3(.36, .37, .60), vec3(.27, .17, .29), E), mix(mix(vec3(1.25, .98, .82), vec3(1.55, 1.10, .62), s), mix(vec3(1.45, .58, .27), vec3(1.90, .72, .20), s), E), smoothstep(.20, .80, lit)); c = mix(c, mix(cl, low, smoothstep(.09, .0, el) * .75), m * .94);
+  // высокие перистые: на закате горят
+  mat2 R = mat2(cos(uDrift), -sin(uDrift), sin(uDrift), cos(uDrift)); vec2 h = R * d.xz / (el + .10); float w = smoothstep(.50, .80, fbm(vec2(h.x * .55 + h.y * .2, h.y * 1.5))) * smoothstep(.16, .40, el); c = mix(c, mix(vec3(.98, .86, .76), mix(vec3(.95, .42, .28), vec3(1.50, .60, .22), s), E), w * .55); if (el < .28) return c;
+  // облака над головой: их видно, только когда камера смотрит в небо (nebo.js). Свет от солнца сбоку
+  vec2 g = h * 2.1 + 5.3, l = R * normalize(uSun.xz) * .17; float b = fbm(g) + .20 * (fbm(g * 2.9) - .5), n = fbm(g + l) + .20 * (fbm((g + l) * 2.9) - .5), a = smoothstep(.0, .05, b - .50) * smoothstep(.30, .50, el), f = smoothstep(.15, .85, sat(.42 + 3.6 * (b - n)));
+  return mix(c, mix(mix(vec3(.42, .52, .74), vec3(.24, .15, .28), E), mix(vec3(1.25, 1.08, .94), mix(vec3(1.45, .52, .25), vec3(1.95, .74, .20), .35 + .65 * s), E), f), a * .92); }
 `
 const SKY_V = SKY + DAB_V + /* glsl */`uniform sampler2D uSet;
-void main() { ${CORNER}int i = dabId(); vec4 iA = texelFetch(uSet, ivec2(i & 255, i >> 8), 0); float az = iA.x, el = iA.y; vec3 d = vec3(sin(az) * cos(el), sin(el), -cos(az) * cos(el)), X = vec3(cos(az), 0., sin(az)), Y = cross(X, d); float a = (iA.z - .5) * .7; vec3 r = h13(iA.z * 917.); vec3 u = X * cos(a) + Y * sin(a), v = Y * cos(a) - X * sin(a); vec3 q = d + u * (corner.x * iA.w) + v * (corner.y * iA.w * .27);
+void main() { ${CORNER}int i = dabId(); vec4 iA = texelFetch(uSet, ivec2(i & 255, i >> 8), 0); float az = iA.x + uDrift, el = iA.y; vec3 d = vec3(sin(az) * cos(el), sin(el), -cos(az) * cos(el)), X = vec3(cos(az), 0., sin(az)), Y = cross(X, d); float a = (iA.z - .5) * .7; vec3 r = h13(iA.z * 917.); vec3 u = X * cos(a) + Y * sin(a), v = Y * cos(a) - X * sin(a); vec3 q = d + u * (corner.x * iA.w) + v * (corner.y * iA.w * .27);
   gl_Position = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(q, 1.); gl_Position.z = gl_Position.w * .99999; vUv = cell(floor(r.x * 16.), corner * .5 + .5); vT = .5; vS = 0.; vec3 c = heaven(normalize(d)); c *= .95 + .10 * r.y; c *= mix(vec3(1.04, 1., .95), vec3(.95, 1., 1.06), r.z); vC = vec4(toS(curve(c)), 0.); }`
 export function sky () {
   const r = rng(7); const a = []; const lay = list => { const from = a.length / 4; for (const [n, e0, e1, w0, w1] of list) for (let i = 0; i < n; i++) a.push(r() * 6.2832, e0 + (e1 - e0) * r(), r(), w0 + (w1 - w0) * r()); return [a.length / 4 - from, from] }
   const smooth = lay([[1400, 0, 1.5, 0.16, 0.26], [5200, -0.05, 0.75, 0.075, 0.12], [7600, -0.05, 0.36, 0.04, 0.07]]); const beauty = lay([[1400, 0, 1.5, 0.16, 0.26], [8000, -0.05, 0.75, 0.05, 0.085], [15000, -0.05, 0.40, 0.024, 0.045]])
-  const m = still(quads(1), mat(SKY_V, DAB_F, { ...LAY, depthWrite: false, uniforms: { uSet: { value: table(new Float32Array(a)) } } }), 71); const sets = { smooth, beauty }; const detail = mode => span(m.geometry, ...sets[mode]); detail('smooth'); return { m, detail }
+  // выше обычного взгляда мазки редкие. Пока камера смотрит вверх (nebo.js), рисуем ещё и эти
+  const high = lay([[9000, 0.55, 1.42, 0.05, 0.10]]); high[0] += beauty[0]; high[1] = beauty[1]
+  const m = still(quads(1), mat(SKY_V, DAB_F, { ...LAY, depthWrite: false, uniforms: { uSet: { value: table(new Float32Array(a)) } } }), 71); const sets = { smooth, beauty }; const detail = mode => span(m.geometry, ...sets[mode]); detail('smooth'); return { m, detail, high: on => span(m.geometry, ...(on ? high : beauty)) }
 }
 
 // ---------------------------------------------------------------- дым: мазки поднимаются от трубы и тают

@@ -1,6 +1,6 @@
 // Живая страница с ручными часами: так снимают вопрос года и всё, что идёт по времени. Сначала npx vite build.
-//   node деревня/tools/pokaz.mjs '{"w":1600,"h":900,"q":"god=1800&vybor","out":"/tmp/shots/a","acts":[["run",20.6],["shot","вопрос"],["js","a.choice.take(a.choice.list[0],true)"],["till","a.repaint.on",9],["mazki",1.1],["shot","мазки"],["mazki",5],["run",0.5],["shot","итог"]]}'
-// run: прожить секунды без рисования; till: жить, пока условие не станет верным, не дольше стольких секунд; mazki: провести мазки; shot: кадр;
+//   node деревня/tools/pokaz.mjs '{"w":1600,"h":900,"q":"god=1800&vybor","out":"/tmp/shots/a","acts":[["run",20.6],["shot","вопрос"],["js","a.choice.take(a.choice.list[0],true)"],["till","a.nebo.on",3],["run",3],["shot","небо"],["run",7],["shot","итог"]]}'
+// run: прожить секунды без рисования; till: жить, пока условие не станет верным, не дольше стольких секунд; vremya: дойти до этой секунды перехода через небо; shot: кадр;
 // js: выполнить над app под именем a и напечатать, что вернёт return; move, down, up, over, key, kdown, kup, click: мышь и клавиши
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -16,8 +16,8 @@ await page.evaluate(() => { const a = window.app; document.querySelector('#load'
 await page.waitForTimeout(cfg.settle ?? 300); let at = [0, 0]
 for (const [k, ...v] of cfg.acts) {
   if (k === 'run') await page.evaluate(([s, d]) => window.__run(s, d), v);
-  else if (k === 'till') await page.evaluate(async ([e, most]) => { const a = window.app; const b = a.repaint.begin.bind(a.repaint); a.repaint.begin = q => { a.draw = window.__draw; const r = b(q); a.draw = () => {}; return r }; for (let i = 0; i < most * 5 && !eval(e); i++) await window.__run(0.2, 1 / 30) }, v);
-  else if (k === 'mazki') await page.evaluate(async ([s]) => { const a = window.app; if (a.repaint.fresh) window.__draw(); const n = Math.max(1, Math.round(s * 30)); for (let i = 0; i < n && a.repaint.on; i++) { a.repaint.step(s / n); if (a.repaint.on) a.repaint.paint() } }, v);
+  else if (k === 'till') await page.evaluate(async ([e, most]) => { const a = window.app; for (let i = 0; i < most * 5 && !eval(e); i++) await window.__run(0.2) }, v)
+  else if (k === 'vremya') await page.evaluate(async ([t]) => { const n = window.app.nebo; while (n.on && n.t < t - 0.001) await window.__run(1 / 30) }, v)
   else if (k === 'shot') { await page.evaluate(() => { window.__draw() }); await page.evaluate(() => new Promise(r => window.__raf(() => { window.__draw(); r() }))); await page.screenshot({ path: `${out}/${v[0]}.jpg`, type: 'jpeg', quality: 90, timeout: 90000 }) }
   else if (k === 'move') { at = v; await page.mouse.move(...v); await page.evaluate(() => new Promise(r => window.__raf(() => window.__raf(r)))) }
   else if (k === 'down') await page.mouse.down();

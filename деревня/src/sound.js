@@ -11,7 +11,8 @@ export function sound (app) {
   const on = $('#soundOn'); const volume = $('#volume'); const who = $('#soundWho'); const zvuk = app.zvuk = new Zvuk('zvuk/'); const v = new T.Vector3(); if (app.teams) zvuk.onPath = s => s.id === 'pahar' ? app.plough?.voice(0) : app.teams.voice(s.i || 0, s.id === 'brichka');      // возы и пахарь звучат там, где едут
   $('#sound').hidden = false
   // слушаем оттуда, где камера: стороны света и метры как на карте
-  app.hear = () => { if (!zvuk.on) return; const p = app.camera.position; app.camera.getWorldDirection(v); zvuk.hear(p.x, -p.z, p.y - Math.max(app.land.height(p.x, p.z), app.land.water), Math.atan2(v.x, -v.z) * 180 / Math.PI) }
+  // а пока камера смотрит в небо, над тем местом, где идёт дело (nebo.js)
+  app.hear = () => { if (!zvuk.on) return; if (app.nebo.ear) return zvuk.hear(...app.nebo.ear); const p = app.camera.position; app.camera.getWorldDirection(v); zvuk.hear(p.x, -p.z, p.y - Math.max(app.land.height(p.x, p.z), app.land.water), Math.atan2(v.x, -v.z) * 180 / Math.PI) }
   // слово закрашено: звук включён. Пока записи грузятся, оно закрашивается
   const show = () => { coat(on, 'Звук'); paint(on, null); on.setAttribute('aria-pressed', zvuk.on); on.title = zvuk.on ? 'Выключить звук' : 'Включить звук'; volume.hidden = who.hidden = !zvuk.on }
   show()

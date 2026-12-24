@@ -62,9 +62,9 @@ void main() { vec2 e = 1. / uRes; float sc = uRes.y / 1200.; vec2 g = gl_FragCoo
   float t = sin(g.x * 1.9 + vn(g * .06) * 5.) * sin(g.y * 1.9 + vn(g * .06 + 9.) * 5.) * .5 + (h21(floor(gl_FragCoord.xy)) - .5) * .5; c *= 1. + .035 * t;
   vec2 v = vUv - .5; c *= 1. - .42 * smoothstep(.30, .85, length(v * vec2(1.05, 1.))); float l = dot(c, W); c = mix(vec3(l), c, 1.14); c = mix(c, c * c * (3. - 2. * c), .32); c *= 1. - .13 * uGloom; if (uBeam > .001) c = beams(c); o = vec4(c, 1.); }`
 
-// небо под мазками считаем один раз и дальше берём с готовой картинки: облака стоят на месте
+// небо под мазками считаем один раз и дальше берём с готовой картинки. Пока оно меняется (nebo.js), каждый кадр пишем картинку помельче
 const DOME = 'void main() { o = vec4(dome(normalize(vD)), 1.); }'
-function heavens (renderer) { const rt = target(2048, 768, 0, false); rt.texture.wrapS = T.RepeatWrapping; new Pass(SKY + 'void main() { float a = (vUv.x - .5) * 6.283185, e = vUv.y * 1.7208 - .15; o = vec4(toS(curve(heaven(vec3(sin(a) * cos(e), sin(e), -cos(a) * cos(e))))), 1.); }', {}).run(renderer, rt); U.uDome.value = rt.texture }
+function heavens (renderer) { const make = (w, h) => { const rt = target(w, h, 0, false); rt.texture.wrapS = T.RepeatWrapping; return rt }; const full = make(2048, 768); const quick = make(768, 288); const pass = new Pass(SKY + 'void main() { float a = (vUv.x - .5) * 6.283185, e = vUv.y * 1.7208 - .15; o = vec4(toS(curve(heaven(vec3(sin(a) * cos(e), sin(e), -cos(a) * cos(e))))), 1.); }', {}); const paint = fast => { const rt = fast ? quick : full; pass.run(renderer, rt); U.uDome.value = rt.texture }; paint(false); return paint }
 
 const geometry = (pk, key, extra = {}, count = 0) => { const g = new T.BufferGeometry(); g.setAttribute('position', pk.at(key + 'p')); g.setAttribute('aN', pk.at(key + 'n')); for (const [k, v] of Object.entries(extra)) g.setAttribute(k, pk.at(v)); const i = pk.at(key + 'i'); g.setIndex(count ? new T.BufferAttribute(i.array.slice(0, count * 3), 1) : i); return g }
 
@@ -175,7 +175,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
   const woods = wood.tiles(setMat(0.9, 0.1), 48, (x, z) => Math.floor((Math.atan2(x, z) + Math.PI) * 2.2) * 10 + (Math.hypot(x, z) > 700 ? 1 : 0)); add(...woods); for (const m of woods) { const q = still(m.geometry, m.material, 48); q.frustumCulled = true; glass.add(q) }
 
   // ---- небо и дым
-  heavens(renderer); const vault = sky(); add(full(DOME, {}, 70), vault.m, smoke(chimneys(smokes(pk.head), pk.head, pk.head.objects.filter(o => o.solid && model.has(o.id)).map(o => ({ P: pk.arr(o.id + '.p'), k: pk.head[o.id + '.p'].c, half: o.solid.half, mid: o.solid.mid.map((c, i) => c + o.at[i]) }))))); glass.add(full(DOME, {}, 70))
+  const air = heavens(renderer); let stale = ''; const vault = sky(); add(full(DOME, {}, 70), vault.m, smoke(chimneys(smokes(pk.head), pk.head, pk.head.objects.filter(o => o.solid && model.has(o.id)).map(o => ({ P: pk.arr(o.id + '.p'), k: pk.head[o.id + '.p'].c, half: o.solid.half, mid: o.solid.mid.map((c, i) => c + o.at[i]) }))))); glass.add(full(DOME, {}, 70))
 
   // ---- пруд: отражение рисуем отдельно и мельче, а вода берёт из него цвет мазками
   const shine = target(512, 320, 0); const water = { uMirror: { value: shine.texture }, uDeep: { value: V(0.17, 0.21, 0.17) } }; const pond = land.pond; const wp = []; for (const [y0, y1, x0, x1] of pond) wp.push(x0 - 3, land.water, -y0, x1 + 3, land.water, -y0, x1 + 3, land.water, -y1, x0 - 3, land.water, -y0, x1 + 3, land.water, -y1, x0 - 3, land.water, -y1); const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.BufferAttribute(new Float32Array(wp), 3)); const lake = still(pg, mat(POND_V, POND_F, { uniforms: water }), 58); add(lake); const waves = ripples(land, G, water); add(...waves.map(w => w.m))
@@ -205,7 +205,10 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
   const step = { value: new T.Vector2() }; const block = new Pass(BLOCK, { uImg: { value: null }, uStep: step }); const post = new Pass(POST, { uImg: { value: null }, uBlk: { value: null }, uDep: { value: null }, uNz: { value: noiseT }, uRes: { value: new T.Vector2() }, uStep: step, uInv: { value: new T.Matrix4() } })
   const frustum = new T.Frustum(); const VP = new T.Matrix4(); let lush = 1; const eye = V(0, 0, 0); let D = DETAIL.smooth; let w = 0; let h = 0; let off = null; let crowd = null; camera.layers.enableAll()
   return {
-    onto: null, over: () => {},      // куда положить готовую картинку вместо экрана и кто закончит кадр (perepis.js)
+    /** небо меняется: перед следующим кадром переписать картинку под мазками */
+    heaven () { stale = 'fast' },
+    /** камера смотрит вверх, мазков там нужно больше */
+    nebo (on) { vault.high(on); stale = 'fast' },
     land, look, here, crowns, bodies, sh, shine, strips, zoo, sails, figures: pk.head.figures,
     detail (mode) { D = DETAIL[mode]; U.uFine.value = D.fine; for (const q of [...grass, ...waves, fence, vault]) q.detail(mode); if (w) this.size(w, h) },
     size (w_, h_) { w = w_; h = h_; if (!rt || rt.width !== w || rt.height !== h) { if (rt) { rt.depthTexture.dispose(); rt.dispose(); half.dispose() } rt = target(w, h); half = target(w, h, 0, false); block.u.uImg.value = post.u.uImg.value = rt.texture; post.u.uBlk.value = half.texture; post.u.uDep.value = rt.depthTexture; post.u.uRes.value.set(w, h) } const s = Math.max(h / 1000 * D.oil, D.fine ? 0.55 : 0.75); step.value.set(s / w, s / h); shine.setSize(Math.round(w * D.glass), Math.round(h * D.glass)) },
@@ -213,9 +216,9 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     join (f) { crowd = f; f.tale = zoo?.chase; scene.add(...part('люди', f.meshes)) },
     pick () { VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(VP); eye.copy(camera.position); for (const b of bodies) b.pick(eye, D.near); for (const p of picks) p.pick(eye, frustum, D.near); fence.pick(eye, frustum); for (const g of grass) g.pick(eye, frustum, lush); for (const g of roofs) g.pick(eye, D.straw[0] * lush, D.straw[1]); for (const c of crowns) c.pick(eye, frustum, D.leaf[0] * lush, D.leaf[1]); lake.visible = lakeOnScreen(); for (const q of waves) { if (lake.visible) q.pick(eye, frustum, lush); else q.m.visible = false } if (crowd) { crowd.update(U.uTime.value, eye, frustum); crowd.pick() } if (zoo) { zoo.near = D.near; zoo.update(U.uTime.value, eye, frustum, crowd, lake.visible); zoo.pick() } for (const s of sails) s.turn(U.uTime.value) },
     draw () {
-      this.pick()
+      this.pick(); if (stale) { const fast = stale === 'fast'; air(fast); stale = fast ? 'full' : '' }
       if (lake.visible && off !== 'пруд') { flipped.projectionMatrix.copy(camera.projectionMatrix); flipped.projectionMatrixInverse.copy(camera.projectionMatrixInverse); flipped.matrixWorldInverse.multiplyMatrices(camera.matrixWorldInverse, turnOver); flipped.matrixWorld.copy(flipped.matrixWorldInverse).invert(); U.uEye.value.set(eye.x, 2 * land.water - eye.y, eye.z); crop(); renderer.setRenderTarget(shine); renderer.clear(); renderer.render(glass, flipped); U.uEye.value.copy(eye) }
-      renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); if (off === 'обработка') return; block.run(renderer, half); post.u.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); post.run(renderer, this.onto); if (this.onto) this.over()
+      renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); if (off === 'обработка') return; block.run(renderer, half); post.u.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); post.run(renderer)
     },
     // первый кадр со всеми предметами сразу, пока висит заставка: иначе каждый новый дом или дерево, попав в кадр, на миг задерживает картинку
     warm () {
