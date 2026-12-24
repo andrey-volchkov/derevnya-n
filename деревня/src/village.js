@@ -126,7 +126,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     const key = o.id; if (o.solid) { const g = geometry(pk, key + '.', { aC: key + '.c', aU: key + '.u' }); g.boundingSphere = new T.Sphere(V(0, 0, 0), 1.74); if (life) alive(g, o); stand(g, o) }
     if (o.straw) { const r = roof(pk, key, o); roofs.push(r); add(...part('дома', [r.m])) }
   }
-  if (laid) for (const o of glue(goods, laid.all)) stand(o.g, o)
+  if (laid) for (const o of glue(goods, laid.all, land)) stand(o.g, o)
 
   // бельё, половики и крылья мельниц: их шевелит ветер, поэтому они отдельно от построек
   if (life) { const wash = new Wash(land, life.wash || {}, pk.head.fence).meshes(SOLID_F, depth); if (wash) { add(...part('дома', [wash.main])); shade.add(wash.shade); glass.add(wash.glass) } add(...part('дома', sails.map(q => q.main))); glass.add(...sails.map(q => q.glass)) }

@@ -4,9 +4,10 @@
 import { T, V } from './core.js'
 
 const OIL = 24      // метров: сколько вещей склеиваем в одну сетку
-const AFLOAT = /^(lodka|mostki)$/; const PLUMB = /^(golubyatnya|krest|versta|srub|stan|seti|gorshki|pugalo|kacheli|podsolnuhi|malvy|luk|konovyaz|lestnitsa|grabli|borona|koleso|soha|gnezdo|molbert|zontik)/; const GREEN = /^(podsolnuhi|malvy|tykvy|krest|pugalo|seti|gorshki|golubyatnya|konovyaz|kozly|molbert)/
+const DRAPE = /^(holsty|svinya|yama)/      // лежит по земле, повторяя её бугры
+const AFLOAT = /^(lodka|mostki)$/; const PLUMB = /^(golubyatnya|krest|versta|srub|stan|seti|gorshki|pugalo|kacheli|podsolnuhi|malvy|luk|konovyaz|lestnitsa|grabli|borona|koleso|soha|gnezdo|molbert|zontik|pavlin|tsaplya|beryozka|lyulka|lopata)/; const GREEN = /^(podsolnuhi|malvy|tykvy|krest|pugalo|seti|gorshki|golubyatnya|konovyaz|kozly|molbert|holsty|beryozka|lyulka|tsaplya|vedro|koromyslo|lopata)/
 // насколько вещь мешает пройти: полуширины по её осям, высота. 0: не мешает. Чего здесь нет, берём по размерам самой вещи
-const BULK = { koloda: [0.55, 0.55, 0.9], srub: [2.9, 2.4, 2.2], shalash: [1.6, 1.4, 2.3], kacheli: 0, luk: 0, gnezdo: 0, zontik: 0, malvy: [1.1, 0.25, 1.9], tykvy: [1.2, 1, 0.6], brevna: [2.8, 1, 1.2], mostki: 0, lodka: 0, krest: [0.55, 0.55, 3.8], stol: [1, 1, 1.3], versta: [0.2, 0.2, 3.2], pugalo: [0.3, 0.9, 2.1], golubyatnya: [0.95, 0.85, 4.7], lestnitsa: 0, grabli: [0.8, 0.3, 1.8], koleso: [0.5, 0.2, 1] }
+const BULK = { koloda: [0.55, 0.55, 0.9], srub: [2.9, 2.4, 2.2], shalash: [1.6, 1.4, 2.3], kacheli: 0, luk: 0, gnezdo: 0, zontik: 0, malvy: [1.1, 0.25, 1.9], tykvy: [1.2, 1, 0.6], brevna: [2.8, 1, 1.2], mostki: 0, lodka: 0, krest: [0.55, 0.55, 3.8], stol: [1, 1, 1.3], versta: [0.2, 0.2, 3.2], pugalo: [0.3, 0.9, 2.1], golubyatnya: [0.95, 0.85, 4.7], lestnitsa: 0, grabli: [0.8, 0.3, 1.8], koleso: [0.5, 0.2, 1], holsty: [4.6, 1.9, 0.3], beryozka: [0.35, 0.35, 4], lyulka: [0.9, 0.9, 2.3], tsaplya: 0, vedro: [0.2, 0.2, 0.3], koromyslo: 0, lopata: 0, pavlin: [0.6, 1.2, 1.6] }
 
 // [вещь, x, y, куда повёрнута (градусы против часовой, 0 на восток), рост, выше земли на столько метров]
 export const THINGS = {
@@ -62,7 +63,7 @@ export const THINGS = {
 /** где стоит вещь: место, повороты по уклону, матрица */
 function stand (land, box, [name, x, y, deg = 0, size = 1, up = 0]) {
   const a = deg * Math.PI / 180; const c = Math.cos(a); const s = Math.sin(a); const at = (u, v) => land.height(x + (u * c - v * s) * size, -(y + (u * s + v * c) * size)); const [[x0, y0], [x1, y1]] = box; const m = new T.Matrix4(); let h; let rx = 0; let ry = 0
-  if (AFLOAT.test(name)) h = land.water; else if (PLUMB.test(name)) h = at(0, 0) - 0.02; else {
+  if (AFLOAT.test(name)) h = land.water; else if (PLUMB.test(name) || DRAPE.test(name)) h = at(0, 0) - 0.02; else {
     const u = Math.min(1.6, x1, -x0) * 0.8 || 0.4; const v = Math.min(1.6, y1, -y0) * 0.8 || 0.4; const f = at(u, 0); const b = at(-u, 0); const l = at(0, v); const r = at(0, -v); h = (f + b + l + r) / 4; ry = Math.atan2(f - b, 2 * u * size); rx = Math.atan2(l - r, 2 * v * size)
   }
   // оси вещи в браузере: x вперёд, y вверх, z вправо
@@ -85,11 +86,11 @@ export function lay (pk, land, list) {
 }
 
 /** склеить соседние вещи в сетки того же вида, что у построек: точки, волокна, краски и три списка граней */
-export function glue (pk, all) {
+export function glue (pk, all, land) {
   const K = pk.head.veshchi; const cells = new Map(); for (const o of all) { const k = Math.floor(o.x / OIL) + ',' + Math.floor(o.y / OIL); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(o) }
   return [...cells.values()].map(list => {
     const lo = V(1e9, 1e9, 1e9); const hi = V(-1e9, -1e9, -1e9); const p = V(0, 0, 0); const parts = list.map(o => {
-      const I = K[o.name]; const P = pk.arr(o.name + '.p'); const n = P.length / 4; const W = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p.set(P[i * 4], P[i * 4 + 1], P[i * 4 + 2]).multiplyScalar(I.half / 32767).applyMatrix4(o.m); lo.min(p); hi.max(p); p.toArray(W, i * 3) } return { o, I, P, n, W }
+      const I = K[o.name]; const soft = DRAPE.test(o.name); const P = pk.arr(o.name + '.p'); const n = P.length / 4; const W = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p.set(P[i * 4], P[i * 4 + 1], P[i * 4 + 2]).multiplyScalar(I.half / 32767).applyMatrix4(o.m); if (soft) p.y += land.height(p.x, p.z) - o.h; lo.min(p); hi.max(p); p.toArray(W, i * 3) } return { o, I, P, n, W }
     })
     const mid = lo.clone().add(hi).multiplyScalar(0.5); const half = Math.max(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z) / 2; const N = parts.reduce((a, q) => a + q.n, 0); const pos = new Int16Array(N * 4); const nor = new Int8Array(N * 4); const col = new Uint8Array(N * 4); const uv = new Int16Array(N * 2); const steps = [[], [], []]; let from = 0; const r = new T.Matrix3()
     for (const { o, I, P, n, W } of parts) {

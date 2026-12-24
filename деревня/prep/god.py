@@ -120,13 +120,14 @@ def build(level):
 # ---------------------------------------------------------------- чья это постройка
 ROWS = json.load(open(LIST, encoding='utf-8')); assert ROWS == json.loads(json.dumps(L.rows())), 'список построек в main и на карте разошлись'
 NOWROWS = [r for r in ROWS if r['обычно'] and (r['с'] or 0) <= YEAR and (r['по'] is None or YEAR <= r['по'])]      # пока выбора в сцене нет, стоит обычный путь
-MOVING = {1898}      # годы, где по дороге едут настоящие возы
+MOVING = {1800, 1898}      # годы, где по дороге едут настоящие возы
 SMALL = {'двор': 34, 'усадьба': 44, 'церковь': 22, 'кладбище': 20, 'мост': 13, 'роща': 0}
 
 
 def needed(kind, M):
     """колодцы у пустых мест не ставим: на лужайке он по списку, остальные только рядом с дворами этого года"""
     if kind != 'well': return True
+    if YEAR < 1801: return False      # своего колодца в деревне ещё нет, воду носят из пруда: где его копать, решает зритель (РЕШЕНИЯ-1800.md)
     x, y = M[0, 3], M[1, 3]
     if math.hypot(x - P.MIDWELL[0], y - P.MIDWELL[1]) < 3: return any(r['место'] == 'колодец' for r in NOWROWS)
     return any(r['вид'] != 'общая' and math.hypot(r['x'] - x, r['y'] - y) < 38 for r in NOWROWS)
