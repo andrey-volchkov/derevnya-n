@@ -21,6 +21,7 @@ export const CAST = [
 ]
 
 // 1800 год. Двор пока тот же, 1898 года: здесь смотрим на людей, своё место для них в сцене «Движка»
+const RING = MEADOW.map(([x, y]) => [19 + (x - 19) * 0.55, -24 + (y + 24) * 0.55])
 export const CAST_1800 = [
   { key: 'yama', who: 'muzhik', act: 'kopat', at: [11, -12.5], az: 200, look: 0, name: 'Копает', note: 'Мужик копает колодец', view: [-0.9, 0.12, 6] }, { who: 'paren', act: 'kopat', at: [13.4, -11.6], az: 255, late: 1.5, look: 0 },
   { key: 'badya', who: 'baba', act: 'tyanut', at: [5.4, -13.4], az: 180, look: 0, name: 'Тянет бадью', note: 'Баба тянет бадью из колодца, колодец поставит «Движок»', view: [-0.9, 0.10, 5.4] },
@@ -29,6 +30,13 @@ export const CAST_1800 = [
   { who: 'baba', act: 'govorit', at: [talk.at[0] + pair, talk.at[1] + 0.05], az: 248, late: 5.83, look: 7 }, { who: 'starik', act: 'stoit', at: [talk.at[0] + 0.55, talk.at[1] + 0.95], az: 178, late: 3, look: 0 }, { who: 'devochka', act: 'stoit', at: [talk.at[0] + 2.0, talk.at[1] + 0.35], az: 232, late: 1, look: 1 },
   { key: 'deti', who: 'devochka', act: 'bezhit', way: [[9.6, -5.7], [12.4, -4.4], [14.5, -4.6], [15.2, -6.8], [15.9, -9.2], [16.6, -11.6], [16.0, -12.4], [15.2, -10.4], [14.0, -7.6], [12.6, -6.2], [10.4, -6.8]], late: 0, look: 0, name: 'Дети', note: 'Дети в одних рубашках', view: [-0.5, 0.12, 6] },
   { who: 'malchik', act: 'bezhit', way: [[9.6, -5.7], [12.4, -4.4], [14.5, -4.6], [15.2, -6.8], [15.9, -9.2], [16.6, -11.6], [16.0, -12.4], [15.2, -10.4], [14.0, -7.6], [12.6, -6.2], [10.4, -6.8]], late: 1.4, look: 0, tall: 1.076 },
+  { key: 'lopaty', who: 'muzhik', act: 'lopata', way: ROAD, late: 0, look: 2, stops: [{ at: [-33, -15.6], wait: 6 }], name: 'С лопатами', note: 'Идут копать, лопаты на плече', view: [-0.5, 0.08, 5.2] }, { who: 'paren', act: 'lopata', way: ROAD, late: -2.4, look: 3, stops: [{ at: [-33, -15.6], wait: 6 }] },
+  { key: 'mesto', who: 'starik', act: 'pokazyvaet', at: [-27.6, -4.4], az: 195, look: 1, name: 'Где копать', note: 'Старик показывает, где копать', view: [-0.35, 0.10, 6.4], aim: 0.8 }, { who: 'muzhik', act: 'stoit_lopata', at: [-26.0, -5.1], az: 235, look: 5 }, { who: 'paren', act: 'stoit_lopata', at: [-29.0, -5.4], az: 150, look: 2, late: 3 },
+  { key: 'glina', who: 'devochka', act: 'lepit', at: [1.6, -6.6], az: 160, look: 1, name: 'Глина', note: 'Дети лепят из глины', view: [0.25, 0.20, 3.4], aim: 0.45 }, { who: 'malchik', act: 'lepit', at: [2.6, -6.4], az: 205, late: 1.7, look: 1 },
+  { key: 'udochka', who: 'malchik', act: 'udit', at: [8.2, -15.2], az: 160, look: 2, name: 'Удочка', note: 'Стоит с удочкой, воды здесь нет', view: [-0.9, 0.10, 6] },
+  { key: 'soha', who: 'muzhik', act: 'pahat', way: MEADOW, look: 3, name: 'Соха', note: 'Идёт за сохой, лошадь поставит «Движок»', view: [-0.8, 0.14, 7.5] },
+  { key: 'zherdi', who: 'muzhik', act: 'nesut', way: RING, late: 2, look: 4, name: 'Несут', note: 'Держат жердь на плече, саму ношу поставит «Движок»', view: [-0.5, 0.08, 5.2] }, { who: 'paren', act: 'nesut', way: RING, late: 0.2, look: 0 },
+  { key: 'shapka', who: 'muzhik', act: 'stoit', at: [-4.6, -13.6], az: 188, look: 7, mirror: false, doff: 9, don: 1e9, name: 'Без шапки', note: 'Снял шапку и стоит', view: [0.2, 0.06, 4.2] },
   { key: 'kucher', who: 'kucher', act: 'stoit', at: [-7.4, -8.2], az: 190, name: 'Кучер', note: 'Ливрейный кучер из усадьбы', view: [0.25, 0.06, 4.4] },
   { key: 'paren', who: 'paren', act: 'idti', way: [[-4.7, -9.8], [-3.4, -9.0], [0.2, -8.6], [3.0, -8.0], [4.9, -7.6], [6.1, -8.2], [6.0, -9.3], [4.6, -9.9], [1.2, -10.2], [-2.4, -10.9], [-4.3, -10.9]], late: 6, look: 1, name: 'Парень', note: 'Парень без шапки, в лаптях', view: [-0.62, 0.06, 4.4] }
 ]

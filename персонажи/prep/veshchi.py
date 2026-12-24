@@ -1,10 +1,10 @@
-"""Предметы, без которых занятие не понять: коса, коромысло с вёдрами, лавка, факел, мешок, лопата с комом земли, бадья на верёвке. Привязаны к костям предметов (dvizh.PROPS), руки и плечи к ним подогнаны там же.
+"""Предметы, без которых занятие не понять: коса, коромысло с вёдрами, лавка, факел, мешок, лопата с комом земли, бадья на верёвке, удочка, соха, комок глины. Привязаны к костям предметов (dvizh.PROPS), руки и плечи к ним подогнаны там же.
 Размеры для роста 1,72: матрица предмета сама уменьшает его под человека. Лавка у всех одна и та же."""
 import numpy as np
 from scipy.interpolate import PchipInterpolator
-from dvizh import ALL, AT, BENCH, FIRE, GRAB, SNATH, SPADE, WELL, YOKE
+from dvizh import ALL, AT, BENCH, FIRE, GRAB, ROD, SNATH, SPADE, WELL, YOKE
 from lepka import F4, V, grid, hexc, mix, slope, smin, step, unit
-WOOD, OLD, IRON, BLADE, WATER, TOW, SACK = hexc('#9c7a50'), hexc('#8b7a66'), hexc('#4a4540'), hexc('#96a0a4'), hexc('#6d8790'), hexc('#a08a62'), hexc('#bfa67a')
+WOOD, OLD, IRON, BLADE, WATER, TOW, SACK = hexc('#9c7a50'), hexc('#8b7a66'), hexc('#4a4540'), hexc('#96a0a4'), hexc('#6d8790'), hexc('#a08a62'), hexc('#bfa67a'); CANE = hexc('#b98a44')
 
 
 def tube(P, rx, ry, up, sides=10):
@@ -12,6 +12,8 @@ def tube(P, rx, ry, up, sides=10):
     P = np.asarray(P, F4); m = len(P); T = unit(np.gradient(P, axis=0)); g = lambda r: np.broadcast_to(np.asarray(r, F4), (m,)); rx, ry = g(rx), g(ry); Y = unit(np.cross(T, np.broadcast_to(V(*up), T.shape))); X = np.cross(Y, T); u = np.arange(sides) / sides * 2 * np.pi; c, q = np.cos(u), np.sin(u); v = P[:, None] + X[:, None] * (rx[:, None] * c)[..., None] + Y[:, None] * (ry[:, None] * q)[..., None]; n = unit(X[:, None] * (c / rx[:, None])[..., None] + Y[:, None] * (q / ry[:, None])[..., None])
     i, j = np.meshgrid(np.arange(m - 1), np.arange(sides), indexing='ij'); a = i * sides + j; b = i * sides + (j + 1) % sides; t = np.concatenate([np.stack([a, b, b + sides], -1).reshape(-1, 3), np.stack([a, b + sides, a + sides], -1).reshape(-1, 3)]); v, n = v.reshape(-1, 3), n.reshape(-1, 3); k = np.arange(sides); e = (m - 1) * sides; o = len(v); v = np.concatenate([v, P[:1], P[-1:]]); n = np.concatenate([n, -T[:1], T[-1:]]); t = np.concatenate([t, np.stack([(k + 1) % sides, k, k * 0 + o], -1), np.stack([e + k, e + (k + 1) % sides, k * 0 + o + 1], -1)]); f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); return (v, n, t.astype(np.uint32)) if (f * n[t].sum(1)).sum(1).mean() > 0 else (v, n, t[:, ::-1].astype(np.uint32))
 def join(*m): at = np.cumsum([0] + [len(q[0]) for q in m]); return np.concatenate([q[0] for q in m]), np.concatenate([q[1] for q in m]), np.concatenate([q[2] + a for q, a in zip(m, at)]).astype(np.uint32)
+
+
 
 
 class Thing:
@@ -66,6 +68,25 @@ class Thing:
         def tone(p, n): a = np.arctan2(p[:, 0], p[:, 2]); q = p[:, 1] - y0; r = np.hypot(p[:, 0], p[:, 2]); hoop = (np.abs(q - .05) < .014) | (np.abs(q - .23) < .014); c = mix(OLD, OLD * .55, .8 * step(.75, 1., np.sin(a * 9)) + .3 * step(.2, 1., np.sin(a * 5 + 1))); c = np.where(hoop[:, None], IRON, c); return np.where(((q > h - .06) & (r < r0 - .017))[:, None], WATER, c)
         s.put('ведро', (np.concatenate([q[0] for q in rows]), unit(np.concatenate([q[1] for q in rows])), np.concatenate([np.concatenate([np.stack([i + k * m, j + k * m, j + (k + 1) * m], -1), np.stack([i + k * m, j + (k + 1) * m, i + (k + 1) * m], -1)]) for k in range(len(rows) - 1)]).astype(np.uint32)), tone, 'prop_b', 1.3); a = np.linspace(0, np.pi, 9); s.put('дужка', tube(np.stack([np.cos(a) * r0, y0 + h - .01 + np.sin(a) * .12, 0 * a], -1), .0065, .0065, (0, 0, 1), 6), lambda p, n: np.tile(IRON * 1.15, (len(p), 1)), 'prop_b', 1.6)
         far, high = WELL; q = np.linspace(0, 1, 9); w = np.linspace(0, 4 * np.pi, 34); edge = PchipInterpolator([0, .25, .5, .62, .8, 1], [[0, high + .10, far], [.01, high + .05, far - .13], [.03, high + .03, far - .29], [.05, high - .08, far - .335], [.17, .35, .20], [.37, .02, .19]])(q); coil = np.stack([.37 + .10 * np.sin(w) * (1 + .1 * np.sin(w * .5)), .018 + .010 * np.sin(w * 1.5) ** 2, .09 + .10 * np.cos(w)], -1); s.put('верёвка', tube(np.concatenate([edge, coil[1:]]), .0125, .0125, (0, .1, 1), 7), rope, 'prop_c')
+
+    def udochka(s):
+        """удилище: ноль посередине, толстый конец сзади. Леска с поплавком отдельно на prop_b: ноль у поплавка, 2 м вверх по y, движение натягивает её до кончика"""
+        z = np.linspace(-ROD / 2, ROD / 2, 14); q = np.linspace(0, 1, 14); s.put('дерево', tube(np.stack([.008 * np.sin(q * 9), -.10 * q ** 2.2, z], -1), .0150 - .0105 * q, .0150 - .0105 * q, (0, 1, 0), 7), lambda p, n: mix(CANE * 1.05, CANE * .62, .7 * step(.3, .95, np.sin(p[:, 2] * 24))), 'prop_a')
+        s.put('пакля', tube(np.array([(0, -.06, 0), (0, .7, 0), (0, 1.4, 0), (0, 2., 0)]), .0042, .0042, (0, 0, 1), 4), lambda p, n: np.tile(TOW * 1.1, (len(p), 1)), 'prop_b'); s.put('пакля', tube(np.array([(0, -.05, 0), (0, -.02, 0), (0, .02, 0), (0, .055, 0), (0, .07, 0)]), np.array([.004, .022, .026, .014, .003]), np.array([.004, .022, .026, .014, .003]), (0, 0, 1), 8), lambda p, n: np.where((p[:, 1] > .015)[:, None], V(.80, .16, .10), V(.95, .92, .84)), 'prop_b', 2.)
+
+    def soha(s):
+        """соха: ноль на земле в 1,6 м перед пахарем, z вперёд. Рогач в руках, рассоха с двумя железными ральниками уходит в землю, две оглобли к лошади"""
+        old = lambda p, n: mix(OLD, OLD * .55, .7 * step(.1, .95, np.sin(p[:, 2] * 16 + p[:, 1] * 22 + np.arctan2(p[:, 0], .05) * 2))); new = lambda p, n: mix(WOOD, WOOD * .60, .6 * step(.1, .95, np.sin(p[:, 2] * 18 + p[:, 0] * 30))); C = lambda pts, m=9: PchipInterpolator(np.linspace(0, 1, len(pts)), np.array(pts, float))(np.linspace(0, 1, m))
+        s.put('дерево', tube(np.stack([np.linspace(-.36, .36, 9), .90 + .02 * np.linspace(-1, 1, 9) ** 2, -1.18 + 0 * np.linspace(0, 1, 9)], -1), .021, .021, (0, 1, 0)), new, 'prop_a'); s.put('дерево', tube(C([(0, .90, -1.18), (0, .66, -1.06), (0, .36, -.90), (0, .14, -.66), (0, .03, -.42)]), np.linspace(.040, .085, 9), np.linspace(.030, .026, 9), (1, 0, 0)), old, 'prop_a')
+        for sg in (1, -1):
+            s.put('лезвие', tube(np.array([(sg * .055, .08, -.52), (sg * .062, .02, -.40), (sg * .066, -.05, -.28), (sg * .068, -.12, -.18)]), np.array([.040, .044, .030, .006]), np.array([.016, .013, .010, .004]), (1, 0, 0), 8), lambda p, n: mix(IRON, BLADE, .8 * step(.06, -.04, p[:, 1])), 'prop_a', 1.3); s.put('дерево', tube(C([(sg * .10, .40, -.92), (sg * .24, .48, -.50), (sg * .34, .66, .30), (sg * .35, .82, 1.10), (sg * .33, .90, 1.75)], 12), np.linspace(.026, .019, 12), np.linspace(.026, .019, 12), (0, 1, 0)), new, 'prop_a')
+        s.put('дерево', tube(np.array([(-.26, .47, -.52), (0, .45, -.54), (.26, .47, -.52)]), .020, .020, (0, 1, 0)), old, 'prop_a'); s.put('верёвка', tube(np.array([(0, .16, -.62), (0, .30, -.58), (0, .45, -.54)]), .012, .012, (1, 0, 0), 6), lambda p, n: np.tile(TOW, (len(p), 1)), 'prop_a')
+
+    def glina(s):
+        """комок глины в руках и три слепленных рядом на земле. Цвет задаёт сцена"""
+        def ball(c, R, seed): c = np.array(c); f = lambda p: (np.linalg.norm((p - c) / V(1., .86, 1.), axis=1) - R) * .8 + R * .10 * np.sin(p[:, 0] * 70 + seed) * np.sin(p[:, 2] * 64 + seed * 2) + R * .08 * np.sin(p[:, 1] * 80 + p[:, 0] * 50); v, t = grid(f, tuple(c - R * 1.4), tuple(c + R * 1.4), R / 6); return v, slope(f, v, R * .12), t
+        tone = lambda p, n: mix(V(.92, .92, .92), V(.58, .58, .58), .7 * step(-.2, .9, np.sin(p[:, 0] * 80) * np.sin(p[:, 2] * 70 + p[:, 1] * 60)))
+        for c, R, b in (((0, 0, 0), .046, 'prop_a'), ((.27, .035, .30), .044, 'prop_b'), ((.35, .028, .22), .034, 'prop_b'), ((.24, .026, .19), .030, 'prop_b')): s.put('земля', ball(c, R, c[0] * 40), tone, b); s.parts[-1]['dye'] = 1
 
     def lavka(s):
         """лавка: ноль на земле под серединой сиденья"""
