@@ -59,7 +59,7 @@ export class Led {
   }
   // crowd.js зовёт это вместо обычного расписания. arms: насколько поднята ноша, от 0 до 1
   where (m, t) {
-    const A = m.head.acts; m.at.set(m.pos.x, this.land.height(m.pos.x, m.pos.z) + LIFT + m.lift, m.pos.z); m.yaw = m.face; const go = smooth(0.05, 0.95, m.go); const g = m.grip
+    const A = m.head.acts; m.at.set(m.pos.x, this.land.height(m.pos.x, m.pos.z) + LIFT + m.lift - (m.down || 0), m.pos.z); m.yaw = m.face; const go = smooth(0.05, 0.95, m.go); const g = m.grip
     if (g) { const hold = A[g.hold || g.walk]; if (m.arms < 1) { m.act = hold; m.rest = A.stoit; m.mix = 1 - smooth(0, 1, m.arms) } else { m.act = A[g.walk]; m.rest = hold; m.mix = g.hold ? 1 - go : 0 } } else m.mix = 1 - go
     const at = a => turn(a.speed > 0 ? m.way_ / (a.speed * a.time * m.tall) + m.row * 0.37 : (t + m.late) / a.time, a.frames); m.ph = at(m.act); m.ph2 = at(m.rest); return m
   }

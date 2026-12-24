@@ -3,8 +3,34 @@
 // Метры карты: x на восток, y на север. az: куда смотрит, градусы от севера по часовой. Как всё двигается: zhivnost.js (звери) и veter.js (ветер).
 // Проверить, что никто не идёт сквозь стену, плетень и людей: node tools/lyudi.mjs 1898
 
+import { PORTRAIT } from './people.js'
+
 const WHITE = '#ddd6c8'; const RED = '#b7372c'; const BLUE = '#35507f'; const LINEN = '#d8cbb0'
+const COACH = ['#5a3626', '#1c1512']; const team = [[3.75, 0.56], [3.75, -0.56], [6.45, 0.56], [6.45, -0.56]]; const FROM = [92.42, -57.5]; const WAY = [-0.3486, -0.9373]      // четвёрка в карете: где стоит карета и куда смотрит
 export const LIFE = {
+  1800: {
+    grazing: ['horse4', 'horse5'],
+    marches: [{ from: [41, -13.2], near: 4, way: [[38.4, -16.6], [34.4, -20.6], [32.9, -25.2], [31.3, -28.6], [30.3, -29.5], [28.6, -31.2], [27.2, -36], [26.4, -42], [25.6, -48], [25, -54], [24, -58]], home: 34, swim: 50 }],
+    // act: zhdet в упряжке; остальные живут как такие же с карты. Куры сбились в угол от павлина, коровы стоят в пруду, где берут воду
+    stand: [
+      ...team.map(([u, v], i) => ({ kind: 'horse', act: 'zhdet', at: [FROM[0] + WAY[0] * u - WAY[1] * v, FROM[1] + WAY[1] * u + WAY[0] * v], az: 200.4, tall: 1.04 - 0.02 * (i % 2), dye: COACH })),
+      ...[[-9.6, -3.2], [-9.1, -3.9], [-8.5, -4.5], [-9.9, -2.4], [-8.9, -3.2], [-9.4, -1.7]].map(([x, y], i) => ({ kind: 'hen', at: [x, y], az: 100, room: 0.14, tall: 1.08, dye: [['#b4552a', '#5a2f1c'], ['#ece4d2', '#d8cdb6'], ['#3c302a', '#241e1c']][i % 3] })),
+      { kind: 'cow', at: [-2.6, -57.4], az: 150, dye: ['#a8683c', '#e8e0d0'] }, { kind: 'cow', at: [-5.6, -58.4], az: 205, dye: ['#3a2a24', '#e8e0d0'] }, { kind: 'cow', at: [8.6, -58.6], az: 170, dye: ['#d8c9ac', '#efe8da'] }
+    ],
+    dogs: [{ act: 'spit', at: [25, -18], az: 60, dye: ['#4a3a2e', '#e2d6c0'], tall: 1.12 }, { act: 'cep', at: [69.8, -26.6], az: 230, dye: ['#a5673a', '#e2d2b6'], tall: 1.08 }, { act: 'cep', at: [127.6, -26.4], az: 250, dye: ['#5a4a3c', '#cdbfa6'], tall: 1.15 }],
+    // грачи ходят по пашне между бороздами; вторая стая у церкви
+    rooks: [{ n: 9, at: [88, -14], r: 17, h: 13, land: [89.2, -10.6], spread: 2, fly: 38, sit: 80 }, { n: 14, at: [-26, 104], r: 19, h: 19, land: [-44, 78], spread: 7, fly: 75, sit: 40 }],
+    swallows: [{ n: 5, at: [6, 2], r: 14, h: 8.5 }, { n: 4, at: [-2, -64], r: 17, h: 3.4 }, { n: 4, at: [50, 40], r: 14, h: 9 }],
+    carry: { way: PORTRAIT },
+    wash: {
+      lines: [
+        { from: [-6.6, -40.6], to: [-0.6, -41.2], items: [['rubaha', LINEN], ['rushnik', WHITE], ['porty', LINEN], ['rubaha', WHITE, 0.62]] },
+        { from: [60.4, -21.2], to: [65.6, -23.6], items: [['prostynya', LINEN], ['rubaha', WHITE], ['yubka', '#4f5f8c']] },
+        { from: [15.4, 33.4], to: [20.6, 34.6], items: [['rushnik', WHITE], ['prostynya', LINEN], ['rubaha', '#c98a78'], ['porty', LINEN]] }
+      ],
+      rugs: [{ at: [-10.9, 2.4], tones: ['#8a4a44', '#d9c7a6', '#8a4a44', '#4f5f8c'] }]
+    }
+  },
   1898: {
     // какие лошади с карты пасутся, опустив голову
     grazing: ['horse4', 'horse5'],

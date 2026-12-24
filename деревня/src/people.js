@@ -25,7 +25,39 @@ const SWATH = 2.7; const top = i => 37 - i * 2.6; const swath = i => -58.4 + i *
 const mower = (i, who) => { const x = swath(i) + 0.5; const y = top(i); return { who, act: 'kosit', way: [[x, y - 7.2], [x + 0.1, y - 4], [x, y - 1.4], [x - 0.6, y - 0.5], [x - 1.2, y - 1.4], [x - 1.1, y - 4], [x - 1.2, y - 7.2], [x - 0.6, y - 8]], start: 3 + i * 0.7, late: i * 1.3 } }
 export const MOWN = { 1898: [0, 1, 2, 3].map(i => [swath(i), 18, top(i), SWATH + 0.1]) }
 
+// ---------------------------------------------------------------- 1800 год, май
+const POND = [[7, -15.6], [8, -20.6], [8, -26], [7.2, -31.4], [5.4, -36.6], [2.4, -41.5], [2.6, -48], [1.8, -54.2]]; const LONGWAY = [[11, -7.4], [15.4, -1.6], [16.2, 6], [14.6, 14], [12, 21], [8.4, 28], [7, 35.4], [5, 41], [2.4, 46.6]]
+// портрет носят по улице туда и обратно: четверо, жердь у каждого на плече, рама посередине
+export const PORTRAIT = [[-30, -14], [-22, -12.8], [-14, -12.2], [-3, -11.4], [8, -12.2], [18, -13.8], [27, -16.4], [36, -18.6], [45, -18.4], [51.6, -16.6], [55, -13], [53, -9.6], [49.4, -11.2], [45.4, -15], [38, -16.4], [29, -14], [20, -11.9], [10, -9.8], [-1, -9.6], [-14, -9.2], [-23, -8.4], [-30, -8.4], [-33.4, -11.2]]
+const SIDE = [[60.6, -9.4], [61, 4], [61.6, 14], [59, 24], [57.4, 34]]
+const bearer = (u, v, who = 'muzhik') => ({ who, act: 'nesut', way: PORTRAIT, tale: true, tall: 1, mirror: v < 0, post: [u, v] })
+
 export const PEOPLE = {
+  1800: [
+    // воду носят из пруда, рядом стоят коровы. Своего колодца в деревне ещё нет
+    { who: 'baba', act: 'voda', way: lane(POND, 1.7), late: 6 }, { who: 'baba', act: 'voda', way: lane(POND, 1.7), late: 58 }, { who: 'devochka', act: 'idti', way: lane(POND, 1), late: 90 },
+    // улицы
+    { who: 'devochka', act: 'bezhit', way: CHASE, late: 3 }, { who: 'malchik', act: 'bezhit', tall: 1.076, way: CHASE, late: 1.2 },
+    { who: 'muzhik', act: 'lopata', way: lane(LONGWAY, 1.5), late: 10 }, { who: 'baba', act: 'idti', way: lane(LONGWAY, 1.5), late: 52 }, { who: 'paren', act: 'meshok', way: lane(LONGWAY, 1.3), late: 80 },
+    { who: 'starik', act: 'idti', way: lane(HILL, 2), late: 0 }, { who: 'baba', act: 'idti', way: lane(HILL, 2.4), late: 19 },
+    { who: 'muzhik', act: 'idti', way: lane(SIDE, 2.2), late: 12 }, { who: 'baba', act: 'idti', way: lane(SIDE, 2.2), late: 60 },
+    // портрет барина; встречный мужик на всякий случай снимает шапку
+    bearer(1.45, 0.435), bearer(1.45, -0.435, 'paren'), bearer(-1.45, 0.435, 'paren'), bearer(-1.45, -0.435),
+    { who: 'muzhik', act: 'stoit', at: [12.6, -16.4], az: 330, bows: true, doff: Infinity, late: 2 },
+    // троицкая берёзка у длинной избы: водить хоровод ещё не начали
+    { who: 'devochka', act: 'stoit', at: [-12.2, -15.9], az: 292, late: 1 }, { who: 'baba', act: 'stoit', at: [-15.1, -13.8], az: 138, late: 5 },
+    // холсты у пруда, люлька у пашни
+    { who: 'baba', act: 'govorit', at: [22.9, -46.4], az: 72, late: 0 }, { who: 'baba', act: 'govorit', at: [24.15, -46], az: 252, late: 5.83 }, { who: 'baba', act: 'stoit', at: [83.3, -7.5], az: 322, late: 4 },
+    // рыбак стоит рядом с цаплей
+    { who: 'starik', act: 'udit', at: [8.6, -120.5], az: 8, late: 0 },
+    // карета ждёт: кучер на козлах, барин у окна, двое пришли посмотреть на свинью
+    { who: 'kucher', act: 'pravit', at: [91.89, -58.89], az: 200.4, bench: false, down: -1.06, late: 0 }, { who: 'starik', act: 'sidit', at: [92.8, -57.4], az: 200.4, bench: false, down: -0.72, late: 5, dye: { top: '#d9b86a', hair: '#f4efe4', hat: '#f4efe4' } },
+    { who: 'malchik', act: 'stoit', at: [84.7, -67.6], az: 92, late: 2 }, { who: 'muzhik', act: 'pokazyvaet', at: [84.2, -69.6], az: 38, late: 3 },
+    { who: 'baba', act: 'idti', way: lane([[62, -110], [69, -98.6], [76, -87.4]], 1.6), late: 14 },
+    // пастух у оврага; на лавках
+    { who: 'starik', act: 'stoit', at: [-37.2, 27.6], az: 230, late: 6 }, { who: 'starik', act: 'sidit', at: [-3.4, -3.43], az: 180, bench: false, late: 0 },
+    { who: 'muzhik', act: 'sidit', at: [117.81, -17.59], az: 286, bench: false, late: 2 }, { who: 'devochka', act: 'lepit', at: [6.4, -5.6], az: 235, late: 2 }
+  ],
   1898: [
     // двор у избы и улица рядом
     { who: 'baba', act: 'voda', way: [[-9.4, -8.6], [-3, -8.9], [3, -7.9], [8.6, -6], [11.4, -2.6], [13.2, -3.4], [10.6, -8], [4, -10], [-3, -10], [-9.4, -10]], late: 10 },

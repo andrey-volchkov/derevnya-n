@@ -1,7 +1,7 @@
 // Черновик всей деревни: один год, собранный из списка построек. Год в адресе: ?god=1898, точка обзора: ?t=dvor
 import './style.css'
 import { T, U, bin, image, json, watch } from './core.js'
-import village from './village.js'
+import village, { SOLID_F } from './village.js'
 import { POINTS, Rig } from './camera.js'
 import { Meter } from './speed.js'
 import { opening, start, progress, fail } from './ui.js'
@@ -11,10 +11,11 @@ import { MOWN, PEOPLE } from './people.js'
 import { THINGS } from './veshchi.js'
 import { NEAR } from '../../персонажи/src/lyudi.js'
 import { Crowd } from './crowd.js'
-import { ROAD, Teams } from './obozy.js'
+import { FIELD, ROAD, Teams } from './obozy.js'
 import { Choice } from './choice.js'
 import { QUESTIONS } from './questions.js'
 import { LIFE } from './melochi.js'
+import { Carry, Veil } from './podvizh.js'
 
 const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const READY = Object.keys(__SIZES__).map(Number); const YEAR = READY.find(y => y === +q.get('god')) || READY[0]; const canvas = document.querySelector('#view')
 const PLACE = POINTS[q.get('t')] ? q.get('t') : 'prud'; const face = look(YEAR); const LINE = face.line || 'Деревня N'; opening(YEAR, LINE, face.cream)
@@ -42,14 +43,18 @@ app.draw = () => {
 // для снимков: камера в координатах карты (x на восток, y на север, z вверх)
 app.look = (p, t, fov = 40) => { camera.position.set(p[0], p[2], -p[1]); camera.fov = fov; camera.up.set(0, 1, 0); camera.lookAt(t[0], t[2], -t[1]); camera.updateProjectionMatrix() }
 
+// одежда у каждого года своя, поэтому и файл жителей свой; 1898-й был первым, у него имя без года
+const FOLK = YEAR === 1898 ? 'lyudi' : 'lyudi-' + YEAR
 async function boot () {
-  const show = SHOT ? () => {} : progress(); const asks = QUESTIONS[YEAR]; const life = LIFE[YEAR]; const people = PEOPLE[YEAR] && [...PEOPLE[YEAR], ...(life?.chase ? [{ ...life.chase.who, way: life.chase.way, tale: true }] : []), ...(asks?.cast || [])]; const road = people && ROAD[YEAR]; watch((__SIZES__[YEAR] || 14e6) + (people ? __LYUDI__ : 0) + (life ? __ZVERI__ : 0), show)
-  const [pk, plants, rows, near, far, brush, daub, beasts, goods, men, clothes, carts] = await Promise.all([bin(`${YEAR}.bin`), bin('trees.bin'), json('postroiki.json'), image(`${YEAR}-near.jpg`), image(`${YEAR}-far.jpg`), image('brush.png'), image('daub.png'), life ? bin('zhivnost.bin') : null, bin('veshchi.bin'), ...(people ? [bin('lyudi.bin'), image('lyudi.jpg')] : []), ...(road ? [bin('obozy.bin')] : [])])
+  const show = SHOT ? () => {} : progress(); const asks = QUESTIONS[YEAR]; const life = LIFE[YEAR]; const people = PEOPLE[YEAR] && [...PEOPLE[YEAR], ...(life?.chase ? [{ ...life.chase.who, way: life.chase.way, tale: true }] : []), ...(asks?.cast || [])]; const road = people && ROAD[YEAR]; watch((__SIZES__[YEAR] || 14e6) + (people ? __LYUDI__[YEAR] : 0) + (life ? __ZVERI__ : 0), show)
+  const [pk, plants, rows, near, far, brush, daub, beasts, goods, men, clothes, carts] = await Promise.all([bin(`${YEAR}.bin`), bin('trees.bin'), json('postroiki.json'), image(`${YEAR}-near.jpg`), image(`${YEAR}-far.jpg`), image('brush.png'), image('daub.png'), life ? bin('zhivnost.bin') : null, bin('veshchi.bin'), ...(people ? [bin(FOLK + '.bin'), image(FOLK + '.jpg')] : []), ...(road ? [bin('obozy.bin')] : [])])
   show(1); if (!SHOT) await new Promise(a => setTimeout(a, 60))
   app.view = await village({ renderer, scene, camera, year: YEAR, pk, plants, rows, maps: { near, far, brush, daub }, dolls: !people, mown: MOWN[YEAR], life, beasts, goods, things: THINGS[YEAR] }); app.view.detail(LOOK); app.land = app.view.land
-  if (people) { app.folk = new Crowd(men, clothes, app.land, people, road ? app.teams = new Teams(carts, app.land, pk.head.road, road) : null); app.folk.near = NEAR[LOOK]; app.view.join(app.folk); app.cast = app.folk.men }
+  if (people) { app.folk = new Crowd(men, clothes, app.land, people, road ? app.teams = new Teams(carts, app.land, pk.head.road, road) : null, road && FIELD[YEAR] ? new Teams(carts, app.land, [...FIELD[YEAR].way, FIELD[YEAR].way[0]], [{ bare: true, to: 1, at: 0, duga: '#8d7350', ...FIELD[YEAR] }], true) : null); app.folk.near = NEAR[LOOK]; app.view.join(app.folk); app.cast = app.folk.men
+    // вещи, которые двигаются: портрет на плечах и всё, что понадобится рассказу года
+    if (life?.carry || asks?.things) { app.goods = goods; app.veil = new Veil(app.land, SOLID_F) } if (life?.carry) app.folk.tale = new Carry(goods, app.veil, app.folk, life.carry) }
   app.rig = new Rig(camera, app.land, { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence }); if (people) app.rig.folk = [...app.folk.men, ...(road ? app.teams.teams.flatMap(q => [q.horse, q.tail]) : [])]
-  app.choice = new Choice(app); if (asks) app.story = asks.make(app)
+  app.choice = new Choice(app); if (asks) app.story = asks.make(app); if (app.veil) scene.add(...app.veil.meshes)
   document.title = `Деревня N: ${face.title}`; app.rig.jump(PLACE); app.resize(); addEventListener('resize', () => { app.resize(); app.entry?.resize() })
   // год в небе: только при обычном входе. Со ссылки на точку обзора или сразу на вопрос его нет
   if (!SHOT && !q.has('t') && !q.has('vybor')) { await font(); app.entry = new Entry(app, LINE, face.cream) }

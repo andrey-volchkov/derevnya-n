@@ -13,13 +13,14 @@ const sizes = () => { const o = {}; if (!existsSync(DATA)) return o; const all =
 const SOUND = new URL('../звук/', import.meta.url); const lists = existsSync(SOUND) ? readdirSync(SOUND).filter(f => /^\d+\.json$/.test(f)) : []
 const sound = { name: 'zvuk', apply: 'build', generateBundle () { for (const f of [...lists, 'istochniki.json', ...readdirSync(new URL('sounds/', SOUND)).map(f => 'sounds/' + f)]) this.emitFile({ type: 'asset', fileName: 'zvuk/' + f, source: readFileSync(new URL(f, SOUND)) }) } }
 
-// Люди и возы, звери и птицы одни на все годы, но нужны не каждому: их вес считаем отдельно
+// Возы, звери и птицы одни на все годы, жители у каждого года свои, и нужны они не каждому: их вес считаем отдельно
+const folk = () => Object.fromEntries(Object.keys(sizes()).map(y => [y, apart(new RegExp(`^(obozy|lyudi${y === '1898' ? '' : '-' + y}\\.)`))]))
 const apart = what => existsSync(DATA) ? readdirSync(DATA).filter(f => what.test(f)).reduce((a, f) => a + statSync(new URL(f, DATA)).size, 0) : 0
 
 // Страница лежит в подпапке GitHub Pages, поэтому все пути относительные.
 export default defineConfig({
   base: './',
-  define: { __DATA__: JSON.stringify(stamp()), __SIZES__: JSON.stringify(sizes()), __LYUDI__: apart(/^(lyudi|obozy)/), __ZVERI__: apart(/^zhivnost/), __SOUNDS__: JSON.stringify(lists.map(f => parseInt(f))) },
+  define: { __DATA__: JSON.stringify(stamp()), __SIZES__: JSON.stringify(sizes()), __LYUDI__: JSON.stringify(folk()), __ZVERI__: apart(/^zhivnost/), __SOUNDS__: JSON.stringify(lists.map(f => parseInt(f))) },
   plugins: lists.length ? [sound] : [],
   build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1500 }
 })

@@ -20,7 +20,7 @@ const GROUND_F = LAND + SOFT + 'in vec3 vP; out vec4 o; void main() {' + CLIP + 
   float d = distance(vP, uEye); vec3 k = daub(vP.xz, d), a = tune(mapSoft(vP.xz + (k.rb - .5) * min(d * .05, 9.), 1.5)); vec3 n = normalize(slope(relief(vP.xz)) + vec3(0., .4, 0.)); float vis = sunSoft(vP + vec3(0., .12, 0.), .14) * cloud(vP.xz) * slopeSun(n); o = vec4(paint(a, n, vis, .95, mix(vec2(.5), k.rb, 1. - .5 * smoothstep(50., 140., d)), vP), 1.); }`
 // постройки: цвет крупными мазками вдоль стены
 const SOLID_V = 'in vec4 position, aN, aC; in vec2 aU; out vec3 vP, vN, vC; out vec2 vU; out float vA, vK; void main() { vec4 w = modelMatrix * vec4(position.xyz, 1.); vP = w.xyz; vN = aN.xyz; vC = toLin(aC.rgb); vA = aC.a; vU = aU * .002; vK = position.w * 32.767; gl_Position = projectionMatrix * viewMatrix * w; }'
-const SOLID_F = 'in vec3 vP, vN, vC; in vec2 vU; in float vA, vK; out vec4 o; void main() {' + CLIP + /* glsl */`
+export const SOLID_F = 'in vec3 vP, vN, vC; in vec2 vU; in float vA, vK; out vec4 o; void main() {' + CLIP + /* glsl */`
   vec3 n = normalize(vN), E = uEye - vP; if (dot(n, E) < 0.) n = -n; vec2 q = abs(n.y) > .75 ? vP.xz : vec2(abs(n.x) > abs(n.z) ? vP.z : vP.x, vP.y); vec3 k = texture(uDaub, q / 4.2).rgb; float g = dot(vC, vec3(.33)); vec3 a = mix(vec3(g), vC, 1.18) * vec3(1.16, 1.06, 1.) + vec3(.012, .009, .016);
   int m = int(vK + .5); float near = uFine * (1. - smoothstep(26., 80., length(E)));
   // вблизи у дерева видны волокна, трещины и сучки, у соломы под крышей стебли
@@ -129,7 +129,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
   if (laid) for (const o of glue(goods, laid.all, land)) stand(o.g, o)
 
   // бельё, половики и крылья мельниц: их шевелит ветер, поэтому они отдельно от построек
-  if (life) { const wash = new Wash(land, life.wash || {}, pk.head.fence).meshes(SOLID_F, depth); if (wash) { add(...part('дома', [wash.main])); shade.add(wash.shade); glass.add(wash.glass) } add(...part('дома', sails.map(q => q.main))); glass.add(...sails.map(q => q.glass)) }
+  if (life) { const wash = new Wash(land, life.wash || {}, pk.head.fence).meshes(SOLID_F, depth); if (wash) { add(...part('дома', [wash.main])); shade.add(wash.shade); glass.add(wash.glass) } if (sails.length) { add(...part('дома', sails.map(q => q.main))); glass.add(...sails.map(q => q.glass)) } }
 
   // ---- плетни
   const fence = new Wattle(pk.head.fence); add(...fence.draws.map(b => b.m)); shade.add(fence.all())
