@@ -59,7 +59,7 @@ app.load = year => parcels[year] ??= Promise.all([bin(`${year}.bin`), keep('tree
 
 /** собрать год. pause: отдать кадр, если на экране в это время что-то показывают. apart: прежний год остаётся в кадре */
 async function raise (year, pause = null, apart = false) {
-  const [pk, plants, rows, near, far, brush, daub, beasts, goods, men, clothes, carts] = await app.load(year); delete parcels[year]; const life = LIFE[year]; const list = people(year); const road = list && ROAD[year]; const asks = QUESTIONS[year]; const scene = new T.Scene(); const dressed = parad(pk); pk.head.trees.oak2.find(t => Math.hypot(t[0] - OAK[0], t[1] - OAK[1]) < 1)[3] *= look(year).oak
+  const [pk, plants, rows, near, far, brush, daub, beasts, goods, men, clothes, carts] = await app.load(year); delete parcels[year]; const life = LIFE[year]; const list = people(year); const road = list && ROAD[year]; const asks = QUESTIONS[year]; const scene = new T.Scene(); const dressed = parad(pk, (list || []).filter(p => p.way).map(p => p.way)); pk.head.trees.oak2.find(t => Math.hypot(t[0] - OAK[0], t[1] - OAK[1]) < 1)[3] *= look(year).oak
   const view = await village({ renderer, scene, camera, year, pk, plants, rows, maps: { near, far, brush, daub }, dolls: !list, mown: MOWN[year], life, beasts, goods, things: [...things(year), ...dressed], trails: trails(year), pause, apart }); view.detail(LOOK); const { land } = view
   const w = { year, scene, view, land, goods, folk: null, teams: null, plough: null, veil: null, cast: null, ground: { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence } }
   if (list) {

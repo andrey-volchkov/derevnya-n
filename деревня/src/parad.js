@@ -4,21 +4,21 @@ import { rng } from './core.js'
 
 const STEP = 4.6; const RUN = 1.913      // шаг берёзок и длина звена забора, метры
 // докуда прихорошили: большая дорога у поворота, въезд, улица до церкви. gap: сколько от середины колеи до берёзок, near: на каком расстоянии от дороги плетень меняют на забор
-const WAYS = [{ gap: 6.1, near: 15, from: q => q[1] > -84 && q[1] < 34 }, { gap: 3.5, near: 9.5, from: () => true }, { gap: 3.5, near: 9.5, from: q => q[1] < 82 }]
+const WAYS = [{ gap: 6.8, near: 15, from: q => q[1] > -84 && q[1] < 34 }, { gap: 3.5, near: 9.5, from: () => true }, { gap: 3.5, near: 9.5, from: q => q[1] < 82 }]
 // забор там, где раньше ничего не стояло: [откуда, куда], лицо справа по ходу. Околица у ворот и огород на месте пустого двора
 const RUNS = [[[80.6, -18.3], [80.2, -9.9]], [[79.2, -31.9], [80.8, -23.6]], [[7.6, 21.8], [4.6, 35.6]]]
 // изба из одного фасада: [x, y, куда лицом, градусы от востока]
 const FACADE = [52.6, -20.4, 97]
 
-/** нарядить деревню: меняет плетни года и возвращает вещи, той же записью, что в THINGS (veshchi.js) */
-export function parad (pk) {
+/** нарядить деревню: меняет плетни года и возвращает вещи, той же записью, что в THINGS (veshchi.js). walks: дорожки жителей, на них берёзки не ставим */
+export function parad (pk, walks = []) {
   if (!pk.head.parad) return []
   const { homes, path } = pk.head.parad; const r = rng(1837); const things = []; const fence = pk.head.fence; const deg = a => a * 180 / Math.PI
   const ways = WAYS.map((w, i) => ({ ...w, line: path[i].filter(w.from) })); const boxes = [...homes.map(([, , x, y, , u, v, a]) => [x, y, u, v, a]), [FACADE[0], FACADE[1], 4.4, 1.6, (FACADE[2] - 90) / 180 * Math.PI]]
   const nearest = (x, y, W = ways) => { let best = null; for (const w of W) for (const q of w.line) { const d = Math.hypot(q[0] - x, q[1] - y); if (!best || d - w.gap < best.d - best.w.gap) best = { d, q, w } } return best }
   const wall = (x, y) => Math.min(...boxes.map(([cx, cy, u, v, a]) => { const c = Math.cos(a); const s = Math.sin(a); const dx = Math.abs((x - cx) * c + (y - cy) * s) - u; const dy = Math.abs(-(x - cx) * s + (y - cy) * c) - v; return dx > 0 || dy > 0 ? Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) : Math.max(dx, dy) }))
   const ends = ([x, y, , a, , l]) => [[x, y], [x + Math.cos(a) * l, y + Math.sin(a) * l]]; const rods = fence.map(ends)
-  const rod = (x, y) => Math.min(...rods.map(([a, b]) => { const u = b[0] - a[0]; const v = b[1] - a[1]; const k = Math.min(1, Math.max(0, ((x - a[0]) * u + (y - a[1]) * v) / (u * u + v * v))); return Math.hypot(x - a[0] - u * k, y - a[1] - v * k) }))
+  const off = (rods, x, y) => Math.min(...rods.map(([a, b]) => { const u = b[0] - a[0]; const v = b[1] - a[1]; const k = Math.min(1, Math.max(0, ((x - a[0]) * u + (y - a[1]) * v) / (u * u + v * v))); return Math.hypot(x - a[0] - u * k, y - a[1] - v * k) })); const rod = (x, y) => off(rods, x, y); const steps = walks.flatMap(w => w.map((p, i) => [p, w[(i + 1) % w.length]]))
   const cross = (a, b, c, d) => { const s = (p, q, t) => (q[0] - p[0]) * (t[1] - p[1]) - (q[1] - p[1]) * (t[0] - p[0]); return s(a, b, c) * s(a, b, d) < 0 && s(c, d, a) * s(c, d, b) < 0 }
 
   // ---- забор: меняем те звенья плетня, которые первыми встречают взгляд с дороги
@@ -39,7 +39,7 @@ export function parad (pk) {
       const p = w.line[i]; const l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > 9) return; const u = (q[0] - p[0]) / l; const v = (q[1] - p[1]) / l
       for (let s = STEP - gone; s < l; s += STEP) for (const side of [-1, 1]) {
         const g = w.gap + (r() - 0.5) * 0.35; const x = p[0] + u * s - v * side * g; const y = p[1] + v * s + u * side * g
-        if (lanes.some((line, j) => line.some(c => Math.hypot(c[0] - x, c[1] - y) < (j === 0 ? 5.4 : j === k ? w.gap - 0.6 : 3))) || wall(x, y) < 1.3 || rod(x, y) < 0.35 || old.some(t => Math.hypot(t[0] - x, t[1] - y) < 2.6 * t[3]) || Math.hypot(FACADE[0] - x, FACADE[1] - y) < 6.4 || small.some(t => Math.hypot(t[0] - x, t[1] - y) < 2.4)) continue
+        if (lanes.some((line, j) => line.some(c => Math.hypot(c[0] - x, c[1] - y) < (j === 0 ? 6.5 : j === k ? w.gap - 0.6 : 3))) || wall(x, y) < 1.3 || rod(x, y) < 0.35 || off(steps, x, y) < 1.5 || old.some(t => Math.hypot(t[0] - x, t[1] - y) < 2.6 * t[3]) || Math.hypot(FACADE[0] - x, FACADE[1] - y) < 6.4 || small.some(t => Math.hypot(t[0] - x, t[1] - y) < 2.4)) continue
         small.push([x, y]); things.push([r() < 0.55 ? 'berezka_a' : 'berezka_b', x, y, r() * 360, 0.88 + r() * 0.3])
       }
       gone = (gone + l) % STEP

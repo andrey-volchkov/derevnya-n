@@ -26,7 +26,7 @@ const mower = (i, who) => { const x = swath(i) + 0.5; const y = top(i); return {
 export const MOWN = { 1898: [0, 1, 2, 3].map(i => [swath(i), 18, top(i), SWATH + 0.1]) }
 
 // к пруду между стогом и новым забором, 1837 год
-const TRACK = [[7.6, -16], [9.1, -20.6], [9.2, -26], [8.7, -31], [6.2, -36.6], [2.4, -41.5], [3, -48]]
+const TRACK = [[7.6, -16], [9.1, -20.6], [9.7, -26], [9.5, -30], [8.8, -33.4], [6.4, -36.8], [2.4, -41.5], [3, -48]]
 
 // ---------------------------------------------------------------- 1800 год, май
 const POND = [[7, -15.6], [8, -20.6], [8, -26], [7.2, -31.4], [5.4, -36.6], [2.4, -41.5], [2.6, -48], [1.8, -54.2]]; const LONGWAY = [[11, -7.4], [15.4, -1.6], [16.2, 6], [14.6, 14], [12, 21], [8.4, 28], [7, 35.4], [5, 41], [2.4, 46.6]]
@@ -99,7 +99,7 @@ export const PEOPLE = {
     // улицу ровняют и метут до последнего часа, староста показывает, где недобелили
     { who: 'muzhik', act: 'lopata', way: lane(YARDS, 1.8), late: 20 }, { who: 'paren', act: 'lopata', way: lane(YARDS, 1.8), late: 88 }, { who: 'starik', act: 'pokazyvaet', at: [19.2, 2.2], az: 40, late: 5 }, { who: 'baba', act: 'stoit', at: [21.5, 5.4], az: 100, late: 3 },
     { who: 'muzhik', act: 'meshok', way: lane(LONGWAY, 1.5), late: 10 }, { who: 'baba', act: 'idti', way: lane(LONGWAY, 1.5), late: 52 }, { who: 'baba', act: 'voda', way: lane(LONGWAY, 1.3), late: 86 },
-    { who: 'devochka', act: 'bezhit', way: CHASE, late: 3 }, { who: 'malchik', act: 'bezhit', tall: 1.076, way: CHASE, late: 1.2 }, { who: 'malchik', act: 'bezhit', way: OAK.map(([x, y]) => [x + 1.1, y]), late: 0 },
+    { who: 'devochka', act: 'bezhit', way: CHASE, late: 3 }, { who: 'malchik', act: 'bezhit', tall: 1.076, way: CHASE, late: 1.2 }, { who: 'malchik', act: 'bezhit', way: OAK.map(([x, y]) => [x + 1.2, y]), late: 0 },
     { who: 'starik', act: 'idti', way: lane(HILL, 2), late: 0 }, { who: 'baba', act: 'idti', way: lane(HILL, 2.4), late: 19 }, { who: 'muzhik', act: 'idti', way: lane(SIDE, 2.2), late: 12 }, { who: 'baba', act: 'idti', way: lane(SIDE, 2.2), late: 60 },
     // пруд, лавки, рыбак на том берегу
     { who: 'baba', act: 'voda', way: lane(TRACK, 0.7), late: 6 }, { who: 'devochka', act: 'idti', way: lane(TRACK, 0.5), late: 64 }, { who: 'starik', act: 'udit', at: [8.6, -120.5], az: 8, late: 0 },
