@@ -696,15 +696,26 @@ def luk():
     return k
 
 
+def barrow(seed):
+    k = Kit(seed); w = obozy.Kit(); obozy.wheel(w, 0, 0, .24, spokes=6); k.merge_obozy(w, at(1.0, 0, 0))
+    for s in (-1, 1): k.tube([(1.05, s * .10, .24), (.4, s * .25, .36), (-.5, s * .30, .46), (-1.15, s * .30, .56)], [.026, .030, .030, .022], 7, WOOD, col=OLD[0]); k.log((-.42, s * .30, .46), (-.52, s * .34, 0), .028, col=OLD); k.board((.12, s * .335, .56), (1.05, .03, .30), OLD, (-s * .22, .11, 0))
+    for y in (-.2, 0, .2): k.board((.10, y, .41), (1.08, .19, .03), OLD, (0, .11, 0))
+    k.board((.64, 0, .54), (.03, .60, .36), OLD, (0, .25, 0)); k.board((-.42, 0, .60), (.03, .64, .26), OLD, (0, -.2, 0)); return k
+
+
 @thing
 def tachka():
     """тачка с кабачками и тыквой"""
-    k = Kit(42); w = obozy.Kit(); obozy.wheel(w, 0, 0, .24, spokes=6); k.merge_obozy(w, at(1.0, 0, 0))
-    for s in (-1, 1): k.tube([(1.05, s * .10, .24), (.4, s * .25, .36), (-.5, s * .30, .46), (-1.15, s * .30, .56)], [.026, .030, .030, .022], 7, WOOD, col=OLD[0]); k.log((-.42, s * .30, .46), (-.52, s * .34, 0), .028, col=OLD); k.board((.12, s * .335, .56), (1.05, .03, .30), OLD, (-s * .22, .11, 0))
-    for y in (-.2, 0, .2): k.board((.10, y, .41), (1.08, .19, .03), OLD, (0, .11, 0))
-    k.board((.64, 0, .54), (.03, .60, .36), OLD, (0, .25, 0)); k.board((-.42, 0, .60), (.03, .64, .26), OLD, (0, -.2, 0))
+    k = barrow(42)
     for x, y, z, r, c, rz in ((.32, -.10, .52, .17, '#8fa648', .5), (.02, .13, .54, .16, '#d8cf9a', 1.4), (-.18, -.13, .56, .15, '#6f8f3f', .2), (.12, -.02, .70, .15, '#dfd7ae', .9)): k.blob((0, 0, 0), (r * 1.75, r * .62, r * .60), c, (8, 11), at(x, y, z, 0, 0, rz), .03)
     a = np.linspace(0, TAU, 25); R = .19; k.grid(np.array([[(-.16 + R * (1 - .08 * (1 - abs(math.cos(4 * t)))) * math.cos(t) * math.cos(p) ** .8, .12 + R * (1 - .08 * (1 - abs(math.cos(4 * t)))) * math.sin(t) * math.cos(p) ** .8, .76 + R * .75 * math.sin(p)) for t in a] for p in np.linspace(-math.pi / 2 + .02, math.pi / 2 - .02, 8)]), FLAT, col=lin('#d9731f'), smooth=True); return k
+
+
+@thing
+def tachka_trava():
+    """тачка со скошенной травой: для весны, когда овощей ещё нет"""
+    k = barrow(70); g = k.g; k.blob((.10, 0, .60), (.56, .31, .26), '#6f8a3c', (8, 14), wob=.10); n = 170; t = g.uniform(0, TAU, n); q = g.uniform(.1, 1.45, n); N = np.stack([np.cos(t) * np.cos(q), np.sin(t) * np.cos(q), np.sin(q)], -1); p = N * (.56, .31, .26) + (.10, 0, .60); d = N * .55 + np.stack([np.cos(t + 1.2), np.sin(t + 1.2), g.uniform(-.7, .2, n)], -1)
+    k.stems(p, d, N, .24, .030, ('#7d9a42', '#93ab50', '#5f7c36', '#b3b568')); return k
 
 
 @thing
