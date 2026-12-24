@@ -90,6 +90,7 @@ button:focus-visible, a:focus-visible, #view:focus-visible, textarea:focus-visib
 @keyframes come { from { opacity: 0; } }
 /* фильм года (kino.js): на экране картина, строка и маленькое «Пропустить» */
 .film #ui header, .film #tools, .film #after { opacity: 0; visibility: hidden; }
+.film #ui::before { background: linear-gradient(rgb(18 13 9 / .42), transparent calc(200 * var(--u))), linear-gradient(transparent calc(100% - 330 * var(--u)), rgb(18 13 9 / .52) calc(100% - 130 * var(--u)), rgb(18 13 9 / .66)); }
 #line { transition: opacity .45s; } #line.off { opacity: 0; animation: none; }
 #skip { position: fixed; right: var(--edge); top: calc(32 * var(--u)); font-size: var(--tiny); opacity: 0; visibility: hidden; } .film #skip { opacity: .85; visibility: visible; transition: opacity .9s 1.5s; }
 #begin { position: fixed; left: 50%; translate: -50% 0; bottom: calc(110 * var(--u)); font-size: max(38px, 92 * var(--u)); isolation: isolate; } #begin::before { content: ''; position: absolute; inset: -1em -2.2em; z-index: -1; background: radial-gradient(closest-side, rgb(18 13 9 / .62), transparent); } .entry #ui > #begin { opacity: 1; visibility: visible; }
