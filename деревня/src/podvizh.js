@@ -8,7 +8,7 @@ const PIECE_V = 'uniform mat3 uTurn; in vec4 position, aN, aC; in vec2 aU; out v
 // тень: четыре угла, куда падают четыре точки вещи; края мягкие
 const VEIL_V = /* glsl */`uniform vec4 uSpot[${MOST * 4}]; out vec2 vQ; out vec3 vP; flat out float vS; void main() { int t = gl_InstanceID, k = gl_VertexID & 3; vec4 A = uSpot[t * 4]; if (A.w <= 0.) { gl_Position = vec4(2., 2., 2., 1.); vQ = vec2(0.); vP = vec3(0.); vS = 0.; return; } vec3 P = uSpot[t * 4 + k].xyz; P.y += .03; vQ = vec2(k == 1 || k == 2 ? 1. : -1., k > 1 ? 1. : -1.); vP = P; vS = A.w;
   vec3 E = uEye - P; float d = length(E); vec4 near = projectionMatrix * viewMatrix * vec4(P + E / d * min(clamp(.13 / max(E.y / d, .03), .3, 2.2), d * .3), 1.); gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.); gl_Position.z = near.z / near.w * gl_Position.w; }`
-const VEIL_F = /* glsl */`in vec2 vQ; in vec3 vP; flat in float vS; out vec4 o; void main() { vec3 k = texture(uDaub, vP.xz / 1.1).rgb; vec2 a = abs(vQ) + (k.rb - .5) * .16; float sh = (1. - smoothstep(.72, .98, a.x)) * (1. - smoothstep(.72, .98, a.y)) * min(1., vS); sh *= sunSoft(vP + vec3(0., .12, 0.), .1) * cloud(vP.xz); o = vec4(mix(vec3(1.), vec3(.50, .56, .74), sh * .9), 1.); }`
+const VEIL_F = /* glsl */`in vec2 vQ; in vec3 vP; flat in float vS; out vec4 o; void main() { vec3 k = texture(uDaub, vP.xz / 1.1).rgb; vec2 a = abs(vQ) + (k.rb - .5) * .16; float sh = (1. - smoothstep(.72, .98, a.x)) * (1. - smoothstep(.72, .98, a.y)) * min(1., vS); sh *= sunSoft(vP + vec3(0., .12, 0.), .1) * cloud(vP.xz) * sunny(); o = vec4(mix(vec3(1.), vec3(.50, .56, .74), sh * .9), 1.); }`
 
 /** общая для всех подвижных вещей тень */
 export class Veil {
@@ -44,9 +44,9 @@ const UP = V(0, 1, 0); const s3 = V(0, 0, 0); const q0 = V(0, 0, 0); const f0 = 
 
 // Четверо несут портрет барина. Идут замкнутым путём, рама едет на плечах, все четверо держат строй вокруг неё. Кто стоит у дороги с пометкой bows, снимает перед портретом шапку. Находка 6 из ДЕТАЛИ.md
 export class Carry {
-  constructor (pk, veil, folk, { way, v = 0.85, high = 1.48 }) { this.way = new Trail([...way, way[0]]); this.long = this.way.long; this.v = v; this.turn = this.long / v; this.high = high; this.land = veil.land; this.bows = folk.men.filter(m => m.bows); this.piece = new Piece(pk, 'portret', veil, [[-0.95, 0, 0.3], [0.95, 0, 0.3], [0.95, 0, 2.6], [-0.95, 0, 2.6]]) }
+  constructor (pk, veil, folk, { way, v = 0.85, high = 1.48 }) { this.late = 0; this.way = new Trail([...way, way[0]]); this.long = this.way.long; this.v = v; this.turn = this.long / v; this.high = high; this.land = veil.land; this.bows = folk.men.filter(m => m.bows); this.piece = new Piece(pk, 'portret', veil, [[-0.95, 0, 0.3], [0.95, 0, 0.3], [0.95, 0, 2.6], [-0.95, 0, 2.6]]) }
   /** где середина рамы и куда идут в секунду t */
-  spot (t) { const d = ((t * this.v) % this.long + this.long) % this.long; const L = this.long; const at = (q, o) => this.way.at((q + L) % L, o); at(d, a1); at(d - 1.4, p0); at(d + 1.4, a2); f0.copy(a2).sub(p0).setY(0).normalize(); l0.set(f0.z, 0, -f0.x); return d }
+  spot (t) { const d = (((t + this.late) * this.v) % this.long + this.long) % this.long; const L = this.long; const at = (q, o) => this.way.at((q + L) % L, o); at(d, a1); at(d - 1.4, p0); at(d + 1.4, a2); f0.copy(a2).sub(p0).setY(0).normalize(); l0.set(f0.z, 0, -f0.x); return d }
   man (m, t) { const d = this.spot(t); const [u, v] = m.post; const a = m.act; m.at.copy(a1).addScaledVector(f0, u).addScaledVector(l0, v); m.at.y = this.land.height(m.at.x, m.at.z) + LIFT; m.yaw = Math.atan2(f0.x, f0.z); m.go = 1; m.mix = 0; m.ph = ((d / (a.speed * a.time * m.tall) + m.row * 0.31) % 1) * a.frames; return m }
   step (t) {
     this.spot(t); const h = q => this.land.height(a1.x + f0.x * q, a1.z + f0.z * q); const y0 = h(-1.45); const y1 = h(1.45); const tilt = (y1 - y0) / 2.9; const f = f0.clone().addScaledVector(UP, tilt).normalize(); const l = l0.clone(); const u = UP.clone().addScaledVector(f0, -tilt).addScaledVector(l, 0.02 * Math.sin(t * 3.1)).normalize()

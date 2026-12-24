@@ -16,7 +16,8 @@ const line = points => { if (points.length === 1) return () => points[0]; const 
 
 export class Kino {
   constructor (app) { this.app = app; this.on = false; this.hidden = [] }
-  has (year = this.app.year) { return !this.app.calm && !!FILMS[year] }
+  /** у 1800 года вместо фильма своё начало (nachalo.js) */
+  has (year = this.app.year) { return !this.app.calm && (year === 1800 || !!FILMS[year]) }
   spot ([x, y, h, flat]) { const { land } = this.app; return V(x, flat ? h : Math.max(land.height(x, -y), land.water) + h, -y) }
   make (o) { const [p, t] = [o.cam, o.at].map(list => line(list.map(q => this.spot(q)))); return { ...o, p, t, pace: PACE[o.move] || (u => u) } }
   films (year) { return FILMS[year].shots() }

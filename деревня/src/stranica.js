@@ -22,7 +22,7 @@ export const blend = (a, b, k) => Object.fromEntries(Object.keys(a).map(n => [n,
 const wait = q => q.lag ?? 2.2; const stay = q => (q.stay ?? Math.max(LEAST, q.say.length * READ))
 
 export class Page {
-  constructor (app) { this.app = app; this.on = false; this.ink = new Ink(); this.fire = null; addEventListener('resize', () => this.ink.resize()) }
+  constructor (app) { this.app = app; this.on = false; this.ink = new Ink(); this.fire = null; this.things = []; addEventListener('resize', () => this.ink.resize()) }
   leaf (year, key) { return LEAVES[year]?.[key] }
   has (year, key) { return !!this.leaf(year, key) }
 
@@ -92,7 +92,7 @@ export class Page {
   finish () { const { app } = this; this.on = false; this.ink.gone(); this.focus(0); PAGE.uFocus.value.w = 1; this.fire.gone(); this.fire = null; app.nebo.mood = null; app.nebo.wear(this.plain); app.lens(40); app.rig.lock = false; app.rig.put(...this.end.map(q => q.clone())); document.body.classList.remove('page'); this.o.done?.(this); for (const q of this.o.words) q.told = false; this.done() }
 
   /** убрать вещи страницы. Зовёт рассказ, когда начинается сначала */
-  tidy () { for (const q of this.things || []) this.drop(q); this.things = [] }
+  tidy () { for (const q of this.things) this.drop(q); this.things = [] }
   drop (q) { q.home.remove(q.mesh); const { meshes } = q.veil; const i = meshes.indexOf(q.mesh); if (i >= 0) meshes.splice(i, 1); q.g.dispose(); q.mesh.material.dispose() }
 
   stand (p, at, lens) { const { camera, rig } = this.app; this.aim = at.clone(); camera.position.copy(p); camera.up.set(0, 1, 0); this.app.lens(lens); camera.lookAt(at); camera.updateMatrixWorld(); rig.pos.copy(p) }

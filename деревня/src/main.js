@@ -24,9 +24,13 @@ import { Perehod } from './perehod.js'
 import { OAK } from './oblet.js'
 import { Kino } from './kino.js'
 import { Page } from './stranica.js'
+import { Nachalo } from './nachalo.js'
+import { hand } from './chernila.js'
 
 const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const READY = Object.keys(__SIZES__).map(Number); const YEAR = READY.find(y => y === +q.get('god')) || READY[0]; const canvas = document.querySelector('#view')
-const PLACE = POINTS[q.get('t')] ? q.get('t') : 'prud'; const face = look(YEAR); const LINE = face.line || 'Деревня N'; opening(YEAR, LINE, face.cream)
+const PLACE = POINTS[q.get('t')] ? q.get('t') : 'prud'; const face = look(YEAR); const LINE = face.line || 'Деревня N'; const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches
+// фильм открывается с первого года: чёрный экран вместо неба (nachalo.js). Со ссылки на точку обзора или сразу на вопрос его нет
+const PLAIN = !SHOT && !q.has('t') && !q.has('vybor'); const FIRST = PLAIN && YEAR === 1800 && !CALM; opening(YEAR, LINE, face.cream, FIRST)
 const attrs = { antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: SHOT }; const context = canvas.getContext('webgl2', attrs)
 if (!context) { fail('Браузер не включил трёхмерную графику. Проверь в настройках браузера, что включено аппаратное ускорение, или открой страницу в Chrome или Edge.'); throw new Error('нет WebGL2') }
 const renderer = new T.WebGLRenderer({ canvas, context, ...attrs }); renderer.outputColorSpace = T.LinearSRGBColorSpace; renderer.toneMapping = T.NoToneMapping; renderer.info.autoReset = false
@@ -38,7 +42,7 @@ canvas.addEventListener('webglcontextlost', () => { if (SHOT) return; document.b
 
 // Вид один, самый подробный, в полную чёткость экрана. Режим «Плавно» Андрей убрал 23 декабря 2026. Под слабый компьютер страница сама не подстраивается. scale: доля чёткости, её меняет только проверка скорости
 const LOOK = 'beauty'; const MOST = 9e6      // самое большое число точек на экране
-const app = window.app = { calm: matchMedia('(prefers-reduced-motion: reduce)').matches, T, U, renderer, scene: null, camera, year: YEAR, years: READY, scale: 1, tris: 0, points: POINTS, meter: new Meter(renderer.getContext()), fly: null }
+const app = window.app = { calm: CALM, T, U, renderer, scene: null, camera, year: YEAR, years: READY, scale: 1, tris: 0, points: POINTS, meter: new Meter(renderer.getContext()), fly: null }
 
 app.resize = () => {
   const w = innerWidth; const h = innerHeight; const pr = +q.get('pr') || Math.min(devicePixelRatio, Math.sqrt(MOST / (w * h))) * app.scale; renderer.setPixelRatio(pr); renderer.setSize(w, h, false)
@@ -93,13 +97,15 @@ async function boot () {
   const show = SHOT ? () => {} : progress(); watch((__SIZES__[YEAR] || 14e6) + (PEOPLE[YEAR] ? __LYUDI__[YEAR] : 0) + (LIFE[YEAR] ? __ZVERI__ : 0), show); await app.load(YEAR); show(1); watch(1, () => {}); if (!SHOT) await new Promise(a => setTimeout(a, 60))
   enter(await raise(YEAR)); app.leap = new Perehod(app); app.kino = new Kino(app); app.page = new Page(app); app.rig.jump(PLACE); app.resize(); addEventListener('resize', () => { app.resize(); app.entry?.resize() })
   // год в небе: только при обычном входе. Со ссылки на точку обзора или сразу на вопрос его нет
-  if (!SHOT && !q.has('t') && !q.has('vybor')) { await font(); app.entry = new Entry(app, LINE, face.cream, !app.calm && app.kino.has()) }
+  if (FIRST) { await Promise.all([font(), hand()]); app.start = new Nachalo(app) } else if (PLAIN) { await font(); app.entry = new Entry(app, LINE, face.cream, !app.calm && app.kino.has()) }
   app.view.warm(); app.draw(); if (broken) throw new Error(broken)
 }
 
 const FALL = new T.Vector3(0.55, -1.25, 0.3)      // куда и как быстро несёт снег, метров в секунду
 // шаг времени: камера, вопрос года и то, что за ним следует
-app.stage = () => {}; app.chose = key => remember(app.year, key); app.tick = dt => { for (const f of breaths.splice(0)) f(); U.uDrop.value.addScaledVector(FALL, dt); if (app.entry && !app.entry.step(dt)) app.entry = null; if (app.leap.on) { app.leap.move(dt); return } if (app.kino.on) app.kino.move(dt); else if (app.page.on) app.page.move(dt); else if (app.nebo.on) app.nebo.move(dt); else app.rig.update(dt); app.nebo.step(dt); app.leap.step(dt); app.story?.step(dt); app.choice.step(dt) }
+// что сейчас идёт само и ждёт только «дальше» или «Пропустить»: начало или живая страница
+app.playing = () => app.start?.on ? app.start : app.page.busy ? app.page : null
+app.stage = () => {}; app.chose = key => remember(app.year, key); app.tick = dt => { for (const f of breaths.splice(0)) f(); U.uDrop.value.addScaledVector(FALL, dt); if (app.entry && !app.entry.step(dt)) app.entry = null; if (app.leap.on) { app.leap.move(dt); return } if (app.start?.on) app.start.move(dt); else if (app.kino.on) app.kino.move(dt); else if (app.page.on) app.page.move(dt); else if (app.nebo.on) app.nebo.move(dt); else app.rig.update(dt); app.nebo.step(dt); app.leap.step(dt); app.story?.step(dt); app.choice.step(dt) }
 const loop = now => {
   const dt = app.meter.tick(now); U.uTime.value = now / 1000; if (app.fly) app.fly(); else app.tick(dt)
   app.draw(); app.hear && app.hear(); app.onFrame && app.onFrame(now); requestAnimationFrame(loop)

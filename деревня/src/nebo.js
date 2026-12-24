@@ -32,6 +32,8 @@ export class Nebo {
   // ---------------------------------------------------------------- свет: 0 как задумано в years.js, 1 закат
   // Обычный вечер готовыми числами, теми же именами, что у U; sky: четырнадцать красок неба. Живая страница (stranica.js) приносит вместо него свой свет: ночь, рассвет в тумане
   plain () { const { air, fall = 0 } = look(this.app.year); return { uLowC: this.low.toArray(), uMist: [0, 1, 0], ...Object.fromEntries(Object.entries(this.day).map(([n, c]) => [n, c.toArray().map((x, i) => x * this.dusk[n][i])])), uHaze: this.air.toArray(), uLamp: this.dusk.lamp || 0, uFall: fall, uShade: this.shade, sky: air.eve } }
+  /** обычный день этого года, тем же набором чисел */
+  bright () { const { air, fall = 0 } = look(this.app.year); return { uLowC: this.low.toArray(), uMist: [0, 1, 0], ...Object.fromEntries(Object.entries(this.day).map(([n, c]) => [n, c.toArray()])), uHaze: this.air.toArray(), uLamp: 0, uFall: fall, uShade: this.shade, sky: air.day } }
   /** надеть такой свет сразу целиком */
   wear (m) { for (const n in m) { if (n === 'sky') m.sky.forEach((c, i) => U.uSkyE.value[i].set(...c)); else if (typeof m[n] === 'number') U[n].value = m[n]; else U[n].value.set(...m[n]) } this.app.view.heaven() }
   sky (k) { if (k === this.k) return; this.k = U.uEve.value = k; this.app.view.heaven() }

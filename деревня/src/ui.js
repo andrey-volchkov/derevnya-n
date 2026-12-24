@@ -9,7 +9,8 @@ const $ = s => document.querySelector(s); const calm = matchMedia('(prefers-redu
 const WORDS = { '#askBack': 'Показать все места', '#begin': 'Начать', '#skip': 'Пропустить', '#soundWho': 'Откуда звуки', '#soundOn': 'Звук', '#test': 'Скорость', '#runStop': 'Остановить', '#copy': 'Скопировать строку', '#close': 'Закрыть', '#whoClose': 'Закрыть', '#soundMine': 'Моя музыка', '#minePick': 'Выбрать файлы', '#mineClear': 'Убрать все', '#mineClose': 'Закрыть' }
 
 // заставка: год закрашивается вместе с загрузкой. dark: небо у этого года тёмное, пишем светлым
-export function opening (year, line, dark) { document.body.classList.toggle('dark', dark); coat($('#loadYear'), String(year)); const under = $('#loadLine'); under.textContent = line; font().then(() => under.style.setProperty('--line', share(line))); $('#year').textContent = year }
+// first: фильм начинается с чёрного экрана, на нём только название
+export function opening (year, line, dark, first) { document.body.classList.toggle('dark', dark); document.body.classList.toggle('tma', !!first); coat($('#loadYear'), first ? 'Деревня N' : String(year)); const under = $('#loadLine'); under.textContent = first ? '' : line; font().then(() => under.style.setProperty('--line', share(line))); $('#year').textContent = year }
 export const progress = () => f => { paint($('#loadYear'), f); if (f >= 0.999) $('#loadNote').textContent = 'Кладём мазки' }
 
 const plural = (n, one, two, many) => n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? two : many
@@ -23,7 +24,7 @@ function question (app, touched) {
   const begin = back => { touched(); $('#view').focus({ preventScroll: true }); app.story.begin(back) }; ask.onclick = now.onclick = () => begin(false); again.onclick = () => begin(true); next.onclick = () => { $('#view').focus({ preventScroll: true }); app.leap.go(app.leap.next) }
   // всё, что на странице своё у каждого года
   app.renew = () => { now.hidden = !app.story || !app.kino.has(); ask.hidden = !app.story || !now.hidden; if (app.story) { coat(ask, QUESTIONS[app.year].name); coat(now, QUESTIONS[app.year].ask || QUESTIONS[app.year].name) } again.hidden = true; const y = app.leap.next; next.hidden = !y || !!app.story; if (y) coat(next, `Дальше, ${y} год`); if (!app.story) app.leap.ready() }; app.renew()
-  addEventListener('keydown', e => { if (e.key === 'Escape' && app.page.busy) app.page.skip(); else if (e.key === 'Escape' && app.kino.on) app.kino.skip(); else if (e.key === 'Escape' && document.body.classList.contains('asking')) app.story?.end() }); if (app.story && new URLSearchParams(location.search).has('vybor')) setTimeout(() => begin(false), 1800)
+  addEventListener('keydown', e => { if (e.key === 'Escape' && (app.playing() || app.kino.on)) (app.playing() || app.kino).skip(); else if (e.key === 'Escape' && document.body.classList.contains('asking')) app.story?.end() }); if (app.story && new URLSearchParams(location.search).has('vybor')) setTimeout(() => begin(false), 1800)
 }
 
 export function start (app, rig, first) {
@@ -33,17 +34,17 @@ export function start (app, rig, first) {
   for (const [key, p] of Object.entries(POINTS)) { if (p.spare) continue; const b = document.createElement('button'); b.type = 'button'; b.dataset.point = key; coat(b, p.name); b.onclick = () => { rig.go(key, calm.matches); mark(key) }; points.append(b) } mark(first)
   // другие годы: если мы на точке обзора, ссылка ведёт на то же место. Через пруд начинается любой год, поэтому там сначала вход
   const years = $('#years'); const list = () => { years.replaceChildren(); for (const y of app.years) { if (y === app.year) continue; const a = coat(document.createElement('a'), String(y)); a.setAttribute('aria-label', `${y} год`); const to = () => { const p = points.querySelector('[aria-current]')?.dataset.point; a.href = `?god=${y}${p && p !== 'prud' ? '&t=' + p : ''}` }; to(); a.onpointerdown = a.onfocus = a.onmouseenter = to; years.append(a) } }; list()
-  const hint = $('#hint'); const touched = () => { if (app.kino.on || app.page.busy || app.entry?.wait) return; hint.classList.add('gone'); mark(null); app.entry?.leave(true); app.story?.touched(); app.leap.hurry() }; if (matchMedia('(pointer: coarse)').matches) hint.textContent = 'Веди пальцем, чтобы осмотреться. Двумя пальцами приближай и двигай.'; rig.listen($('#view'), touched)
+  const hint = $('#hint'); const touched = () => { if (app.kino.on || app.playing() || app.entry?.wait) return; hint.classList.add('gone'); mark(null); app.entry?.leave(true); app.story?.touched(); app.leap.hurry() }; if (matchMedia('(pointer: coarse)').matches) hint.textContent = 'Веди пальцем, чтобы осмотреться. Двумя пальцами приближай и двигай.'; rig.listen($('#view'), touched)
   question(app, touched)
   // пришли в новый год своим ходом: адрес, угол с годом и список лет уже его
   app.arrived = (place, film) => { $('#year').textContent = app.year; const at = new URLSearchParams(location.search); at.set('god', app.year); at.delete('t'); at.delete('vybor'); history.replaceState(null, '', '?' + at); list(); app.renew(); mark(place); if (!film) app.signed() }
   // год и название в углу пишутся краской
   app.signed = () => { const { classList } = document.body; if (!app.calm) { classList.add('signing'); $('#name').addEventListener('animationend', () => classList.remove('signing'), { once: true }) } }
   // подсказка ждёт конца входа
-  const tip = () => setTimeout(() => hint.classList.add('gone'), 12000); $('#skip').onclick = () => { if (app.page.busy) app.page.skip(); else app.kino.skip() }
+  const tip = () => setTimeout(() => hint.classList.add('gone'), 12000); $('#skip').onclick = () => (app.playing() || app.kino).skip()
   // живая страница: нажал на картину, пробел или стрелку, следующая фраза приходит сразу
-  $('#view').addEventListener('click', () => { if (app.page.busy) app.page.hurry() }); addEventListener('keydown', e => { if (!app.page.busy || e.repeat || !['Space', 'Enter', 'ArrowRight', 'ArrowDown'].includes(e.code) || e.target.closest?.('button, a, input')) return; e.preventDefault(); app.page.hurry() })
-  if (app.entry?.wait) { mark(null); hint.classList.add('gone'); const go = $('#begin'); go.hidden = false; go.onclick = () => { go.hidden = true; if (app.zvuk && !app.zvuk.on) $('#soundOn').click(); app.entry.leave(false); app.kino.start({ cold: true }) } } else if (app.entry) { mark(null); app.entry.then = own => { tip(); if (!own) { rig.go(first, app.calm); mark(first) } } } else tip()
+  $('#view').addEventListener('click', () => app.playing()?.hurry()); addEventListener('keydown', e => { if (!app.playing() || e.repeat || !['Space', 'Enter', 'ArrowRight', 'ArrowDown'].includes(e.code) || e.target.closest?.('button, a, input')) return; e.preventDefault(); app.playing().hurry() })
+  if (app.start) { mark(null); hint.classList.add('gone'); app.start.fetch(); const go = $('#begin'); go.hidden = false; go.focus({ preventScroll: true }); go.onclick = () => { go.hidden = true; $('#view').focus({ preventScroll: true }); app.start.go(); if (app.zvuk && !app.zvuk.on) $('#soundOn').click() } } else if (app.entry?.wait) { mark(null); hint.classList.add('gone'); const go = $('#begin'); go.hidden = false; go.onclick = () => { go.hidden = true; if (app.zvuk && !app.zvuk.on) $('#soundOn').click(); app.entry.leave(false); app.kino.start({ cold: true }) } } else if (app.entry) { mark(null); app.entry.then = own => { tip(); if (!own) { rig.go(first, app.calm); mark(first) } } } else tip()
 
   let shown = 0; app.onFrame = now => { if (now - shown < 500) return; shown = now; const n = Math.round(1000 / app.meter.ms); $('#rate').textContent = n }
 

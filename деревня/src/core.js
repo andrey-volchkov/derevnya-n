@@ -89,6 +89,8 @@ vec3 haze(vec3 c, vec3 P) { vec3 v = P - uEye; float d = length(v), h = (1. - ex
 const vec3 SNOW = vec3(.76, .81, .89);
 // краска: один цвет на мазок, свет солнца, свет неба, лёгкий разнобой тона и тепла от мазка к мазку
 // склоны к солнцу освещаем не сильнее, чем в полтора раза ярче ровной земли: иначе трава и глина на них золотые, как крыши
+// насколько солнце вообще светит: в тумане перед рассветом и ночью тени от него нет
+float sunny() { return sat(uSunC.r * .9); }
 float slopeSun(vec3 n) { return .42 / max(dot(n, uSun), .42); }
 // костёр, фонарь, печь: чем дальше, тем слабее; отвернувшееся от огня остаётся тёмным
 float pane(vec3 P, vec3 F) { if (uWall.w < .01) return 1.; float a = dot(P.xz - uWall.xz, uWallN.xy), b = dot(F.xz - uWall.xz, uWallN.xy); if (a > .30) return 1.; a = min(a, -.01); vec3 q = mix(P, F, -a / (b - a)) - uWall.xyz; float x = abs(dot(q.xz, vec2(-uWallN.y, uWallN.x))), y = abs(q.y), k = .03 + .10 * min(-a, 3.); return mix(1., smoothstep(k, -k, x - uWallN.z) * smoothstep(k, -k, y - uWallN.w) * (.35 + .65 * smoothstep(.02, .05, min(x, abs(q.y - .16)))), uWall.w); }

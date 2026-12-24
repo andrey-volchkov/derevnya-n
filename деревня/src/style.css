@@ -97,6 +97,12 @@ button:focus-visible, a:focus-visible, #view:focus-visible, textarea:focus-visib
 #line { transition: opacity .45s; } #line.off { opacity: 0; animation: none; }
 #skip { position: fixed; right: var(--edge); top: calc(32 * var(--u)); font-size: var(--tiny); opacity: 0; visibility: hidden; } .film #skip { opacity: .85; visibility: visible; transition: opacity .9s 1.5s; }
 #begin { position: fixed; left: 50%; translate: -50% 0; bottom: calc(110 * var(--u)); font-size: max(38px, 92 * var(--u)); isolation: isolate; } #begin::before { content: ''; position: absolute; inset: -1em -2.2em; z-index: -1; background: radial-gradient(closest-side, rgb(18 13 9 / .62), transparent); } .entry #ui > #begin { opacity: 1; visibility: visible; }
+/* начало фильма (nachalo.js): чёрный экран, название закрашивается, пока собирается деревня, под ним «Начать» */
+.tma { --sky: #000; --blue: #f8efdb; background: #000; }
+.tma #load { transition: opacity 2.2s ease, visibility 0s 2.2s; } .tma.ready #load { opacity: 1; visibility: visible; } .tma.ready.went #load { opacity: 0; visibility: hidden; }
+.tma #loadYear { top: 34vh; font-size: min(17vw, 21vh); color: rgb(248 239 219 / .13); } .tma #loadYear::after { background-image: linear-gradient(var(--blue), var(--blue)); } .tma #loadNote { color: rgb(248 239 219 / .6); }
+.tma.ready #loadNote { visibility: hidden; }
+.tma #ui::before, .tma #ui > * { opacity: 0; visibility: hidden; } .tma #ui > #begin { opacity: 1; visibility: visible; z-index: 6; bottom: 24vh; font-size: max(30px, 62 * var(--u)); } .tma #begin::before { display: none; }
 /* живая страница (stranica.js): на экране только картина, слова написаны в ней самой. #told читает вслух программа для незрячих */
 .page #ui::before, .page #ui header, .page #tools, .page #after, .page #ask, .page #points, .page #hint { opacity: 0; visibility: hidden; }
 .page #skip { opacity: .6; visibility: visible; transition: opacity .9s 2.5s; }
