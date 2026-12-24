@@ -13,7 +13,7 @@ const STEP = 100; const AHEAD = 0.6 // мс между пересчётами; �
 
 export class Zvuk {
   constructor (base = './', { context = null, random = Math.random } = {}) {
-    this.base = base; this.ctx = context; this.rnd = random; this.list = []; this.at = { x: 0, y: 0, h: 2, az: 0 }; this.volume = 1; this.off = new Set(); this.on = false; this.lost = []
+    this.base = base; this.ctx = context; this.rnd = random; this.list = []; this.at = { x: 0, y: 0, h: 2, az: 0 }; this.volume = 1; this.off = new Set(); this.on = false; this.lost = []; this.act = null
     this.sleep = () => { if (this.on) document.hidden ? this.ctx.suspend() : this.ctx.resume() }
   }
 
@@ -30,7 +30,8 @@ export class Zvuk {
     this.out = new GainNode(c, { gain: 0 }); this.dry = new GainNode(c); this.far = new GainNode(c); const echo = new ConvolverNode(c, { buffer: this.echo(), disableNormalization: true })
     const guard = new DynamicsCompressorNode(c, { threshold: -9, ratio: 10, knee: 8, attack: 0.004, release: 0.25 }) // чтобы совпавшие удары не хрипели
     this.dry.connect(this.out); this.far.connect(echo).connect(this.out); this.out.connect(guard).connect(c.destination)
-    for (const s of data.sounds) { const run = { n: 0, t: 0, quiet: s.first || 0 }; for (let i = 0; i < (s.path ? s.count || 1 : s.kind === 'wave' ? s.at.length : 1); i++) this.list.push(this.channel(s, i, run)) }
+    for (const s of data.sounds) { if (s.kind !== 'fon' && !(s.path || s.at)?.length) continue // места ещё нет, значит, молчит
+      const run = { n: 0, t: 0, quiet: s.first || 0 }; for (let i = 0; i < (s.path ? s.count || 1 : s.kind === 'wave' ? s.at.length : 1); i++) this.list.push(this.channel(s, i, run)) }
     const names = [...new Set(data.sounds.flatMap(s => s.files))]; const got = {}; let n = 0
     // сперва ровный фон, он в списке первым, потом голоса; если файл не пришёл, остальное звучит без него
     const one = async () => { for (let f; (f = names.shift());) { try { got[f] = await c.decodeAudioData(await (await fetch(`${this.base}sounds/${f}.mp3`)).arrayBuffer()) } catch { this.lost.push(f) } n++; progress(n / (n + names.length)); for (const s of this.list) if (!s.buf && s.files.every(k => got[k] || this.lost.includes(k))) s.buf = s.files.map(k => got[k]).filter(Boolean) } }
@@ -66,6 +67,7 @@ export class Zvuk {
     for (const s of this.list) {
       if (!s.buf?.length) continue
       if (s.kind === 'fon') { let v = s.base; for (const [x, y, r, k] of s.spots || []) v += k * (1 - soft(Math.hypot(x - e[0], y - e[1]) / r)); v = Math.max(0, v + (s.up || 0) * soft(e[2] / 60)); s.level = v * s.gainTo; s.gain.gain.setTargetAtTime(s.level, now, 0.35); this.loop(s, now); continue }
+      if (s.scene && s.scene !== this.act) { s.level = s.reach = 0; s.went = false; s.gain.gain.setTargetAtTime(0, now, 0.8); continue }
       let where = s.spot
       if (s.path) where = s.here = this.onPath(s, now); else if (s.kind === 'loop') { let best = -1; for (const p of s.at) { const f = this.force(s, p, e)[0]; if (f > best) { best = f; where = p } } }
       if (s.kind === 'event') { s.reach = Math.max(...s.at.map(p => this.force(s, p, e)[0])) * s.gainTo; if (now >= s.next && now >= s.ends) where = this.event(s, now, e) || where }
@@ -111,6 +113,10 @@ export class Zvuk {
   }
 
   // ---------------------------------------------------------------- управление
+  // звуки с полем scene молчат, пока их не позовут: scene('kolodec'), потом scene(null). Стихают плавно
+  scene (name) { this.act = name }
+  // один раз и сейчас: под удар заступа или жест. Место можно дать своё; звук слышен, если его сцена включена
+  once (id, at) { const s = this.list.find(q => q.id === id); if (!this.on || !s?.buf?.length) return false; s.spot = at || s.spot || s.at[0]; s.jump = true; const t = this.ctx.currentTime; let i = Math.floor(this.rnd() * s.buf.length); if (i === s.last) i = (i + 1) % s.buf.length; s.last = i; s.went = true; s.busy = t + this.play(s, s.buf[i], t + 0.03, this.between(0.94, 1.06)); return true }
   fade (v, sec = 0.3) { const g = this.out.gain; const t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(v, t + sec) }
   setVolume (v) { this.volume = v; if (this.on && this.out) this.fade(v, 0.1) }
   stop () { if (!this.on) return; this.on = false; this.fade(0, 0.5); setTimeout(() => { if (!this.on) this.ctx.suspend() }, 600) }
