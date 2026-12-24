@@ -30,10 +30,13 @@ function ferns (w, h, seed = 5) {
   const f = document.createElement('canvas'); f.width = W / 16; f.height = Math.round(H / 16); f.getContext('2d').drawImage(c, 0, 0, f.width, f.height); const d = document.createElement('canvas'); d.width = W; d.height = H; const e = d.getContext('2d', { willReadFrequently: true }); e.imageSmoothingQuality = 'high'; e.drawImage(f, 0, 0, W, H); const A = g.getImageData(0, 0, W, H); const B = e.getImageData(0, 0, W, H).data; for (let i = 0; i < B.length; i += 4) A.data[i + 1] = B[i]; g.putImageData(A, 0, 0)
   const t = new T.CanvasTexture(c); t.colorSpace = T.NoColorSpace; t.anisotropy = 4; return t
 }
+const glassy = u => mat(FROST_V, FROST_F, { uniforms: u, transparent: true, side: T.DoubleSide })
+/** для подготовки программы заранее */
+export const frosted = () => new T.Mesh(new T.PlaneGeometry(1, 1), glassy({ uSize: { value: new T.Vector2(1, 1) }, uThaw: { value: new T.Vector4(0, 0, 1, 1) }, uGrow: { value: 0 }, uFern: { value: null } }))
 /** size: ширина и высота стекла; at: середина; along: куда вдоль стены вправо, если смотреть снаружи; всё в метрах браузера. thaw: где протаяло, середина и полуоси от середины стекла */
 export function frost (scene, at, along, [w, h], thaw) {
   const g = new T.BufferGeometry(); const p = [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([i, j]) => [at.x + along.x * i * w / 2, at.y + j * h / 2, at.z + along.z * i * w / 2]); g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]); const leaf = ferns(w, h)
-  const u = { uSize: { value: new T.Vector2(w, h) }, uThaw: { value: new T.Vector4(...thaw) }, uGrow: { value: 0 }, uFern: { value: leaf } }; const m = still(g, mat(FROST_V, FROST_F, { uniforms: u, transparent: true, side: T.DoubleSide }), 85); scene.add(m); return { u, gone () { scene.remove(m); g.dispose(); m.material.dispose(); leaf.dispose() } }
+  const u = { uSize: { value: new T.Vector2(w, h) }, uThaw: { value: new T.Vector4(...thaw) }, uGrow: { value: 0 }, uFern: { value: leaf } }; const m = still(g, glassy(u), 85); scene.add(m); return { u, gone () { scene.remove(m); g.dispose(); m.material.dispose(); leaf.dispose() } }
 }
 
 export class Fires {

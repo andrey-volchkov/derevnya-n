@@ -279,7 +279,11 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     /** вытоптать землю на глазах: spots как в land.soil, [] вернуть как было */
     wear,
     /** прорезать одно окно насквозь, чтобы через него было видно комнату (listy.js): середина стекла, куда внутрь, полширины и полвысоты, метры браузера. Возвращает, как вставить обратно */
-    window (at, inside, w, h, deep = 0.02) { let best = null; let d = 1e9; for (const q of homes) { const { mid, r: R } = q.body; const k = mid.distanceTo(at) - R; if (k < d) { d = k; best = q.mesh } } const was = best.material; const m = best.material = mat(SOLID_V, SOLID_F, { defines: { HOLE: 1 }, uniforms: { uHole: { value: new T.Vector4(at.x, at.y, at.z, deep) }, uHoleN: { value: new T.Vector4(inside.x, inside.z, w, h) } } }); return () => { best.material = was; m.dispose() } },
+    window (at, inside, w, h, deep = 0.02) {
+      let best = null; let d = 1e9; for (const q of homes) { const { mid, r: R } = q.body; const k = mid.distanceTo(at) - R; if (k < d) { d = k; best = q.mesh } } const m = this.holed().material; m.uniforms.uHole.value.set(at.x, at.y, at.z, deep); m.uniforms.uHoleN.value.set(inside.x, inside.z, w, h); best.material = m; return () => { best.material = solid }
+    },
+    /** та же краска с прорезью: отдельная программа для видеокарты, поэтому её готовят заранее */
+    holed () { return this.cut ??= new T.Mesh(homes[0].mesh.geometry, mat(SOLID_V, SOLID_F, { defines: { HOLE: 1 }, uniforms: { uHole: { value: new T.Vector4() }, uHoleN: { value: new T.Vector4() } } })) },
     get wet () { return lake.visible },
     // реже мазки, если ноутбук не успевает
     thin (k) { lush = k }

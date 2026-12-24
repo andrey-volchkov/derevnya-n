@@ -56,13 +56,13 @@ export class Plennye {
   street (on, empty = false) { for (const m of this.others) m.gone = !on && (empty || !!m.way); if (this.app.teams) this.app.teams.hush = !on }
 
   reset () {
-    this.timers = []; this.state = 'у ворот'; this.own = false; this.answer = null; for (const q of this.things) q.hide(); this.gate(false); this.street(true)
+    this.app.page?.tidy(); this.timers = []; this.state = 'у ворот'; this.own = false; this.answer = null; for (const q of this.things) q.hide(); this.gate(false); this.street(true)
     this.twelve.forEach((m, i) => this.put(m, TWELVE[i], TWELVE[i])); this.five.forEach((m, i) => this.put(m, FIVE[i], FIVE[i])); for (const m of this.later) m.gone = true
   }
 
   /** shown: подводку уже показал фильм года (filmy.js) */
   async begin (again = false, shown = false) {
-    const { choice, stage, nebo, teams } = this.app; choice.close(true); choice.say(''); stage('ask'); const t = U.uTime.value
+    const { choice, stage, nebo, teams, page } = this.app; choice.close(true); choice.say(''); stage('ask'); page.prepare().catch(e => console.error(e)); const t = U.uTime.value
     // партия уже прошла мимо и уходит за плотину
     if (teams) { const s = teams.party(t, 0); if (s < 596 || s > 720) teams.lead(604, t) }
     if (this.answer) { again = true; this.own = false; this.state = 'назад'; await nebo.go({ to: this.up(OVER), swap: [() => this.reset()], evening: 0, pace: 1.35 }).seen; choice.wait(AT, 8) } else {
@@ -79,6 +79,7 @@ export class Plennye {
   // ответ дан: камера уходит в небо, снизу слышно, что решили, а когда опускается, всё уже случилось
   async go (key, own) {
     const { choice, stage, nebo } = this.app; const a = this.answer = ANSWERS[key]; this.own = false; this.state = 'ответ'; choice.wait(null); choice.say(''); await this.wait(0.45); choice.close(); this.state = 'небо'
+    if (await this.app.page.tell(this, key, { jobs: this.settle(key), view: this.up(a.view), ear: a.ear })) { this.state = 'готово'; await this.wait(2.5); stage('after', 'А если иначе?'); return }
     const way = nebo.go({ to: this.up(a.view), ear: a.ear, evening: 1, swap: this.settle(key), cues: [[0.4, () => this.app.zvuk?.once(a.sound)]] })
     await way.seen; this.state = 'готово'; choice.say(own ? a.line : 'Одна изба открыла, за ней остальные'); await way.done; await this.wait(7); stage('after', 'А если иначе?')
   }
