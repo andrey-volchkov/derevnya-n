@@ -63,7 +63,7 @@ export const dressed = (g, f) => { const mine = garb(); wear(g); f(); Object.ass
 
 export const HEAD = /* glsl */`
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
-uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uEye, uSun, uSunC, uSkyC, uLowC, uHazeA, uHazeB, uHaze; uniform vec2 uSail; uniform float uTime, uPx, uShade, uClip, uFine, uGloom, uBeam, uEve, uDrift, uSnow, uLamp, uFall; uniform vec3 uDrop, uEarth; uniform vec4 uAsk[5], uAskY, uFireP[4]; uniform vec3 uFireC[4]; uniform int uFires; uniform vec4 uGate, uMist, uWall, uWallN; uniform vec3 uRay; uniform sampler2DShadow uSh; uniform mat4 uShM; uniform vec2 uShR; uniform sampler2D uBrush, uDaub, uFluff, uDome;
+uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uEye, uSun, uSunC, uSkyC, uLowC, uHazeA, uHazeB, uHaze; uniform vec2 uSail; uniform float uTime, uPx, uShade, uClip, uFine, uGloom, uBeam, uEve, uDrift, uSnow, uLamp, uFall; uniform vec3 uDrop, uEarth, uDawn; uniform vec4 uAsk[5], uAskY, uFireP[4]; uniform vec3 uFireC[4]; uniform int uFires; uniform vec4 uGate, uMist, uWall, uWallN; uniform vec3 uRay; uniform sampler2DShadow uSh; uniform mat4 uShM; uniform vec2 uShR; uniform sampler2D uBrush, uDaub, uFluff, uDome;
 #define sat(x) clamp(x, 0., 1.)
 vec3 toLin(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(vec3(.04045), c)); }
 vec3 toS(vec3 c) { c = sat(c); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(vec3(.0031308), c)); }
@@ -76,7 +76,7 @@ vec3 daub(vec2 p, float d) { float l = max(log2(d / 34.), 0.), f = floor(l), t =
 vec3 rot(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 float sunAt(vec3 p) { vec3 q = (uShM * vec4(p, 1.)).xyz; vec2 e = abs(q.xy - .5); return max(e.x, e.y) < .499 && q.z < 1. ? texture(uSh, q) : 1.; }
 float sunSoft(vec3 p, float r) { vec3 q = (uShM * vec4(p, 1.)).xyz; vec2 e = abs(q.xy - .5); if (max(e.x, e.y) > .495 || q.z > 1.) return 1.; float s = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += texture(uSh, vec3(q.xy + vec2(x, y) * uShR * r, q.z)); return s / 9.; }
-vec3 airy(vec3 v) { float s = pow(sat(dot(normalize(v.xz), normalize(uSun.xz)) * .5 + .5), 2.); return mix(uHazeA, uHazeB, s); }
+vec3 airy(vec3 v) { float s = pow(sat(dot(normalize(v.xz), normalize(uDawn.xz)) * .5 + .5), 2.); return mix(uHazeA, uHazeB, s); }
 // сколько тумана по пути взгляда: он тем реже, чем выше над uMist.x
 float mistTo(vec3 v, float L) { float a = max((uEye.y - uMist.x) / uMist.y, 0.), b = max((uEye.y + v.y * L - uMist.x) / uMist.y, 0.), m = abs(b - a) < .01 ? exp(-a) : (exp(-a) - exp(-b)) / (b - a); return 1. - exp(-uMist.z * L * m); }
 vec3 curve(vec3 c) { return 1.06 * (1. - exp(-c * 1.18)); }

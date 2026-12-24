@@ -44,7 +44,7 @@ export class Nebo {
   go (o) {
     const { app } = this; const { rig, camera } = app; const d = camera.getWorldDirection(V(0, 0, 0)); rig.glide = null; const [[x, y, z], [a, b, c]] = o.to; const end = V(x, z, -y); const at = V(a, c, -b); if (!o.free) rig.solve(end); if (o.mood) { this.mood = o.mood; o.mood.sky.forEach((c, i) => U.uSkyE.value[i].set(...c)) } this.lens0 = app.angle; const e = at.clone().sub(end).normalize()
     const half = camera.fov * RAD / 2; const az0 = Math.atan2(d.x, -d.z); const az1 = Math.atan2(e.x, -e.z)
-    Object.assign(this, { on: true, o, t: 0, rate: o.pace || 1, end, at, from: camera.position.clone(), el0: Math.asin(d.y), el1: Math.asin(e.y), az0, turn: Math.atan2(Math.sin(az1 - az0), Math.cos(az1 - az0)), top: clamp(half + 31 * RAD, 51 * RAD, 70 * RAD), k0: this.k, ran: U.uDrift.value, jobs: (o.swap || []).slice(), cues: (o.cues || []).slice(), swapped: false, above: null })
+    Object.assign(this, { on: true, o, t: 0, rate: o.pace || 1, end, at, from: camera.position.clone(), el0: Math.asin(d.y), el1: Math.asin(e.y), az0, turn: Math.atan2(Math.sin(az1 - az0), Math.cos(az1 - az0)), top: clamp(half + 31 * RAD, 51 * RAD, 70 * RAD), k0: this.k, g0: this.ground, ran: U.uDrift.value, jobs: (o.swap || []).slice(), cues: (o.cues || []).slice(), swapped: false, above: null })
     this.back = [d.clone().multiplyScalar(30).add(this.from), this.from.clone()]; this.ear = o.ear ? [camera.position.x, -camera.position.z, 30, 0] : null; app.view.nebo(true); document.body.classList.add('up')
     this.length = app.calm ? 1.6 : LENGTH; const seen = new Promise(done => { this.seen = done }); return { seen, done: new Promise(done => { this.done = done }) }
   }
@@ -62,11 +62,12 @@ export class Nebo {
     const mid = UP + HOLD * 0.35; const el = t < UP ? slide(this.el0, 0, this.top, 0.03, UP, t) : t < UP + HOLD ? slide(this.top, 0.03, this.top, -0.05, HOLD, t - UP) : slide(this.top, -0.05, this.el1, 0, DOWN - 0.35, t - UP - HOLD)
     const az = this.az0 + this.turn * ease((t - 0.2) / (L - 0.6))
     // подмена: деревни в кадре нет, по одному делу за кадр
-    if (t > mid && !this.above) this.above = this.descent(); else if (t > mid && this.jobs.length) this.jobs.shift()(); if (t > mid && !this.jobs.length && !this.swapped) { this.swapped = true; this.light(o.evening ?? 1) }
+    if (t > mid && !this.above) this.above = this.descent(); else if (t > mid && this.jobs.length) this.jobs.shift()(); if (t > mid && !this.jobs.length && !this.swapped) this.swapped = true
     if (!this.above) camera.position.copy(this.from).setY(this.from.y + LIFT * ease(t / UP)); else camera.position.copy(this.end).addScaledVector(this.above, 1 - ease(((t - UP - HOLD * 0.7) / (DOWN + HOLD * 0.3)) ** 0.92 || 0))
     if (o.lens) app.lens(this.lens0 + (o.lens - this.lens0) * smooth(UP, L - 1, t))
     rig.pos.copy(camera.position); camera.up.set(0, 1, 0); camera.lookAt(way(az, el, v).add(camera.position)); camera.updateMatrixWorld()
-    this.sky(this.k0 + ((o.evening ?? 1) - this.k0) * smooth(0.9, UP + HOLD + DOWN * 0.42, t)); U.uDrift.value = this.ran + DRIFT * ease((t - 0.3) / (L - 0.3))
+    // свет внизу меняется вместе с небом: им же освещён снег, который летит у самых глаз. Раньше свет менялся разом, и хлопья чернели на ещё светлом небе
+    const eve = o.evening ?? 1; const dusk = smooth(0.9, UP + HOLD + DOWN * 0.36, t); this.sky(this.k0 + (eve - this.k0) * dusk); this.light(this.g0 + (eve - this.g0) * dusk); U.uDrift.value = this.ran + DRIFT * ease((t - 0.3) / (L - 0.3))
     // слушаем над самым местом: чем выше взгляд, тем дальше и глуше. К концу слышно оттуда, где камера
     if (this.ear) { const near = smooth(0, 1, t); const home = smooth(L - 2.6, L - 0.4, t); const p = camera.position; const h = 12 + 24 * smooth(0.6, UP, t) * (1 - smooth(UP + HOLD * 0.6, UP + HOLD + DOWN * 0.45, t)); const mix = (a, b, c) => { const q = a + (b - a) * near; return q + (c - q) * home }; this.ear = [mix(this.from.x, o.ear[0], p.x), mix(-this.from.z, o.ear[1], -p.z), mix(30, h, p.y - app.land.height(p.x, p.z)), az / RAD] }
     if (was < L - EARLY && t >= L - EARLY) this.seen(); if (t >= L) this.finish()

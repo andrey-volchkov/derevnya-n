@@ -61,7 +61,7 @@ export class Folk {
   constructor (pk, picture, land, list) {
     this.pk = pk; this.land = land; this.near = 1; this.on = true; this.meshes = []; this.caps = numbers(SHADE, list.length); const X = V(); const Y = V(); this.axes = [X, Y]; this.pic = tex(picture, { wrap: T.ClampToEdgeWrapping, aniso: 4 }); this.picture = picture
     const info = this.info = pk.head.lyudi; if (!info.move) { const a = pk.arr('dvizh').slice(); const k = info.reach / 32767; const w = info.bones.length * 12; for (const h of Object.values(info.who)) for (const { row, frames } of Object.values(h.acts || {})) for (let i = (row + 1) * w; i < (row + frames) * w; i++) a[i] += a[i - w]      // в файле лежит, на сколько кадр отличается от прошлого
-      const move = new Float32Array(a.length); for (let i = 0; i < a.length; i++) move[i] = a[i] * k; info.move = move }
+      const move = new Float32Array(a.length); for (let i = 0; i < a.length; i++) move[i] = a[i] * k; info.move = move; soften(info) }
     this.table = table(info.move, info.bones.length * 3); const mesh = mat(MESH_V, MESH_F, { uniforms: { uWalk: { value: this.table }, uPic: { value: this.pic }, uHalf: { value: info.half } } }); this.mesh = mesh
     this.tally = {}; this.men = list.map((o, row) => this.man(o, row)); const need = {}; for (const m of this.men) for (const k of m.parts) need[k] = (need[k] || 0) + 1
     this.kinds = new Map(Object.entries(need).map(([name, count]) => { let from = 0; const lods = info.who[name].n.map(n => {
@@ -84,8 +84,8 @@ export class Folk {
   /** куда человек поглядывает на ходу: каждые несколько секунд выбирает, в какую сторону, чаще всего вперёд */
   peek (m, t) {
     if (m.gaze || m.eyes) { let a = 0; if (m.gaze) { a = Math.atan2(m.gaze[0] - m.at.x, -m.gaze[1] - m.at.z) - m.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(a) > 2.6) a = 0; a = Math.max(-GAZE, Math.min(GAZE, a)) } const dt = m.last === null ? 0 : Math.min(0.1, Math.max(0, t - m.last)); m.last = t; m.eyes += (a - m.eyes) * (1 - Math.exp(-dt * 3.2)); if (!m.gaze && Math.abs(m.eyes) < 0.01) { m.eyes = 0; m.last = null } m.peer = m.eyes * m.flip; m.nod = 0; return }
-    const k = m.sits || m.glance === false || !PEEK.some(n => m.act === m.head.acts[n]) ? 0 : m.go; if (!k) { m.peer = m.nod = 0; return } const kid = m.head.H < 1.4 ? 1.35 : 1; const time = t / (2.6 + 1.9 * hash(m.row, 7)) + hash(m.row, 3) * 9; const i = Math.floor(time); const f = Math.min(1, (time - i) * 5); const e = f * f * (3 - 2 * f)
-    const to = j => { const r = hash(m.row, j); return r < 0.40 ? 0 : (r < 0.70 ? -1 : 1) * (0.28 + 0.34 * hash(j, m.row)) }; const down = j => 0.16 * hash(m.row + 31, j) - 0.08; m.peer = k * kid * (to(i - 1) * (1 - e) + to(i) * e); m.nod = k * (down(i - 1) * (1 - e) + down(i) * e)
+    const k = m.sits || m.glance === false || !PEEK.some(n => m.act === m.head.acts[n]) ? 0 : m.go; if (!k) { m.peer = m.nod = 0; return } const kid = m.head.H < 1.4 ? 1.35 : 1; const time = t / (2.6 + 1.9 * hash(m.row, 7)) + hash(m.row, 3) * 9; const i = Math.floor(time); const f = Math.min(1, (time - i) * 2.2); const e = f * f * (3 - 2 * f)
+    const to = j => { const r = hash(m.row, j); return r < 0.40 ? 0 : (r < 0.70 ? -1 : 1) * (0.24 + 0.28 * hash(j, m.row)) }; const down = j => 0.16 * hash(m.row + 31, j) - 0.08; m.peer = k * kid * (to(i - 1) * (1 - e) + to(i) * e); m.nod = k * (down(i - 1) * (1 - e) + down(i) * e)
   }
   /** снимает шапку в секунду сцены doff и стоит без неё, в секунду don надевает снова (та же запись назад) */
   hat (m, t) {
@@ -95,8 +95,8 @@ export class Folk {
   /** где человек в секунду t и в какой точке движения: одно вытекает из другого, поэтому ступни не скользят */
   where (m, t) {
     const time = t + m.late; const a = m.base || m.act; const turn = (x, n) => ((x % 1) + 1) % 1 * n
-    if (m.sits) { m.ph = m.hold === undefined ? turn(time / a.time, a.frames) : turn(m.hold, a.frames); if (m.base) this.hat(m, t); m.at.set(m.home[0], 0, -m.home[1]); m.yaw = Math.PI - (m.az || 0) * Math.PI / 180 } else {
-      const d = m.stops ? ride(m, time) : time * m.speed; const q = m.along(d); m.way.at(q, m.at); m.yaw = m.way.yaw(q); m.ph = turn(m.steps(q) / (a.speed * a.time * m.tall), a.frames); if (m.rest) m.ph2 = turn(time / m.rest.time, m.rest.frames)
+    if (m.sits) { m.ph = m.hold === undefined ? turn(time * own(m) / a.time, a.frames) : turn(m.hold, a.frames); if (m.base) this.hat(m, t); m.at.set(m.home[0], 0, -m.home[1]); m.yaw = Math.PI - (m.az || 0) * Math.PI / 180 } else {
+      const d = m.stops ? ride(m, time) : time * m.speed; const q = m.along(d); m.way.at(q, m.at); m.yaw = m.way.yaw(q); m.ph = turn(m.steps(q) / (a.speed * a.time * m.tall), a.frames); if (m.rest) m.ph2 = turn(time * own(m, m.rest) / m.rest.time, m.rest.frames)
       if (m.flock) { const w = m.off + 0.12 * Math.sin(d / 4.3 + m.row * 1.9); m.at.x += w * Math.cos(m.yaw); m.at.z -= w * Math.sin(m.yaw) }
       if (m.mix > 0) { const b = this.info.bones.indexOf(m.plant); const p = a3.set(...m.head.joints[b]); this.joint(a, m.ph, b, p, a1).sub(this.joint(m.rest, m.ph2, b, p, a2)).multiplyScalar(m.mix * m.tall); const x = a1.x * m.flip; m.at.x += x * Math.cos(m.yaw) + a1.z * Math.sin(m.yaw); m.at.z += a1.z * Math.cos(m.yaw) - x * Math.sin(m.yaw) }      // опорная ступня остаётся на месте, качнётся тело
     }
@@ -135,6 +135,18 @@ export class Folk {
   dispose () { for (const m of this.meshes) { m.removeFromParent(); m.geometry.dispose() } this.mesh.dispose(); this.shade.material.dispose(); if (this.blaze) { this.flame.material.dispose(); this.glow.material.dispose(); this.blaze.dispose() } this.table.dispose(); this.caps.dispose(); this.pic.dispose() }
 }
 
+// Стоят спокойно. В записи человек замирает и вдруг за полсекунды поворачивает голову с плечами: издали это видно как рывок раз в несколько секунд. Размазываем поворот по соседним кадрам и растягиваем круг.
+// [какие движения, на сколько секунд размазать, во сколько раз дольше круг]. Работу и ходьбу не трогаем. Кто просто стоит, живёт ещё и в своём темпе (own), чтобы толпа не поворачивалась по одним часам
+const CALM = [[/^(stoit|zhdet|bez_shapki)/, 0.6, 1.6], [/^govorit/, 0.24, 1.5], [/^pokazyvaet/, 0.34, 1.5], [/^greetsya/, 0.13, 1.2]]; const ALONE = /^(stoit|zhdet)/
+export const own = (m, a = m.act) => a.alone ? 0.86 + 0.28 * hash(m.row, 11) : 1
+function soften (info) {
+  const w = info.bones.length * 12; const M = info.move
+  for (const h of Object.values(info.who)) for (const [name, a] of Object.entries(h.acts || {})) {
+    const rule = CALM.find(q => q[0].test(name)); if (!rule || a.speed > 0 || a.frames < 8 || a.soft) continue; const { row, frames: n } = a; const s = rule[1] * n / a.time; const R = Math.ceil(s * 2.6); const k = Array.from({ length: R * 2 + 1 }, (_, i) => Math.exp(-(((i - R) / s) ** 2) / 2)); const sum = k.reduce((x, y) => x + y, 0)
+    const from = M.slice(row * w, (row + n) * w); const to = M.subarray(row * w, (row + n) * w).fill(0); for (let f = 0; f < n; f++) for (let j = 0; j < k.length; j++) { const o = (f + j - R + n * 4) % n * w; const q = k[j] / sum; const e = f * w; for (let i = 0; i < w; i++) to[e + i] += from[o + i] * q }
+    a.soft = true; a.time *= rule[2]; a.alone = ALONE.test(name)
+  }
+}
 const EACH = ['iMan', 'iAct', 'iDye', 'iMix', 'iFire', 'iHead']; const STOPS = ['idti', 'tolpa', 'fakel', 'voda', 'lopata', 'nesut']; const SOIL = { lopata: '#5a4636', glina: '#a4512f' }; const LONG = { lopata: 0.7, ruzhyo: 0.9, udochka: 2.6, soha: 2.2 }; const ease = x => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }; const TIP = V(0, 0.52, 0)
 const LIVE = ['idti', 'tolpa', 'fakel', 'lopata', 'stoit', 'zhdet']; const PEEK = ['idti', 'tolpa', 'fakel', 'lopata', 'fakel_1', 'shag_1', 'shag_2', 'shag_3']; const TALL = [0, 0.030, -0.030, 0.045, -0.045, 0.015, -0.015]
 const gaits = (all, name) => [all[name] || all.idti, ...(name === 'fakel' ? ['fakel_1'] : name === 'idti' || name === 'tolpa' ? ['shag_1', 'shag_2', 'shag_3'] : []).map(k => all[k]).filter(Boolean)]

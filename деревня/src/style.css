@@ -21,7 +21,7 @@ p, h1, h2, ul { margin: 0; padding: 0; font: inherit; list-style: none; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-shadow: inherit; text-align: inherit; }
 a { color: inherit; text-decoration: none; }
 button:focus-visible, a:focus-visible, #view:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--cream); outline-offset: 5px; }
-#view:focus-visible { outline-offset: -4px; }
+#view:focus-visible { outline: none; }      /* белую рамку по краю экрана Андрей попросил убрать 24 декабря 2026 */
 
 /* ---------- закраска: поверх слова лежит то же слово, внутри его букв видна полоса краски. --f: сколько закрашено, от 0 до 1 */
 .coat { position: relative; display: inline-block; white-space: nowrap; }
@@ -89,7 +89,7 @@ button:focus-visible, a:focus-visible, #view:focus-visible, textarea:focus-visib
 .asking #ui::before { background: linear-gradient(rgb(18 13 9 / .5), transparent calc(220 * var(--u))), linear-gradient(transparent calc(100% - 230 * var(--u)), rgb(18 13 9 / .62)); }
 #foot { position: fixed; left: 4vw; right: 4vw; bottom: calc(18 * var(--u)); text-align: center; text-wrap: balance; }
 #line { font-size: max(30px, 77 * var(--u)); line-height: 1.05; }
-#line.new { animation: come 1.1s ease both; }
+#line.new { animation: come .7s ease both; }
 @keyframes come { from { opacity: 0; } }
 /* фильм года (kino.js): на экране картина, строка и маленькое «Пропустить» */
 .film #ui header, .film #tools, .film #after { opacity: 0; visibility: hidden; }

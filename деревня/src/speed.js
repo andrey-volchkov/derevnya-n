@@ -7,7 +7,7 @@ export class Meter {
   // короткое имя видеокарты: из «ANGLE (AMD, AMD Radeon(TM) 840M Graphics (0x1234) Direct3D11 ..., D3D11)» остаётся «AMD Radeon(TM) 840M Graphics»
   get name () { const inner = /^ANGLE \((.*)\)/.exec(this.card); const part = inner ? (inner[1].split(',')[1] || inner[1]) : this.card.split(',')[0]; return part.replace(/\(0x[0-9A-Fa-f]+\)/g, '').replace(/\s(Direct3D|OpenGL|D3D)\S*.*$/, '').replace(/^\s*ANGLE Metal Renderer:\s*/, '').replace(/\s+/g, ' ').trim() || 'неизвестна' }
 
-  tick (now) { const d = now - this.last; this.last = now; if (d > 0 && d < 5000) { this.ms += (Math.min(d, 1000) - this.ms) * 0.06; if (this.log) this.log.push(d) } return Math.min(Math.max(d, 0), 100) / 1000 }
+  tick (now) { const d = now - this.last; this.last = now; if (d > 0 && d < 5000) { this.ms += (Math.min(d, 1000) - this.ms) * 0.06; if (this.log) this.log.push(d) } return Math.min(Math.max(d, 0), 100, Math.max(34, this.ms * 1.8)) / 1000 }
 
   begin () { this.q = null; if (this.ext && this.queue.length < 8) { this.q = this.gl.createQuery(); this.gl.beginQuery(this.ext.TIME_ELAPSED_EXT, this.q) } }
   end () {

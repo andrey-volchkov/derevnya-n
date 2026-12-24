@@ -1,6 +1,7 @@
 // Люди рассказа: стоят, оборачиваются, держат сноп. Обычные жители живут по часам (crowd.js), а эти ждут, что решит зритель. Ходить они не умеют нарочно: ходьбу из показа Андрей убрал 24 декабря 2026
 // Тело, шаг и позы те же, из ../персонажи. В списке жителей у них стоит led: true, до начала рассказа их не видно (gone).
 import { T, smooth } from './core.js'
+import { own } from '../../персонажи/src/lyudi.js'
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z); const near = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)); const turn = (x, n) => ((x % 1) + 1) % 1 * n
 const LIFT = 0.045
@@ -31,6 +32,6 @@ export class Led {
   where (m, t) {
     const A = m.head.acts; m.at.set(m.pos.x, this.land.height(m.pos.x, m.pos.z) + LIFT + m.lift - (m.down || 0), m.pos.z); m.yaw = m.face; const g = m.grip
     if (g) { const hold = A[g.hold || g.walk]; if (m.arms < 1) { m.act = hold; m.rest = A.stoit; m.mix = 1 - smooth(0, 1, m.arms) } else { m.act = A[g.walk]; m.rest = hold; m.mix = g.hold ? 1 : 0 } } else m.mix = 1 - smooth(0.05, 0.95, m.go)
-    const at = a => turn(a.speed > 0 ? m.row * 0.37 + (m.trod || 0) / (a.speed * a.time * m.tall) : (t - this.lag + m.late) / a.time, a.frames); m.ph = at(m.act); m.ph2 = at(m.rest); return m
+    const at = a => turn(a.speed > 0 ? m.row * 0.37 + (m.trod || 0) / (a.speed * a.time * m.tall) : (t - this.lag + m.late) * own(m, a) / a.time, a.frames); m.ph = at(m.act); m.ph2 = at(m.rest); return m
   }
 }

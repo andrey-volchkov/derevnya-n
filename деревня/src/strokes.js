@@ -169,7 +169,7 @@ export const setMat = (face, root) => t => mat(SET_V, DAB_F, { ...LAY, uniforms:
 export const setShade = face => t => depth(SET_V, { uniforms: { uSet: { value: t }, uFace: { value: face }, uRoot: { value: 0 } }, cut: true })
 
 // ---------------------------------------------------------------- небо: сначала гладкое, поверх него широкие мазки того же неба
-export const SKY = /* glsl */`uniform vec3 uSkyD[14], uSkyE[14]; uniform vec2 uCover; uniform vec4 uFlash; uniform vec3 uDawn;
+export const SKY = /* glsl */`uniform vec3 uSkyD[14], uSkyE[14]; uniform vec2 uCover; uniform vec4 uFlash;
 // краски неба: у горизонта от солнца и к солнцу (0, 1), выше (2, 3), над головой 4, сияние 5, кучевые: тень 6, свет 7 и 8, перистые 9 и 10, облака над головой: тень 11, свет 12 и 13
 vec3 hue(int i) { return mix(uSkyD[i], uSkyE[i], uEve); }
 // uEve: день или закат. uDrift: облака и мазки плывут вокруг, цвет мазок уносит с собой
