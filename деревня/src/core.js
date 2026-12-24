@@ -43,7 +43,12 @@ export const U = {
   // зима: 1 снег лежит, uLamp свет в окнах, uFall густота снегопада, uDrop насколько снег уже снесло и насколько он упал
   uSnow: { value: 0 }, uLamp: { value: 0 }, uFall: { value: 0 }, uDrop: { value: new T.Vector3() }, uEarth: { value: new T.Vector3(1.36, 1.10, 1.14) },
   // выбор: деревня в тени тучи (uGloom от 0 до 1), а на нескольких местах солнце (choice.js). uAsk: x, z, радиус, сила, пятое без лучей; uAskY: высота земли там; uBeam: насколько видны лучи, uRay: откуда они падают
-  uGloom: { value: 0 }, uAsk: { value: [0, 1, 2, 3, 4].map(() => new T.Vector4(0, 0, 1, 0)) }, uAskY: { value: new T.Vector4() }, uBeam: { value: 0 }, uRay: { value: V(0, 1, 0) }
+  uGloom: { value: 0 }, uAsk: { value: [0, 1, 2, 3, 4].map(() => new T.Vector4(0, 0, 1, 0)) }, uAskY: { value: new T.Vector4() }, uBeam: { value: 0 }, uRay: { value: V(0, 1, 0) },
+  // живой огонь (ogon.js): место и сила, цвет; uFires: сколько их сейчас горит, ноль почти ничего не стоит
+  // туман по низинам: на какой высоте лежит, какой толщины, густота. Ноль: его нет
+  uMist: { value: new T.Vector4(0, 1, 0, 0) },
+  // uGate: ворота между огнём и двором, от их столбов на снегу лежат тени: x, z середины, сила
+  uGate: { value: new T.Vector4(0, 0, 0, 0) }, uFires: { value: 0 }, uFireP: { value: [0, 1, 2, 3].map(() => new T.Vector4(0, 0, 0, 0)) }, uFireC: { value: [0, 1, 2, 3].map(() => new T.Vector3(1, 0.42, 0.12)) }
 }
 // Два года в одном кадре (oblet.js): свет, тень, небо и погода у каждого свои, остальное общее.
 //   const winter = garb(); wear(twin(winter))      // дальше пишут уже в копию, зима не тронута
@@ -57,7 +62,7 @@ export const dressed = (g, f) => { const mine = garb(); wear(g); f(); Object.ass
 
 export const HEAD = /* glsl */`
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
-uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uEye, uSun, uSunC, uSkyC, uLowC, uHazeA, uHazeB, uHaze; uniform vec2 uSail; uniform float uTime, uPx, uShade, uClip, uFine, uGloom, uBeam, uEve, uDrift, uSnow, uLamp, uFall; uniform vec3 uDrop, uEarth; uniform vec4 uAsk[5], uAskY; uniform vec3 uRay; uniform sampler2DShadow uSh; uniform mat4 uShM; uniform vec2 uShR; uniform sampler2D uBrush, uDaub, uFluff, uDome;
+uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uEye, uSun, uSunC, uSkyC, uLowC, uHazeA, uHazeB, uHaze; uniform vec2 uSail; uniform float uTime, uPx, uShade, uClip, uFine, uGloom, uBeam, uEve, uDrift, uSnow, uLamp, uFall; uniform vec3 uDrop, uEarth; uniform vec4 uAsk[5], uAskY, uFireP[4]; uniform vec3 uFireC[4]; uniform int uFires; uniform vec4 uGate, uMist; uniform vec3 uRay; uniform sampler2DShadow uSh; uniform mat4 uShM; uniform vec2 uShR; uniform sampler2D uBrush, uDaub, uFluff, uDome;
 #define sat(x) clamp(x, 0., 1.)
 vec3 toLin(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(vec3(.04045), c)); }
 vec3 toS(vec3 c) { c = sat(c); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(vec3(.0031308), c)); }
@@ -70,19 +75,25 @@ vec3 daub(vec2 p, float d) { float l = max(log2(d / 34.), 0.), f = floor(l), t =
 vec3 rot(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 float sunAt(vec3 p) { vec3 q = (uShM * vec4(p, 1.)).xyz; vec2 e = abs(q.xy - .5); return max(e.x, e.y) < .499 && q.z < 1. ? texture(uSh, q) : 1.; }
 float sunSoft(vec3 p, float r) { vec3 q = (uShM * vec4(p, 1.)).xyz; vec2 e = abs(q.xy - .5); if (max(e.x, e.y) > .495 || q.z > 1.) return 1.; float s = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += texture(uSh, vec3(q.xy + vec2(x, y) * uShR * r, q.z)); return s / 9.; }
-vec3 dome(vec3 d) { return textureLod(uDome, vec2(atan(d.x, -d.z) / 6.283185 + .5, (asin(clamp(d.y, -1., 1.)) + .15) / 1.7208), 0.).rgb; }
+vec3 airy(vec3 v) { float s = pow(sat(dot(normalize(v.xz), normalize(uSun.xz)) * .5 + .5), 2.); return mix(uHazeA, uHazeB, s); }
+// сколько тумана по пути взгляда: он тем реже, чем выше над uMist.x
+float mistTo(vec3 v, float L) { float a = max((uEye.y - uMist.x) / uMist.y, 0.), b = max((uEye.y + v.y * L - uMist.x) / uMist.y, 0.), m = abs(b - a) < .01 ? exp(-a) : (exp(-a) - exp(-b)) / (b - a); return 1. - exp(-uMist.z * L * m); }
+vec3 curve(vec3 c) { return 1.06 * (1. - exp(-c * 1.18)); }
+vec3 dome(vec3 d) { vec3 c = textureLod(uDome, vec2(atan(d.x, -d.z) / 6.283185 + .5, (asin(clamp(d.y, -1., 1.)) + .15) / 1.7208), 0.).rgb; return uMist.z < 1e-5 ? c : mix(c, toS(curve(airy(d))), mistTo(d, 900.)); }
 // тени облаков медленно плывут над деревней. Во время выбора туча закрывает всё, кроме освещённых мест: gLit запоминает, насколько светло именно здесь
 float gLit = 0.;
 float cloud(vec2 p) { float n = textureLod(uFluff, p / 540. + vec2(uTime * -.0016, uTime * .0005) + uSail, 0.).r, c = mix(1., uShade, smoothstep(.52, .62, n)); if (uGloom < .001) return c;
   vec2 q = p + (textureLod(uFluff, p / 70., 0.).rg - .5) * 10.; gLit = 0.; for (int i = 0; i < 5; i++) { vec4 a = uAsk[i]; gLit = max(gLit, a.w * (1. - smoothstep(a.z * .70, a.z * 1.12, length(q - a.xy)))); } return mix(mix(c, .07, uGloom), 1.30, sat(gLit * uGloom)); }
-vec3 haze(vec3 c, vec3 P) { vec3 v = P - uEye; float d = length(v), h = (1. - exp(-max(d - uHaze.x, 0.) / uHaze.y)) * uHaze.z; float s = pow(sat(dot(normalize(v.xz), normalize(uSun.xz)) * .5 + .5), 2.); return mix(c, mix(uHazeA, uHazeB, s), h); }
-vec3 curve(vec3 c) { return 1.06 * (1. - exp(-c * 1.18)); }
+vec3 haze(vec3 c, vec3 P) { vec3 v = P - uEye; float d = length(v), h = (1. - exp(-max(d - uHaze.x, 0.) / uHaze.y)) * uHaze.z; if (uMist.z > 1e-5) h = 1. - (1. - h) * (1. - mistTo(v / d, d) * (.80 + .40 * textureLod(uFluff, P.xz / 46. + uTime * .004, 0.).r)); return mix(c, airy(v), sat(h)); }
 const vec3 SNOW = vec3(.76, .81, .89);
 // краска: один цвет на мазок, свет солнца, свет неба, лёгкий разнобой тона и тепла от мазка к мазку
 // склоны к солнцу освещаем не сильнее, чем в полтора раза ярче ровной земли: иначе трава и глина на них золотые, как крыши
 float slopeSun(vec3 n) { return .42 / max(dot(n, uSun), .42); }
+// костёр, фонарь, печь: чем дальше, тем слабее; отвернувшееся от огня остаётся тёмным
+float posts(vec3 P, vec3 F) { if (uGate.w < .01 || (P.x - uGate.x) * (F.x - uGate.x) > 0.) return 1.; float t = (uGate.x - P.x) / (F.x - P.x), y = mix(P.z, F.z, t) - uGate.y, s = 1.; float a = abs(y); for (int i = 0; i < 5; i++) { float k = i == 0 ? .12 : i == 1 ? 2.26 : i == 2 ? 2.60 : i == 3 ? 4.5 : 6.3, r = i == 2 ? .15 : .06; s = min(s, smoothstep(r * .3, r + .10 + .25 * t, abs(a - k)) + .12); } return mix(1., min(s, 1.), uGate.w); }
+vec3 fires(vec3 n, float ao, vec3 P) { vec3 s = vec3(0.); for (int i = 0; i < 4; i++) { if (i >= uFires) break; vec4 F = uFireP[i]; vec3 l = F.xyz - P; float d = dot(l, l); s += uFireC[i] * F.w * (.03 + .97 * sat(dot(n, l) / sqrt(d) * .88 + .12)) / (d + .30) * posts(P, F.xyz); } return s * mix(.45, 1., ao); }
 vec3 paint(vec3 alb, vec3 n, float vis, float ao, vec2 j, vec3 P) {
-  vec3 E = uSunC * (sat(dot(n, uSun)) * vis) + mix(uLowC, uSkyC, n.y * .5 + .5) * ao * (1. + uGloom * mix(vec3(-.30, -.26, -.16), vec3(1.10, .62, .16), sat(gLit))); vec3 c = alb * E * (.80 + .40 * j.x); c *= mix(vec3(1.15, .97, .80), vec3(.86, .99, 1.22), j.y); return toS(curve(haze(c, P))); }
+  vec3 E = uSunC * (sat(dot(n, uSun)) * vis) + mix(uLowC, uSkyC, n.y * .5 + .5) * ao * (1. + uGloom * mix(vec3(-.30, -.26, -.16), vec3(1.10, .62, .16), sat(gLit))); if (uFires > 0) E += fires(n, ao, P); vec3 c = alb * E * (.80 + .40 * j.x); c *= mix(vec3(1.15, .97, .80), vec3(.86, .99, 1.22), j.y); return toS(curve(haze(c, P))); }
 `
 // мазок: лежит вдоль направления X, шириной поперёк, один цвет на весь мазок. corner: угол прямоугольника от -1 до 1.
 // Слово flat у цвета не ставить: из-за него браузер в Windows прогоняет каждый мазок через лишнюю ступень видеокарты, а цвет у всех углов и так один.

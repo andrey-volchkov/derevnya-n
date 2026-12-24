@@ -23,6 +23,7 @@ import { remember, trails } from './pamyat.js'
 import { Perehod } from './perehod.js'
 import { OAK } from './oblet.js'
 import { Kino } from './kino.js'
+import { Page } from './stranica.js'
 
 const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const READY = Object.keys(__SIZES__).map(Number); const YEAR = READY.find(y => y === +q.get('god')) || READY[0]; const canvas = document.querySelector('#view')
 const PLACE = POINTS[q.get('t')] ? q.get('t') : 'prud'; const face = look(YEAR); const LINE = face.line || 'Деревня N'; opening(YEAR, LINE, face.cream)
@@ -44,7 +45,7 @@ app.resize = () => {
   camera.aspect = w / h; if (!SHOT) app.lens(); app.view.size(renderer.domElement.width, renderer.domElement.height); app.both?.size(renderer.domElement.width, renderer.domElement.height)
 }
 // угол объектива в градусах при обычном экране, на узком шире. Обычный 40, фильм года берёт и меньше (kino.js)
-let lens = 40; app.lens = (f = lens) => { lens = f; camera.fov = 2 * Math.atan(Math.tan(f * Math.PI / 360) * Math.min(Math.max(1, 1.45 / camera.aspect), 1.9)) * 180 / Math.PI; camera.updateProjectionMatrix() }
+let lens = 40; app.lens = (f = lens) => { app.angle = lens = f; camera.fov = 2 * Math.atan(Math.tan(f * Math.PI / 360) * Math.min(Math.max(1, 1.45 / camera.aspect), 1.9)) * 180 / Math.PI; camera.updateProjectionMatrix() }
 app.draw = () => {
   camera.updateMatrixWorld(); U.uEye.value.copy(camera.position); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height
   renderer.info.reset(); app.meter.begin(); (app.both || app.view).draw(); app.meter.end(); app.tris = renderer.info.render.triangles; app.calls = renderer.info.render.calls
@@ -90,7 +91,7 @@ app.turn = async (year, ready = () => true, apart = false) => {
 
 async function boot () {
   const show = SHOT ? () => {} : progress(); watch((__SIZES__[YEAR] || 14e6) + (PEOPLE[YEAR] ? __LYUDI__[YEAR] : 0) + (LIFE[YEAR] ? __ZVERI__ : 0), show); await app.load(YEAR); show(1); watch(1, () => {}); if (!SHOT) await new Promise(a => setTimeout(a, 60))
-  enter(await raise(YEAR)); app.leap = new Perehod(app); app.kino = new Kino(app); app.rig.jump(PLACE); app.resize(); addEventListener('resize', () => { app.resize(); app.entry?.resize() })
+  enter(await raise(YEAR)); app.leap = new Perehod(app); app.kino = new Kino(app); app.page = new Page(app); app.rig.jump(PLACE); app.resize(); addEventListener('resize', () => { app.resize(); app.entry?.resize() })
   // год в небе: только при обычном входе. Со ссылки на точку обзора или сразу на вопрос его нет
   if (!SHOT && !q.has('t') && !q.has('vybor')) { await font(); app.entry = new Entry(app, LINE, face.cream, !app.calm && app.kino.has()) }
   app.view.warm(); app.draw(); if (broken) throw new Error(broken)
@@ -98,7 +99,7 @@ async function boot () {
 
 const FALL = new T.Vector3(0.55, -1.25, 0.3)      // куда и как быстро несёт снег, метров в секунду
 // шаг времени: камера, вопрос года и то, что за ним следует
-app.stage = () => {}; app.chose = key => remember(app.year, key); app.tick = dt => { for (const f of breaths.splice(0)) f(); U.uDrop.value.addScaledVector(FALL, dt); if (app.entry && !app.entry.step(dt)) app.entry = null; if (app.leap.on) { app.leap.move(dt); return } if (app.kino.on) app.kino.move(dt); else if (app.nebo.on) app.nebo.move(dt); else app.rig.update(dt); app.nebo.step(dt); app.leap.step(dt); app.story?.step(dt); app.choice.step(dt) }
+app.stage = () => {}; app.chose = key => remember(app.year, key); app.tick = dt => { for (const f of breaths.splice(0)) f(); U.uDrop.value.addScaledVector(FALL, dt); if (app.entry && !app.entry.step(dt)) app.entry = null; if (app.leap.on) { app.leap.move(dt); return } if (app.kino.on) app.kino.move(dt); else if (app.page.on) app.page.move(dt); else if (app.nebo.on) app.nebo.move(dt); else app.rig.update(dt); app.nebo.step(dt); app.leap.step(dt); app.story?.step(dt); app.choice.step(dt) }
 const loop = now => {
   const dt = app.meter.tick(now); U.uTime.value = now / 1000; if (app.fly) app.fly(); else app.tick(dt)
   app.draw(); app.hear && app.hear(); app.onFrame && app.onFrame(now); requestAnimationFrame(loop)

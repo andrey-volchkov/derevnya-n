@@ -8,6 +8,9 @@ import { Sails, Wash, cut } from './veter.js'
 import { freedom } from './melochi.js'
 import { glue, lay } from './veshchi.js'
 
+// Живая страница: чем управляет stranica.js. Одно на все годы, в обычной деревне всё выключено. uNook: темнота в том углу картины, где лежат слова: середина, радиус, сила
+export const PAGE = { uFocus: { value: new T.Vector4(0, 1, 0, 1) }, uWords: { value: null }, uInk: { value: new T.Vector4(0, 0.6, 0, 1) }, uPlace: { value: new T.Vector4(0, 0, 1, 1) }, uNook: { value: new T.Vector4(0, 0, 1, 0) } }
+
 // Насколько подробно рисуем. leaf и straw: насколько гуще кроны и крыши и предел густоты, near: до какого расстояния подробные фигуры и стволы,
 // oil: крупность размывки краски, glass: чёткость отражения в пруду. Мельчат мазки земли, воды, плетней и неба в strokes.js.
 const DETAIL = {
@@ -20,9 +23,13 @@ const GROUND_F = LAND + SOFT + 'in vec3 vP; out vec4 o; void main() {' + CLIP + 
   float d = distance(vP, uEye); vec3 k = daub(vP.xz, d), a = tune(mapSoft(vP.xz + (k.rb - .5) * min(d * .05, 9.), 1.5)); vec3 n = normalize(slope(relief(vP.xz)) + vec3(0., .4, 0.)); float vis = sunSoft(vP + vec3(0., .12, 0.), .14) * cloud(vP.xz) * slopeSun(n); o = vec4(paint(a, n, vis, .95, mix(vec2(.5), k.rb, (1. - .5 * smoothstep(50., 140., d)) * (1. - .5 * uSnow)), vP), 1.); }`
 // постройки: цвет крупными мазками вдоль стены
 const SOLID_V = 'in vec4 position, aN, aC; in vec2 aU; out vec3 vP, vN, vC; out vec2 vU; out float vA, vK; void main() { vec4 w = modelMatrix * vec4(position.xyz, 1.); vP = w.xyz; vN = aN.xyz; vC = toLin(aC.rgb); vA = aC.a; vU = aU * .002; vK = position.w * 32.767; gl_Position = projectionMatrix * viewMatrix * w; }'
-export const SOLID_F = 'in vec3 vP, vN, vC; in vec2 vU; in float vA, vK; out vec4 o; void main() {' + CLIP + /* glsl */`
+export const SOLID_F = '\n#ifdef HOLE\nuniform vec4 uHole;\n#endif\nin vec3 vP, vN, vC; in vec2 vU; in float vA, vK; out vec4 o; void main() {' + CLIP + /* glsl */`
   vec3 n = normalize(vN), E = uEye - vP; if (dot(n, E) < 0.) n = -n; vec2 q = abs(n.y) > .75 ? vP.xz : vec2(abs(n.x) > abs(n.z) ? vP.z : vP.x, vP.y); vec3 k = texture(uDaub, q / 4.2).rgb; float g = dot(vC, vec3(.33)); vec3 a = mix(vec3(g), vC, 1.18) * vec3(1.16, 1.06, 1.) + vec3(.012, .009, .016);
-  int m = int(vK + .5); float near = uFine * (1. - smoothstep(26., 80., length(E)));
+  int m = int(vK + .5);
+#ifdef HOLE
+  if (m == 4 && distance(vP, uHole.xyz) < uHole.w) discard;
+#endif
+  float near = uFine * (1. - smoothstep(26., 80., length(E)));
   // вблизи у дерева видны волокна, трещины и сучки, у соломы под крышей стебли
   if (near > .01 && (m == 1 || m == 6)) { float f = near * (m == 1 ? 1. : .45); vec3 t = texture(uDaub, vU * vec2(.21, 1.7)).rgb; a *= 1. + f * ((t.r - .5) * .60 + (t.b - .5) * .30); a *= 1. - f * (.45 * smoothstep(.70, .88, vn(vU * vec2(1.3, 42.))) + .40 * smoothstep(.84, .94, vn(vU * vec2(3.1, 11.) + 17.))); }
   if (near > .01 && m == 3) a *= 1. + near * (vn(vec2((q.x + q.y * .2) * 26., q.y * 2.)) - .5) * .7;
@@ -42,12 +49,17 @@ const POND_V = 'in vec3 position; out vec3 vP; out vec4 vQ; void main() { vP = p
 const POND_F = 'in vec3 vP; in vec4 vQ; out vec4 o; uniform sampler2D uMirror; uniform vec3 uDeep; void main() { vec2 u = vQ.xy / vQ.w * .5 + .5; vec3 k = daub(vP.xz * vec2(.35, 1.), distance(vP, uEye)), E = normalize(uEye - vP), r = vec3(0.); for (int i = -2; i <= 2; i++) r += textureLod(uMirror, clamp(u + vec2((k.r - .5) * .012, float(i) * .009 + (k.b - .5) * .03), .004, .996), 0.).rgb; o = vec4(mix(uDeep, r / 5., mix(.42, .92, pow(1. - sat(E.y), 3.))) * (.90 + .16 * k.g), 1.); }'
 
 // обработка картинки в два прохода. Первый: средний цвет и пестрота квадрата вокруг каждой точки. Девять сглаженных проб дают то же, что двадцать пять отдельных
-const BLOCK = /* glsl */`uniform sampler2D uImg; uniform vec2 uStep;
-void main() { vec3 m = vec3(0.), q = vec3(0.); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 c = textureLod(uImg, vUv + vec2(x, y) * uStep * 1.72, 0.).rgb; m += c; q += c * c; } m /= 9.; q = abs(q / 9. - m * m); o = vec4(m, sat(log2(1. + 1400. * (q.r + q.g + q.b)) / 8.)); }`
-const POST = /* glsl */`uniform sampler2D uImg, uBlk, uDep, uNz; uniform vec2 uRes, uStep; uniform mat4 uInv;
+// Живая страница (stranica.js): вблизи всё чётко, а дальше мазок крупнее. uFocus: до скольких метров чётко, с каких мазок самый крупный, насколько крупнее, яркость всей картины
+const COARSE = /* glsl */`uniform sampler2D uDep, uLow; uniform mat4 uInv; uniform vec4 uFocus;
+float coarse(vec2 u) { if (uFocus.z < .01) return 1.; vec4 h = uInv * vec4(vec3(u, textureLod(uDep, u, 0.).r) * 2. - 1., 1.); return 1. + uFocus.z * smoothstep(uFocus.x, uFocus.y, distance(h.xyz / h.w, uEye)); }
+`
+const HALF = 'uniform sampler2D uImg; uniform vec2 uStep; void main() { vec3 c = vec3(0.); for (int y = -1; y <= 1; y += 2) for (int x = -1; x <= 1; x += 2) c += textureLod(uImg, vUv + vec2(x, y) * uStep, 0.).rgb; o = vec4(c * .25, 1.); }'
+const BLOCK = COARSE + /* glsl */`uniform sampler2D uImg; uniform vec2 uStep;
+void main() { vec3 m = vec3(0.), q = vec3(0.); float r = coarse(vUv), w = 0.; if (r > 1.2) { for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { vec2 u = vUv + vec2(x, y) * uStep * .86 * r; float f = max(1. - abs(coarse(u) - r) / (r * .22), .002); vec3 c = mix(textureLod(uImg, u, 0.).rgb, textureLod(uLow, u, 0.).rgb, sat(r * .5 - .6) * f); m += c * f; q += c * c * f; w += f; } m /= w; q = abs(q / w - m * m) + max(0., 14. - w) * .02; o = vec4(m, sat(log2(1. + 1400. * (q.r + q.g + q.b)) / 8.)); return; } for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 c = textureLod(uImg, vUv + vec2(x, y) * uStep * 1.72, 0.).rgb; m += c; q += c * c; } m /= 9.; q = abs(q / 9. - m * m); o = vec4(m, sat(log2(1. + 1400. * (q.r + q.g + q.b)) / 8.)); }`
+const POST = COARSE + /* glsl */`uniform sampler2D uImg, uBlk, uNz, uWords; uniform vec2 uRes, uStep; uniform vec4 uInk, uPlace, uNook;
 vec3 px(vec2 u) { return textureLod(uImg, u, 0.).rgb; }
 // второй: из четырёх квадратов вокруг точки берём самый ровный. Внутри мазка гладко, край мазка остаётся
-vec3 oil(vec2 u) { vec3 b = vec3(0.); float w = 0.; for (int s = 0; s < 4; s++) { vec4 k = textureLod(uBlk, u + vec2(s % 2 == 0 ? -2. : 2., s < 2 ? -2. : 2.) * uStep, 0.); float x = exp2(k.a * 8.) - 1., f = 1. / (1. + x * x * x); b += k.rgb * f; w += f; } return b / w; }
+vec3 oil(vec2 u, float r) { vec3 b = vec3(0.); float w = 0.; for (int s = 0; s < 4; s++) { vec2 g = u + vec2(s % 2 == 0 ? -2. : 2., s < 2 ? -2. : 2.) * uStep * r; vec4 k = textureLod(uBlk, g, 0.); float x = exp2(k.a * 8.) - 1., f = 1. / (1. + x * x * x); if (r > 1.2) f *= max(1. - abs(coarse(g) - r) / (r * .22), .0005); b += k.rgb * f; w += f; } return b / w; }
 vec2 nz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return textureLod(uNz, (i + f + .5) / 64., 0.).rg - .5; }
 vec2 wave(vec2 q) { return nz(q * 2.2) * 3.6; }
 // неровность контура привязана к самим предметам, а не к экрану: при движении камеры край не плывёт
@@ -58,12 +70,16 @@ vec3 beams(vec3 c) { vec4 h = uInv * vec4(vec3(vUv, textureLod(uDep, vUv, 0.).r)
   for (int i = 0; i < 4; i++) { vec4 q = uAsk[i]; float r = q.z * .92; if (q.w < .01) continue; vec3 C = vec3(q.x, uAskY[i], q.y), w = uEye - C, a = v - uRay * dot(v, uRay), b = w - uRay * dot(w, uRay); float A = max(dot(a, a), 1e-5), B = dot(a, b), D = B * B - A * (dot(b, b) - r * r); if (D <= 0.) continue; D = sqrt(D); float t0 = max((-B - D) / A, 0.), t1 = min((D - B) / A, L); if (t1 <= t0) continue;
     vec3 M = uEye + v * (t0 + t1) * .5 - C; float up = dot(M, uRay), side = dot(M, normalize(cross(uRay, v))) / r; float w1 = min((t1 - t0) * sqrt(A) / (2. * r), 1.); s += q.w * w1 * sqrt(w1) * smoothstep(-1., 8., up) * exp(-max(up, 0.) / (60. + r * 3.)) * (.55 + .9 * vn(vec2(side * 3.4 + float(i) * 9., up * .012 + uTime * .05))); }
   return c + (1. - c * .72) * vec3(1., .80, .47) * min(s, 1.4) * .46 * uBeam; }
-void main() { vec2 e = 1. / uRes; float sc = uRes.y / 1200.; vec2 g = gl_FragCoord.xy / sc, u = vUv + wobble(sc * e) * sc * e * (1. - .4 * uFine); vec3 c = oil(u);
+// Чернила (chernila.js): слова проступают прямо в краске. В картинке слов: сама буква, насколько далеко она в своей фразе, буква с размытым краем, номер фразы. uInk: докуда дошло, мягкость края, видно ли, приглушить ли прежние
+vec3 ink(vec3 c, vec2 g) { vec2 q = (vUv - uPlace.xy) / uPlace.zw; q.y = 1. - q.y; if (min(q.x, q.y) < 0. || max(q.x, q.y) > 1.) return c; vec4 t = texture(uWords, q); float fine = vn(g * .55), wide = vn(g * .075), n = fine * .45 + wide * .55, k = floor(t.a * 16. + .5) - 1., go = uInk.x - k; if (go <= 0. || t.b + t.r < .004) return c;
+  float a = sat((sat(go) * (1. + uInk.y) - t.g) / uInk.y * 1.25 - n * .25), old = smoothstep(0., .8, go - 1.) * uInk.w; float body = smoothstep(1. - a * .86, 1.12 - a * .62, t.r * .74 + t.b * .30 + (fine - .5) * .10) * smoothstep(0., .25, a), damp = t.b * a * (1. - a) * .9;
+  vec3 pen = mix(vec3(.97, .925, .82), vec3(.90, .83, .69), wide) * (1. - .42 * old) * (.94 + .10 * fine); return mix(c, pen, sat(body * .95 + damp * .30) * uInk.z); }
+void main() { vec2 e = 1. / uRes; float sc = uRes.y / 1200., r = coarse(vUv); vec2 g = gl_FragCoord.xy / sc, u = vUv + wobble(sc * e) * sc * e * (1. - .4 * uFine) * (1. + (r - 1.) * .5); vec3 c = oil(u, r);
   // рельеф краски: свет ложится сбоку на край мазка
-  vec3 W = vec3(.3, .59, .11); float a = dot(px(u + vec2(-1.3, 1.3) * sc * e), W), b = dot(px(u + vec2(1.3, -1.3) * sc * e), W); c *= 1. + clamp((b - a) * .55, -.10, .13);
+  vec3 W = vec3(.3, .59, .11); float a = dot(px(u + vec2(-1.3, 1.3) * sc * e), W), b = dot(px(u + vec2(1.3, -1.3) * sc * e), W); c *= 1. + clamp((b - a) * .55, -.10, .13) / (r * r);
   // холст
   float t = sin(g.x * 1.9 + vn(g * .06) * 5.) * sin(g.y * 1.9 + vn(g * .06 + 9.) * 5.) * .5 + (h21(floor(gl_FragCoord.xy)) - .5) * .5; c *= 1. + .035 * t;
-  vec2 v = vUv - .5; c *= 1. - .42 * smoothstep(.30, .85, length(v * vec2(1.05, 1.))); float l = dot(c, W); c = mix(vec3(l), c, 1.14); c = mix(c, c * c * (3. - 2. * c), .32); c *= 1. - .13 * uGloom; if (uBeam > .001) c = beams(c); o = vec4(c, 1.); }`
+  vec2 v = vUv - .5; c *= 1. - .42 * smoothstep(.30, .85, length(v * vec2(1.05, 1.))); float l = dot(c, W); c = mix(vec3(l), c, 1.14); c = mix(c, c * c * (3. - 2. * c), .32); c *= 1. - .13 * uGloom; if (uBeam > .001) c = beams(c); c *= uFocus.w; if (uNook.w > .001) { vec2 q = (vUv - uNook.xy) * vec2(uRes.x / uRes.y, 1.) / uNook.z; c *= 1. - uNook.w * smoothstep(1.15, .25, length(q) + (vn(g * .012) - .5) * .25); } if (uInk.z > .001) c = ink(c, g); o = vec4(c, 1.); }`
 
 // небо под мазками считаем один раз и дальше берём с готовой картинки. Пока оно меняется (nebo.js), каждый кадр пишем картинку помельче
 const DOME = 'void main() { o = vec4(dome(normalize(vD)), 1.); }'
@@ -136,13 +152,13 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
 
   // ---- постройки: идём по списку, берём те, что стоят в этом году, и ставим их готовые тела
   const here = rows.filter(r => r['обычно'] && (r['с'] || 0) <= year && (r['по'] === null || year <= r['по'])); const model = new Map(pk.head.objects.map(o => [o.id, o])); const lost = here.filter(r => !model.has(r.id)); const bare_ = lost.filter(r => !/^(колодец|забор)$/.test(r['место'])); if (bare_.length) console.warn('Нет тел для построек:', bare_.map(r => r.id).join(', '))
-  const solid = mat(SOLID_V, SOLID_F); const solidM = mirror(SOLID_V, SOLID_F); const solidS = depth(SOLID_V); const roofs = []; const bodies = []; const sails = []
+  const solid = mat(SOLID_V, SOLID_F); const solidM = mirror(SOLID_V, SOLID_F); const solidS = depth(SOLID_V); const roofs = []; const bodies = []; const homes = []; const sails = []
   // что в этом году живое, то из готового тела вынимаем: крылья мельницы и неподвижное бельё, столбы остаются
   const alive = (g, o) => {
     const mill = life.mills?.find(q => q.id === o.id); if (mill) sails.push(new Sails(g, o, mill, land, SOLID_F)); const { half, mid } = o.solid
     for (const { bare, from: [x0, y0], to: [x1, y1] } of life.wash?.lines || []) { if (!bare || Math.hypot((x0 + x1) / 2 - mid[0] - o.at[0], (y0 + y1) / 2 + mid[2] + o.at[2]) > half * 1.5) continue; const L = Math.hypot(x1 - x0, y1 - y0); const c = (x1 - x0) / L; const s = (y1 - y0) / L; const g0 = land.height(x0, -y0); cut(g, o, (x, y, z) => { const u = (x - x0) * c + (-z - y0) * s; const v = -(x - x0) * s + (-z - y0) * c; return Math.abs(v) < 0.3 && u > 0.09 && u < L - 0.09 && y > g0 + 0.35 && y < g0 + 2.6 }) } }
   const stand = (g, o) => {
-    const body = new Body(g, o, o.solid); bodies.push(body); for (const [s, m, step] of [[scene, solid, 0], [glass, solidM, 2], [shade, solidS, 0]]) { const q = still(step || s === shade ? body.part(step) : g, m, 10); q.frustumCulled = true; q.matrix.makeScale(o.solid.half, o.solid.half, o.solid.half).setPosition(...o.solid.mid.map((c, i) => c + o.at[i])); q.matrixWorldNeedsUpdate = true; if (s === scene) part('дома', [q]); s.add(q) }
+    const body = new Body(g, o, o.solid); bodies.push(body); for (const [s, m, step] of [[scene, solid, 0], [glass, solidM, 2], [shade, solidS, 0]]) { const q = still(step || s === shade ? body.part(step) : g, m, 10); q.frustumCulled = true; q.matrix.makeScale(o.solid.half, o.solid.half, o.solid.half).setPosition(...o.solid.mid.map((c, i) => c + o.at[i])); q.matrixWorldNeedsUpdate = true; if (s === scene) { part('дома', [q]); homes.push({ body, mesh: q }) } s.add(q) }
   }
   let turn = 0; for (const o of [...here.map(r => model.get(r.id)).filter(Boolean), ...pk.head.objects.filter(o => o.id.startsWith('общее'))]) {
     if (++turn % 6 === 0) await rest()
@@ -215,7 +231,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
   const sh = await shadowMap(renderer, shade, new T.Box3(V(-150, -9, -240), V(155, 32, 130)), 4096, pause); shade.traverse(o => { if (o.isMesh) o.material.dispose() }); shade.clear(); await rest()
 
   let rt = null; let half = null; const rn = rng(1); const noiseT = data(new Uint8Array(64 * 64 * 4).map(() => rn() * 256), 64, 64, { filter: T.LinearFilter, wrap: T.RepeatWrapping })
-  const step = { value: new T.Vector2() }; const block = new Pass(BLOCK, { uImg: { value: null }, uStep: step }); const post = new Pass(POST, { uImg: { value: null }, uBlk: { value: null }, uDep: { value: null }, uNz: { value: noiseT }, uRes: { value: new T.Vector2() }, uStep: step, uInv: { value: new T.Matrix4() } })
+  const step = { value: new T.Vector2() }; const lens = { uDep: { value: null }, uLow: { value: null }, uInv: { value: new T.Matrix4() }, uFocus: PAGE.uFocus }; const less = new Pass(HALF, { uImg: { value: null }, uStep: { value: new T.Vector2() } }); let small = null; const block = new Pass(BLOCK, { ...lens, uImg: { value: null }, uStep: step }); const post = new Pass(POST, { ...lens, ...PAGE, uImg: { value: null }, uBlk: { value: null }, uNz: { value: noiseT }, uRes: { value: new T.Vector2() }, uStep: step })
   const frustum = new T.Frustum(); const VP = new T.Matrix4(); let lush = 1; const eye = V(0, 0, 0); let D = DETAIL.smooth; let w = 0; let h = 0; let off = null; let crowd = null; camera.layers.enableAll()
   return {
     /** небо меняется: перед следующим кадром переписать картинку под мазками */
@@ -238,7 +254,9 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     },
     /** краска поверх снятого кадра */
     oil (src) {
-      block.u.uImg.value = post.u.uImg.value = src.texture; post.u.uDep.value = src.depthTexture; block.run(renderer, half); post.u.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); post.run(renderer)
+      lens.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); block.u.uImg.value = post.u.uImg.value = src.texture; lens.uDep.value = src.depthTexture
+      if (PAGE.uFocus.value.z > 0.01) { const a = Math.ceil(w / 3); const b = Math.ceil(h / 3); if (!small || small.width !== a || small.height !== b) { small?.dispose(); small = target(a, b, 0, false) } less.u.uImg.value = src.texture; less.u.uStep.value.set(0.75 / w, 0.75 / h); less.run(renderer, small); lens.uLow.value = small.texture } else if (small) { small.dispose(); small = lens.uLow.value = null }
+      block.run(renderer, half); post.run(renderer)
     },
     // первый кадр со всеми предметами сразу, пока висит заставка: иначе каждый новый дом или дерево, попав в кадр, на миг задерживает картинку
     // pause: то же самое, но частями, между кадрами неба
@@ -254,12 +272,14 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     /** деревня больше не нужна: отдать видеокарте всё, что занимала только она. Общие кисти, холст и список граней мазка остаются */
     gone () {
       const own = new Set(); for (const s of [scene, glass]) { s.traverse(o => { if (!o.isMesh) return; const g = o.geometry; if (g.index === links()) g.index = null; if (g !== TRI) g.dispose(); for (const [k, u] of Object.entries(o.material.uniforms || {})) if (u !== U[k]) for (const t of [u?.value].flat()) if (t?.isTexture) own.add(t); o.material.dispose() }); s.clear() }
-      own.delete(shine.texture); for (const t of own) t.dispose(); for (const q of [sh, rt, half, shine]) { q?.depthTexture?.dispose(); q?.dispose() } for (const p of [block, post]) p.m.dispose(); noiseT.dispose()
+      own.delete(shine.texture); for (const t of own) t.dispose(); for (const q of [sh, rt, half, shine, small]) { q?.depthTexture?.dispose(); q?.dispose() } for (const p of [less, block, post]) p.m.dispose(); noiseT.dispose()
     },
     // спрятать одну часть картинки на время замера; без имени всё возвращается
     without (name = null) { off = name; camera.layers.enableAll(); if (PART[name]) camera.layers.disable(PART[name]) },
     /** вытоптать землю на глазах: spots как в land.soil, [] вернуть как было */
     wear,
+    /** вынуть стёкла одного окна, чтобы через него было видно комнату (listy.js): где окно, метры браузера, и на сколько метров вокруг. Возвращает, как вставить обратно */
+    window (at, r) { let best = null; let d = 1e9; for (const q of homes) { const { mid, r: R } = q.body; const k = mid.distanceTo(at) - R; if (k < d) { d = k; best = q.mesh } } const was = best.material; const m = best.material = mat(SOLID_V, SOLID_F, { defines: { HOLE: 1 }, uniforms: { uHole: { value: new T.Vector4(at.x, at.y, at.z, r) } } }); return () => { best.material = was; m.dispose() } },
     get wet () { return lake.visible },
     // реже мазки, если ноутбук не успевает
     thin (k) { lush = k }

@@ -38,7 +38,7 @@ const SHADE = { vorota: [...post(-2.6), ...post(2.6)], bugorok: [[-0.5, 0, 0], [
 
 export class Plennye {
   constructor (app) {
-    this.app = app; this.answers = ANSWERS; const { folk, goods, veil } = app; this.led = folk.led = new Led(folk); const men = this.men = this.led.men; this.twelve = men.slice(0, 12); this.five = men.slice(12, 17); this.later = men.slice(17); this.timers = []; this.state = ''; this.others = folk.men.filter(m => !m.led)
+    this.app = app; this.answers = ANSWERS; this.cast = TWELVE; const { folk, goods, veil } = app; this.led = folk.led = new Led(folk); const men = this.men = this.led.men; this.twelve = men.slice(0, 12); this.five = men.slice(12, 17); this.later = men.slice(17); this.timers = []; this.state = ''; this.others = folk.men.filter(m => !m.led)
     const piece = (name, shade = SHADE[name]) => new Piece(goods, name, veil, shade); this.gates = { open: piece('vorota_otkryty', SHADE.vorota), shut: piece('vorota_zakryty', SHADE.vorota) }
     const pool = {}; for (const { things } of Object.values(ANSWERS)) { const n = {}; for (const [name] of things) { n[name] = (n[name] || 0) + 1; pool[name] ??= []; if (pool[name].length < n[name]) pool[name].push(piece(name)) } } this.pool = pool
     this.things = [...Object.values(this.gates), ...Object.values(pool).flat()]; this.reset()

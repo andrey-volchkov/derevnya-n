@@ -2,6 +2,7 @@
 //   const way = app.nebo.go({ to: [откуда, куда], ear: [x, y], swap: [f, f], cues: [[секунда, f]], evening: 1 })
 //   await way.seen      // камера почти встала: пора показать строку
 //   await way.done      // встала, дальше ею управляет зритель
+// free: точку выбрали сами, стены её не сдвигают; lens: каким станет угол объектива; mood: свет вместо обычного вечера (plain)
 // to: чем кончается движение, как в rig.fly, метры карты. swap: подмена деревни, по одному делу за кадр; зовём, только когда в кадре одно небо. ear: откуда слышно, пока деревни не видно. evening: каким станет свет.
 // Небо зависит только от направления взгляда, поэтому, пока видно его одно, камеру можно переставить куда угодно, и стыка не будет.
 import { T, U, V, clamp, smooth } from './core.js'
@@ -24,18 +25,22 @@ export class Nebo {
   }
   /** деревня другого года: у неё свой свет */
   renew () {
-    this.evening = 0; this.k = 0; this.ground = 0; U.uEve.value = 0; this.air = U.uHaze.value.clone()
+    this.evening = 0; this.k = 0; this.ground = 0; U.uEve.value = 0; this.air = U.uHaze.value.clone(); this.shade = U.uShade.value; this.mood = null
     this.dusk = look(app.year).dusk; this.day = Object.fromEntries(Object.keys(this.dusk).filter(n => n !== 'lamp').map(n => [n, U[n].value.clone()]))
   }
 
   // ---------------------------------------------------------------- свет: 0 как задумано в years.js, 1 закат
+  // Обычный вечер готовыми числами, теми же именами, что у U; sky: четырнадцать красок неба. Живая страница (stranica.js) приносит вместо него свой свет: ночь, рассвет в тумане
+  plain () { const { air, fall = 0 } = look(this.app.year); return { ...Object.fromEntries(Object.entries(this.day).map(([n, c]) => [n, c.toArray().map((x, i) => x * this.dusk[n][i])])), uHaze: this.air.toArray(), uLamp: this.dusk.lamp || 0, uFall: fall, uShade: this.shade, sky: air.eve } }
+  /** надеть такой свет сразу целиком */
+  wear (m) { for (const n in m) { if (n === 'sky') m.sky.forEach((c, i) => U.uSkyE.value[i].set(...c)); else if (typeof m[n] === 'number') U[n].value = m[n]; else U[n].value.set(...m[n]) } this.app.view.heaven() }
   sky (k) { if (k === this.k) return; this.k = U.uEve.value = k; this.app.view.heaven() }
   /** свет на самой деревне. Тени стоят, меняется цвет */
-  light (k) { if (k === this.ground) return; this.ground = k; const s = smooth(0, 1, k); for (const n in this.day) { const [r, g, b] = this.dusk[n]; U[n].value.copy(this.day[n]).multiply(v.set(1 + (r - 1) * s, 1 + (g - 1) * s, 1 + (b - 1) * s)) } U.uLamp.value = (this.dusk.lamp || 0) * s }
+  light (k) { if (k === this.ground) return; this.ground = k; const s = smooth(0, 1, k); if (this.mood) { const m = this.mood; for (const n in this.day) U[n].value.copy(this.day[n]).lerp(v.set(...m[n]), s); mist(this.air, 0); U.uHaze.value.lerp(v.set(...m.uHaze), s); const { fall = 0 } = look(this.app.year); U.uFall.value = fall + (m.uFall - fall) * s; U.uLamp.value = m.uLamp * s; U.uShade.value = this.shade + (m.uShade - this.shade) * s; return } for (const n in this.day) { const [r, g, b] = this.dusk[n]; U[n].value.copy(this.day[n]).multiply(v.set(1 + (r - 1) * s, 1 + (g - 1) * s, 1 + (b - 1) * s)) } U.uLamp.value = (this.dusk.lamp || 0) * s }
 
   // ---------------------------------------------------------------- движение
   go (o) {
-    const { app } = this; const { rig, camera } = app; const d = camera.getWorldDirection(V(0, 0, 0)); rig.glide = null; const [[x, y, z], [a, b, c]] = o.to; const end = V(x, z, -y); const at = V(a, c, -b); rig.solve(end); const e = at.clone().sub(end).normalize()
+    const { app } = this; const { rig, camera } = app; const d = camera.getWorldDirection(V(0, 0, 0)); rig.glide = null; const [[x, y, z], [a, b, c]] = o.to; const end = V(x, z, -y); const at = V(a, c, -b); if (!o.free) rig.solve(end); if (o.mood) { this.mood = o.mood; o.mood.sky.forEach((c, i) => U.uSkyE.value[i].set(...c)) } this.lens0 = app.angle; const e = at.clone().sub(end).normalize()
     const half = camera.fov * RAD / 2; const az0 = Math.atan2(d.x, -d.z); const az1 = Math.atan2(e.x, -e.z)
     Object.assign(this, { on: true, o, t: 0, rate: o.pace || 1, end, at, from: camera.position.clone(), el0: Math.asin(d.y), el1: Math.asin(e.y), az0, turn: Math.atan2(Math.sin(az1 - az0), Math.cos(az1 - az0)), top: clamp(half + 31 * RAD, 51 * RAD, 70 * RAD), k0: this.k, ran: U.uDrift.value, jobs: (o.swap || []).slice(), cues: (o.cues || []).slice(), swapped: false, above: null })
     this.back = [d.clone().multiplyScalar(30).add(this.from), this.from.clone()]; this.ear = o.ear ? [camera.position.x, -camera.position.z, 30, 0] : null; app.view.nebo(true); document.body.classList.add('up')
@@ -57,6 +62,7 @@ export class Nebo {
     // подмена: деревни в кадре нет, по одному делу за кадр
     if (t > mid && !this.above) this.above = this.descent(); else if (t > mid && this.jobs.length) this.jobs.shift()(); if (t > mid && !this.jobs.length && !this.swapped) { this.swapped = true; this.light(o.evening ?? 1) }
     if (!this.above) camera.position.copy(this.from).setY(this.from.y + LIFT * ease(t / UP)); else camera.position.copy(this.end).addScaledVector(this.above, 1 - ease(((t - UP - HOLD * 0.7) / (DOWN + HOLD * 0.3)) ** 0.92 || 0))
+    if (o.lens) app.lens(this.lens0 + (o.lens - this.lens0) * smooth(UP, L - 1, t))
     rig.pos.copy(camera.position); camera.up.set(0, 1, 0); camera.lookAt(way(az, el, v).add(camera.position)); camera.updateMatrixWorld()
     this.sky(this.k0 + ((o.evening ?? 1) - this.k0) * smooth(0.9, UP + HOLD + DOWN * 0.42, t)); U.uDrift.value = this.ran + DRIFT * ease((t - 0.3) / (L - 0.3))
     // слушаем над самым местом: чем выше взгляд, тем дальше и глуше. К концу слышно оттуда, где камера
@@ -67,7 +73,7 @@ export class Nebo {
   // у кого в системе выключены движения: камера никуда не едет, деревня уходит в туман и выходит из него
   fade (t, L) { const { app } = this; mist(this.air, 1 - Math.abs(t / L * 2 - 1)); if (t > L / 2 && !this.swapped) { this.swapped = true; for (const f of this.jobs) f(); this.jobs = []; this.light(this.o.evening ?? 1); this.sky(this.o.evening ?? 1); app.rig.put(this.end, this.at); this.seen() } if (t >= L) this.finish() }
 
-  finish () { const { app } = this; this.on = false; this.ear = null; this.evening = this.o.evening ?? 1; mist(this.air, 0); app.view.nebo(false); document.body.classList.remove('up'); app.rig.put(this.end, this.at); this.done() }
+  finish () { const { app } = this; this.on = false; this.ear = null; this.evening = this.o.evening ?? 1; if (!this.mood) mist(this.air, 0); app.view.nebo(false); document.body.classList.remove('up'); app.rig.put(this.end, this.at); this.done() }
   /** зритель торопит: досматриваем быстрее */
   hurry () { if (this.on) this.rate = 1.8 }
   /** зритель вышел: камера сама доезжает до ближайшего своего места */

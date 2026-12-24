@@ -17,19 +17,20 @@ export class Track {
 }
 
 export class Led {
-  constructor (folk) { this.folk = folk; this.land = folk.land; this.men = folk.men.filter(m => m.led); for (const m of this.men) { m.rest = m.head.acts.stoit; m.pos = V(); m.face = 0; m.lift = m.arms = m.go = 0; m.gone = true } }
+  constructor (folk) { this.lag = 0; this.still = false; this.folk = folk; this.land = folk.land; this.men = folk.men.filter(m => m.led); for (const m of this.men) { m.rest = m.head.acts.stoit; m.pos = V(); m.face = 0; m.lift = m.arms = m.go = 0; m.gone = true } }
   /** поставить: at место карты, az куда смотрит, walk и stand как стоит, lift на сколько выше земли (крыльцо) */
   put (m, { at: [x, y], az, walk = 'tolpa', stand = 'stoit', lift = 0 }) { m.act = this.folk.walk(m, walk); m.rest = m.head.acts[stand] || m.head.acts.stoit; m.pos.set(x, 0, -y); m.face = face(az); m.turn = m.grip = null; m.go = m.arms = 0; m.lift = lift; m.gone = false }
   /** повернуться; оборачиваются не все разом, поэтому wait у каждого свой */
   look (m, az, wait = 0) { m.turn = { to: face(az), wait } }
   // go: от 1 до 0, пока одна поза сменяется другой (kolodec.js, change)
+  // still: все замерли, как на картине (stranica.js), а потом продолжают с того же места
   step (dt) {
-    for (const m of this.men) { m.go *= Math.exp(-dt * 7); if (m.gone || !m.turn || (m.turn.wait -= dt) > 0) continue; const d = near(m.face, m.turn.to); m.face += Math.sign(d) * Math.min(Math.abs(d), dt * 2.6); if (Math.abs(d) < 0.01) m.turn = null }
+    if (this.still) this.lag += dt; for (const m of this.men) { m.go *= Math.exp(-dt * 7); if (m.gone || !m.turn || (m.turn.wait -= dt) > 0) continue; const d = near(m.face, m.turn.to); m.face += Math.sign(d) * Math.min(Math.abs(d), dt * 2.6); if (Math.abs(d) < 0.01) m.turn = null }
   }
   // crowd.js зовёт это вместо обычного расписания. arms: насколько поднята ноша, от 0 до 1
   where (m, t) {
     const A = m.head.acts; m.at.set(m.pos.x, this.land.height(m.pos.x, m.pos.z) + LIFT + m.lift - (m.down || 0), m.pos.z); m.yaw = m.face; const g = m.grip
     if (g) { const hold = A[g.hold || g.walk]; if (m.arms < 1) { m.act = hold; m.rest = A.stoit; m.mix = 1 - smooth(0, 1, m.arms) } else { m.act = A[g.walk]; m.rest = hold; m.mix = g.hold ? 1 : 0 } } else m.mix = 1 - smooth(0.05, 0.95, m.go)
-    const at = a => turn(a.speed > 0 ? m.row * 0.37 : (t + m.late) / a.time, a.frames); m.ph = at(m.act); m.ph2 = at(m.rest); return m
+    const at = a => turn(a.speed > 0 ? m.row * 0.37 + (m.trod || 0) / (a.speed * a.time * m.tall) : (t - this.lag + m.late) / a.time, a.frames); m.ph = at(m.act); m.ph2 = at(m.rest); return m
   }
 }
