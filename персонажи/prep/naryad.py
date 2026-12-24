@@ -192,7 +192,7 @@ class Figure:
             y = tilt(p); band = smax(s.hb(p) - .018 * C, np.abs(y - .018 * C) - .024 * C, .006); q = p - V(.010 * C, y0 + .062 * C, hc[2] - .004); top = ell(q, (0, 0, 0), V(.116, .034, .130) * C) + .003 * folds(p, 1.4); z = p[:, 2] - hc[2]; peak = smax(np.hypot(p[:, 0] / (.074 * C), (z - .070 * C) / (.076 * C)) * .07 * C - .07 * C, np.abs(p[:, 1] - (y0 + .004 * C - .42 * (z - .085 * C).clip(0, .2) - 2.6 * p[:, 0] ** 2)) - .0042, .004); peak = smax(peak, .070 * C - z, .004); return smin(smin(band, top, .022 * C), peak, .004)
         def tone(p, n): y = tilt(p); z = p[:, 2] - hc[2]; vis = (z > .096 * C) & (y < .016 * C); c = mix(LINEN * .82, FOLD * .72, .6 * step(.0, .9, -folds(p, 1.4)) + .3 * step(.2, -.6, n[:, 1])); c = mix(c, FOLD * .62, step(.046 * C, .040 * C, y)); return np.where(vis[:, None], BOOT * 1.1, c)
         s.furry = lambda p: tilt(p) < .044 * C; s.add('картуз', f, (-.18, y0 - .09, hc[2] - .20), (.18, y0 + .14, hc[2] + .23), .0050, tone, s.only('head'), HAT, 1.8, lambda v: s.hb(v) < .004)
-    def platok(s, back=.15):
+    def platok(s, back=.15, dye=HAT):
         """платок: завязан под подбородком, сзади угол на спину"""
         e, c, hc, S, C, k = s.eye, s.chin, s.hc, s.S, s.C, s.k; nk = s.J['neck_01']
         ky = c[1] - .040 * S; z0 = np.linspace(c[2] + .06, hc[2] - .02, 90); wrap_ = lambda p: np.minimum(cap(p, (0, c[1] - .002, hc[2] - .012), (0, nk[1] + .012 * k, nk[2] + .004), .070 * S, .070 * k), s.d2(p) - .024 * k); on = lambda x, y: V(x, y, z0[np.argmax(wrap_(np.stack([0 * z0 + x, 0 * z0 + y, z0], -1).astype(F4)) < 0)] + .006 * S); kn = on(0, ky); ends = {q: on(q * .034 * S, ky - .062 * S) + V(0, 0, .004 * S) for q in (1, -1)}
@@ -205,7 +205,7 @@ class Figure:
             return d
         def tone(p, n): a = np.arctan2(p[:, 0], p[:, 2] - hc[2]); return mix(LINEN, FOLD * .85, .6 * step(.1, .9, np.sin(a * 13 + p[:, 1] * 60)) + .35 * step(.1, -.8, n[:, 1]))
         def w(p): z = s.mixw(p); low = step(nk[1] + .045 * k, nk[1] - .02 * k, p[:, 1])[:, None]; b = s.weights(p); hd = step(c[1] - .055 * S, c[1] - .02, p[:, 1])[:, None]; return z * (1 - low) + b * low
-        s.add('платок', f, (-.16, nk[1] - back * k - .03, hc[2] - .18), (.16, s.H + .04, hc[2] + .19), .0052, tone, w, HAT, 1.8, lambda v: (s.hb(v) < .006) & (v[:, 1] > c[1]), soft=3)
+        s.add('платок', f, (-.16, nk[1] - back * k - .03, hc[2] - .18), (.16, s.H + .04, hc[2] + .19), .0052, tone, w, dye, 1.8, lambda v: (s.hb(v) < .006) & (v[:, 1] > c[1]), soft=3)
     def kosa(s):
         """коса на спину с лентой"""
         e, hc, S, C, k = s.eye, s.hc, s.S, s.C, s.k; nk = s.J['neck_01']; y1 = nk[1] - .20 * k; back = lambda y: s.b.v[(np.abs(s.b.v[:, 0]) < .02) & (np.abs(s.b.v[:, 1] - y) < .012)][:, 2].min(); ys = np.linspace(e[1] - .03 * S, y1, 7); zs = np.minimum(np.array([back(y) for y in ys]) - .020 * k, np.interp(ys, [y1, nk[1], e[1]], [-.075 * k, -.062 * k, hc[2] - .085 * C])); pts = [V(0, y, z) for y, z in zip(ys, zs)]; from_ = lambda p: path(p, pts, [.022 * C, .024 * C, .022 * C, .020 * C, .018 * C, .015 * C, .010 * C], .01)
