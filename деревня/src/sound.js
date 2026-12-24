@@ -8,7 +8,7 @@ const link = (href, text) => Object.assign(document.createElement('a'), { href, 
 
 export function sound (app) {
   if (!__SOUNDS__.includes(app.year)) return                    // у этого года звуков ещё нет
-  const on = $('#soundOn'); const volume = $('#volume'); const who = $('#soundWho'); const zvuk = app.zvuk = new Zvuk('zvuk/'); const v = new T.Vector3(); if (app.teams) zvuk.onPath = s => app.teams.voice(s.i || 0, s.id === 'brichka');      // возы звучат там, где едут
+  const on = $('#soundOn'); const volume = $('#volume'); const who = $('#soundWho'); const zvuk = app.zvuk = new Zvuk('zvuk/'); const v = new T.Vector3(); if (app.teams) zvuk.onPath = s => s.id === 'pahar' ? app.plough?.voice(0) : app.teams.voice(s.i || 0, s.id === 'brichka');      // возы и пахарь звучат там, где едут
   $('#sound').hidden = false
   // слушаем оттуда, где камера: стороны света и метры как на карте
   app.hear = () => { if (!zvuk.on) return; const p = app.camera.position; app.camera.getWorldDirection(v); zvuk.hear(p.x, -p.z, p.y - Math.max(app.land.height(p.x, p.z), app.land.water), Math.atan2(v.x, -v.z) * 180 / Math.PI) }

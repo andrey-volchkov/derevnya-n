@@ -121,6 +121,6 @@ export class Teams {
     } return out
   }
   /** откуда слышно: воз номер i или бричка, метры карты */
-  voice (i, fast) { const goes = this.teams.filter(q => q.pace && !q.fast); const o = fast ? this.teams.find(q => q.fast) : this.teams.length > Math.max(...VOICE) ? this.teams[VOICE[i % VOICE.length]] : goes[i % goes.length]; return o && o.show ? [o.place.x, -o.place.z] : null }
+  voice (i, fast) { const goes = this.teams.filter(q => q.pace && !q.fast); const o = fast ? this.teams.find(q => q.fast) : this.teams.length > Math.max(...VOICE) ? this.teams[VOICE[i % VOICE.length]] : goes[i * (goes.length - 1) % goes.length]; return o && o.show ? [o.place.x, -o.place.z] : null }
 }
 const a1 = V(0, 0, 0); const a2 = V(0, 0, 0); const a3 = V(0, 0, 0); const wide = new T.Sphere()
