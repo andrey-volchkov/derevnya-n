@@ -77,7 +77,7 @@ export class Nebo {
 
   finish () { const { app } = this; this.on = false; this.ear = null; this.evening = this.o.evening ?? 1; if (!this.mood) mist(this.air, 0); app.view.nebo(false); document.body.classList.remove('up'); app.rig.put(this.end, this.at); this.done() }
   /** зритель торопит: досматриваем быстрее */
-  hurry () { if (this.on) this.rate = 1.8 }
+  hurry (k = 1.8) { if (this.on) this.rate = Math.max(this.rate, k) }
   /** зритель вышел: камера сама доезжает до ближайшего своего места */
   stop () { if (!this.on) return; const { app } = this; const { rig, camera } = app; this.on = false; if (this.above && !this.swapped) { for (const f of this.jobs) f(); this.jobs = []; this.swapped = true; this.light(this.o.evening ?? 1) } this.ear = null; mist(this.air, 0); app.view.nebo(false); document.body.classList.remove('up'); this.evening = this.swapped ? this.o.evening ?? 1 : this.k0 > 0.5 ? 1 : 0; const d = camera.getWorldDirection(V(0, 0, 0)); rig.pos.copy(camera.position); rig.put(rig.pos.clone(), d.multiplyScalar(30).add(rig.pos)); const [p, t] = this.above ? [this.end, this.at] : [this.back[1], this.back[0]]; rig.ride(p.clone(), t.clone(), app.calm, null, 3) }
 

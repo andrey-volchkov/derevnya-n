@@ -56,7 +56,7 @@ export class Page {
 
   play (end) {
     const { app, o } = this; this.end = end; this.on = true; this.T = this.T0 = 0; this.t = 0; this.i = -1; this.phase = 'слова'; this.shift = null; this.fired = this.ahead = 0; this.owed = []; app.rig.lock = true; document.body.classList.add('page'); app.nebo.wear(this.mood)
-    const tall = innerWidth < innerHeight; this.ink.lay(o.words.map(q => q.say), tall ? o.tall || [0.07, 0.56, 0.86, 0.36] : o.box, { size: o.size, soft: o.soft, old: o.old, breaks: o.words.flatMap((q, i) => q.leaf ? [i] : []) }); const [cx, cy, r, k] = tall ? [0.5, 0.2, 0.75, 0.85] : o.nook || [0.25, 0.5, 0.7, 0]; this.nook = k; PAGE.uNook.value.set(cx, cy, r, 0); document.querySelector('#told').textContent = ''
+    const tall = innerWidth < innerHeight; this.ink.lay(o.words.map(q => q.say), tall ? o.tall || [0.07, 0.64, 0.86, 0.31] : o.box, { size: o.size, soft: o.soft, old: o.old, breaks: o.words.flatMap((q, i) => q.leaf ? [i] : []) }); const [cx, cy, r, k] = tall ? [0.5, 0.1, 0.7, 0.85] : o.nook || [0.25, 0.5, 0.7, 0]; this.nook = k; PAGE.uNook.value.set(cx, cy, r, 0); document.querySelector('#told').textContent = ''
     const done = new Promise(done => { this.done = done }); this.focus(0); this.stand(this.cam[0], this.look[0], this.wide(o.lens)); this.next(); if (this.cut) this.live(); return done
   }
   focus (k) { const [near, far, more] = this.o.focus; PAGE.uFocus.value.set(near, far, more * k, 1); PAGE.uNook.value.w = this.nook * k }
@@ -78,12 +78,12 @@ export class Page {
   }
   /** проступает: дописать разом; уже видно: дальше */
   hurry () { if (!this.on) { this.app.nebo.hurry(); return } if (this.phase === 'уход') return; const q = this.o.words[this.i]; if (!q) { this.t = 9; return } const a = wait(q); if (this.t < a + INK) this.t = Math.max(this.t, this.t < a - 0.4 ? a - 0.4 : a + INK); else this.next() }
-  skip () { if (!this.busy) return; this.cut = true; if (this.on) { if (this.phase !== 'уход') this.live() } else this.app.nebo.hurry() }
+  skip () { if (!this.busy) return; this.cut = true; if (this.on) { if (this.phase !== 'уход') this.live() } else this.app.nebo.hurry(2.8) }
 
   /** картина оживает: свет возвращается, люди шевелятся, камера уходит к итогу */
   live () {
     const { app, o } = this; this.phase = 'уход'; this.t = 0; this.seen = PAGE.uInk.value.x; this.shift = null; this.was = this.mood; this.freeze(false); o.live?.(this); app.zvuk?.scene(o.after || null, { sec: 8 }); const [p, at] = this.end; const c = app.camera.position.clone(); const b = this.aim.clone()
-    this.sec = (o.out?.sec ?? 8) * (this.cut ? 0.8 : 1); this.p = line([c, ...(o.out?.cam || []).map(q => this.spot(q)), p]); this.a = line([b, ...(o.out?.at || []).map(q => this.spot(q)), at]); this.lens = app.angle; if (app.calm) this.sec = 2.4
+    this.sec = (o.out?.sec ?? 8) * (this.cut ? 0.55 : 1); this.p = line([c, ...(o.out?.cam || []).map(q => this.spot(q)), p]); this.a = line([b, ...(o.out?.at || []).map(q => this.spot(q)), at]); this.lens = app.angle; if (app.calm) this.sec = 2.4
   }
   leave () {
     const { app, t, sec } = this; const u = ease(clamp(t / sec)); const k = smooth(0, sec * 0.8, t); app.nebo.wear(blend(this.was, this.plain, k)); this.lit = this.o.keep ? 1 : 1 - smooth(0.05, 0.6, t / sec); this.focus(1 - smooth(0.05, 0.7, t / sec)); if (this.seen > 0) this.ink.show(this.seen, 1 - smooth(0, 1.3, t))
