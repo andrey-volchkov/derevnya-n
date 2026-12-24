@@ -12,14 +12,14 @@ const res = await page.evaluate(() => {
   const ropes = (zoo?.life.wash?.lines || []).map(q => [q.from[0], -q.from[1], q.to[0], -q.to[1]]); const rope = (x, z) => { let d = 9; for (const [x0, z0, x1, z1] of ropes) { const ax = x1 - x0; const az = z1 - z0; const k = Math.min(1, Math.max(0, ((x - x0) * ax + (z - z0) * az) / (ax * ax + az * az))); d = Math.min(d, Math.hypot(x - x0 - ax * k, z - z0 - az * k)) } return d }
   const spots = Object.keys(a.points).map(k => [k, R.spot(k)[0]]); const out = []
   F.men.forEach((m, i) => {
-    if (m.ride || m.led) return // эти едут или идут при возе, их путь проверяется вместе с возом; а люди рассказа стоят, где их поставили
+    if (m.ride || m.led || m.party) return // эти едут или идут при возе, их путь проверяется вместе с возом; а люди рассказа стоят, где их поставили
     const bad = {}; const note = (k, d, p) => { if (!bad[k] || d < bad[k][0]) bad[k] = [+d.toFixed(2), +p.x.toFixed(1), +(-p.z).toFixed(1)] }; const long = m.tale ? F.tale.turn : m.way ? m.way.long / (m.act.speed * m.tall) : 0; let steep = 0; let last = null
     for (let t = 0; t <= long; t += long ? Math.min(0.25, long) : 1) {
       m.side = m.slip = 0; F.where(m, t - m.late); const p = m.at; const { x, z } = p; const g = a.land.height(x, z)
       for (const o of R.near(x, z)) {
         if (o.t === 0) { const dx = x - o.x; const dz = -(z - o.z); const u = Math.abs(dx * o.c + dz * o.s) - o.u; const v = Math.abs(-dx * o.s + dz * o.c) - o.v; const q = Math.max(u, v); if (m.way && q < 0.35 && g < o.y1) note('стена', q, p) } else if (o.t === 2) { const q = Math.hypot(x - o.x, z - o.z) - o.r + 0.5; if (q < 0.5) note('ствол', q, p) } else if (o.t === 3) { const ax = o.x1 - o.x; const az = o.z1 - o.z; const k = Math.min(1, Math.max(0, ((x - o.x) * ax + (z - o.z) * az) / (ax * ax + az * az))); const q = Math.hypot(x - o.x - ax * k, z - o.z - az * k); if (q < 0.4) note('плетень', q, p) }
       }
-      if (rope(x, z) < 0.7) note('бельё', rope(x, z), p); if (g < a.land.water + 0.12) note('вода', g - a.land.water, p); for (const [k, hx, hz, r] of herd) { const q = Math.hypot(x - hx, z - hz) - r; if (q < 0) note(k, q, p) } for (const [k, c] of spots) { const q = Math.hypot(x - c.x, z - c.z, c.y - Math.min(c.y, g + 1.5)); if (q < 3.4) note('камера ' + k, q, p) }
+      if (rope(x, z) < 0.7) note('бельё', rope(x, z), p); if (g < a.land.water + 0.12 && !a.land.ice) note('вода', g - a.land.water, p); for (const [k, hx, hz, r] of herd) { const q = Math.hypot(x - hx, z - hz) - r; if (q < 0) note(k, q, p) } for (const [k, c] of spots) { const q = Math.hypot(x - c.x, z - c.z, c.y - Math.min(c.y, g + 1.5)); if (q < 3.4) note('камера ' + k, q, p) }
       if (last) steep = Math.max(steep, Math.abs(g - last.g) / Math.max(0.05, Math.hypot(x - last.x, z - last.z))); last = { x, z, g }
     }
     if (steep > 0.55) bad['круто'] = +steep.toFixed(2); out.push([`${i} ${m.who} ${a.cast[i]?.who === m.who && typeof a.cast[i].act === 'string' ? a.cast[i].act : ''}`, m.way ? `${Math.round(m.way.long)} м, ${Math.round(long)} с` : 'на месте', bad])

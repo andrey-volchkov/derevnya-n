@@ -115,6 +115,47 @@ def brichka():
     return k
 
 
+LOW = .34      # на сколько настил саней ниже телеги
+
+
+def sani():
+    """розвальни: полозья с загнутым носом, копылья, низкий настил, сзади в стороны расходятся отводы"""
+    k = Kit(); g = np.random.default_rng(12); W = lambda: WOODS[g.integers(4)]
+    for s in (-1, 1):
+        k.tube([(-1.55, s * .44, .075), (-.6, s * .44, .06), (.8, s * .44, .06), (1.22, s * .43, .10), (1.52, s * .42, .28), (1.60, s * .41, .52), (1.52, s * .40, .70)], [.042, .046, .046, .044, .040, .036, .030], 7, P, col=WOODS[1])
+        for x in (-1.25, -.62, 0, .62, 1.12): bar(k, (x, s * .44, .08), (x, s * .42, .37), .028, W(), 6)
+        k.tube([(-1.45, s * .42, .36), (1.0, s * .42, .36), (1.54, s * .40, .66)], .030, 6, P, col=W())
+        k.tube([(1.50, s * .38, .50), (.6, s * .56, .56), (-.6, s * .82, .62), (-1.62, s * 1.02, .68)], [.026, .030, .030, .024], 6, P, col=W())      # отвод
+        for x, y in ((.55, .57), (-.45, .79), (-1.35, .97)): bar(k, (x, s * .42, .37), (x - .06, s * y, .57 + .1 * (.6 - x) / 2), .018, W(), 5)
+    for x in (-1.25, -.62, 0, .62, 1.12): plank(k, x - .04, x + .04, -.47, .47, .33, .38, W())
+    for y in np.linspace(-.40, .40, 6): plank(k, -1.50 + g.uniform(-.05, .05), 1.22 + g.uniform(-.04, .06), y - .072, y + .072, .385, .412, W())
+    bar(k, (1.53, -.44, .66), (1.53, .44, .66), .030, W()); k.tube([(-1.60, -.98, .67), (-1.66, 0, .74), (-1.60, .98, .67)], .020, 5, P, col='#8a7355'); return k
+
+
+def drova():
+    """дрова на санях: берёзовые и дубовые поленья вдоль, стянуты верёвкой"""
+    k = Kit(); g = np.random.default_rng(14); bark = ('#d8d2c4', '#c9c2b2', '#7a6857', '#6b5a4b')
+    for j, (z, half, n) in enumerate(((.86, .44, 6), (1.03, .40, 5), (1.20, .33, 4), (1.36, .22, 3), (1.50, .10, 2))):
+        for i in range(n):
+            for x0, x1 in ((-1.42, -.22), (-.14, 1.02)):
+                y = -half + 2 * half * i / max(1, n - 1) + g.normal(0, .012); r = g.uniform(.072, .092); d = g.normal(0, .02); a, b = np.array([x0 + g.uniform(-.05, .05), y, z]), np.array([x1 + g.uniform(-.05, .05), y + d, z + g.normal(0, .012)]); bar(k, a, b, r, bark[g.integers(4)], 8); u = nrm(b - a)
+                for c, q in ((a, -u), (b, u)): bar(k, c, c + q * .006, r * .90, '#c9a878', 8)
+    for x in (-.85, .45): k.tube([(x, -.52, .76), (x, -.46, 1.02), (x, -.18, 1.58), (x, .18, 1.60), (x, .47, 1.02), (x, .52, .76)], .016, 5, P, col='#8a7355')
+    return k
+
+
+def straw():
+    """охапка соломы на санях, на ней везут тех, кто не идёт"""
+    k = Kit(); g = np.random.default_rng(15); col = ('#b8a878', '#a4946a', '#c6b88c', '#968658'); n = 420; p = np.c_[g.uniform(-1.45, 1.05, n), g.uniform(-.50, .50, n), .42 + g.uniform(0, .24, n)]
+    k.grid(np.array([[(x, y, .40 + .20 * math.cos(math.pi * y / 1.12) * math.cos(math.pi * (x + .2) / 2.9) ** .5) for y in np.linspace(-.50, .50, 7)] for x in np.linspace(-1.5, 1.1, 9)]), P, col=lin(col[1]), smooth=True)
+    tufts(k, list(p), [nrm(np.array([g.normal(), g.normal(), g.uniform(-.1, .35)])) for _ in range(n)], [np.array([0, 0, 1.])] * n, .34, .036, col, g); return k
+
+
+def lower(k, dz=LOW):
+    """та же поклажа на санях: ниже"""
+    k.V = [np.asarray(v, float) - (0, 0, dz) for v in k.V]; return k
+
+
 def harness(rein=(1.42, 1.12), shaft=(1.02, .56)):
     """оглобли, дуга, хомут, седёлка, вожжи. Ноль как у воза, лошадь на HORSE впереди"""
     k = Kit(); h = HORSE; le, lt = '#4a3426', '#6b4c33'
@@ -201,7 +242,7 @@ def main():
     for i in range(3): np.add.at(n, f[:, i], q)
     n = nrm(n); n = -n if (n * (v - [-.05, 0, 1.0])).sum(1).mean() < 0 else n; c = np.where(coat[:, None] | dark[:, None], 1., col); low = 1 - .55 * (1 - sm(.18, .75, v[:, 2])); c[coat] *= low[coat][:, None]; c[coat & (v[:, 2] < .92) & (v[:, 2] > .70) & (np.abs(v[:, 0]) < .4)] *= 1.12
     J[:, 1:] = np.round(np.clip(J[:, 1:], 0, 1) * 255); kinds['loshad'] = pack(pk, 'loshad', v, n, np.clip(c, 0, 1), f, J, np.where(coat, COAT, np.where(dark, MANE, 0)), errs=(.0035, .012, .034))
-    for name, k in dict(telega=telega(), brichka=brichka(), sbruya=harness(), sbruya2=harness((1.02, 1.55), (1.10, .62)), bubency=bells(), snopy=sheaves(), meshki=sacks(), seno=hay(), korob=basket()).items():
+    for name, k in dict(telega=telega(), brichka=brichka(), sbruya=harness(), sbruya2=harness((1.02, 1.55), (1.10, .62)), bubency=bells(), snopy=sheaves(), meshki=sacks(), seno=hay(), korob=basket(), sani=sani(), sbruya3=harness((1.30, .78), (1.32, .36)), drova_s=lower(drova()), seno_s=lower(hay()), meshki_s=lower(sacks()), korob_s=lower(basket()), soloma_s=straw()).items():
         J, D = np.concatenate(k.J), np.concatenate(k.D); J[:, 1] = np.where(J[:, 0] == 5, J[:, 1] * 255, J[:, 1]); k.A = [np.arange(a, a + len(b), dtype=float) for a, b in zip(np.r_[0, np.cumsum([len(b) for b in k.V])], k.V)]      # номер точки едет вместе с ней сквозь сборку
         m = arrays_kept(k); i = m['var'].astype(int); kinds[name] = pack(pk, name, m['p'], m['n'], m['col'], m['i'], J[i], D[i])
     walk, sw = gait(False); trot, st = gait(True); pk.add('gait', np.concatenate([walk, trot]).astype('<f4').ravel(), 4)

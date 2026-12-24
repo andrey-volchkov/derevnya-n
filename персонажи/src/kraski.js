@@ -18,6 +18,18 @@ export const COLORS_1800 = {
   malchik: { top: ['#ffffff', '#ead7ae', '#d8c29a'], low: ['#ffffff'], hat: ['#ffffff'], hair: ['#f2d68e', '#d6a860', '#9a683e'] },
   kucher: { top: ['#b83244'], low: ['#efe6d2'], hat: ['#4a4148'], hair: ['#f6f2ea'] }
 }
-export const PALETTE = { 1800: COLORS_1800 }      // год берётся из файла жителей, без года это 1898-й
+// Зима 1812 года: овчина от белой до рыжевато-бурой, серое сукно, шали тёплые, без синего. Пленные в чём нашлось: hat у них это тряпьё на голове и плечах, top шинель или мундир. Рыжих шапок нет ни у кого
+export const COLORS_1812 = {
+  muzhik: { top: ['#d9a86e', '#c08a58', '#e8cfa4', '#a87850'], low: ['#8f9bb8', '#a89c88', '#7c7468'], hat: ['#8a7867', '#6b5a4c', '#a39480', '#574a42'], hair: ['#8a5a34', '#5f4534', '#a8804e', '#7a4e30'] },
+  baba: { top: ['#e2bd88', '#efe0c2', '#b98a5c', '#c9beb0'], low: ['#ffffff'], hat: ['#d84a3a', '#c98a34', '#8c3a4c', '#e6dccb', '#6e7a4e'], hair: ['#8a5a34'] },
+  starik: { top: ['#efe2c8', '#d9b888', '#b9a184'], low: ['#c4baa6'], hat: ['#9a8468', '#77675a', '#b5a68e'], hair: ['#ffffff', '#dcd6cc', '#c4bcb0'] },
+  paren: { top: ['#b9b4ac', '#9a8a78', '#c9b08a', '#8c8f98'], low: ['#8f8472', '#7d86a0', '#b3a78f'], hat: ['#d8cdb8', '#9a8c7a', '#c4b090'], hair: ['#b98a50', '#7a5236', '#dcae66'] },
+  devochka: { top: ['#c7b49a', '#b08a68', '#d8ccb8'], low: ['#ffffff'], hat: ['#d9a440', '#c8543e', '#e8dcc4', '#96486a'], hair: ['#e6b870'] },
+  malchik: { top: ['#c98d58', '#dcb884', '#a8876a'], low: ['#7a86a0', '#a89c88'], hat: ['#b8a88e', '#8a7867'], hair: ['#f2d68e', '#d6a860', '#9a683e'] },
+  plennyi: { top: ['#c9bda8', '#8f8a86', '#a58f74', '#7485a8'], low: ['#6a6e7c', '#9a9184'], hat: ['#cfc4ae', '#a8584a', '#8f9478', '#b59468'], hair: ['#6a4a34', '#3e3430', '#96704a'] },
+  plennyi_b: { top: ['#6f83ad', '#a59a88', '#7c7a78', '#8e6f5a'], low: ['#6a6e7c', '#8a8274'], hat: ['#c2b394', '#9a5a4c', '#84896e', '#8f8a90', '#c49a58'], hair: ['#5a4030', '#8a6644', '#3e3430'] },
+  konvoinyi: { top: ['#bfc0c2', '#b0aca6'], low: ['#8a8a90'], hat: ['#ffffff'], hair: ['#8a6a44', '#5f4534'] }
+}
+export const PALETTE = { 1800: COLORS_1800, 1812: COLORS_1812 }      // год берётся из файла жителей, без года это 1898-й
 // те же фигуры с приметами. Рыжая шапка только у Гриши, и живёт он только в 1898-м. Синий платок (#7f9ad0) только у женщины на лавке у дороги (ДЕТАЛИ.md, находка 4), остальным бабам его не давать
 export const ALIAS = { grisha: { who: 'muzhik', dye: { top: '#ffffff', low: '#7184b4', hat: '#e8803a', hair: '#8a5a34' } } }

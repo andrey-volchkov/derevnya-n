@@ -24,7 +24,7 @@ export class Land {
       const f = out <= 0 ? left : left + (1 - left) * (0.35 + 0.65 * clamp(out / 0.9)); this.cn[q] *= f; if (kind === 0) this.cn[q + 2] *= 0.45 + 0.55 * f }
   }
   // земля под вещами темнее и голая: рисуем её на той же картинке, по которой красятся мазки. spots: [x, y, hu, hv, a, сила, цвет, если не обычный]
-  soil (image, spots, colour = '112,88,60') {
+  soil (image, spots, colour = this.ice ? '160,152,158' : '112,88,60') {
     const w = image.width; const o = document.createElement('canvas'); o.width = o.height = w; const g = o.getContext('2d'); g.drawImage(image, 0, 0); const k = w / 2 / this.half
     for (const [x, y, hu, hv, a, force, own] of spots) { g.save(); g.translate((x - this.cx + this.half) * k, (y - this.cy + this.half) * k); g.rotate(a); g.scale(hu * 1.5 * k, hv * 1.5 * k); const d = g.createRadialGradient(0, 0, 0, 0, 0, 1); d.addColorStop(0, `rgba(${own || colour},${force})`); d.addColorStop(0.6, `rgba(${own || colour},${force * 0.8})`); d.addColorStop(1, `rgba(${own || colour},0)`); g.fillStyle = d; g.fillRect(-1, -1, 2, 2); g.restore() }
     return o

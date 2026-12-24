@@ -8,22 +8,22 @@ from lepka import F4, V, fewer, mix, pack, scatter, step, unit
 SCALE = (1., .52, .27)      # сколько места в картинке у каждой сетки
 # мазки по вещам: шаг, длина, ширина. Второй слой мельче
 STROKES = {'рубаха': [(.030, .062, .0190), (.020, .042, .0100)], 'порты': [(.022, .050, .0130), (.015, .034, .0075)], 'юбка': [(.030, .070, .0170), (.022, .046, .0095)], 'передник': [(.022, .052, .0130), (.016, .036, .0075)], 'платок': [(.014, .028, .0085), (.010, .020, .0048)], 'онучи': [(.015, .026, .0085)], 'лапти': [(.012, .018, .0060)], 'сапоги': [(.018, .034, .0105), (.013, .022, .0060)], 'кисти': [(.010, .015, .0055)], 'ноги': [(.014, .024, .0080)], 'голова': [(.0085, .0130, .0050), (.0060, .0100, .0032)], 'шапка': [(.0125, .022, .0072)], 'коса': [(.009, .016, .0048)], 'лента': [(.008, .012, .0048)], 'дерево': [(.020, .050, .0080)], 'железо': [(.016, .034, .0080)], 'обвязка': [(.012, .016, .0070)], 'ведро': [(.022, .046, .0110)], 'дужка': [(.012, .020, .0060)], 'лавка': [(.036, .090, .0140), (.026, .060, .0080)], 'мешок': [(.034, .075, .0180), (.024, .050, .0095)], 'палка': [(.014, .040, .0070)], 'пакля': [(.010, .020, .0055)]}
-STROKES['сарафан'] = STROKES['юбка']; STROKES['лезвие'] = STROKES['железо']; STROKES['земля'] = STROKES['мешок']; STROKES['верёвка'] = STROKES['пакля']; STROKES['картуз'] = STROKES['шапка']
+STROKES['сарафан'] = STROKES['юбка']; STROKES['лезвие'] = STROKES['железо']; STROKES['земля'] = STROKES['мешок']; STROKES['верёвка'] = STROKES['пакля']; STROKES['картуз'] = STROKES['шапка']; STROKES['кивер'] = STROKES['ворот'] = STROKES['шапка']; STROKES['пола'] = STROKES['юбка']; STROKES['хлеб'] = STROKES['ворот']; STROKES['варежки'] = [(.012, .020, .0068)]; STROKES['мех'] = [(.013, .024, .0070), (.010, .017, .0045)]
 
 
 def along(name, p, n, g):
     """куда ложится мазок: вдоль ткани, рукава, волос"""
     down = np.tile(V(0, -1, 0), (len(p), 1)); side = np.cross(n, V(0, 1, 0))
     if name == 'рубаха': return np.where((np.abs(p[:, 0]) > .20 * g.k)[:, None], np.where(p[:, :1] > 0, g.J['hand_l'] - g.J['upperarm_l'], g.J['hand_r'] - g.J['upperarm_r']), down).astype(F4)
-    if name in ('юбка', 'сарафан'): return down + V(1, 0, 1) * p * .9
+    if name in ('юбка', 'сарафан', 'пола'): return down + V(1, 0, 1) * p * .9
     if name == 'платок': return down + np.stack([p[:, 0] * 4, 0 * p[:, 0], (p[:, 2] - g.hc[2]) * 5], -1)
     if name == 'онучи': return side + V(0, .45, 0)
     if name == 'лапти': return np.where((np.sin(p[:, :1] * 95 + p[:, 2:] * 95) > 0), V(1, 0, 1), V(1, 0, -1))
-    if name == 'кисти': return np.where(p[:, :1] > 0, g.J['hand_l'] - g.J['lowerarm_l'], g.J['hand_r'] - g.J['lowerarm_r']).astype(F4)
+    if name in ('кисти', 'варежки'): return np.where(p[:, :1] > 0, g.J['hand_l'] - g.J['lowerarm_l'], g.J['hand_r'] - g.J['lowerarm_r']).astype(F4)
     if name == 'голова': x = p[:, 0]; k = g.kind(p)[:, None]; skin = np.where((p[:, 1:2] > g.eye[1] - .008) & (p[:, 1:2] < g.eye[1] + .026), V(1, 0, 0), np.stack([np.sign(x) * .5, -np.ones(len(p)), 0 * x], -1)); return np.where(k > 0, down + np.stack([x * 5, 0 * x, (p[:, 2] - g.hc[2]) * 3], -1), skin)
-    if name in ('шапка', 'картуз'): band = g.furry(p)[:, None]; return np.where(band, (down + n * .3 + V(.5, 0, 0)) if name == 'шапка' else side, side + V(0, .5, 0))
+    if name in ('шапка', 'картуз', 'кивер'): band = g.furry(p)[:, None]; return np.where(band, (down + n * .3 + V(.5, 0, 0)) if name == 'шапка' else side, side + V(0, .5, 0))
     if name == 'коса': return down + np.sign(np.sin(p[:, 1:2] * 95)) * V(.8, 0, 0)
-    if name in ('дерево', 'железо'): return np.tile(V(0, 0, 1) if g.who in ('kosa', 'lopata') and name == 'дерево' else V(1, 0, 0), (len(p), 1))
+    if name in ('дерево', 'железо'): return np.tile(V(0, 0, 1) if g.who == 'ruzhyo' or g.who in ('kosa', 'lopata') and name == 'дерево' else V(1, 0, 0), (len(p), 1))
     if name in ('дужка', 'обвязка', 'пакля'): return side + V(0, .1, 0)
     if name == 'лавка': return np.where((np.abs(n[:, :1]) > .8) | ((p[:, 1:2] < .37) & (np.abs(p[:, :1]) > .5)), V(0, 1, 0), V(1, 0, 0))
     return down

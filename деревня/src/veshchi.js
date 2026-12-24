@@ -5,10 +5,10 @@ import { left } from './pamyat.js'
 import { T, V } from './core.js'
 
 const OIL = 24      // метров: сколько вещей склеиваем в одну сетку
-const DRAPE = /^(holsty|svinya|yama)/      // лежит по земле, повторяя её бугры
-const AFLOAT = /^(lodka|mostki)$/; const PLUMB = /^(golubyatnya|krest|versta|srub|stan|seti|gorshki|pugalo|kacheli|podsolnuhi|malvy|luk|konovyaz|lestnitsa|grabli|borona|koleso|soha|gnezdo|molbert|zontik|pavlin|tsaplya|beryozka|lyulka|lopata)/; const GREEN = /^(podsolnuhi|malvy|tykvy|krest|pugalo|seti|gorshki|golubyatnya|konovyaz|kozly|molbert|holsty|beryozka|lyulka|tsaplya|vedro|koromyslo|lopata)/
+const DRAPE = /^(holsty|svinya|yama|sugrob|gorka|lapnik)/      // лежит по земле, повторяя её бугры
+const AFLOAT = /^(lodka|mostki|prorub)$/; const PLUMB = /^(golubyatnya|krest|versta|srub|stan|seti|gorshki|pugalo|kacheli|podsolnuhi|malvy|luk|konovyaz|lestnitsa|grabli|borona|koleso|soha|gnezdo|molbert|zontik|pavlin|tsaplya|beryozka|lyulka|lopata|snezhnaya_baba|vorota_\w+|zherdi)/; const GREEN = /^(podsolnuhi|malvy|tykvy|krest|pugalo|seti|gorshki|golubyatnya|konovyaz|kozly|molbert|holsty|beryozka|lyulka|tsaplya|vedro|koromyslo|lopata)/
 // насколько вещь мешает пройти: полуширины по её осям, высота. 0: не мешает. Чего здесь нет, берём по размерам самой вещи
-const BULK = { koloda: [0.55, 0.55, 0.9], srub: [2.9, 2.4, 2.2], shalash: [1.6, 1.4, 2.3], kacheli: 0, luk: 0, gnezdo: 0, zontik: 0, malvy: [1.1, 0.25, 1.9], tykvy: [1.2, 1, 0.6], brevna: [2.8, 1, 1.2], mostki: 0, lodka: 0, krest: [0.55, 0.55, 3.8], stol: [1, 1, 1.3], versta: [0.2, 0.2, 3.2], pugalo: [0.3, 0.9, 2.1], golubyatnya: [0.95, 0.85, 4.7], lestnitsa: 0, grabli: [0.8, 0.3, 1.8], koleso: [0.5, 0.2, 1], holsty: [4.6, 1.9, 0.3], beryozka: [0.35, 0.35, 4], lyulka: [0.9, 0.9, 2.3], tsaplya: 0, vedro: [0.2, 0.2, 0.3], koromyslo: 0, lopata: 0, pavlin: [0.6, 1.2, 1.6] }
+const BULK = { koloda: [0.55, 0.55, 0.9], srub: [2.9, 2.4, 2.2], shalash: [1.6, 1.4, 2.3], kacheli: 0, luk: 0, gnezdo: 0, zontik: 0, malvy: [1.1, 0.25, 1.9], tykvy: [1.2, 1, 0.6], brevna: [2.8, 1, 1.2], mostki: 0, lodka: 0, krest: [0.55, 0.55, 3.8], stol: [1, 1, 1.3], versta: [0.2, 0.2, 3.2], pugalo: [0.3, 0.9, 2.1], golubyatnya: [0.95, 0.85, 4.7], lestnitsa: 0, grabli: [0.8, 0.3, 1.8], koleso: [0.5, 0.2, 1], holsty: [4.6, 1.9, 0.3], beryozka: [0.35, 0.35, 4], lyulka: [0.9, 0.9, 2.3], tsaplya: 0, vedro: [0.2, 0.2, 0.3], koromyslo: 0, lopata: 0, pavlin: [0.6, 1.2, 1.6], vorota_otkryty: 0, vorota_zakryty: 0, zherdi: 0, salazki: 0, prorub: 0, lapnik: 0, hleb: 0, kiver: 0, bugorok: 0, sugrob: 0, snezhnaya_baba: [0.6, 0.6, 1.9], gorka: [3, 1, 1.4], sani_pustye: [1.7, 0.8, 0.8], drovni: [1.7, 0.8, 1.2], furgon: [2.4, 1.4, 2] }
 
 // [вещь, x, y, куда повёрнута (градусы против часовой, 0 на восток), рост, выше земли на столько метров]
 /** все вещи года: свои и те, что остались от прежних решений зрителя */
@@ -51,6 +51,35 @@ export const THINGS = {
     ['borona', -2.4, 161.4, 20], ['kozly', 21.6, 130, 30],
     // лужайка перед усадьбой: садовник отлучился
     ['tachka_trava', -43.4, 173.2, -35, 1.1], ['kadki', -48, 184.6, 20, 1.2], ['kadki', -40.6, 175.4, 75], ['grabli', -46.2, 171.4, 40]
+  ],
+  1812: [
+    // первый двор
+    ['bochka', 2.8, -2.8, 2], ['stupa', -7.6, 2.6, 0], ['polennitsa', 3.9, 1, 92], ['koloda', 8.4, 1.2, 40], ['lestnitsa', 0.2, 8.6, -83], ['sani_pustye', 18.4, -5.6, 96], ['sugrob', -10.6, 5.4, 96, 0.9],
+    // дети: ледяная горка к пруду, салазки; снежная баба у дальней улицы, ждёт шапку
+    ['snezhnaya_baba', 64.4, -4.5, -60, 1], ['gorka', 14.4, -42.2, -100], ['salazki', 11.6, -46.4, 60], ['salazki', 9.8, -12.4, 15],
+    // соседи и двор под дранкой
+    ['borona', 29.4, 11.5, -107], ['rozvalni', 29.2, 3.6, 24], ['kadki', 17, 31, 60], ['polennitsa', 16.6, 24.4, 70], ['sugrob', 16.4, 7.6, 98, 0.8],
+    // плотник: брёвна под снегом, козлы
+    ['kozly', 8.6, 47, 40], ['brevna', 10.8, 43.4, 64], ['brevna', 70.6, 61.6, -30], ['srub', 65, 56.4, 14],
+    // изба у колеи и дворы над оврагом
+    ['drovni', -2.2, 50.4, 38], ['koleso', -14.1, 36.2, 33], ['lestnitsa', -11.7, 47.2, -117], ['kadki', 3.4, 60.4, -20], ['stupa', 7.2, 66.4, -115], ['soha', -28, 56.3, -6], ['rozvalni', -13.6, 71.4, 62], ['koryto', -12.6, 61.6, 70],
+    ['sugrob', -20.4, 60.2, 20, 0.9], ['sani_pustye', 22, 88, 150],
+    // у развилки, бедный двор
+    ['telega_bez_kolesa', 44.8, -6.6, 62], ['koleso', 40.6, -5, 99], ['kozly', 37.2, -22.8, -20], ['kadki', 49.6, -24.4, 0], ['lestnitsa', 42.5, -31, -66], ['polennitsa', 51.4, -30.6, 78], ['sugrob', 27.6, -9.4, -58, 0.8],
+    // богатый двор: своих дров на две зимы
+    ['drovni', 85.4, -5.6, 62], ['polennitsa', 71.8, 4.9, 139], ['kadki', 78.6, 1.6, 0], ['borona', 77.6, -5.4, 70], ['bochka', 67.2, -32.9, 51], ['bochka', 46.7, 0.6, 1], ['sugrob', 84.6, 6.6, 62, 1.1],
+    // въезд с большой дороги: околица от двора до двора, жердяные ворота ставит plennye.js
+    ['zherdi', 80, -14.75, 6], ['zherdi', 80, -27.3, 174],
+    // у пруда: прорубь, лодка до весны вверх дном, рыбацкий двор
+    ['prorub', 0.6, -61.4, 78], ['lodka_dnom', 59.8, -58.6, 24], ['seti', -24, -52.4, 4, 1.2], ['vershi', -26.7, -42.7, 13], ['koryto', -2.8, -52, 20], ['koloda', 12.6, -21.4, 30], ['soha', -12, -27.7, -118], ['polennitsa', -20.2, -26.3, 8],
+    ['zhernova', -28.6, -16.4, 20], ['sugrob', -34.6, -21, 84], ['sugrob', 32.4, -31.4, -48, 0.9],
+    // за оврагом
+    ['rozvalni', -87.6, -38.4, 30], ['koleso', -80.8, -42.4, -178], ['vershi', -74.4, -50.6, 0], ['soha', -86, -27.4, 110],
+    // большая дорога: крест, разбитый французский фургон, постоялый двор
+    ['krest', 77.2, -75, -78], ['furgon', 93.6, -80.8, -152], ['konovyaz', 115.9, -15.6, -105], ['koryto', 113.4, -22.8, 75], ['sani_pustye', 119.8, -6.4, -20], ['kadki', 116.4, -32.2, 0], ['versta', 94.4, -44.6, 10], ['sugrob', 126.6, 6.4, 76, 1.2],
+    // холм, церковь, дальние дворы
+    ['zhernova', -62.4, 79.6, 20], ['polennitsa', 14.2, 135.7, -115], ['kadki', -13.6, 153.6, 174], ['drovni', 17.6, 167.8, 40], ['stupa', 23.7, 162.4, -96], ['borona', -2.4, 161.4, 20], ['kozly', 21.6, 130, 30], ['sugrob', -14.6, 98.6, 30, 1.2],
+    ['kadki', -48, 184.6, 20, 1.2], ['lopata', -46.2, 176.4, 40], ['sugrob', -50.6, 178.2, -35, 1.1]
   ],
   1898: [
     // первый двор, Жердевы: запасливый хозяин

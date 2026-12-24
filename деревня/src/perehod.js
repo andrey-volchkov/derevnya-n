@@ -7,7 +7,7 @@
 // Музыка: место под неё готово. Если на странице есть app.music, её зовут дважды: app.music(год, 'in'), когда камера пошла вверх, и app.music(год, 'out'), когда зритель уже в деревне и песне пора стихать.
 import { U, V, clamp, smooth } from './core.js'
 import { Sign, font } from './kraska.js'
-import { ease, slide, way } from './nebo.js'
+import { ease, slide, way, mist } from './nebo.js'
 import { air } from './village.js'
 import { look } from './years.js'
 
@@ -88,8 +88,8 @@ class Fade {
   constructor (app, year) { this.app = app; this.year = year; this.t = 0; document.body.classList.add('up', 'leap'); app.music?.(year, 'in'); app.sound?.turn(year) }
   hurry () {}
   move (dt) {
-    const { app } = this; const css = app.renderer.domElement.style; this.t += dt; if (!this.here) { css.opacity = clamp(1 - this.t / 0.8); if (this.t > 0.8 && !this.asked) { this.asked = true; app.turn(this.year).then(() => { app.rig.jump('prud'); app.view.nebo(false); U.uDawn.value.copy(U.uSun.value); U.uFall.value = look(this.year).fall || 0; air(look(this.year).air); app.view.heaven(); this.here = true; this.t = 0 }).catch(e => { console.error(e); location.search = '?god=' + this.year }) } return true }
-    css.opacity = clamp(this.t / 0.8); if (this.t < 0.8) return true; css.opacity = ''; document.body.classList.remove('up', 'leap'); return false
+    const { app } = this; if (U.uHaze.value !== this.mine) { this.mine = U.uHaze.value; this.air = this.mine.clone() } this.t += dt; if (!this.here) { mist(this.air, clamp(this.t / 1.2)); if (this.t > 1.2 && !this.asked) { this.asked = true; app.turn(this.year).then(() => { app.rig.jump('prud'); app.view.nebo(false); U.uDawn.value.copy(U.uSun.value); U.uFall.value = look(this.year).fall || 0; air(look(this.year).air); app.view.heaven(); this.here = true; this.t = 0 }).catch(e => { console.error(e); location.search = '?god=' + this.year }) } return true }
+    mist(this.air, clamp(1 - this.t / 1.2)); if (this.t < 1.2) return true; document.body.classList.remove('up', 'leap'); return false
   }
 }
 

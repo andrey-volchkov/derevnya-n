@@ -18,7 +18,7 @@ import { QUESTIONS } from './questions.js'
 import { LIFE } from './melochi.js'
 import { Carry, Veil } from './podvizh.js'
 import { Nebo } from './nebo.js'
-import { remember } from './pamyat.js'
+import { remember, trails } from './pamyat.js'
 import { Perehod } from './perehod.js'
 
 const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const READY = Object.keys(__SIZES__).map(Number); const YEAR = READY.find(y => y === +q.get('god')) || READY[0]; const canvas = document.querySelector('#view')
@@ -58,7 +58,7 @@ app.load = year => parcels[year] ??= Promise.all([bin(`${year}.bin`), keep('tree
 /** собрать год. pause: отдать кадр, если на экране в это время что-то показывают */
 async function raise (year, pause = null) {
   const [pk, plants, rows, near, far, brush, daub, beasts, goods, men, clothes, carts] = await app.load(year); delete parcels[year]; const life = LIFE[year]; const list = people(year); const road = list && ROAD[year]; const asks = QUESTIONS[year]; const scene = new T.Scene()
-  const view = await village({ renderer, scene, camera, year, pk, plants, rows, maps: { near, far, brush, daub }, dolls: !list, mown: MOWN[year], life, beasts, goods, things: things(year), pause }); view.detail(LOOK); const { land } = view
+  const view = await village({ renderer, scene, camera, year, pk, plants, rows, maps: { near, far, brush, daub }, dolls: !list, mown: MOWN[year], life, beasts, goods, things: things(year), trails: trails(year), pause }); view.detail(LOOK); const { land } = view
   const w = { year, scene, view, land, goods, folk: null, teams: null, plough: null, veil: null, cast: null, ground: { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence } }
   if (list) {
     const fields = [FIELD[year]].flat().filter(Boolean)

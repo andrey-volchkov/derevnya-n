@@ -32,7 +32,36 @@ export const PORTRAIT = [[-30, -14], [-22, -12.8], [-14, -12.2], [-3, -11.4], [8
 const SIDE = [[60.6, -9.4], [61, 4], [61.6, 14], [59, 24], [57.4, 34]]
 const bearer = (u, v, who = 'muzhik') => ({ who, act: 'nesut', way: PORTRAIT, tale: true, tall: 1, mirror: v < 0, post: [u, v] })
 
+// ---------------------------------------------------------------- 1812 год, декабрь
+// к проруби и обратно; по улице к колодцу; вдоль дворов
+const ICE = [...POND.slice(0, -1), [1.8, -54], [1.2, -58.2]]; const YARDS = [[15.4, -13.4], [23, -12.8], [31, -15.8], [40, -17.8], [50, -17], [58, -13.6], [68, -15.6], [76, -20]]
+// партия пленных: идут врозь, по двое, по трое, кто отстал. party: сколько метров позади головы и сколько правее середины дороги. Спереди и сзади конвой
+const PARTY = (() => {
+  let s = 1812; const r = () => (s = s * 48271 % 2147483647) / 2147483647; const out = []; const go = (who, back, side, more) => out.push({ who, act: 'idti', at: [0, 0], party: [back, side], v: 0.42, glance: false, late: r() * 5, ...more })
+  go('konvoinyi', -2.6, 0.7, { mirror: false }); let back = 0; for (let i = 0; i < 27;) { const row = 1 + Math.floor(r() * 2.6); for (let j = 0; j < row && i < 27; j++, i++) go(i % 5 < 3 ? 'plennyi_b' : 'plennyi', back + r() * 0.5, 0.75 + (row > 1 ? j * 2.3 / (row - 1) : r() * 2.2) + r() * 0.25, { look: Math.floor(r() * 5), sneg: 0.25 + r() * 0.3, kiver: i === 4 || i === 17 }); back += 1.35 + r() * 0.9 }
+  go('konvoinyi', 12, 3.9, { mirror: false }); go('konvoinyi', back + 1.4, 1.1, { mirror: false }); return out
+})()
+
 export const PEOPLE = {
+  1812: [
+    // воду носят из проруби
+    { who: 'baba', act: 'voda', way: lane(ICE, 1.7), late: 6 }, { who: 'baba', act: 'voda', way: lane(ICE, 1.7), late: 64, dye: { hat: '#c98a34' } }, { who: 'devochka', act: 'idti', way: lane(ICE.slice(0, 6), 1), late: 90 },
+    // улицы: хозяева по делам, морозно, ходят быстро
+    { who: 'muzhik', act: 'meshok', way: lane(LONGWAY, 1.5), late: 10 }, { who: 'baba', act: 'idti', way: lane(LONGWAY, 1.5), late: 52 }, { who: 'paren', act: 'idti', way: lane(LONGWAY, 1.3), late: 86 },
+    { who: 'starik', act: 'idti', way: lane(HILL, 2), late: 0 }, { who: 'baba', act: 'idti', way: lane(HILL, 2.4), late: 19 }, { who: 'muzhik', act: 'idti', way: lane(SIDE, 2.2), late: 12 }, { who: 'baba', act: 'idti', way: lane(SIDE, 2.2), late: 60 },
+    { who: 'muzhik', act: 'idti', way: lane(YARDS, 1.8), late: 34 }, { who: 'starik', act: 'idti', way: lane(YARDS, 1.8), late: 118 },
+    // детям зима в радость: снежная баба, горка, салазки
+    { who: 'devochka', act: 'bezhit', way: CHASE, late: 3 }, { who: 'malchik', act: 'bezhit', tall: 1.076, way: CHASE, late: 1.2 }, { who: 'devochka', act: 'greetsya', at: [65.9, -6.1], az: 318, late: 1 }, { who: 'malchik', act: 'stoit', at: [64.2, -6.6], az: 8, late: 4 },
+    { who: 'malchik', act: 'stoit', at: [14.55, -41.4], az: 188, down: -1.62, late: 3 }, { who: 'devochka', act: 'greetsya', at: [16.4, -41.2], az: 250, late: 5 }, { who: 'malchik', act: 'stoit', at: [11.4, -47.4], az: 35, late: 7 },
+    // у колодца и у ворот разговаривают, топая ногами
+    { who: 'baba', act: 'govorit', at: [29.4, 51.6], az: 72, late: 0 }, { who: 'muzhik', act: 'govorit', at: [30.6, 52], az: 252, late: 5.83 }, { who: 'muzhik', act: 'greetsya', at: [7.2, 2.5], az: 170, late: 2 }, { who: 'starik', act: 'sidit', at: [-3.4, -3.43], az: 180, bench: false, late: 0, sneg: 0.2 },
+    { who: 'muzhik', act: 'greetsya', at: [20.6, -3.4], az: 220, late: 5 }, { who: 'baba', act: 'stoit', at: [24.6, 90.4], az: 200, late: 4 },
+    // постоялый двор: конвойный греется, хозяин вышел
+    { who: 'konvoinyi', act: 'stoit', at: [111.6, -19.4], az: 285, mirror: false, late: 2, sneg: 0.2 }, { who: 'starik', act: 'stoit', at: [113.2, -20.4], az: 300, late: 3 },
+    // молодая женщина в синем платке смотрит вслед тем, кого уводят по большой дороге. ДЕТАЛИ.md, 4
+    { who: 'baba', act: 'sidit', at: [91.2, -37.4], az: 118, late: 2, gaze: [90, -66], sneg: 0.35, dye: { top: '#efe0c2', hat: '#7f9ad0' } },
+    ...PARTY
+  ],
   1800: [
     // воду носят из пруда, рядом стоят коровы. Своего колодца в деревне ещё нет
     { who: 'baba', act: 'voda', way: lane(POND, 1.7), late: 6 }, { who: 'baba', act: 'voda', way: lane(POND, 1.7), late: 58 }, { who: 'devochka', act: 'idti', way: lane(POND, 1), late: 90 },

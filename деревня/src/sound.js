@@ -9,7 +9,7 @@ const link = (href, text) => Object.assign(document.createElement('a'), { href, 
 export function sound (app) {
   const on = $('#soundOn'); const volume = $('#volume'); const who = $('#soundWho'); const v = new T.Vector3(); const has = year => __SOUNDS__.includes(year)
   // у каждого года свои звуки. Возы и пахарь звучат там, где едут
-  const make = (year, context = null) => { if (!has(year)) return null; const z = new Zvuk('zvuk/', { context }); z.onPath = s => s.id === 'pahar' ? app.plough?.voice(0) : app.teams?.voice(s.i || 0, s.id === 'brichka'); return z }
+  const make = (year, context = null) => { if (!has(year)) return null; const z = new Zvuk('zvuk/', { context }); z.onPath = s => s.id === 'pahar' ? app.plough?.voice(0) : s.id === 'plennye' ? app.teams?.tramp(s.i || 0) : app.teams?.voice(s.i || 0, s.id === 'brichka'); return z }
   app.zvuk = make(app.year); $('#sound').hidden = !app.zvuk
   // слушаем оттуда, где камера: стороны света и метры как на карте
   // а пока камера смотрит в небо, над тем местом, где идёт дело (nebo.js)

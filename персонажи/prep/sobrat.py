@@ -1,5 +1,5 @@
-"""Собрать жителей года: тела, наряд, предметы и движения в два файла, lyudi.bin и lyudi.jpg (1800 год: lyudi-1800.bin и lyudi-1800.jpg).
-python prep/sobrat.py <папка anny> <папка движений glTF> <куда сложить> [1800] [кого переделать, остальные берутся из кэша]"""
+"""Собрать жителей года: тела, наряд, предметы и движения в два файла, lyudi.bin и lyudi.jpg (другие годы: lyudi-1800.* и lyudi-1812.*).
+python prep/sobrat.py <папка anny> <папка движений glTF> <куда сложить> [1800 или 1812] [кого переделать, остальные берутся из кэша]"""
 import os, pickle, sys, time
 from types import SimpleNamespace as Bag
 os.environ.setdefault('OMP_NUM_THREADS', '1')
@@ -9,7 +9,7 @@ from PIL import Image
 from dvizh import ALL, BENCH, POZY, Moves
 from kraska import bake
 from lepka import Pack, V, shade, unit
-import naryad, naryad1800
+import naryad, naryad1800, naryad1812
 from telo import KINDS, Body
 from veshchi import Thing
 
@@ -50,13 +50,36 @@ WHO_1800 = {
     'kucher': ((0, 2816, 1024), (5800, 1600, 400), dict(idti=dict(share=.6), sidit=dict(lay=.060, fore=.02), stoit=dict(hands='spina'), zhdet={}, pravit=dict(lay=.060, fore=.02)))}
 THINGS_1800 = {'voda': ((1536, 2048, 512), (1500, 420, 92)), 'lavka': ((1536, 2560, 256), (440, 150, 40)), 'badya': ((1024, 2816, 512), (1100, 380, 70)), 'meshok': ((1024, 3328, 512), (900, 300, 64)), 'lopata': ((1536, 3328, 256), (760, 240, 50)), 'udochka': ((1792, 2560, 256), (300, 130, 40)), 'soha': ((1536, 2816, 512), (1000, 360, 90)), 'glina': ((1536, 3584, 256), (420, 160, 40))}
 for n in ('muzhik', 'baba', 'starik', 'paren', 'devochka', 'malchik'): WHO_1800[n][2].update({f'shag_{i + 1}': kw for i, kw in enumerate(SHAG[n])})
+# зима 1812 года: те же шестеро в тёплом, двое пленных и конвойный. Руки в рукавах, пленные бредут: мелкий редкий шаг, обхватив себя. Кому какой запас на толщину одежды: fat руки дальше от тела, wide шире висят
+SHAG_1812 = {**{n: [{**kw, **({'hands': 'rukava'} if kw.get('hands') in ('poyas', 'zhivot', 'vniz') else {'hands': ''} if 'hands' in kw else {})} for kw in l] for n, l in SHAG.items()},
+    'plennyi': [dict(share=.8, step=.50, pace=.78, track=.05, toe=.18, arms=(.3, .3), sway=2.2, stoop=.30, tilt=.10, nod=-.10, twist=.4, hands='vorot'), dict(share=.4, step=.60, pace=.74, track=.03, toe=.10, sway=1.4, stoop=.22, nod=-.16, twist=.4, hands='rukava', face=.10)],
+    'plennyi_b': [dict(share=.9, step=.56, pace=.76, track=.05, toe=.15, sway=1.8, stoop=.34, nod=-.10, tilt=-.07, twist=.3, hands='obnyal'), dict(share=.5, step=.48, pace=.84, track=.04, toe=.20, arms=(.3, .3), sway=2.4, stoop=.28, nod=-.18, tilt=.09, twist=.5, hands='vorot')]}
+WINTER = dict(greetsya={}, zhdet=dict(hands='rukava'))
+WHO_1812 = {
+    'muzhik': ((0, 0, 1024), (5800, 1600, 400), dict(idti={}, sidit=dict(lay=.088, fore=.02), stoit=dict(hands='rukava'), **WINTER, govorit=dict(hands='rukava'), tolpa={}, meshok={}, pokazyvaet=dict(turn=.70), snimaet={}, bez_shapki={})),
+    'baba': ((1024, 0, 1024), (5800, 1600, 400), dict(idti=dict(share=.8), voda={}, zhdet_voda=dict(load='koromyslo', look=.35), sidit=dict(lay=.050, fore=.01), stoit=dict(hands='rukava'), **WINTER, govorit=dict(hands='rukava', much=.9), tolpa=dict(share=.6), meshok=dict(share=.7), **stand('ahnula', 'krestitsya'))),
+    'starik': ((0, 1024, 1024), (5800, 1600, 400), dict(idti=dict(pace=.86, nod=.10, tall=-.02, share=.9), sidit=dict(lay=.070, fore=.02), stoit=dict(hands='rukava', stoop=.12), **WINTER, govorit=dict(hands='rukava', stoop=.10, much=.85), tolpa=dict(share=.7), pokazyvaet=dict(stoop=.09), **stand('krestitsya'))),
+    'paren': ((1024, 1024, 1024), (5800, 1600, 400), dict(idti=dict(share=.35, pace=1.05), bezhit={}, stoit=dict(hands='boki'), **WINTER, govorit=dict(hands='boki'), tolpa=dict(share=.2), meshok={}, **stand('zovet'))),
+    'plennyi': ((0, 2048, 768), (5200, 1500, 400), {}), 'plennyi_b': ((768, 2048, 768), (5200, 1500, 400), {}),
+    'konvoinyi': ((0, 2816, 768), (5200, 1500, 400), dict(idti=dict(dvizh='shag', share=.3, step=.80, pace=.86, twist=.6, arms=(.8, 1.), spread=.12, load='na_plecho'), zhdet=dict(load='na_plecho'), stoit=dict(load='k_noge', look=.8))),
+    'devochka': ((768, 2816, 640), (4600, 1300, 380), dict(idti=dict(pace=1.12), bezhit={}, sidit=dict(lay=.03), stoit=dict(hands='rukava'), **WINTER, **stand('zhmetsya'))),
+    'malchik': ((1408, 2816, 640), (4600, 1300, 380), dict(idti=dict(pace=1.12, share=.3), bezhit={}, stoit=dict(sway=1.4, look=.7), **WINTER, **stand('tyanetsya', 'zhmetsya')))}
+WHO_1812['plennyi'][2].update(idti=dict(dvizh='shag', share=.6, step=.55, pace=.76, track=.04, toe=.14, sway=1.7, stoop=.26, nod=-.14, twist=.4, hands='obnyal'), stoit=dict(hands='obnyal', stoop=.24, look=.25), zhdet=dict(hands='obnyal', stoop=.24, look=.15), greetsya=dict(stoop=.20, lift=.03))
+WHO_1812['plennyi_b'][2].update(idti=dict(dvizh='shag', share=.7, step=.52, pace=.80, track=.03, toe=.12, sway=1.5, stoop=.30, nod=-.12, twist=.4, hands='gorlo'), stoit=dict(hands='gorlo', stoop=.26, look=.25), zhdet=dict(hands='gorlo', stoop=.26, look=.15), greetsya=dict(stoop=.22, lift=.03))
+THINGS_1812 = {'voda': ((1536, 2048, 512), (1500, 420, 92)), 'lavka': ((1536, 2560, 256), (440, 150, 40)), 'ruzhyo': ((1792, 2560, 256), (620, 220, 48)), 'meshok': ((0, 3584, 512), (900, 300, 64)), 'kiver': ((512, 3584, 384), (520, 200, 60)), 'hleb': ((896, 3584, 256), (300, 120, 36))}
+SAME.update(sneg_1='sneg', stoit_hleb='hleb', kiver='lezhit', hleb='lezhit')
+for n in ('plennyi', 'plennyi_b'): WHO_1812[n][2].update(sneg={}, sneg_1=dict(slump=True))
+WHO_1812['plennyi'][2].update(kiver=dict(what='kiver')); WHO_1812['baba'][2].update(stoit_hleb={}, hleb=dict(what='hleb')); WHO_1812['malchik'][2].update(sidit=dict(lay=.03)); WHO_1812['muzhik'][2].update(pravit=dict(lay=.088, fore=.02))
+for n in SHAG_1812: WHO_1812[n][2].update({f'shag_{i + 1}': kw for i, kw in enumerate(SHAG_1812[n])})
+SHUBA = {'muzhik': (.020, .06), 'baba': (.016, .05), 'starik': (.026, .07), 'paren': (.010, .03), 'devochka': (.016, .05), 'malchik': (.020, .07), 'plennyi': (.012, .03), 'plennyi_b': (.022, .04), 'konvoinyi': (.014, .04)}
 GODA = {
     '1898': Bag(name='lyudi', kesh='kesh', sheet=SHEET, who=WHO, things=THINGS, figure=naryad.Figure, bones=ALL[:41], hold=HOLD, meta={}),
-    '1800': Bag(name='lyudi-1800', kesh='kesh-1800', sheet=(2048, 3840), who=WHO_1800, things=THINGS_1800, figure=naryad1800.Figure, bones=ALL, hold={'voda': 'voda', 'sidit': 'lavka', 'meshok': 'meshok', 'kopat': 'lopata', 'lopata': 'lopata', 'zhdet_lopata': 'lopata', 'stoit_lopata': 'lopata', 'zhdet_voda': 'voda', 'tyanut': 'badya', 'udit': 'udochka', 'pahat': 'soha', 'lepit': 'glina'}, meta=dict(god=1800))}
+    '1800': Bag(name='lyudi-1800', kesh='kesh-1800', sheet=(2048, 3840), who=WHO_1800, things=THINGS_1800, figure=naryad1800.Figure, bones=ALL, hold={'voda': 'voda', 'sidit': 'lavka', 'meshok': 'meshok', 'kopat': 'lopata', 'lopata': 'lopata', 'zhdet_lopata': 'lopata', 'stoit_lopata': 'lopata', 'zhdet_voda': 'voda', 'tyanut': 'badya', 'udit': 'udochka', 'pahat': 'soha', 'lepit': 'glina'}, meta=dict(god=1800)),
+    '1812': Bag(name='lyudi-1812', kesh='kesh-1812', sheet=(2048, 4096), who=WHO_1812, things=THINGS_1812, figure=naryad1812.Figure, bones=ALL, hold={'voda': 'voda', 'sidit': 'lavka', 'meshok': 'meshok', 'zhdet_voda': 'voda', 'stoit_hleb': 'hleb', 'hleb': 'hleb', **{f'konvoinyi:{a}': 'ruzhyo' for a in WHO_1812['konvoinyi'][2]}, **{f'plennyi:{a}': 'kiver' for a in WHO_1812['plennyi'][2]}}, meta=dict(god=1812), shuba=SHUBA)}
 
 
 def one(job):
-    who, src, gltf, god = job; Y = GODA[god]; t0 = time.time(); fig = who in Y.who; (_, _, wide), lods = (Y.who if fig else Y.things)[who][:2]; g = Y.figure(src, who) if fig else Thing(who); L, im = bake(g, wide, lods); tri = np.concatenate([q['v'] for q in g.parts]), np.concatenate([q['t'] + a for q, a in zip(g.parts, np.cumsum([0] + [len(q['v']) for q in g.parts]))]); dye = np.array([q['dye'] for q in g.parts]); mesh = []; at = 0
+    who, src, gltf, god = job; Y = GODA[god]; t0 = time.time(); fig = who in Y.who; (_, _, wide), lods = (Y.who if fig else Y.things)[who][:2]; g = Y.figure(src, who) if who in KINDS else Thing(who); L, im = bake(g, wide, lods); tri = np.concatenate([q['v'] for q in g.parts]), np.concatenate([q['t'] + a for q, a in zip(g.parts, np.cumsum([0] + [len(q['v']) for q in g.parts]))]); dye = np.array([q['dye'] for q in g.parts]); mesh = []; at = 0
     for v, n, w, k, uv, t in L: ao = shade(v, n, tri, 48, .25); o = np.argsort(-w, 1)[:, :4]; q = np.take_along_axis(w, o, 1); q /= q.sum(1, keepdims=True); b = np.round(q * 255).astype(int); b[:, 0] += 255 - b.sum(1); mesh.append(dict(p=np.c_[np.round(v / 2 * 32767), np.round(ao * 32767)].astype('<i2'), n=np.c_[np.round(unit(n) * 127), dye[k]].astype(np.int8), u=uv, B=o.astype(np.uint8), w=b.astype(np.uint8), i=(t + at).astype('<u2'))); at += len(v)
     r = dict(mesh=mesh, im=im)
     if fig: r.update(H=g.H, joints=g.b.j, hc=g.hc, hem=np.array(g.b.hem['p']))
@@ -73,9 +96,9 @@ def main(src, gltf, out, *again):
         for k, c, norm in (('p', 4, True), ('n', 4, False), ('u', 2, True), ('B', 4, False), ('w', 4, True)): pk.add(f'{n}.{k}', np.concatenate([sheet(m[k]) if k == 'u' else m[k] for m in r['mesh']]), c, norm)
         pk.add(n + '.i', np.concatenate([m['i'] for m in r['mesh']]).ravel(), 1); head[n] = dict(n=[len(m['i']) for m in r['mesh']])
         if n not in Y.who: continue
-        targets, H = KINDS[n]; b = Body(src, targets, H, curl=1.05); acts = {}; own = np.unique(np.concatenate([m['B'][m['w'] > 0] for m in r['mesh']])); idle = np.setdiff1d(np.arange(22, 38), own)      # полосы подола нужны только юбкам
+        targets, H = KINDS[n]; b = Body(src, targets, H, curl=1.05); b.fat, b.wide = getattr(Y, 'shuba', {}).get(n, (0., 0.)); acts = {}; own = np.unique(np.concatenate([m['B'][m['w'] > 0] for m in r['mesh']])); idle = np.setdiff1d(np.arange(22, 38), own)      # полосы подола нужны только юбкам
         for act, kw in Y.who[n][2].items():
-            _, M, T, speed = getattr(moves, SAME.get(act, act))(b, **kw); M = M[:, :len(Y.bones)]; assert np.abs(M).max() < 4, act; M = np.round(np.reshape(M, (len(M), -1, 12)) / 4 * 32767).astype('<i2'); M[:, idle] = 0; M[:, 38:41] *= act in Y.hold; table.append(np.diff(M, axis=0, prepend=M[:1] * 0)); acts[act] = dict(row=row, frames=len(M), time=round(T, 4), speed=round(max(speed, 0), 4), **({'with': Y.hold[act]} if act in Y.hold else {})); row += len(M)
+            kw = dict(kw); _, M, T, speed = getattr(moves, kw.pop('dvizh', SAME.get(act, act)))(b, **kw); M = M[:, :len(Y.bones)]; assert np.abs(M).max() < 4, act; M = np.round(np.reshape(M, (len(M), -1, 12)) / 4 * 32767).astype('<i2'); M[:, idle] = 0; thing = Y.hold.get(f'{n}:{act}') or Y.hold.get(act); M[:, 38:41] *= thing is not None; table.append(np.diff(M, axis=0, prepend=M[:1] * 0)); acts[act] = dict(row=row, frames=len(M), time=round(T, 4), speed=round(max(speed, 0), 4), **({'with': thing} if thing else {})); row += len(M)
         head[n].update(H=H, acts=acts, joints=np.round(r['joints'], 4).tolist(), hc=np.round(r['hc'].astype(float), 4).tolist(), hem=np.round(r['hem'].astype(float), 4).tolist(), skirt=n in ('baba', 'devochka'))
     pk.add('dvizh', np.concatenate(table).ravel(), 4); pk.meta('lyudi', dict(**Y.meta, half=2., bones=Y.bones, rows=row, delta=True, reach=4., bench=dict(high=BENCH, long=1.6, deep=.35), who=head)); pk.save(f'{out}/{Y.name}.bin'); Image.fromarray(pic).save(f'{out}/{Y.name}.jpg', quality=86, subsampling=0, optimize=True)
     print(f"кадров движения {row}, картинка {os.path.getsize(f'{out}/{Y.name}.jpg') // 1000} КБ, всего {time.time() - t0:.0f} с")

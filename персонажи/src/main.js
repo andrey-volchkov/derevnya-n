@@ -5,13 +5,13 @@ import village from '../../деревня/src/village.js'
 import { Rig } from '../../деревня/src/camera.js'
 import { Meter, Tuner } from '../../деревня/src/speed.js'
 import { Folk, NEAR } from './lyudi.js'
-import { CAST as CAST_1898, CAST_1800 } from './mesto.js'
+import { CAST as CAST_1898, CAST_1800, CAST_1812 } from './mesto.js'
 import { Look } from './kamera.js'
 import { night } from './noch.js'
 import { buttons, fail, progress } from './knopki.js'
 
-const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const YEAR = 1898; const GOD = q.get('god') === '1800' ? 1800 : YEAR; const WHOSE = GOD === YEAR ? 'lyudi' : `lyudi-${GOD}`; const canvas = document.querySelector('#view')
-const CAST = GOD === YEAR ? CAST_1898 : CAST_1800
+const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const YEAR = 1898; const GODS = { 1800: CAST_1800, 1812: CAST_1812 }; const GOD = GODS[q.get('god')] ? +q.get('god') : YEAR; const WHOSE = GOD === YEAR ? 'lyudi' : `lyudi-${GOD}`; const canvas = document.querySelector('#view')
+const CAST = GODS[GOD] || CAST_1898
 const attrs = { antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: SHOT }; const context = canvas.getContext('webgl2', attrs)
 if (!context) { fail('Браузер не включил трёхмерную графику. Проверь в настройках браузера, что включено аппаратное ускорение, или открой страницу в Chrome или Edge.'); throw new Error('нет WebGL2') }
 const renderer = new T.WebGLRenderer({ canvas, context, ...attrs }); renderer.outputColorSpace = T.LinearSRGBColorSpace; renderer.toneMapping = T.NoToneMapping; renderer.info.autoReset = false

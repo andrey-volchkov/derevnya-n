@@ -1,13 +1,21 @@
 // Жители на одной тропе расходятся: каждый чуть отступает в ту сторону, где другого нет, и потом возвращается на свой путь.
 // Сами люди и движения в ../../персонажи/src/lyudi.js, там каждый идёт по своей тропе и других не видит.
 import { Folk } from '../../персонажи/src/lyudi.js'
+import { V } from './core.js'
 
+const SOUTH = { to: 1 }; const a1 = V(0, 0, 0); const a2 = V(0, 0, 0)
 const SEE = 4.4; const NOW = 2.4; const STEP = 0.42; const MOST = 0.6 // с какого расстояния замечают друг друга, с какого уже не передумывают, насколько отступают вдвоём и самое большее, метры
 export class Crowd extends Folk {
-  constructor (pk, picture, land, list, teams = null, field = null) { const carts = [teams, field].filter(Boolean); super(pk, picture, land, [...list, ...carts.flatMap(q => q.crew())]); this.teams = teams; this.carts = carts; for (const q of carts) { q.shadow(this); this.meshes.push(...q.meshes) } this.met = new Map(); this.clock = null; this.free = this.men.filter(m => m.way && m.act.speed > 0.5 && !m.ride && !m.flock && !m.led && !m.tale); for (const m of this.men) { m.side = 0; m.slip = 0; m.push = 0 } }
+  constructor (pk, picture, land, list, teams = null, field = null) { const carts = [teams, field].filter(Boolean); super(pk, picture, land, [...list, ...carts.flatMap(q => q.crew())]); this.teams = teams; this.carts = carts; for (const q of carts) { q.shadow(this); this.meshes.push(...q.meshes) } this.met = new Map(); this.clock = null; this.free = this.men.filter(m => m.way && m.act.speed > 0.5 && !m.ride && !m.flock && !m.led && !m.tale && !m.party); for (const m of this.men) { m.side = 0; m.slip = 0; m.push = 0 } }
   // при возе: сидит на передке или идёт рядом с лошадью. Место берёт у воза, шаг считает от пройденного возом пути
-  aboard (m) { const { team: o, spot, sits, lies } = m.ride; const a = m.act; this.teams.point(o, ...spot, m.at); m.yaw = Math.atan2(o.cos, -o.sin); if (lies) { m.lean ??= [0, 0]; m.lean[0] = o.tilt; m.lean[1] = o.roll } else if (sits) m.at.y -= 0.45; else { m.at.y = this.land.height(m.at.x, m.at.z) + 0.045; m.ph = ((o.way / (a.speed * m.tall) / a.time + m.late) % 1 + 1) % 1 * a.frames } return m }
+  aboard (m) { const { team: o, spot, sits, lies } = m.ride; const a = m.act; this.teams.point(o, ...spot, m.at); m.yaw = Math.atan2(o.cos, -o.sin); if (lies) { m.lean ??= [0, 0]; m.lean[0] = o.tilt; m.lean[1] = o.roll } else if (sits) m.at.y -= m.act === m.head.acts.sneg ? 0 : 0.45; else { m.at.y = this.land.height(m.at.x, m.at.z) + 0.045; m.ph = ((o.way / (a.speed * m.tall) / a.time + m.late) % 1 + 1) % 1 * a.frames } return m }
+  // в партии пленных: место на большой дороге у каждого своё, сколько метров позади головы и сколько правее середины. У края куска, где дорога уже в дымке, человека не видно
+  trudge (m, t) {
+    const q = this.teams; const a = m.act; const [back, side] = m.party; const s = q.party(t, back); const w = side + 0.14 * Math.sin(s / 4.3 + m.row * 1.9); q.along(SOUTH, s - 0.5, w, a1); q.along(SOUTH, s + 0.5, w, a2); m.at.copy(a1).add(a2).multiplyScalar(0.5); m.at.y = this.land.height(m.at.x, m.at.z) + 0.045
+    m.yaw = Math.atan2(a2.x - a1.x, a2.z - a1.z); m.go = 1; m.mix = 0; m.ph = ((s / (a.speed * a.time * m.tall) + m.row * 0.37) % 1 + 1) % 1 * a.frames; m.away = !q.inside(s); return m
+  }
   where (m, t) {
+    if (m.party && this.teams) return this.trudge(m, t)
     if (m.led && this.led) return this.led.where(m, t); if (m.tale) return this.tale ? this.tale.man(m, t) : m; super.where(m, t); if (m.ride) return this.aboard(m); if (!m.side && !m.slip) return m
     m.at.x -= Math.cos(m.yaw) * m.side; m.at.z += Math.sin(m.yaw) * m.side; m.at.y += this.land.height(m.at.x, m.at.z) - this.land.height(m.at.x + Math.cos(m.yaw) * m.side, m.at.z - Math.sin(m.yaw) * m.side); m.yaw -= Math.atan2(m.slip, m.speed) * m.go; return m
   }
@@ -31,7 +39,7 @@ export class Crowd extends Folk {
   update (t, ...a) {
     for (const q of this.carts) q.update(t, ...a); this.tale?.step?.(t); this.part(t); super.update(t, ...a)
     if (this.carts.length) { const c = this.caps.image; for (const m of this.men) if (m.ride && (m.ride.sits || !m.ride.team.show)) c.data[m.row * c.width * 4 + 12] = 0 }      // тень седока рисует сам воз
-    for (const m of this.men) if (m.gone) { m.seen = false; this.caps.image.data[m.row * this.caps.image.width * 4 + 12] = 0 }
+    for (const m of this.men) if (m.gone || m.away) { m.seen = false; this.caps.image.data[m.row * this.caps.image.width * 4 + 12] = 0 }
   }
   pick (near = this.near) { for (const m of this.men) if (m.ride && !m.ride.team.show) m.seen = false; const n = super.pick(near); for (const q of this.carts) q.pick(near); return n }
 }

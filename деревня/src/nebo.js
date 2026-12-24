@@ -15,13 +15,16 @@ const HIGH = [[9, 21], [5, 21], [12, 17], [2, 19], [0, 15], [0, 10], [0, 6]]    
 export const slide = (a, va, b, vb, len, t) => { const u = clamp(t / len); const u3 = u * u * u; const u4 = u3 * u; const u5 = u4 * u; return a * (1 - 10 * u3 + 15 * u4 - 6 * u5) + va * len * (u - 6 * u3 + 8 * u4 - 3 * u5) + b * (10 * u3 - 15 * u4 + 6 * u5) + vb * len * (-4 * u3 + 7 * u4 - 3 * u5) }
 export const ease = u => slide(0, 0, 1, 0, 1, u); export const way = (az, el, v) => v.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)); const v = V(0, 0, 0)
 
+/** туман внутри деревни: 0 обычный воздух, 1 земли не видно, одно небо. Поверх экрана ничего не кладём: так решил Андрей 24 декабря 2026. air: воздух года, как в years.js */
+export const mist = (air, k) => U.uHaze.value.set(air.x * (1 - k), air.y * 0.0004 ** k, air.z + (1 - air.z) * Math.min(1, k * 3))
+
 export class Nebo {
   constructor (app) {
     this.app = app; this.on = false; this.ear = null; this.renew()
   }
   /** деревня другого года: у неё свой свет */
   renew () {
-    this.evening = 0; this.k = 0; this.ground = 0; U.uEve.value = 0
+    this.evening = 0; this.k = 0; this.ground = 0; U.uEve.value = 0; this.air = U.uHaze.value.clone()
     this.dusk = look(app.year).dusk; this.day = Object.fromEntries(Object.keys(this.dusk).filter(n => n !== 'lamp').map(n => [n, U[n].value.clone()]))
   }
 
@@ -61,14 +64,14 @@ export class Nebo {
     if (was < L - EARLY && t >= L - EARLY) this.seen(); if (t >= L) this.finish()
   }
 
-  // у кого в системе выключены движения: камера никуда не едет, картинка гаснет и проявляется
-  fade (t, L) { const { app } = this; app.renderer.domElement.style.opacity = Math.abs(t / L * 2 - 1) ** 0.7; if (t > L / 2 && !this.swapped) { this.swapped = true; for (const f of this.jobs) f(); this.jobs = []; this.light(this.o.evening ?? 1); this.sky(this.o.evening ?? 1); app.rig.put(this.end, this.at); this.seen() } if (t >= L) this.finish() }
+  // у кого в системе выключены движения: камера никуда не едет, деревня уходит в туман и выходит из него
+  fade (t, L) { const { app } = this; mist(this.air, 1 - Math.abs(t / L * 2 - 1)); if (t > L / 2 && !this.swapped) { this.swapped = true; for (const f of this.jobs) f(); this.jobs = []; this.light(this.o.evening ?? 1); this.sky(this.o.evening ?? 1); app.rig.put(this.end, this.at); this.seen() } if (t >= L) this.finish() }
 
-  finish () { const { app } = this; this.on = false; this.ear = null; this.evening = this.o.evening ?? 1; app.renderer.domElement.style.opacity = ''; app.view.nebo(false); document.body.classList.remove('up'); app.rig.put(this.end, this.at); this.done() }
+  finish () { const { app } = this; this.on = false; this.ear = null; this.evening = this.o.evening ?? 1; mist(this.air, 0); app.view.nebo(false); document.body.classList.remove('up'); app.rig.put(this.end, this.at); this.done() }
   /** зритель торопит: досматриваем быстрее */
   hurry () { if (this.on) this.rate = 1.8 }
   /** зритель вышел: камера сама доезжает до ближайшего своего места */
-  stop () { if (!this.on) return; const { app } = this; const { rig, camera } = app; this.on = false; if (this.above && !this.swapped) { for (const f of this.jobs) f(); this.jobs = []; this.swapped = true; this.light(this.o.evening ?? 1) } this.ear = null; app.renderer.domElement.style.opacity = ''; app.view.nebo(false); document.body.classList.remove('up'); this.evening = this.swapped ? this.o.evening ?? 1 : this.k0 > 0.5 ? 1 : 0; const d = camera.getWorldDirection(V(0, 0, 0)); rig.pos.copy(camera.position); rig.put(rig.pos.clone(), d.multiplyScalar(30).add(rig.pos)); const [p, t] = this.above ? [this.end, this.at] : [this.back[1], this.back[0]]; rig.ride(p.clone(), t.clone(), app.calm, null, 3) }
+  stop () { if (!this.on) return; const { app } = this; const { rig, camera } = app; this.on = false; if (this.above && !this.swapped) { for (const f of this.jobs) f(); this.jobs = []; this.swapped = true; this.light(this.o.evening ?? 1) } this.ear = null; mist(this.air, 0); app.view.nebo(false); document.body.classList.remove('up'); this.evening = this.swapped ? this.o.evening ?? 1 : this.k0 > 0.5 ? 1 : 0; const d = camera.getWorldDirection(V(0, 0, 0)); rig.pos.copy(camera.position); rig.put(rig.pos.clone(), d.multiplyScalar(30).add(rig.pos)); const [p, t] = this.above ? [this.end, this.at] : [this.back[1], this.back[0]]; rig.ride(p.clone(), t.clone(), app.calm, null, 3) }
 
   /** каждый кадр: вне перехода свет сам доходит до evening, к вечеру медленно, обратно быстрее */
   step (dt) { if (this.on) return; for (const [k, f] of [[this.k, 'sky'], [this.ground, 'light']]) if (k !== this.evening) this[f](clamp(this.evening, k - dt / 2.5, k + dt / 6)) }
