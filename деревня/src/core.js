@@ -12,7 +12,9 @@ export class Pack {
 }
 // все файлы идут через один счётчик: по нему закрашивается год на заставке
 let all = 1; let got = 0; let tell = () => {}; export const watch = (bytes, f) => { all = bytes; tell = f }
-const grab = async name => { const r = await fetch(`data/${name}?v=${__DATA__}`); if (!r.ok) throw new Error(`не загрузился файл ${name}`); return r.body.pipeThrough(new TransformStream({ transform (c, k) { got += c.length; tell(Math.min(got / all, 0.99)); k.enqueue(c) } })) }
+// связь моргнула: пробуем ещё дважды, прежде чем сдаться
+const call = async (url, tries = 2) => { for (;;) try { return await fetch(url) } catch (e) { if (!tries--) throw e; await new Promise(a => setTimeout(a, 700)) } }
+const grab = async name => { const r = await call(`data/${name}?v=${__DATA__}`); if (!r.ok) throw new Error(`не загрузился файл ${name}`); return r.body.pipeThrough(new TransformStream({ transform (c, k) { got += c.length; tell(Math.min(got / all, 0.99)); k.enqueue(c) } })) }
 export const bin = async name => new Pack(await new Response((await grab(name)).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
 export const image = async name => createImageBitmap(await new Response(await grab(name)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
 export const json = async name => new Response(await grab(name)).json()
@@ -36,12 +38,16 @@ export const U = {
   uSunC: { value: V(4, 2.5, 1) }, uSkyC: { value: V(0.38, 0.46, 0.9) }, uLowC: { value: V(0.34, 0.24, 0.17) }, uHazeA: { value: V(0.46, 0.52, 0.7) }, uHazeB: { value: V(1.1, 0.76, 0.44) }, uHaze: { value: new T.Vector3(60, 520, 0.92) }, uShade: { value: 0.2 }, uSail: { value: new T.Vector2(0.31, 0.12) },
   uFine: { value: 0 }, uDome: { value: null },      // подробности вблизи (вид beauty) и готовая картинка неба
   uEve: { value: 0 }, uDrift: { value: 0 },      // закат на небе от 0 до 1 и на сколько радиан уплыли облака (nebo.js)
+  uSkyD: { value: Array.from({ length: 14 }, () => new T.Vector3()) }, uSkyE: { value: Array.from({ length: 14 }, () => new T.Vector3()) }, uCover: { value: new T.Vector2() },      // краски неба днём и вечером, сколько туч прибавить у горизонта и над головой (years.js)
+  uFlash: { value: new T.Vector4() }, uDawn: { value: V(0, 1, 0) },      // вспышка за тучами: азимут, высота, сила, ширина; где солнце на небе: обычно там же, где uSun, но между годами идёт своим ходом (perehod.js)
+  // зима: 1 снег лежит, uLamp свет в окнах, uFall густота снегопада, uDrop насколько снег уже снесло и насколько он упал
+  uSnow: { value: 0 }, uLamp: { value: 0 }, uFall: { value: 0 }, uDrop: { value: new T.Vector3() }, uEarth: { value: new T.Vector3(1.36, 1.10, 1.14) },
   // выбор: деревня в тени тучи (uGloom от 0 до 1), а на нескольких местах солнце (choice.js). uAsk: x, z, радиус, сила, пятое без лучей; uAskY: высота земли там; uBeam: насколько видны лучи, uRay: откуда они падают
   uGloom: { value: 0 }, uAsk: { value: [0, 1, 2, 3, 4].map(() => new T.Vector4(0, 0, 1, 0)) }, uAskY: { value: new T.Vector4() }, uBeam: { value: 0 }, uRay: { value: V(0, 1, 0) }
 }
 export const HEAD = /* glsl */`
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
-uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uEye, uSun, uSunC, uSkyC, uLowC, uHazeA, uHazeB, uHaze; uniform vec2 uSail; uniform float uTime, uPx, uShade, uClip, uFine, uGloom, uBeam, uEve, uDrift; uniform vec4 uAsk[5], uAskY; uniform vec3 uRay; uniform sampler2DShadow uSh; uniform mat4 uShM; uniform vec2 uShR; uniform sampler2D uBrush, uDaub, uFluff, uDome;
+uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uEye, uSun, uSunC, uSkyC, uLowC, uHazeA, uHazeB, uHaze; uniform vec2 uSail; uniform float uTime, uPx, uShade, uClip, uFine, uGloom, uBeam, uEve, uDrift, uSnow, uLamp, uFall; uniform vec3 uDrop, uEarth; uniform vec4 uAsk[5], uAskY; uniform vec3 uRay; uniform sampler2DShadow uSh; uniform mat4 uShM; uniform vec2 uShR; uniform sampler2D uBrush, uDaub, uFluff, uDome;
 #define sat(x) clamp(x, 0., 1.)
 vec3 toLin(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(vec3(.04045), c)); }
 vec3 toS(vec3 c) { c = sat(c); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(vec3(.0031308), c)); }
@@ -61,6 +67,7 @@ float cloud(vec2 p) { float n = textureLod(uFluff, p / 540. + vec2(uTime * -.001
   vec2 q = p + (textureLod(uFluff, p / 70., 0.).rg - .5) * 10.; gLit = 0.; for (int i = 0; i < 5; i++) { vec4 a = uAsk[i]; gLit = max(gLit, a.w * (1. - smoothstep(a.z * .70, a.z * 1.12, length(q - a.xy)))); } return mix(mix(c, .07, uGloom), 1.30, sat(gLit * uGloom)); }
 vec3 haze(vec3 c, vec3 P) { vec3 v = P - uEye; float d = length(v), h = (1. - exp(-max(d - uHaze.x, 0.) / uHaze.y)) * uHaze.z; float s = pow(sat(dot(normalize(v.xz), normalize(uSun.xz)) * .5 + .5), 2.); return mix(c, mix(uHazeA, uHazeB, s), h); }
 vec3 curve(vec3 c) { return 1.06 * (1. - exp(-c * 1.18)); }
+const vec3 SNOW = vec3(.76, .81, .89);
 // краска: один цвет на мазок, свет солнца, свет неба, лёгкий разнобой тона и тепла от мазка к мазку
 // склоны к солнцу освещаем не сильнее, чем в полтора раза ярче ровной земли: иначе трава и глина на них золотые, как крыши
 float slopeSun(vec3 n) { return .42 / max(dot(n, uSun), .42); }
@@ -104,7 +111,7 @@ export function still (geo, m, order = 10) { const o = new T.Mesh(geo, m); o.mat
 // Мазок это четыре вершины подряд: какой он по счёту и какой у вершины угол, видеокарта узнаёт из номера вершины (dabId, dabCorner).
 // Размножать копиями один прямоугольник нельзя: видеокарты AMD считают такие копии в несколько раз медленнее.
 const LONG = 131072; let chain = null
-function links () { if (!chain) { const a = new Uint32Array(LONG * 6); for (let i = 0, k = 0, v = 0; i < LONG; i++, v += 4) { a[k++] = v; a[k++] = v + 1; a[k++] = v + 2; a[k++] = v; a[k++] = v + 2; a[k++] = v + 3 } chain = new T.BufferAttribute(a, 1) } return chain }
+export function links () { if (!chain) { const a = new Uint32Array(LONG * 6); for (let i = 0, k = 0, v = 0; i < LONG; i++, v += 4) { a[k++] = v; a[k++] = v + 1; a[k++] = v + 2; a[k++] = v; a[k++] = v + 2; a[k++] = v + 3 } chain = new T.BufferAttribute(a, 1) } return chain }
 export const span = (g, count, from = 0) => { if (from + count > LONG) throw new Error(`мазков больше, чем помещается: ${from + count}`); g.setDrawRange(from * 6, count * 6) }
 export function quads (count, from = 0, copies = 1) { const g = new T.InstancedBufferGeometry(); g.setIndex(links()); span(g, count, from); g.instanceCount = copies; return g }
 // таблица чисел для видеокарты: по четыре числа в клетке, 256 или 1024 клетки в строке
@@ -126,7 +133,7 @@ export class Dabs {
 }
 
 // ---------------------------------------------------------------- экранный проход
-const TRI = new T.BufferGeometry(); TRI.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); const flatCam = new T.Camera()
+export const TRI = new T.BufferGeometry(); TRI.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); const flatCam = new T.Camera()
 export class Pass { constructor (frag, uniforms) { this.m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, uniforms: { ...U, ...uniforms }, vertexShader: 'in vec3 position; out vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: HEAD + 'in vec2 vUv; out vec4 o;' + frag, depthTest: false, depthWrite: false }); this.u = this.m.uniforms; this.s = new T.Scene(); const q = new T.Mesh(TRI, this.m); q.frustumCulled = false; this.s.add(q) } run (renderer, to = null) { renderer.setRenderTarget(to); renderer.render(this.s, flatCam); renderer.setRenderTarget(null) } }
 export function full (frag, uniforms, order) { const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, uniforms: { ...U, uInv: { value: new T.Matrix4() }, ...uniforms }, depthWrite: false, vertexShader: HEAD + 'in vec3 position; uniform mat4 uInv; out vec3 vD; void main() { vec4 a = uInv * vec4(position.xy, 1., 1.); vD = a.xyz / a.w - uEye; gl_Position = vec4(position.xy, 1., 1.); }', fragmentShader: HEAD + 'in vec3 vD; out vec4 o;' + frag }); const s = new T.Mesh(TRI, m); s.frustumCulled = false; s.renderOrder = order; s.onBeforeRender = (r, sc, cam) => { m.uniforms.uInv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); m.uniformsNeedUpdate = true }; return s }
 export const target = (w, h, samples = 4, depth = true) => new T.WebGLRenderTarget(w, h, { samples, format: T.RGBAFormat, type: T.UnsignedByteType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, ...(depth ? { depthTexture: new T.DepthTexture(w, h, T.UnsignedIntType) } : {}) })

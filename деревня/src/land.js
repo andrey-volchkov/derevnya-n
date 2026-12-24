@@ -13,6 +13,8 @@ export class Land {
   height (x, z) { const u = x - this.cx; const v = -z - this.cy; return Math.max(Math.abs(u), Math.abs(v)) < this.half - 1 ? this.grid(this.hn, N, u + this.half, v + this.half) : this.grid(this.hf, M, (u + this.far) / this.step, (v + this.far) / this.step) }
   // густота 0..1, вид (0 трава, 1 рожь ... 9 грядка, 10 вода), рост в метрах, вытоптанность или направление борозды
   cover (x, z) { const u = x - this.cx; const v = -z - this.cy; const near = Math.max(Math.abs(u), Math.abs(v)) < this.half; const h = near ? this.half : this.far; const a = near ? this.cn : this.cf; const i = clamp(Math.floor((u / h * 0.5 + 0.5) * 1024), 0, 1023); const j = clamp(Math.floor((v / h * 0.5 + 0.5) * 1024), 0, 1023); const k = (j * 1024 + i) * 4; return [a[k] / 255, Math.round(a[k + 1] / 16), a[k + 2] / 255 * 2.65, a[k + 3] / 255] }
+  // лёд: пруд и ручей в овраге становятся ровной землёй, вровень с водой
+  freeze () { const ice = this.water + 0.02; for (const h of [this.hn, this.hf]) for (let i = 0; i < h.length; i++) if (h[i] < ice) h[i] = ice; this.ice = true }
   // скошенные полосы: [[x, y от, y до, ширина], ...] в метрах карты, рожь в них становится жнивьём. now: косим на глазах, когда всё уже нарисовано
   mow (rows, now = false) { const k = this.half / 512; for (const [x, y0, y1, w] of rows) for (let y = y0; y < y1; y += k) for (let u = x - w / 2; u < x + w / 2; u += k) { const i = (Math.floor((y - this.cy + this.half) / k) * 1024 + Math.floor((u - this.cx + this.half) / k)) * 4 + 1; if (Math.round(this.cn[i] / 16) === 1) this.cn[i] = 112 } if (now) this.crops.needsUpdate = true }
   // место под вещью: на карте x, y прямоугольник hu на hv, повёрнутый на a. Трава в нём вытоптана, по краю короче; left: какая доля остаётся
@@ -74,7 +76,7 @@ vec4 relief(vec2 w) { vec2 b = onMap(w); return rim(b) < uLand.z - 1. ? textureL
 vec3 slope(vec4 r) { return vec3(r.y, sqrt(max(1. - r.y * r.y - r.z * r.z, .01)), r.z); }
 vec4 cover(vec2 w) { vec2 b = onMap(w); return rim(b) < uLand.z ? textureLod(uCn, b / uLand.z * .5 + .5, 0.) : textureLod(uCf, b / uLand.w * .5 + .5, 0.); }
 vec3 mapLod(vec2 w, float l) { vec2 b = onMap(w); return toLin(rim(b) < uLand.z ? textureLod(uGn, b / uLand.z * .5 + .5, l).rgb : textureLod(uGf, b / uLand.w * .5 + .5, max(l - 2.8, 0.)).rgb); }
-vec3 tune(vec3 c) { float g = dot(c, vec3(.3, .6, .1)); c = max(mix(vec3(g), c, uRich), 0.); float gr = sat((c.g - c.r) / max(c.g, .001) * 5. + .55); return c * mix(vec3(1.36, 1.10, 1.14), uGreen, gr); }
+vec3 tune(vec3 c) { float g = dot(c, vec3(.3, .6, .1)); c = max(mix(vec3(g), c, uRich), 0.); float gr = sat((c.g - c.r) / max(c.g, .001) * 5. + .55); return c * mix(uEarth, uGreen, gr); }
 `
 // мягкая карта цвета, только для закраски точки
 export const SOFT = /* glsl */`vec3 mapSoft(vec2 w, float bias) { vec2 b = onMap(w); vec3 f = texture(uGf, b / uLand.w * .5 + .5, bias - 1.).rgb, n = texture(uGn, b / uLand.z * .5 + .5, bias).rgb; return toLin(mix(f, n, 1. - smoothstep(uLand.z - 14., uLand.z - 3., rim(b)))); }`

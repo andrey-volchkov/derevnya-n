@@ -19,12 +19,15 @@ K.OUT = DEST; P, L = V.P, V.LST; STONE = barskoe.Stone(V, YEAR)      # каме�
 # ---------------------------------------------------------------- краски месяца: чем заменить цвета исходника
 # Правило для всех лет, пока крыши соломенные: трава и склоны не жёлтые, иначе с высоты крыши в них теряются.
 # grass: трава двух тонов, низина, глина в овраге. turf: какую долю оврага затянуло травой. Поля: рожь, залежь или жнивьё, конопля, гречиха, пар, овёс, картошка, клевер
+MONTH = {1800: 'май', 1812: 'декабрь'}.get(YEAR, 'август'); WINTER = MONTH == 'декабрь'
 PAINT = {
     # май: озимая рожь зелёная, овёс взошёл, конопля и гречиха только посеяны
     'май': dict(grass=('#547d33', '#76984b', '#478038', '#6a5142'), turf=.85, crops=dict(rye='#4f8549', stub='#749052', hemp='#66593d', buck='#725a42', fallow='#46362b', oat='#7c8c56', potato='#669660', clover='#6b9750')),
     # август, жатва: несжатая рожь густого золота, как на картинке «5 натура 1898», жнивьё бурое, а не соломенное
     'август': dict(grass=('#527434', '#75874a', '#4d7436', '#7a5e47'), turf=.6, crops=dict(rye='#b3935a', stub='#a08767', hemp='#4c7436', buck='#c9a59b', fallow='#3a2c23', oat='#a2a266', potato='#557a3e', clover='#6d8a4d')),
-}[{1800: 'май'}.get(YEAR, 'август')]
+    # декабрь: сами поля и трава под снегом, цвет видно только там, где его сдуло. Снег кладёт frost()
+    'декабрь': dict(grass=('#7d7458', '#948868', '#6f6a50', '#7a5e47'), turf=.6, crops=dict(rye='#6f7350', stub='#a08a62', hemp='#8a7a58', buck='#6b5946', fallow='#4a3a2e', oat='#a08a62', potato='#5c4a3a', clover='#7c7552')),
+}[MONTH]
 new = dict(zip(('#5d7431', '#8d8a44', '#56732f', '#b98a54'), PAINT['grass'])); old_lin = V.lin; V.lin = lambda c: old_lin(new.get(c, c)); V.CROPS.update(PAINT['crops'])
 KIND = dict(rye=1, oat=2, hemp=3, clover=4, potato=5, buck=6, stub=7, fallow=8); BED, WATER = 9, 10
 CX, CY, SIZE = -15., 20., 512.; FAR = 3584.                       # подробный квадрат вокруг деревни и дальняя земля
@@ -120,14 +123,14 @@ def build(level):
 # ---------------------------------------------------------------- чья это постройка
 ROWS = json.load(open(LIST, encoding='utf-8')); assert ROWS == json.loads(json.dumps(L.rows())), 'список построек в main и на карте разошлись'
 NOWROWS = [r for r in ROWS if r['обычно'] and (r['с'] or 0) <= YEAR and (r['по'] is None or YEAR <= r['по'])]      # пока выбора в сцене нет, стоит обычный путь
-MOVING = {1800, 1898}      # годы, где по дороге едут настоящие возы
+MOVING = {1800, 1812, 1898}      # годы, где по дороге едут настоящие возы
 SMALL = {'двор': 34, 'усадьба': 44, 'церковь': 22, 'кладбище': 20, 'мост': 13, 'роща': 0}
 
 
 def needed(kind, M):
     """колодцы у пустых мест не ставим: на лужайке он по списку, остальные только рядом с дворами этого года"""
     if kind != 'well': return True
-    if YEAR < 1801: return False      # своего колодца в деревне ещё нет, воду носят из пруда: где его копать, решает зритель (РЕШЕНИЯ-1800.md)
+    if YEAR < 1813: return False      # где копать первый колодец, решает зритель в 1800 году (РЕШЕНИЯ-1800.md): в 1812-м его ставит страница, src/pamyat.js
     x, y = M[0, 3], M[1, 3]
     if math.hypot(x - P.MIDWELL[0], y - P.MIDWELL[1]) < 3: return any(r['место'] == 'колодец' for r in NOWROWS)
     return any(r['вид'] != 'общая' and math.hypot(r['x'] - x, r['y'] - y) < 38 for r in NOWROWS)
@@ -223,6 +226,21 @@ W = None; FREE = None; WEEDS = []; HERD = []
 def axis(size, n): return (np.arange(n) + .5) / n * size - size / 2
 
 
+def frost(X, Y, C, m, patch, ang):
+    """снег: белый с голубыми впадинами, на дорогах и дворах утоптан и испачкан, на пашне из-под него видны гребни борозд, крутая глина голая, на пруду лёд"""
+    lin = lambda c: np.array(old_lin(c)); n = fbm(X * .09, Y * .09, 4, 61)[..., None]; q = fbm(X * 1.3, Y * 1.3, 3, 62)[..., None]; e = lambda k: m[k][..., None]
+    S = lin('#e3e9f1') * n + lin('#ccd8e8') * (1 - n); S = S * (.93 + .14 * q)
+    # пашня и жнивьё: полосы земли, где снег тоньше
+    row = (.5 + .5 * np.sin((X * np.cos(m['ang']) + Y * np.sin(m['ang'])) * math.tau / 1.1))[..., None]; bare = e('field') * (.10 + .34 * sm(.46, .66, n)) * row * (.5 + .7 * q); S = S * (1 - bare) + C * bare
+    # овраг: на крутизне снег не держится
+    a = e('ravine') * sm(.52, .64, patch[..., None]) * .62; S = S * (1 - a) + C * a
+    # дороги и дворы: укатанный снег, навоз и сено по колее
+    t = np.clip(e('dirt') * 1.1, 0, 1) * (.62 + .38 * q); pack = lin('#c9bda9') * q + lin('#a8957a') * (1 - q); S = S * (1 - t * .78) + pack * t * .78
+    d = np.clip(e('dirt') * 1.3 - .3, 0, 1) * sm(.55, .72, fbm(X * .8, Y * .8, 3, 63)[..., None]) * .5; S = S * (1 - d) + lin('#7d6547') * d
+    # лёд: тёмный, местами заметён
+    k = sm(.40, .62, fbm(X * .055 + 3, Y * .11, 4, 64))[..., None] * .86; ice = lin('#7d95a9') * (.85 + .3 * q); S = np.where(e('wet') > .5, ice * (1 - k) + lin('#dfe7f0') * k, S); return np.clip(S, 0, 1)
+
+
 def strip(size, n, i0, i1):
     """полоса карты, строка 0 на юге: цвет и что растёт (густота, вид, рост; дальше у травы вытоптанность, а на пашне и грядках направление борозды)"""
     X, Y = np.meshgrid(CX + axis(size, n), CY + axis(size, n)[i0:i1]); z, C = W.ground(X, Y); m = W.m; f = FREE(X.ravel(), Y.ravel()).reshape(X.shape); fld = m['field'] > .5
@@ -246,6 +264,8 @@ def strip(size, n, i0, i1):
     if HERD:
         d = np.min([np.hypot(X - x, Y - y) for x, y in HERD], 0); w = (1 - sm(7, 11, d + (patch - .5) * 7)) * (m['field'] > .02); t = w[..., None]; n1 = fbm(X * .22, Y * .22, 5, 41)[..., None]
         C = C * (1 - t) + (V.lin('#5d7431') * (1 - n1) + V.lin('#8d8a44') * n1) * (.72 + .5 * patch[..., None]) * t; in_ = w > .5; k[in_] = 0; g[in_] = np.clip(.55 + .6 * patch, 0, 1)[in_]; h[in_] = (.5 + .5 * patch)[in_]; last[in_] = .1
+    # из-под снега торчит бурьян, и то местами
+    if WINTER: C = frost(X, Y, C, m, patch, ang); g = np.where(k > 0, g, g * (.18 + .5 * sm(.56, .74, patch))) * (1 - np.clip(m['dirt'] * 1.4, 0, 1)); k[(k == BED) | (k == WATER)] = 0; g = np.where(m['wet'] > .5, 0, g)
     return u8(srgb8(C)), np.dstack([u8(g), k * 16, u8(h / 2.65), u8(last)])
 
 
@@ -289,6 +309,8 @@ def main():
             kinds[nm] = []
             for tag, (v, f, c) in (('', vfc), ('.far', coarse(*vfc, .115 if nm[:3] in ('hor', 'cow') else .085 if nm[:3] in ('man', 'she') else .055))): m = lib.nrm(vert_normals(v, f)); q = f'fig.{nm}{tag}'; pk.add(q + '.p', to_three(v).astype('<f4'), 3); pk.add(q + '.n', np.c_[s8(to_three(m)), np.zeros(len(v), np.int8)], 4, True); pk.add(q + '.c', np.c_[u8(srgb8(c)), np.full(len(v), 255, np.uint8)], 4, True); pk.add(q + '.i', f.astype('<u2').ravel(), 1)
         kinds[nm].append([round(float(v), 3) for v in (M[0, 3], M[1, 3], M[2, 3], math.atan2(M[1, 0], M[0, 0]), sc)])
+    # зимой скотина и гуси в хлеву, на дворе только лошади и куры
+    if WINTER: kinds = {nm: q for nm, q in kinds.items() if nm[:3] not in ('cow', 'she', 'goo')}
     HERD.extend((q[0], q[1]) for nm, L_ in kinds.items() if nm[:3] in ('cow', 'she') for q in L_)
     # ---- плетни, деревья, дым, вода
     for k, T in grove().items(): loc['TR'].setdefault(k, []).extend(T)

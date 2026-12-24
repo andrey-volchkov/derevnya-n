@@ -7,10 +7,10 @@ here = os.path.dirname(os.path.abspath(src)); code = open(src).read(); lic = {}
 for l in open(HOME + '/karolpiczak/esc-50/LICENSE', encoding='utf-8', errors='replace'):
     m = re.match(r'^- \[(.*?)\.ogg\]: clip derived from (.*) \(http\S+?/sounds/(\d+)/\) by (.*) \[(.*)\]', l)
     if m: lic[m[1]] = (m[4], m[3], m[5])
-FN = {n: code[code.index(f'def {n}('):].split('\n\n\n')[0] for n in ('creaks', 'hoofs', 'walk', 'voz', 'brichka', 'kolokol', 'kuznica', 'stuki', 'kolodec', 'lyagushki_hor', 'malyj', 'hoe', 'pahar', 'zastup', 'shodka', 'vedro')}; FN['creaks'] += ''.join(f"'1-51805-{k}'" for k in 'ABE')
+FN = {n: code[code.index(f'def {n}('):].split('\n\n\n')[0] for n in ('creaks', 'hoofs', 'walk', 'voz', 'brichka', 'kolokol', 'kuznica', 'stuki', 'kolodec', 'lyagushki_hor', 'malyj', 'hoe', 'pahar', 'zastup', 'shodka', 'vedro', 'sneg', 'raskat', 'idut', 'govor', 'plennye', 'sani', 'topor', 'dver', 'stuk', 'pustit', 'hleb', 'vorota')}; FN['creaks'] += ''.join(f"'1-51805-{k}'" for k in 'ABE')
 def text(t, seen=()): return t + ''.join(text(FN[n], seen + (n,)) for n in FN if n not in seen and re.search(rf'\b{n}\b', t))
-made = {'veter', 'listva', 'melnica', 'voz', 'brichka', 'valek-1', 'valek-2', 'pahar', 'kukushka-1', 'kukushka-2', 'kukushka-3'}
-glued = {'kolokol', 'kuznica-1', 'kuznica-2', 'kolodec', 'kolokol-malyj', 'lyagushki-hor', 'shodka', 'vedro-derevnya', 'vedro-ovrag', 'zastup-1', 'zastup-2', 'zastup-3'}
+made = {'veter', 'listva', 'melnica', 'voz', 'brichka', 'valek-1', 'valek-2', 'pahar', 'kukushka-1', 'kukushka-2', 'kukushka-3', 'veter-zima', 'perehod', 'sani'}
+glued = {'kolokol', 'kuznica-1', 'kuznica-2', 'kolodec', 'kolokol-malyj', 'lyagushki-hor', 'shodka', 'vedro-derevnya', 'vedro-ovrag', 'zastup-1', 'zastup-2', 'zastup-3', 'raskat', 'plennye', 'sneg', 'topor-1', 'topor-2', 'pustit', 'hleb', 'vorota'}
 rows = []
 for name in MAKE:
     line = re.search(rf"'{re.escape(name)}': \((.*?), (?:None|-?\d+), \d+\)", code)[1]; t = text(line); s = []

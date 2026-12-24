@@ -1,10 +1,11 @@
-# Собирает все звуки (август 1898 и май 1800 года) в папку ../sounds. Запуск: python sobrat.py [имя звука ...]
+# Собирает все звуки (август 1898, май 1800 и декабрь 1812 года) в папку ../sounds. Запуск: python sobrat.py [имя звука ...]
 # Нужны ffmpeg, numpy, scipy и копии открытых собраний (адреса и условия в ../ИСТОЧНИКИ.md).
 import glob
 import os
 import sys
 import numpy as np
 from lib import SR, band, bed, clean, fade, gate, level, loud, modes, noise, pitch, put, read, rng, save, slow
+from scipy.signal import fftconvolve
 import sdelat as S
 
 HOME = os.environ.get('ZVUK_SRC', '/home/user')
@@ -171,6 +172,113 @@ def vedro(ovrag):
     return fade(out, 0.02, 0.4)
 
 
+# ---------------------------------------------------------------- декабрь 1812 года
+def peaks(x, n, a=0.1, d=0.42, gap=0.45):
+    """Самые громкие места записи, вырезанные по одному: шаги, удары."""
+    e = level(x, 30).copy(); P = []
+    while len(P) < n and e.max() > 0: i = int(e.argmax()); P.append(one(fade(x[max(0, i - int(a * SR)): i + int(d * SR)], 0.02, 0.15))); e[max(0, i - int(gap * SR)): i + int(gap * SR)] = 0
+    return P
+
+
+def sneg(): return [p for k in ('3-94343-A', '4-117627-A', '4-218304-B', '5-243025-A', '5-244310-A') for p in peaks(band(esc(k), 250, 7500), 4)]
+
+
+def zima(dur=28.0):
+    """Зимний ветер: ниже и острее летнего, без травы, с тихим свистом в щелях."""
+    n = int(dur * SR); g = slow(n, 0.16, 0.3, 1); L = []
+    for _ in range(2):
+        air = band(noise(n, 0.65), 140, 900, 1); dust = band(noise(n, 0.25), 2200, 6500, 1); w = band(noise(n, 0.4), 430, 520, 2) * slow(n, 0.3) + band(noise(n, 0.4), 640, 730, 2) * slow(n, 0.23)
+        L.append(air / air.std() * g + dust / dust.std() * g ** 3 * 0.07 + w / w.std() * g ** 2 * 0.22)
+    return np.stack(L, 1)
+
+
+def perehod(dur=30.0):
+    """Ветер на высоте для перехода 1800 → 1812: тихий и тёплый, к середине крепчает, с двадцатой секунды ровная зима."""
+    n = int(dur * SR); t = np.arange(n) / SR; up = np.clip(t / 20, 0, 1) ** 1.6; soft = S.wind(dur); z = zima(dur); soft = soft / soft.std(); z = z / z.std()
+    return fade(soft * (0.28 * (1 - up))[:, None] + z * (0.12 + 0.88 * up)[:, None] * np.minimum(1, t / 3)[:, None], 1.0, 2.5)
+
+
+def pushka(k, cut, low, dur=6.5):
+    """Дальний выстрел: удар грома без верха и густой раскат после него. Чем меньше cut, тем дальше. Ниже 45 Гц срезано: ноутбук это не играет, только хрипит."""
+    x = band(pitch(band(esc(k), 45), low), 45, cut); i = int(level(x, 60).argmax()); x = one(fade(x[max(0, i - int(0.1 * SR)):][: int(2.2 * SR)], 0.02, 1.5)); out = np.zeros(int(dur * SR)); put(out, x, 0.02)
+    n = int(4.5 * SR); u = np.arange(n) / SR; tail = band(noise(n, 0.5), 50, cut * 0.8) * np.exp(-u * 1.1) * np.minimum(1, u / 0.25) * slow(n, 2.2, 0.35, 1)
+    roll = fftconvolve(x, tail)[: len(out) - int(0.1 * SR)]; put(out, one(roll), 0.1, 0.55); return loud(fade(out, 0.01, 2), -20)
+
+
+def raskat(dur=14.0):
+    out = np.zeros(int(dur * SR)); B = [pushka('2-39945-A', 520, 0.8), pushka('1-24524-A', 400, 0.75), pushka('3-103051-C', 460, 0.85)]; t = 0.0
+    while t < dur - 5: put(out, B[int(rng.integers(3))], t, 0.35 + 0.65 * np.sin(np.pi * min(1, (t + 1.5) / (dur - 3)))); t += rng.uniform(0.45, 1.5)
+    return fade(out, 0.3, 4)
+
+
+def idut(dur, people, lean=1.0):
+    """Люди идут по мёрзлому снегу не в ногу, у каждого свой шаг. lean меньше единицы: бредут."""
+    H = sneg(); out = np.zeros(int(dur * SR))
+    for _ in range(people):
+        t = rng.uniform(0, 1); g = rng.uniform(0.25, 1); k = rng.uniform(0.82, 1.12); gap = rng.uniform(0.56, 0.72) / lean
+        while t < dur - 0.7: put(out, pitch(H[int(rng.integers(len(H)))], k), t, g * rng.uniform(0.7, 1)); t += gap * (1 + rng.normal(0, 0.09))
+    return out
+
+
+def kashel(k, low=0.92):
+    x = gate(band(esc(k), 110, 5200), 26); w = np.flatnonzero(np.abs(x) > np.abs(x).max() * 0.02); x = x[max(0, w[0] - 900): w[-1] + 4000]; return loud(fade(pitch(x[: int(2.6 * SR)], low), 0.01, 0.25))
+
+
+def govor(dur, people, low, hush=1700):
+    """Чужая усталая речь вполголоса. Голоса те же, что в сходке, но мужские, медленнее и глуше."""
+    P = [p for p in sorted(glob.glob(AD + 'voice/latin/civ/civ_male_*.ogg')) if not any(w in p for w in ('attack', 'fight', 'march'))]; out = np.zeros(int(dur * SR))
+    for _ in range(people):
+        t = rng.uniform(0.3, 3); k = low * rng.uniform(0.95, 1.05); g = rng.uniform(0.4, 1)
+        while t < dur - 3: x = fade(band(read(P[int(rng.integers(len(P)))]), 120, hush), 0.03, 0.1); x = pitch(x / (level(x, 60).max() + 1e-9), k); put(out, x, t, g); t += len(x) / SR + rng.uniform(1.2, 4)
+    return out
+
+
+def plennye(dur=26.0):
+    out = idut(dur, 14, 0.82) * 0.5 + govor(dur, 3, 0.82) * 0.3
+    for i, k in enumerate(('1-63679-A', '4-155650-A', '5-211197-A', '3-142604-A')): put(out, kashel(k), 2.5 + i * 5.6 + rng.uniform(0, 2), rng.uniform(1.5, 2.6))
+    return fade(out, 0.8, 0.8)
+
+
+def sani(dur=16.0):
+    """Сани: копыта глухо по снегу, полозья шипят и повизгивают на морозе, один бубенец."""
+    n = int(dur * SR); H = [one(band(h, 60, 700)) for h in hoofs()]; out = np.zeros(n); hiss = band(noise(n, 0.35), 900, 5200); out += hiss / hiss.std() * slow(n, 1.1, 0.35, 1) * 0.05; t = 0.05; i = 0
+    while t < dur - 0.6: put(out, pitch(H[(i * 2) % 5], rng.uniform(0.8, 0.92)), t, rng.uniform(0.35, 0.55)); t += 0.4 * (1 + rng.normal(0, 0.04)); i += 1
+    C = creaks(); t = 1.0
+    while t < dur - 1.2: put(out, band(pitch(C[int(rng.integers(3))], 1.5), 900), t, rng.uniform(0.06, 0.14)); t += rng.uniform(1.4, 3)
+    return out + S.jingle(dur, 0.8) * 0.05
+
+
+def topor(hits):
+    """Колют дрова: удар, полено разлетается, пауза."""
+    K = [one(fade(band(read(AD + f'resource/lumbering/lumber_tree_{k}.ogg'), 90), 0.003, 0.15)) for k in ('01', '05', '09', '14')]; out = np.zeros(int((hits * 1.9 + 1) * SR)); t = 0.05
+    for i in range(hits): put(out, K[int(rng.integers(4))], t, rng.uniform(0.8, 1)); t += rng.uniform(1.5, 2.1)
+    return fade(out, 0.003, 0.3)
+
+
+def dver(k=0.8): return [one(pitch(c, k)) for c in creaks()]
+def stuk(low, cut=1400): return [one(band(pitch(x, low), 60, cut)) for x in stuki()]
+
+
+def pustit(dur=15.0):
+    """Пустили в избы: скрипят двери одна за другой, отряхивают ноги, двери закрываются, внутри бормочут и трещит печь."""
+    out = np.zeros(int(dur * SR)); D = dver(); B = stuk(0.62); put(out, D[0], 0.2, 0.6); put(out, idut(6, 9, 0.9) * 0.45, 0.6); H = sneg()
+    for i, t in enumerate((2.6, 2.95, 3.9, 4.2)): put(out, pitch(H[i], 0.75), t, 0.8); put(out, B[i % len(B)], t, 0.22)
+    put(out, D[1], 3.2, 0.45); put(out, D[2], 5.6, 0.5); put(out, B[0], 6.7, 0.8); put(out, B[1 % len(B)], 7.7, 0.6)
+    put(out, fade(govor(7.5, 5, 0.86, 650), 1, 1.5) * 0.6, 7.2); fire = band(np.concatenate([esc('1-17808-A'), esc('1-46272-A')]), 300, 4500); put(out, fade(fire / fire.std(), 1.5, 2) * 0.05, 5.8); put(out, kashel('5-208761-A'), 9.6, 0.9); return fade(out, 0.03, 1.2)
+
+
+def hleb(dur=14.0):
+    """Дали хлеба и проводили: торопливый гул, шаги, потом колонна трогается и уходит, кашель всё дальше."""
+    n = int(dur * SR); out = np.zeros(n); put(out, fade(govor(7, 7, 0.88, 2000), 0.4, 1.8) * 0.55, 0); put(out, idut(4, 4) * 0.3, 0.3); go = idut(9.5, 14, 0.85); m = len(go); away = np.linspace(1, 0.12, m) ** 1.3; mix = np.linspace(0, 1, m)
+    put(out, fade((go * (1 - mix) + band(go, None, 900) * mix) * away, 1.5, 1.5) * 0.6, 4.3); put(out, kashel('2-123896-A'), 6.2, 1.4); put(out, band(kashel('4-155650-A'), None, 1100), 10.6, 0.6); return fade(out, 0.05, 1)
+
+
+def vorota(dur=14.0):
+    """Закрыли ворота: створки скрипят и сходятся, засов, потом только ветер и шаги, которые уходят."""
+    out = np.zeros(int(dur * SR)); D = dver(0.72); B = stuk(0.45, 900); put(out, D[0], 0.1, 0.8); put(out, D[1], 1.5, 0.75); put(out, B[0], 3.0, 1.1); put(out, B[1 % len(B)], 3.35, 0.6); put(out, stuk(0.7)[0], 4.4, 0.7)
+    go = band(idut(8.5, 12, 0.72), None, 1500) * np.linspace(1, 0.1, int(8.5 * SR)); put(out, fade(go, 1, 1.5) * 0.5, 5); put(out, band(kashel('1-63679-A'), None, 1300), 7.4, 0.8); w = zima(dur).mean(1); put(out, w / w.std() * 0.045 * np.linspace(0.3, 1, len(w)), 0); return fade(out, 0.03, 1.5)
+
+
 # имя: (как собрать, громкость фона или None если уже выровнено, кбит/с)
 MAKE = {
     'veter': (lambda: S.wind(26), -24, 80),
@@ -204,6 +312,12 @@ MAKE = {
     'kolokol-malyj': (malyj, -20, 88), 'pahar': (pahar, -20, 80),
     'zastup-1': (lambda: zastup('14'), None, 72), 'zastup-2': (lambda: zastup('15', 0.95), None, 72), 'zastup-3': (lambda: zastup('14', 0.78), None, 72),
     'shodka': (shodka, -22, 80), 'vedro-derevnya': (lambda: vedro(False), -20, 72), 'vedro-ovrag': (lambda: vedro(True), -20, 72),
+    # декабрь 1812 года
+    'veter-zima': (zima, -27, 88), 'perehod': (perehod, -29, 88),
+    'pushka-1': (lambda: pushka('2-39945-A', 950, 0.9), None, 64), 'pushka-2': (lambda: pushka('1-24524-A', 650, 0.8), None, 64), 'pushka-3': (lambda: pushka('1-115521-A', 480, 0.75), None, 64), 'pushka-4': (lambda: pushka('2-39443-B', 360, 0.68), None, 64), 'raskat': (raskat, -20, 72),
+    'plennye': (plennye, -21, 88), 'sani': (sani, -21, 80), 'sneg': (lambda: fade(idut(12, 2), 0.2, 0.3), -22, 72), 'topor-1': (lambda: topor(3), -20, 72), 'topor-2': (lambda: topor(5), -20, 72),
+    'kashel-1': (lambda: kashel('1-63679-A'), None, 72), 'kashel-2': (lambda: kashel('4-155650-A'), None, 72), 'kashel-3': (lambda: kashel('5-211197-A'), None, 72), 'kashel-4': (lambda: kashel('3-142604-A'), None, 72),
+    'pustit': (pustit, -20, 88), 'hleb': (hleb, -20, 88), 'vorota': (vorota, -17, 88),
 }
 
 if __name__ == '__main__':

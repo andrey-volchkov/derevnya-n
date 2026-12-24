@@ -5,25 +5,30 @@
 // to: чем кончается движение, как в rig.fly, метры карты. swap: подмена деревни, по одному делу за кадр; зовём, только когда в кадре одно небо. ear: откуда слышно, пока деревни не видно. evening: каким станет свет.
 // Небо зависит только от направления взгляда, поэтому, пока видно его одно, камеру можно переставить куда угодно, и стыка не будет.
 import { T, U, V, clamp, smooth } from './core.js'
+import { look } from './years.js'
 
 const UP = 3; const HOLD = 1.5; const DOWN = 4.9; export const LENGTH = UP + HOLD + DOWN      // секунды: вверх, в небе, вниз
 const EARLY = 1.1                                 // за сколько секунд до конца звать seen
 const RAD = Math.PI / 180; const LIFT = 7; const DRIFT = 0.5      // на сколько метров камера всплывает, пока запрокидывается; на сколько уплывает небо, радианы
 const HIGH = [[9, 21], [5, 21], [12, 17], [2, 19], [0, 15], [0, 10], [0, 6]]      // откуда спускаемся: метров позади последнего места и над ним. Берём первое, откуда путь свободен
 // из a в b за время T, скорости на концах заданы: ни толчка, ни остановки на стыке
-const slide = (a, va, b, vb, len, t) => { const u = clamp(t / len); const u3 = u * u * u; const u4 = u3 * u; const u5 = u4 * u; return a * (1 - 10 * u3 + 15 * u4 - 6 * u5) + va * len * (u - 6 * u3 + 8 * u4 - 3 * u5) + b * (10 * u3 - 15 * u4 + 6 * u5) + vb * len * (-4 * u3 + 7 * u4 - 3 * u5) }
-const ease = u => slide(0, 0, 1, 0, 1, u); const way = (az, el, v) => v.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)); const v = V(0, 0, 0)
+export const slide = (a, va, b, vb, len, t) => { const u = clamp(t / len); const u3 = u * u * u; const u4 = u3 * u; const u5 = u4 * u; return a * (1 - 10 * u3 + 15 * u4 - 6 * u5) + va * len * (u - 6 * u3 + 8 * u4 - 3 * u5) + b * (10 * u3 - 15 * u4 + 6 * u5) + vb * len * (-4 * u3 + 7 * u4 - 3 * u5) }
+export const ease = u => slide(0, 0, 1, 0, 1, u); export const way = (az, el, v) => v.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)); const v = V(0, 0, 0)
 
 export class Nebo {
   constructor (app) {
-    this.app = app; this.on = false; this.evening = 0; this.k = 0; this.ground = 0; this.ear = null
-    this.day = Object.fromEntries(['uSunC', 'uSkyC', 'uHazeA', 'uHazeB'].map(n => [n, U[n].value.clone()]))
+    this.app = app; this.on = false; this.ear = null; this.renew()
+  }
+  /** деревня другого года: у неё свой свет */
+  renew () {
+    this.evening = 0; this.k = 0; this.ground = 0; U.uEve.value = 0
+    this.dusk = look(app.year).dusk; this.day = Object.fromEntries(Object.keys(this.dusk).filter(n => n !== 'lamp').map(n => [n, U[n].value.clone()]))
   }
 
   // ---------------------------------------------------------------- свет: 0 как задумано в years.js, 1 закат
   sky (k) { if (k === this.k) return; this.k = U.uEve.value = k; this.app.view.heaven() }
   /** свет на самой деревне. Тени стоят, меняется цвет */
-  light (k) { if (k === this.ground) return; this.ground = k; const s = smooth(0, 1, k); const set = (n, r, g, b) => U[n].value.copy(this.day[n]).multiply(v.set(1 + (r - 1) * s, 1 + (g - 1) * s, 1 + (b - 1) * s)); set('uSunC', 1, 0.70, 0.40); set('uSkyC', 0.92, 0.82, 0.94); set('uHazeA', 1.15, 0.72, 0.62); set('uHazeB', 1.16, 0.72, 0.45) }
+  light (k) { if (k === this.ground) return; this.ground = k; const s = smooth(0, 1, k); for (const n in this.day) { const [r, g, b] = this.dusk[n]; U[n].value.copy(this.day[n]).multiply(v.set(1 + (r - 1) * s, 1 + (g - 1) * s, 1 + (b - 1) * s)) } U.uLamp.value = (this.dusk.lamp || 0) * s }
 
   // ---------------------------------------------------------------- движение
   go (o) {

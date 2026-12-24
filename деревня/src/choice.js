@@ -23,10 +23,13 @@ const v = new T.Vector3(); const near = (k, to, dt, rate) => k + (to - k) * (1 -
 export class Choice {
   constructor (app) {
     this.app = app; this.canvas = $('#view'); this.box = $('#ask'); this.list = []; this.on = false; this.over = null; this.held = null; this.fill = 0; this.gloom = { k: 0, to: 0 }; this.beam = { k: 0, to: 0 }; this.lamps = Array.from({ length: MOST + 1 }, () => ({ k: 0, to: 0, r: 1 })); this.quiet = 1
-    const s = U.uSun.value; const l = Math.hypot(s.x, s.z); U.uRay.value.set(s.x / l * Math.cos(STEEP), Math.sin(STEEP), s.z / l * Math.cos(STEEP))
+    this.renew()
     addEventListener('pointerdown', e => this.down(e), true); addEventListener('pointermove', e => this.move(e), true); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (this.held?.id === e.pointerId) this.drop() }, true); addEventListener('blur', () => this.drop()); this.canvas.addEventListener('pointerleave', () => { if (!this.held) this.over = null })
     $('#askBack').onclick = () => { this.look(); this.canvas.focus() }
   }
+
+  /** деревня другого года: солнце стоит иначе, прежний вопрос забыт */
+  renew () { this.clear(); this.words = false; this.list = []; $('#places').replaceChildren(); const s = U.uSun.value; const l = Math.hypot(s.x, s.z); U.uRay.value.set(s.x / l * Math.cos(STEEP), Math.sin(STEEP), s.z / l * Math.cos(STEEP)) }
 
   ground (x, y) { return Math.max(this.app.land.height(x, -y), this.app.land.water) }
   lamp (i, [x, y], r) { U.uAsk.value[i].set(x, -y, r, 0); this.lamps[i].r = r; if (i < MOST) U.uAskY.value.setComponent(i, this.ground(x, y)) }
@@ -85,7 +88,7 @@ export class Choice {
     this.lamps.forEach((L, i) => { L.k = near(L.k, L.to, dt, 4.2); U.uAsk.value[i].w = L.k < 0.004 ? 0 : L.k }); this.gloom.k = near(this.gloom.k, this.gloom.to, dt, this.gloom.to ? 1.5 : 0.9); this.beam.k = near(this.beam.k, this.beam.to, dt, 2.2); U.uGloom.value = this.gloom.k < 0.004 ? 0 : this.gloom.k; U.uBeam.value = this.beam.k < 0.004 ? 0 : this.beam.k
     const z = this.app.zvuk; const quiet = this.on && this.held ? 0.35 : 1; if (z?.on && z.out && quiet !== this.quiet) { this.quiet = quiet; z.fade(z.volume * quiet, quiet < 1 ? 0.5 : 0.9) }      // пока держишь, мир замирает
   }
-  take (q, own) { this.on = false; this.held = null; this.over = this.aimed = null; this.chosen = q; this.words = own; this.canvas.style.cursor = ''; this.hint(''); $('#askBack').hidden = true; this.box.classList.remove('on'); if (q.el.contains(document.activeElement)) this.canvas.focus(); this.done({ key: q.key, own }) }
+  take (q, own) { this.on = false; this.held = null; this.over = this.aimed = null; this.chosen = q; this.words = own; this.canvas.style.cursor = ''; this.hint(''); $('#askBack').hidden = true; this.box.classList.remove('on'); if (q.el.contains(document.activeElement)) this.canvas.focus(); this.app.chose?.(q.key); this.done({ key: q.key, own }) }
   /** всё сразу: ни тучи, ни света, без перехода */
   clear () { this.close(); for (const L of [...this.lamps, this.gloom, this.beam]) L.k = L.to = 0; U.uGloom.value = U.uBeam.value = 0; for (const a of U.uAsk.value) a.w = 0 }
   /** слова у места больше не нужны, свет остаётся */

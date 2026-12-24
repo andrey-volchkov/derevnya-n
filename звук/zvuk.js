@@ -30,7 +30,7 @@ export class Zvuk {
     this.out = new GainNode(c, { gain: 0 }); this.dry = new GainNode(c); this.far = new GainNode(c); const echo = new ConvolverNode(c, { buffer: this.echo(), disableNormalization: true })
     const guard = new DynamicsCompressorNode(c, { threshold: -9, ratio: 10, knee: 8, attack: 0.004, release: 0.25 }) // чтобы совпавшие удары не хрипели
     this.dry.connect(this.out); this.far.connect(echo).connect(this.out); this.out.connect(guard).connect(c.destination)
-    for (const s of data.sounds) { if (s.kind !== 'fon' && !(s.path || s.at)?.length) continue // места ещё нет, значит, молчит
+    for (const s of data.sounds) { if (s.kind !== 'fon' && s.kind !== 'vezde' && !(s.path || s.at)?.length) continue // места ещё нет, значит, молчит
       const run = { n: 0, t: 0, quiet: s.first || 0 }; for (let i = 0; i < (s.path ? s.count || 1 : s.kind === 'wave' ? s.at.length : 1); i++) this.list.push(this.channel(s, i, run)) }
     const names = [...new Set(data.sounds.flatMap(s => s.files))]; const got = {}; let n = 0
     // сперва ровный фон, он в списке первым, потом голоса; если файл не пришёл, остальное звучит без него
@@ -41,7 +41,7 @@ export class Zvuk {
 
   channel (s, i, run) {
     const c = this.ctx; const p = { ...s, i, mute: new GainNode(c, { gain: this.off.has(s.name) ? 0 : 1 }), gain: new GainNode(c, { gain: 0 }), next: 0, ends: 0, last: -1, spot: null, level: 0, left: 0 }
-    if (s.kind === 'fon') { p.mute.connect(p.gain).connect(this.dry); return p }
+    if (s.kind === 'fon' || s.kind === 'vezde') { if (s.kind === 'vezde') p.gain.gain.value = s.gainTo; p.mute.connect(p.gain).connect(this.dry); return p }
     p.lp = new BiquadFilterNode(c, { type: 'lowpass', frequency: 12000, Q: 0.4 }); p.pan = new StereoPannerNode(c); p.send = new GainNode(c, { gain: 0 }); p.mute.connect(p.lp).connect(p.pan).connect(p.gain).connect(this.dry); p.lp.connect(p.send).connect(this.far)
     if (s.path) { p.len = [0]; for (let k = 1; k < s.path.length; k++) p.len.push(p.len[k - 1] + Math.hypot(s.path[k][0] - s.path[k - 1][0], s.path[k][1] - s.path[k - 1][1])); p.way = (s.from || 0) + i * p.len.at(-1) / (s.count || 1) }
     if (s.kind === 'wave') { p.spot = s.at[i]; p.run = run; p.done = 0; p.delay = Math.hypot(p.spot[0] - s.at[0][0], p.spot[1] - s.at[0][1]) / s.speed + this.rnd() * 0.8; p.rate = 0.87 + (i * 0.37 % 1) * 0.26 }
@@ -65,9 +65,9 @@ export class Zvuk {
   tick () {
     const c = this.ctx; const now = c.currentTime; const e = this.ear()
     for (const s of this.list) {
-      if (!s.buf?.length) continue
+      if (!s.buf?.length || s.kind === 'vezde') continue // vezde звучит только через once
+      if (s.scene && s.scene !== this.act) { s.level = s.reach = 0; s.went = false; if (s.kind === 'fon' && s.next > now + AHEAD) s.next = 0; s.gain.gain.setTargetAtTime(0, now, 0.8); continue }
       if (s.kind === 'fon') { let v = s.base; for (const [x, y, r, k] of s.spots || []) v += k * (1 - soft(Math.hypot(x - e[0], y - e[1]) / r)); v = Math.max(0, v + (s.up || 0) * soft(e[2] / 60)); s.level = v * s.gainTo; s.gain.gain.setTargetAtTime(s.level, now, 0.35); this.loop(s, now); continue }
-      if (s.scene && s.scene !== this.act) { s.level = s.reach = 0; s.went = false; s.gain.gain.setTargetAtTime(0, now, 0.8); continue }
       let where = s.spot
       if (s.path) where = s.here = this.onPath(s, now); else if (s.kind === 'loop') { let best = -1; for (const p of s.at) { const f = this.force(s, p, e)[0]; if (f > best) { best = f; where = p } } }
       if (s.kind === 'event') { s.reach = Math.max(...s.at.map(p => this.force(s, p, e)[0])) * s.gainTo; if (now >= s.next && now >= s.ends) where = this.event(s, now, e) || where }
@@ -90,7 +90,7 @@ export class Zvuk {
   // ровный звук: кусок за куском внахлёст, поэтому стыка не слышно; неслышное не играем
   loop (s, now) {
     if (s.level < 0.002) return; if (s.next < now) s.next = now + 0.02; if (s.next > now + AHEAD) return
-    const b = s.buf[Math.floor(this.rnd() * s.buf.length)]; const fade = Math.min(1.6, b.duration * 0.12); const off = s.went ? 0 : this.between(0, b.duration * 0.5); s.went = true
+    const b = s.buf[Math.floor(this.rnd() * s.buf.length)]; const fade = Math.min(1.6, b.duration * 0.12); const off = s.went || s.whole ? 0 : this.between(0, b.duration * 0.5); s.went = true
     s.next += this.play(s, b, s.next, this.between(0.985, 1.015), off, fade) - fade
   }
 
@@ -115,14 +115,26 @@ export class Zvuk {
   // ---------------------------------------------------------------- управление
   // звуки с полем scene молчат, пока их не позовут: scene('kolodec'), потом scene(null). Стихают плавно
   scene (name) { this.act = name }
-  // один раз и сейчас: под удар заступа или жест. Место можно дать своё; звук слышен, если его сцена включена
-  once (id, at) { const s = this.list.find(q => q.id === id); if (!this.on || !s?.buf?.length) return false; s.spot = at || s.spot || s.at[0]; s.jump = true; const t = this.ctx.currentTime; let i = Math.floor(this.rnd() * s.buf.length); if (i === s.last) i = (i + 1) % s.buf.length; s.last = i; s.went = true; s.busy = t + this.play(s, s.buf[i], t + 0.03, this.between(0.94, 1.06)); return true }
+  // один раз и сейчас. У звука с местом второе число это место [x, y], у звука kind: 'vezde' номер записи с единицы: once('pushka', 2); без него берётся любая
+  once (id, what) {
+    const s = this.list.find(q => q.id === id); if (!this.on || !s?.buf?.length) return false; const t = this.ctx.currentTime; const all = s.kind === 'vezde'
+    if (!all) { s.spot = what || s.spot || s.at[0]; s.jump = true; s.went = true }
+    let i = all && what ? Math.min(s.buf.length, what) - 1 : Math.floor(this.rnd() * s.buf.length); if (!(all && what) && s.buf.length > 1 && i === s.last) i = (i + 1) % s.buf.length; s.last = i
+    s.busy = t + this.play(s, s.buf[i], t + 0.03, this.between(1 - (s.vary ?? 0.06), 1 + (s.vary ?? 0.06))); return true
+  }
+
+  // смена года на том же AudioContext: этот год стихает за sec секунд и освобождается, контекст остаётся жить для нового
+  leave (sec = 4) {
+    this.on = false; if (!this.out) return Promise.resolve(); this.fade(0, sec); document.removeEventListener('visibilitychange', this.sleep)
+    return new Promise(resolve => setTimeout(() => { clearInterval(this.timer); this.out.disconnect(); for (const s of this.list) { s.mute.disconnect(); s.gain.disconnect() } this.list = []; resolve() }, sec * 1000 + 100))
+  }
+
   fade (v, sec = 0.3) { const g = this.out.gain; const t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(v, t + sec) }
   setVolume (v) { this.volume = v; if (this.on && this.out) this.fade(v, 0.1) }
   stop () { if (!this.on) return; this.on = false; this.fade(0, 0.5); setTimeout(() => { if (!this.on) this.ctx.suspend() }, 600) }
   mute (name, yes) { yes ? this.off.add(name) : this.off.delete(name); for (const s of this.list) if (s.name === name) s.mute.gain.setTargetAtTime(yes ? 0 : 1, this.ctx.currentTime, 0.08) }
 
   // для страницы: что отсюда слышно и что звучит в эту секунду
-  now () { const t = this.ctx.currentTime; const m = new Map(); for (const s of this.list) { const single = s.kind === 'event' || s.kind === 'wave'; const near = single ? s.reach || 0 : s.level; const live = single ? t < (s.busy || 0) : near > 0.02; const q = m.get(s.name) || { near: 0, live: false }; m.set(s.name, { near: Math.max(q.near, near), live: q.live || live }) } return m }
+  now () { const t = this.ctx.currentTime; const m = new Map(); for (const s of this.list) { const single = s.kind === 'event' || s.kind === 'wave' || s.kind === 'vezde'; const near = single ? s.reach || 0 : s.level; const live = single ? t < (s.busy || 0) : near > 0.02; const q = m.get(s.name) || { near: 0, live: false }; m.set(s.name, { near: Math.max(q.near, near), live: q.live || live }) } return m }
 }
 const CURVE = 32; const UP = Float32Array.from({ length: CURVE }, (_, i) => Math.sin(i / (CURVE - 1) * Math.PI / 2)); const DOWN = UP.slice().reverse()

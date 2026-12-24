@@ -18,9 +18,11 @@ export const POINTS = {
 
 export class Rig {
   constructor (camera, land, scene, crop = 0) {
-    this.cam = camera; this.land = land; this.crop = crop; this.pos = new T.Vector3(); this.tx = 0; this.tz = 0; this.th = 2; this.goal = { yaw: 0, pitch: 0.3, dist: 30, tx: 0, tz: 0, th: 2 }; this.yaw = 0; this.pitch = 0.3; this.dist = 30
-    this.t = new T.Vector3(); this.keys = new Set(); this.glide = null; this.free_ = 0; this.folk = []; this.men = []; this.edge = scene.edge.map(([x, y]) => [x, -y]); this.solids(scene)
+    this.cam = camera; this.crop = crop; this.pos = new T.Vector3(); this.tx = 0; this.tz = 0; this.th = 2; this.goal = { yaw: 0, pitch: 0.3, dist: 30, tx: 0, tz: 0, th: 2 }; this.yaw = 0; this.pitch = 0.3; this.dist = 30
+    this.t = new T.Vector3(); this.keys = new Set(); this.glide = null; this.free_ = 0; this.settle(land, scene)
   }
+  /** деревня другого года: своя земля, свои стены и деревья */
+  settle (land, scene) { this.land = land; this.folk = []; this.men = []; this.side_ = 0; this.edge = scene.edge.map(([x, y]) => [x, -y]); this.solids(scene) }
 
   // ---------------------------------------------------------------- куда нельзя
   solids ({ boxes, trees, kinds, fence }) {
