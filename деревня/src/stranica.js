@@ -34,17 +34,19 @@ export class Page {
 
   spot ([x, y, h, flat]) { const { land } = this.app; return V(x, flat ? h : Math.max(land.height(x, -y), land.water) + h, -y) }
   open (year, key, story) {
-    const make = this.leaf(year, key); if (!make) return null; const { app } = this; this.dress(); const plain = app.nebo.plain(); this.things = []; const o = this.o = make({ app, story, page: this, plain }); this.story = story; this.cut = false; this.plain = plain; this.moods = o.moods; this.mood = o.moods[0]
+    const make = this.leaf(year, key); if (!make) return null; const { app } = this; this.dress(); const plain = app.nebo.plain(); this.things = []; this.v = {}; this.dt = 0; this.lit = 1; this.i = 0; this.phase = ''; const o = this.o = make({ app, story, page: this, plain }); this.story = story; this.cut = false; this.plain = plain; this.moods = o.moods; this.mood = o.moods[0]
     this.cam = o.cam.map(q => this.spot(q)); this.look = o.at.map(q => this.spot(q)); const flat = p => [p.x, -p.z, p.y]; this.long = o.words.reduce((s, q) => s + wait(q) + INK + stay(q), 0) + 4
     return { way: { to: [flat(this.cam[0]), flat(this.look[0])], lens: this.wide(o.lens), free: true, mood: o.moods[0], evening: 1 }, swap: [...o.set || [], () => { this.lights(0); app.led?.(); this.freeze(true) }], sound: o.sound }
   }
   /** на узком экране слова ложатся вниз, а кадр чуть шире */
   wide (f) { return innerWidth < innerHeight ? f * 0.82 : f }
   freeze (on) { const { led } = this.app.folk || {}; if (led) led.still = on }
-  lights (t) { (this.o.fires || []).forEach((q, i) => this.fire.set(i, typeof q === 'function' ? q(t, this) : q)); this.fire.step(U.uTime.value) }
+  lights (t) { (this.o.fires || []).forEach((q, i) => { const f = typeof q === 'function' ? q(t, this) : q; const lit = (f.lit ?? 1) * (this.lit ?? 1); this.fire.set(i, { ...f, power: f.power * lit, lit }) }); this.fire.step(U.uTime.value) }
+  /** число, которое само плавно идёт к цели, за tau секунд почти доходит: p.soft('жар', 0.4, 3). Первое значение встаёт сразу */
+  soft (name, to, tau = 2) { const was = this.v[name]; return (this.v[name] = was === undefined ? to : was + (to - was) * (1 - Math.exp(-this.dt * 2.5 / tau))) }
 
   play (end) {
-    const { app, o } = this; this.end = end; this.on = true; this.T = 0; this.t = 0; this.i = -1; this.go = 0; this.phase = 'слова'; this.shift = null; this.fired = 0; app.rig.lock = true; document.body.classList.add('page'); app.nebo.wear(this.mood)
+    const { app, o } = this; this.end = end; this.on = true; this.T = this.T0 = 0; this.t = 0; this.i = -1; this.phase = 'слова'; this.shift = null; this.fired = this.ahead = 0; this.owed = []; app.rig.lock = true; document.body.classList.add('page'); app.nebo.wear(this.mood)
     const tall = innerWidth < innerHeight; this.ink.lay(o.words.map(q => q.say), tall ? o.tall || [0.07, 0.56, 0.86, 0.36] : o.box, { size: o.size, soft: o.soft, old: o.old }); const [cx, cy, r, k] = tall ? [0.5, 0.2, 0.75, 0.85] : o.nook || [0.25, 0.5, 0.7, 0]; this.nook = k; PAGE.uNook.value.set(cx, cy, r, 0); document.querySelector('#told').textContent = ''
     const done = new Promise(done => { this.done = done }); this.focus(0); this.next(); if (this.cut) this.live(); return done
   }
@@ -52,11 +54,16 @@ export class Page {
 
   /** следующая фраза */
   next () {
-    this.i++; this.t = 0; this.fired = 0; this.old = this.shown || 0; const q = this.o.words[this.i]; if (!q) { this.phase = 'пауза'; return } if (q.mood !== undefined) this.shift = { from: this.mood, to: this.moods[q.mood], sec: q.sec ?? 6, t: 0 }
-    q.on?.(this); if (this.i === this.o.words.length - 1) this.app.zvuk?.bed?.(0.2, 4)
+    this.i++; this.t = 0; this.fired = this.ahead; this.ahead = 0; this.old = this.shown || 0; const q = this.o.words[this.i]; if (!q) { this.phase = 'пауза'; return } if (q.mood !== undefined) this.shift = { from: this.mood, to: this.moods[q.mood], sec: q.sec ?? 6, t: 0 }
+    if (q.shot) { const { cam, at, lens = this.o.lens, focus = this.o.focus } = q.shot; this.cam = cam.map(c => this.spot(c)); this.look = at.map(c => this.spot(c)); this.o = { ...this.o, lens, focus }; this.T0 = this.T }
+    q.on?.(this); if (this.i === this.o.words.length - 1) this.app.zvuk?.bed?.(0.15, 3.5)
   }
+  /** звук перед фразой. Запись ещё едет: попробуем чуть позже, но не дольше трёх секунд */
+  voice ([, name, n], left = 3) { const { zvuk } = this.app; if (!zvuk?.on) return; if (typeof name === 'function') return name(zvuk); if (zvuk.once(name, n) === false && left > 0) this.owed.push({ cue: [0, name, n], wait: 0.5, left: left - 0.5 }) }
   words (dt) {
-    const q = this.o.words[this.i]; if (!q) { if ((this.t += dt) > 1.6) this.live(); return } this.t += dt; const cues = q.cues || []; while (this.fired < cues.length && this.t >= cues[this.fired][0]) { const [, name, n] = cues[this.fired++]; this.app.zvuk?.once(name, n) }
+    for (const q of this.owed.splice(0)) if ((q.wait -= dt) > 0) this.owed.push(q); else this.voice(q.cue, q.left)
+    const q = this.o.words[this.i]; if (!q) { if ((this.t += dt) > 1.6) this.live(); return } this.t += dt; const cues = q.cues || []; while (this.fired < cues.length && this.t >= cues[this.fired][0]) this.voice(cues[this.fired++])
+    const left = wait(q) + INK + stay(q) - this.t; const soon = this.o.words[this.i + 1]?.cues || []; while (this.ahead < soon.length && soon[this.ahead][0] < 0 && left <= -soon[this.ahead][0]) this.voice(soon[this.ahead++])
     const fresh = this.ink.fresh(this.i); const a = wait(q); if (fresh && this.t < a) { this.ink.show(this.i, 1 - smooth(a - 1.1, a - 0.2, this.t)); return }
     const f = clamp((this.t - a) / INK); if (f > 0 && !q.told) { q.told = true; document.querySelector('#told').textContent = q.say } if (this.i || f > 0) this.ink.show(this.i + f); if (this.t > a + INK + stay(q)) this.next()
   }
@@ -66,7 +73,7 @@ export class Page {
 
   /** картина оживает: свет возвращается, люди шевелятся, камера уходит к итогу */
   live () {
-    const { app, o } = this; this.phase = 'уход'; this.t = 0; this.seen = PAGE.uInk.value.x; this.shift = null; this.was = this.mood; this.freeze(false); o.live?.(this); app.zvuk?.scene(null, { sec: 8 }); const [p, at] = this.end; const c = app.camera.position.clone(); const b = this.aim.clone()
+    const { app, o } = this; this.phase = 'уход'; this.t = 0; this.seen = PAGE.uInk.value.x; this.shift = null; this.was = this.mood; this.freeze(false); o.live?.(this); app.zvuk?.scene(o.after || null, { sec: 8 }); const [p, at] = this.end; const c = app.camera.position.clone(); const b = this.aim.clone()
     this.sec = (o.out?.sec ?? 8) * (this.cut ? 0.8 : 1); this.p = line([c, ...(o.out?.cam || []).map(q => this.spot(q)), p]); this.a = line([b, ...(o.out?.at || []).map(q => this.spot(q)), at]); this.lens = app.angle; if (app.calm) this.sec = 2.4
   }
   leave () {
@@ -77,9 +84,9 @@ export class Page {
 
   stand (p, at, lens) { const { camera, rig } = this.app; this.aim = at.clone(); camera.position.copy(p); camera.up.set(0, 1, 0); this.app.lens(lens); camera.lookAt(at); camera.updateMatrixWorld(); rig.pos.copy(p) }
   move (dt) {
-    dt = Math.min(dt, 0.1); this.T += dt; const { app, o } = this; this.lit = 1
+    dt = Math.min(dt, 0.1); this.dt = dt; this.T += dt; const { app, o } = this; this.lit = 1
     if (this.phase !== 'уход') {
-      const u = app.calm ? 0 : clamp(this.T / this.long); const p = this.cam.length > 1 ? this.cam[0].clone().lerp(this.cam[1], u) : this.cam[0]; const at = this.look.length > 1 ? this.look[0].clone().lerp(this.look[1], u) : this.look[0]; this.stand(p, at, this.wide(o.lens)); this.focus(smooth(0, 1.6, this.T)); const s = this.shift
+      const u = app.calm ? 0 : clamp((this.T - this.T0) / (this.long - this.T0)); const p = this.cam.length > 1 ? this.cam[0].clone().lerp(this.cam[1], u) : this.cam[0]; const at = this.look.length > 1 ? this.look[0].clone().lerp(this.look[1], u) : this.look[0]; this.stand(p, at, this.wide(o.lens)); this.focus(smooth(0, 1.6, this.T)); const s = this.shift
       if (s) { s.t += dt; this.mood = blend(s.from, s.to, smooth(0, s.sec, s.t)); app.nebo.wear(this.mood); if (s.t >= s.sec) this.shift = null } this.words(dt)
     }
     if (this.phase === 'уход') { this.t += dt; this.leave() } o.step?.(this, dt); if (this.on) this.lights(this.T)

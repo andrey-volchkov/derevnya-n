@@ -48,7 +48,8 @@ export const U = {
   // туман по низинам: на какой высоте лежит, какой толщины, густота. Ноль: его нет
   uMist: { value: new T.Vector4(0, 1, 0, 0) },
   // uGate: ворота между огнём и двором, от их столбов на снегу лежат тени: x, z середины, сила
-  uGate: { value: new T.Vector4(0, 0, 0, 0) }, uFires: { value: 0 }, uFireP: { value: [0, 1, 2, 3].map(() => new T.Vector4(0, 0, 0, 0)) }, uFireC: { value: [0, 1, 2, 3].map(() => new T.Vector3(1, 0.42, 0.12)) }
+  // uWall: стена избы, за которой горит огонь: середина окна и сила; uWallN: куда смотрит нутро избы (x, z), полширины и полвысоты окна. Наружу свет выходит только через окно
+  uWall: { value: new T.Vector4(0, 0, 0, 0) }, uWallN: { value: new T.Vector4(0, 1, 0.4, 0.5) }, uGate: { value: new T.Vector4(0, 0, 0, 0) }, uFires: { value: 0 }, uFireP: { value: [0, 1, 2, 3].map(() => new T.Vector4(0, 0, 0, 0)) }, uFireC: { value: [0, 1, 2, 3].map(() => new T.Vector3(1, 0.42, 0.12)) }
 }
 // Два года в одном кадре (oblet.js): свет, тень, небо и погода у каждого свои, остальное общее.
 //   const winter = garb(); wear(twin(winter))      // дальше пишут уже в копию, зима не тронута
@@ -62,7 +63,7 @@ export const dressed = (g, f) => { const mine = garb(); wear(g); f(); Object.ass
 
 export const HEAD = /* glsl */`
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
-uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uEye, uSun, uSunC, uSkyC, uLowC, uHazeA, uHazeB, uHaze; uniform vec2 uSail; uniform float uTime, uPx, uShade, uClip, uFine, uGloom, uBeam, uEve, uDrift, uSnow, uLamp, uFall; uniform vec3 uDrop, uEarth; uniform vec4 uAsk[5], uAskY, uFireP[4]; uniform vec3 uFireC[4]; uniform int uFires; uniform vec4 uGate, uMist; uniform vec3 uRay; uniform sampler2DShadow uSh; uniform mat4 uShM; uniform vec2 uShR; uniform sampler2D uBrush, uDaub, uFluff, uDome;
+uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uEye, uSun, uSunC, uSkyC, uLowC, uHazeA, uHazeB, uHaze; uniform vec2 uSail; uniform float uTime, uPx, uShade, uClip, uFine, uGloom, uBeam, uEve, uDrift, uSnow, uLamp, uFall; uniform vec3 uDrop, uEarth; uniform vec4 uAsk[5], uAskY, uFireP[4]; uniform vec3 uFireC[4]; uniform int uFires; uniform vec4 uGate, uMist, uWall, uWallN; uniform vec3 uRay; uniform sampler2DShadow uSh; uniform mat4 uShM; uniform vec2 uShR; uniform sampler2D uBrush, uDaub, uFluff, uDome;
 #define sat(x) clamp(x, 0., 1.)
 vec3 toLin(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(vec3(.04045), c)); }
 vec3 toS(vec3 c) { c = sat(c); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(vec3(.0031308), c)); }
@@ -90,8 +91,9 @@ const vec3 SNOW = vec3(.76, .81, .89);
 // склоны к солнцу освещаем не сильнее, чем в полтора раза ярче ровной земли: иначе трава и глина на них золотые, как крыши
 float slopeSun(vec3 n) { return .42 / max(dot(n, uSun), .42); }
 // костёр, фонарь, печь: чем дальше, тем слабее; отвернувшееся от огня остаётся тёмным
+float pane(vec3 P, vec3 F) { if (uWall.w < .01) return 1.; float a = dot(P.xz - uWall.xz, uWallN.xy), b = dot(F.xz - uWall.xz, uWallN.xy); if (a > .30) return 1.; a = min(a, -.01); vec3 q = mix(P, F, -a / (b - a)) - uWall.xyz; float x = abs(dot(q.xz, vec2(-uWallN.y, uWallN.x))), y = abs(q.y), k = .03 + .10 * min(-a, 3.); return mix(1., smoothstep(k, -k, x - uWallN.z) * smoothstep(k, -k, y - uWallN.w) * (.35 + .65 * smoothstep(.02, .05, min(x, abs(q.y - .16)))), uWall.w); }
 float posts(vec3 P, vec3 F) { if (uGate.w < .01 || (P.x - uGate.x) * (F.x - uGate.x) > 0.) return 1.; float t = (uGate.x - P.x) / (F.x - P.x), y = mix(P.z, F.z, t) - uGate.y, s = 1.; float a = abs(y); for (int i = 0; i < 5; i++) { float k = i == 0 ? .12 : i == 1 ? 2.26 : i == 2 ? 2.60 : i == 3 ? 4.5 : 6.3, r = i == 2 ? .15 : .06; s = min(s, smoothstep(r * .3, r + .10 + .25 * t, abs(a - k)) + .12); } return mix(1., min(s, 1.), uGate.w); }
-vec3 fires(vec3 n, float ao, vec3 P) { vec3 s = vec3(0.); for (int i = 0; i < 4; i++) { if (i >= uFires) break; vec4 F = uFireP[i]; vec3 l = F.xyz - P; float d = dot(l, l); s += uFireC[i] * F.w * (.03 + .97 * sat(dot(n, l) / sqrt(d) * .88 + .12)) / (d + .30) * posts(P, F.xyz); } return s * mix(.45, 1., ao); }
+vec3 fires(vec3 n, float ao, vec3 P) { vec3 s = vec3(0.); for (int i = 0; i < 4; i++) { if (i >= uFires) break; vec4 F = uFireP[i]; vec3 l = F.xyz - P; float d = dot(l, l); s += uFireC[i] * F.w * (.03 + .97 * sat(dot(n, l) / sqrt(d) * .88 + .12)) / (d + .30) * posts(P, F.xyz) * pane(P, F.xyz); } return s * mix(.45, 1., ao); }
 vec3 paint(vec3 alb, vec3 n, float vis, float ao, vec2 j, vec3 P) {
   vec3 E = uSunC * (sat(dot(n, uSun)) * vis) + mix(uLowC, uSkyC, n.y * .5 + .5) * ao * (1. + uGloom * mix(vec3(-.30, -.26, -.16), vec3(1.10, .62, .16), sat(gLit))); if (uFires > 0) E += fires(n, ao, P); vec3 c = alb * E * (.80 + .40 * j.x); c *= mix(vec3(1.15, .97, .80), vec3(.86, .99, 1.22), j.y); return toS(curve(haze(c, P))); }
 `

@@ -50,7 +50,7 @@ export class Plennye {
   fly (view, long) { if (!this.own) this.app.rig.fly(...this.up(view), { calm: this.app.calm, long }) }
   touched () { this.own = true; this.app.nebo.hurry() }
 
-  put (m, o, q) { if (!q) { m.gone = true; return } this.led.put(m, { at: q.at, az: q.az, walk: 'idti', stand: q.stand || o.act }) }
+  put (m, o, q) { if (!q) { m.gone = true; return } this.led.put(m, { at: q.at, az: q.az, walk: 'idti', stand: q.stand || o.act, lift: q.lift }) }
   gate (shut) { this.gates.open.hide(); this.gates.shut.hide(); this.gates[shut ? 'shut' : 'open'].stand(...GATE, 0) }
   /** улица: кто живёт своей жизнью. empty: ни души, иначе не видно только тех, кто ходит */
   street (on, empty = false) { for (const m of this.others) m.gone = !on && (empty || !!m.way); if (this.app.teams) this.app.teams.hush = !on }

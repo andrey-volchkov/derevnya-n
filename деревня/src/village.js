@@ -23,11 +23,11 @@ const GROUND_F = LAND + SOFT + 'in vec3 vP; out vec4 o; void main() {' + CLIP + 
   float d = distance(vP, uEye); vec3 k = daub(vP.xz, d), a = tune(mapSoft(vP.xz + (k.rb - .5) * min(d * .05, 9.), 1.5)); vec3 n = normalize(slope(relief(vP.xz)) + vec3(0., .4, 0.)); float vis = sunSoft(vP + vec3(0., .12, 0.), .14) * cloud(vP.xz) * slopeSun(n); o = vec4(paint(a, n, vis, .95, mix(vec2(.5), k.rb, (1. - .5 * smoothstep(50., 140., d)) * (1. - .5 * uSnow)), vP), 1.); }`
 // постройки: цвет крупными мазками вдоль стены
 const SOLID_V = 'in vec4 position, aN, aC; in vec2 aU; out vec3 vP, vN, vC; out vec2 vU; out float vA, vK; void main() { vec4 w = modelMatrix * vec4(position.xyz, 1.); vP = w.xyz; vN = aN.xyz; vC = toLin(aC.rgb); vA = aC.a; vU = aU * .002; vK = position.w * 32.767; gl_Position = projectionMatrix * viewMatrix * w; }'
-export const SOLID_F = '\n#ifdef HOLE\nuniform vec4 uHole;\n#endif\nin vec3 vP, vN, vC; in vec2 vU; in float vA, vK; out vec4 o; void main() {' + CLIP + /* glsl */`
+export const SOLID_F = '\n#ifdef HOLE\nuniform vec4 uHole, uHoleN;\n#endif\nin vec3 vP, vN, vC; in vec2 vU; in float vA, vK; out vec4 o; void main() {' + CLIP + /* glsl */`
   vec3 n = normalize(vN), E = uEye - vP; if (dot(n, E) < 0.) n = -n; vec2 q = abs(n.y) > .75 ? vP.xz : vec2(abs(n.x) > abs(n.z) ? vP.z : vP.x, vP.y); vec3 k = texture(uDaub, q / 4.2).rgb; float g = dot(vC, vec3(.33)); vec3 a = mix(vec3(g), vC, 1.18) * vec3(1.16, 1.06, 1.) + vec3(.012, .009, .016);
   int m = int(vK + .5);
 #ifdef HOLE
-  if (m == 4 && distance(vP, uHole.xyz) < uHole.w) discard;
+  { vec3 q = vP - uHole.xyz; float a = dot(q.xz, uHoleN.xy); if (abs(dot(q.xz, vec2(-uHoleN.y, uHoleN.x))) < uHoleN.z && abs(q.y) < uHoleN.w && a < 1.2 && (m == 4 ? a > -.2 : a > uHole.w)) discard; }
 #endif
   float near = uFine * (1. - smoothstep(26., 80., length(E)));
   // вблизи у дерева видны волокна, трещины и сучки, у соломы под крышей стебли
@@ -278,8 +278,8 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     without (name = null) { off = name; camera.layers.enableAll(); if (PART[name]) camera.layers.disable(PART[name]) },
     /** вытоптать землю на глазах: spots как в land.soil, [] вернуть как было */
     wear,
-    /** вынуть стёкла одного окна, чтобы через него было видно комнату (listy.js): где окно, метры браузера, и на сколько метров вокруг. Возвращает, как вставить обратно */
-    window (at, r) { let best = null; let d = 1e9; for (const q of homes) { const { mid, r: R } = q.body; const k = mid.distanceTo(at) - R; if (k < d) { d = k; best = q.mesh } } const was = best.material; const m = best.material = mat(SOLID_V, SOLID_F, { defines: { HOLE: 1 }, uniforms: { uHole: { value: new T.Vector4(at.x, at.y, at.z, r) } } }); return () => { best.material = was; m.dispose() } },
+    /** прорезать одно окно насквозь, чтобы через него было видно комнату (listy.js): середина стекла, куда внутрь, полширины и полвысоты, метры браузера. Возвращает, как вставить обратно */
+    window (at, inside, w, h, deep = 0.02) { let best = null; let d = 1e9; for (const q of homes) { const { mid, r: R } = q.body; const k = mid.distanceTo(at) - R; if (k < d) { d = k; best = q.mesh } } const was = best.material; const m = best.material = mat(SOLID_V, SOLID_F, { defines: { HOLE: 1 }, uniforms: { uHole: { value: new T.Vector4(at.x, at.y, at.z, deep) }, uHoleN: { value: new T.Vector4(inside.x, inside.z, w, h) } } }); return () => { best.material = was; m.dispose() } },
     get wet () { return lake.visible },
     // реже мазки, если ноутбук не успевает
     thin (k) { lush = k }
