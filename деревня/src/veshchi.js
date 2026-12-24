@@ -158,9 +158,9 @@ export function lay (pk, land, list) {
 }
 
 /** склеить соседние вещи в сетки того же вида, что у построек: точки, волокна, краски и три списка граней */
-export function glue (pk, all, land) {
+export function * glue (pk, all, land) {
   const K = pk.head.veshchi; const cells = new Map(); for (const o of all) { const k = Math.floor(o.x / OIL) + ',' + Math.floor(o.y / OIL); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(o) }
-  return [...cells.values()].map(list => {
+  for (const list of cells.values()) {
     const lo = V(1e9, 1e9, 1e9); const hi = V(-1e9, -1e9, -1e9); const p = V(0, 0, 0); const parts = list.map(o => {
       const I = K[o.name]; const soft = DRAPE.test(o.name); const P = pk.arr(o.name + '.p'); const n = P.length / 4; const W = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p.set(P[i * 4], P[i * 4 + 1], P[i * 4 + 2]).multiplyScalar(I.half / 32767).applyMatrix4(o.m); if (soft) p.y += land.height(p.x, p.z) - o.h; lo.min(p); hi.max(p); p.toArray(W, i * 3) } return { o, I, P, n, W }
     })
@@ -170,6 +170,6 @@ export function glue (pk, all, land) {
       col.set(pk.arr(o.name + '.c'), from * 4); uv.set(pk.arr(o.name + '.u'), from * 2); const X = pk.arr(o.name + '.i'); let at = 0; I.n.forEach((c, l) => { for (let i = at; i < at + c * 3; i++) steps[l].push(X[i] + from); at += c * 3 }); from += n
     }
     const g = new T.BufferGeometry(); const put = (k, a, c, norm) => g.setAttribute(k, new T.BufferAttribute(a, c, norm)); put('position', pos, 4, true); put('aN', nor, 4, true); put('aC', col, 4, true); put('aU', uv, 2, false); const idx = steps.flat(); g.setIndex(new T.BufferAttribute(N > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1)); g.boundingSphere = new T.Sphere(V(0, 0, 0), 1.74)
-    return { g, at: [0, 0, 0], solid: { mid: mid.toArray(), half, n: steps.map(q => q.length / 3) } }
-  })
+    yield { g, at: [0, 0, 0], solid: { mid: mid.toArray(), half, n: steps.map(q => q.length / 3) } }
+  }
 }

@@ -6,7 +6,7 @@ const N = 513; const M = 257
 export class Land {
   constructor (pk) {
     const L = pk.head.land; this.cx = L.cx; this.cy = L.cy; this.half = L.size / 2; this.far = L.far / 2; this.step = L.far / (M - 1); this.water = pk.head.water; this.pond = pk.head.pond
-    this.hn = Float32Array.from(pk.arr('h_near'), v => v / 100); this.hf = Float32Array.from(pk.arr('h_far'), v => v / 50); this.cn = pk.arr('cover_near'); this.cf = pk.arr('cover_far')
+    const metres = (a, k) => { const o = new Float32Array(a.length); for (let i = 0; i < o.length; i++) o[i] = a[i] / k; return o }; this.hn = metres(pk.arr('h_near'), 100); this.hf = metres(pk.arr('h_far'), 50); this.cn = pk.arr('cover_near'); this.cf = pk.arr('cover_far')
   }
 
   grid (a, n, u, v) { u = clamp(u, 0, n - 1.001); v = clamp(v, 0, n - 1.001); const i = Math.floor(u); const j = Math.floor(v); const s = u - i; const t = v - j; const k = j * n + i; return (a[k] * (1 - s) + a[k + 1] * s) * (1 - t) + (a[k + n] * (1 - s) + a[k + n + 1] * s) * t }
@@ -42,29 +42,30 @@ export class Land {
     return { uHn: { value: this.relief(this.hn, N, 1) }, uHf: { value: this.relief(this.hf, M, this.step) }, uCn: { value: this.crops = data(this.cn, 1024, 1024) }, uCf: { value: data(this.cf, 1024, 1024) }, uGn: { value: tex(near, { wrap: T.ClampToEdgeWrapping }) }, uGf: { value: tex(far, { wrap: T.ClampToEdgeWrapping }) }, uLand: { value: new T.Vector4(this.cx, this.cy, this.half, this.far) }, uWater: { value: this.water }, uRich: { value: rich }, uGreen: { value: V(...green) } }
   }
 
-  // земля для показа: подробный квадрат кусками по 128 метров и дальняя земля, которая под ним чуть утоплена
-  meshes (material, err = 0.08) {
+  // земля для показа: подробный квадрат кусками по 128 метров и дальняя земля, которая под ним чуть утоплена. rest: отдать кадр посреди счёта
+  async meshes (material, err = 0.08, rest = async () => {}) {
     const P = 128; const parts = Array.from({ length: 16 }, () => []); const id = new Int32Array(N * N).fill(-1); const pos = []; const vert = (x, y) => { const k = y * N + x; if (id[k] < 0) { id[k] = pos.length / 3; pos.push(this.cx - this.half + x, this.hn[k], -(this.cy - this.half + y)) } return id[k] }
-    sparse(this.hn, N, err, P, (ax, ay, bx, by, cx, cy) => parts[Math.min(3, Math.floor((ay + by + cy) / 3 / P)) * 4 + Math.min(3, Math.floor((ax + bx + cx) / 3 / P))].push(vert(ax, ay), vert(bx, by), vert(cx, cy)))
+    await sparse(this.hn, N, err, P, rest, (ax, ay, bx, by, cx, cy) => parts[Math.min(3, Math.floor((ay + by + cy) / 3 / P)) * 4 + Math.min(3, Math.floor((ax + bx + cx) / 3 / P))].push(vert(ax, ay), vert(bx, by), vert(cx, cy)))
     const p = new T.BufferAttribute(new Float32Array(pos), 3); const out = []
     for (const I of parts) { const g = new T.BufferGeometry(); g.setAttribute('position', p); g.setIndex(new T.BufferAttribute(new Uint32Array(I), 1)); const b = new T.Box3(); const v = V(0, 0, 0); for (const i of I) b.expandByPoint(v.fromArray(pos, i * 3)); g.boundingSphere = b.getBoundingSphere(new T.Sphere()); const o = still(g, material, 60); o.frustumCulled = true; out.push(o) }
     const edge = this.half - 5; const u = i => -this.far + i * this.step; const H = this.hf.slice(); const inside = (i, j) => Math.max(Math.abs(u(i)), Math.abs(u(j))) < edge; for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) if (inside(i, j)) H[j * M + i] -= 2.5
     const fp = []; const fi = []; const fid = new Int32Array(M * M).fill(-1); const at = (i, j) => { const k = j * M + i; if (fid[k] < 0) { fid[k] = fp.length / 3; fp.push(this.cx + u(i), H[k], -(this.cy + u(j))) } return fid[k] }
-    sparse(H, M, 0.3, 32, (ax, ay, bx, by, cx, cy) => { if (inside(ax, ay) && inside(bx, by) && inside(cx, cy)) return; fi.push(at(ax, ay), at(bx, by), at(cx, cy)) }); const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(fp), 3)); g.setIndex(new T.BufferAttribute(new Uint32Array(fi), 1)); out.push(still(g, material, 61))
+    await rest(); await sparse(H, M, 0.3, 32, rest, (ax, ay, bx, by, cx, cy) => { if (inside(ax, ay) && inside(bx, by) && inside(cx, cy)) return; fi.push(at(ax, ay), at(bx, by), at(cx, cy)) }); const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(fp), 3)); g.setIndex(new T.BufferAttribute(new Uint32Array(fi), 1)); out.push(still(g, material, 61))
     this.count = [parts.reduce((a, b) => a + b.length / 3, 0), fi.length / 3]; return out
   }
 }
 
 // сетка из квадрата высот: где ровно, треугольники крупные, где овраг и берег, мелкие. Ошибка не больше err метров, сторона не длиннее most
-function sparse (H, n, err, most, put) {
+async function sparse (H, n, err, most, rest, put) {
   const s = n - 1; const E = new Float32Array(n * n); const all = s * s * 2 - 2; const parents = all - s * s
   for (let q = all - 1; q >= 0; q--) { // от мелких треугольников к крупным: сколько теряем, если не делить дальше
+    if (q % 12e4 === 0) await rest()
     let id = q + 2; let ax = 0; let ay = 0; let bx = 0; let by = 0; let cx = 0; let cy = 0; if (id & 1) bx = by = cx = s; else ax = ay = cy = s
     while ((id >>= 1) > 1) { const mx = ax + bx >> 1; const my = ay + by >> 1; if (id & 1) { bx = ax; by = ay; ax = cx; ay = cy } else { ax = bx; ay = by; bx = cx; by = cy } cx = mx; cy = my }
     const k = (ay + by >> 1) * n + (ax + bx >> 1); let e = Math.max(E[k], Math.abs((H[ay * n + ax] + H[by * n + bx]) / 2 - H[k])); if (q < parents) e = Math.max(e, E[(ay + cy >> 1) * n + (ax + cx >> 1)], E[(by + cy >> 1) * n + (bx + cx >> 1)]); E[k] = e
   }
   const walk = (ax, ay, bx, by, cx, cy) => { const mx = ax + bx >> 1; const my = ay + by >> 1; if (Math.abs(ax - cx) + Math.abs(ay - cy) > 1 && (E[my * n + mx] > err || Math.max(Math.abs(ax - bx), Math.abs(ay - by)) > most)) { walk(cx, cy, ax, ay, mx, my); walk(bx, by, cx, cy, mx, my) } else put(ax, ay, bx, by, cx, cy) }
-  walk(0, 0, s, s, s, 0); walk(s, s, 0, 0, 0, s)
+  walk(0, 0, s, s, s, 0); await rest(); walk(s, s, 0, 0, 0, s)
 }
 
 // чтение земли в шейдере: b — место на карте
