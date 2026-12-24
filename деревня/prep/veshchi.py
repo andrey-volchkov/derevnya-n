@@ -881,7 +881,7 @@ def lyulka():
 def portret():
     """портрет барина в золотой раме, стоит на двух жердях, которые лежат на плечах у четверых: ноль на плечах. Лицом на минус y, едет вдоль x"""
     from PIL import Image
-    k = Kit(58); im = np.asarray(Image.open(os.path.join(HERE, 'portret.png')).convert('RGB'), float) / 255; h, w = im.shape[:2]; W, H = 1.62, 2.05; G = ('#a8833c', '#8c6a2c', '#c09c55'); X, Z = np.linspace(-W / 2, W / 2, w + 1), np.linspace(H + .30, .30, h + 1)
+    k = Kit(58); im = np.asarray(Image.open(os.path.join(HERE, 'portret.png')).convert('RGB'), float) / 255; h, w = im.shape[:2]; W, H = 1.62, 2.05; G = ('#a8833c', '#8c6a2c', '#c09c55')
     for s in (-1, 1): k.log((-1.75, s * .27, 0), (1.75, s * .27, .01), .042, col=NEW, n=8)
     for x in (-.70, 0, .70): k.board((x, 0, .055), (.10, .70, .05), NEW)
     for s in (-1, 1): k.log((s * .55, .33, .06), (s * .55, .05, 1.60), .026, col=NEW, n=6)
@@ -889,8 +889,9 @@ def portret():
     for r, y, t, c in ((.11, -.03, .115, 0), (.03, -.075, .045, 2), (.20, -.035, .05, 1)): a, b = W / 2 + r, H / 2 + r; z = H / 2 + .30; [k.log(p, q, t * .55, t * .55, G[c], G[c], n=7) for p, q in (((-a, y, z - b), (a, y, z - b)), ((a, y, z - b), (a, y, z + b)), ((a, y, z + b), (-a, y, z + b)), ((-a, y, z + b), (-a, y, z - b)))]
     for x, z in [(sx * (W / 2 + .11), H / 2 + .30 + sz * (H / 2 + .11)) for sx in (-1, 0, 1) for sz in (-1, 0, 1) if sx or sz]: k.blob((x, -.07, z), (.12, .06, .12), G[2], (7, 10), wob=.18)
     k.blob((0, -.07, H + .62), (.20, .07, .15), G[2], (7, 11), wob=.12); k.blob((0, -.12, H + .60), (.09, .04, .09), '#a83c30', (6, 9))
-    for j in range(h):
-        for i in range(w): q = k.g.normal(0, .005, 4); c = np.array(lin('#%02x%02x%02x' % tuple(int(v * 255) for v in im[j, i]))) * k.g.uniform(.92, 1.08); k.add([(X[i] + q[0], -.004, Z[j + 1] + q[1]), (X[i + 1] + q[2], -.004, Z[j + 1] + q[1]), (X[i + 1] + q[2], -.004, Z[j] + q[3]), (X[i] + q[0], -.004, Z[j] + q[3])], [[0, 1, 2, 3]], FLAT, col=c, smooth=False)
+    # холст: сетка сдвинутых точек, цвет перетекает от одной к другой, поэтому мазки неровные, а не клетками
+    X, Z = np.meshgrid(np.linspace(-W / 2, W / 2, w), np.linspace(H + .30, .30, h)); q = k.g.uniform(-.38, .38, (2, h, w)); q[0][:, (0, -1)] = 0; q[1][(0, -1), :] = 0; V = np.stack([X + q[0] * W / w, np.full_like(X, -.004), Z + q[1] * H / h], -1).reshape(-1, 3)
+    C = np.array([lin('#%02x%02x%02x' % tuple(int(v * 255) for v in c)) for c in im.reshape(-1, 3)]) * k.g.uniform(.92, 1.08, (h * w, 1)); a = (np.arange(h - 1)[:, None] * w + np.arange(w - 1)).ravel(); k.add(V, np.stack([a + w, a + w + 1, a + 1, a], -1), FLAT, col=C, smooth=False)
     return k
 
 

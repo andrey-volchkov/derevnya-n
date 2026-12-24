@@ -50,8 +50,8 @@ export const PEOPLE = {
     { who: 'baba', act: 'govorit', at: [22.9, -46.4], az: 72, late: 0 }, { who: 'baba', act: 'govorit', at: [24.15, -46], az: 252, late: 5.83 }, { who: 'baba', act: 'stoit', at: [83.3, -7.5], az: 322, late: 4 },
     // рыбак стоит рядом с цаплей
     { who: 'starik', act: 'udit', at: [8.6, -120.5], az: 8, late: 0 },
-    // карета ждёт: кучер на козлах, барин у окна, двое пришли посмотреть на свинью
-    { who: 'kucher', act: 'pravit', at: [91.89, -58.89], az: 200.4, bench: false, down: -1.06, late: 0 }, { who: 'starik', act: 'sidit', at: [92.8, -57.4], az: 200.4, bench: false, down: -0.72, late: 5, dye: { top: '#d9b86a', hair: '#f4efe4', hat: '#f4efe4' } },
+    // карета ждёт: кучер на козлах, двое пришли посмотреть на свинью
+    { who: 'kucher', act: 'pravit', at: [91.89, -58.89], az: 200.4, bench: false, down: -1.06, late: 0 },
     { who: 'malchik', act: 'stoit', at: [84.7, -67.6], az: 92, late: 2 }, { who: 'muzhik', act: 'pokazyvaet', at: [84.2, -69.6], az: 38, late: 3 },
     { who: 'baba', act: 'idti', way: lane([[62, -110], [69, -98.6], [76, -87.4]], 1.6), late: 14 },
     // пастух у оврага; на лавках
