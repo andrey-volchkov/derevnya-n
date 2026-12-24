@@ -1,0 +1,21 @@
+// Порядок вызовов для начала и страниц: по нему идёт проверка и страница для прослушивания. Секунды примерные, в сцене темп держат фразы.
+const solo = { solo: true }
+export const PLANS = {
+  nachalo: { god: 1800, sec: 75, eye: [12, 20, 2, 0], plan: [{ t: 0, scene: 'nachalo', opt: solo }, { t: 2, once: 'n-petuh' }, { t: 5.5, once: 'n-dver' }, { t: 10.5, once: 'n-zov' }, { t: 12.5, once: 'n-vedra' }, { t: 31, scene: null, opt: { sec: 12 } }] },
+  'str-derevnya': { god: 1800, sec: 60, eye: [30, 50, 2, 20], tiho: [40, 44], plan: [{ t: 0, scene: 'str-derevnya', opt: solo }, { t: 1.5, once: 'd-zastup' }, { t: 12, once: 'd-vorot' }, { t: 22, once: 'd-kamen' }, { t: 28.5, once: 'd-voda' }, { t: 36, bed: 0.15, sec: 3.5 }, { t: 45, scene: null, opt: { sec: 8 } }] },
+  'str-ovrag': { god: 1800, sec: 58, eye: [-40, -8, 2, 0], tiho: [37, 41], plan: [{ t: 0, scene: 'str-ovrag', opt: solo }, { t: 1.5, once: 'o-kopayut' }, { t: 16, once: 'o-gora' }, { t: 27, once: 'o-stavit' }, { t: 33, bed: 0.15, sec: 3.5 }, { t: 42, scene: null, opt: { sec: 8 } }] },
+  'str-vorota': { god: 1812, sec: 66, eye: [95, -20, 2, 20], tiho: [45, 49], plan: [{ t: 0, scene: 'str-vorota', opt: solo }, { t: 1.5, once: 'v-stuk', n: 1 }, { t: 5, bed: 0, sec: 32, id: 'v-kostry' }, { t: 10, once: 'v-golosa' }, { t: 24, once: 'v-stuk', n: 2 }, { t: 33, once: 'v-stuk', n: 3 }, { t: 41, bed: 0.15, sec: 3.5 }, { t: 50, scene: null, opt: { sec: 8 } }] },
+  'str-pustit': { god: 1812, sec: 64, eye: [12, 2, 2, 0], tiho: [44, 47], plan: [{ t: 0, scene: 'str-pustit', opt: solo }, { t: 1, once: 'p-dver' }, { t: 10, once: 'p-pesnya' }, { t: 27, once: 'p-kashel', n: 1 }, { t: 32, once: 'p-kashel', n: 2 }, { t: 37.5, once: 'p-kashel', n: 3 }, { t: 40, bed: 0.15, sec: 3.5 }, { t: 48, scene: null, opt: { sec: 8 } }] },
+  'str-hleb': { god: 1812, sec: 64, eye: [100, -30, 2, 20], tiho: [44, 47], plan: [{ t: 0, scene: 'str-hleb', opt: solo }, { t: 0.5, once: 'h-golosa' }, { t: 12, once: 'h-idut' }, { t: 26, once: 'h-fonar' }, { t: 32.5, once: 'h-nazad' }, { t: 40, bed: 0.15, sec: 3.5 }, { t: 48, scene: null, opt: { sec: 8 } }] }
+}
+
+// Запасной конец для каждой страницы: какие реплики чем заменить. Остальное то же
+const swap = (name, from, plan) => { const P = PLANS[name]; const tail = P.plan.filter(p => 'bed' in p && !p.id || p.scene === null); return { ...P, plan: [...P.plan.filter(p => p.t < from && !tail.includes(p)), ...plan, ...tail.map(p => ({ ...p }))] } }
+export const ZAPAS = {
+  'str-derevnya': swap('str-derevnya', 35, [{ t: 37.5, once: 'd-glotok' }]),
+  'str-ovrag': swap('str-ovrag', 35, [{ t: 33, once: 'o-opyat' }]),
+  'str-vorota': swap('str-vorota', 33, [{ t: 33, once: 'v-ruka' }]),
+  'str-pustit': swap('str-pustit', 37, [{ t: 36.5, once: 'p-hrap' }]),
+  'str-hleb': swap('str-hleb', 32, [{ t: 32, once: 'h-lay' }])
+}
+for (const P of Object.values(ZAPAS)) { const b = P.plan.find(p => 'bed' in p && !p.id); const last = P.plan.filter(p => p.once).at(-1); b.t = Math.max(b.t, last.t + 5) }
