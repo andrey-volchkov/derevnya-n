@@ -20,6 +20,22 @@
     {"id": "vorota", "name": "Закрывают ворота", "kind": "vezde", "files": ["vorota"], "gainTo": 0.95, "vary": 0, "gde": "место не нужно. Ответ «закрыть ворота»: once('vorota'), 14 секунд"},
     {"id": "perehod", "name": "Ветер на высоте", "kind": "fon", "files": ["perehod"], "gainTo": 0.9, "scene": "perehod", "whole": true, "base": 1, "spots": [], "gde": "место не нужно. scene('perehod') включает с тихого начала, к 20-й секунде полная зима, всего 30 секунд. На земле scene(null)"},
     {"id": "pushka", "name": "Дальние пушки", "kind": "vezde", "files": ["pushka-1", "pushka-2", "pushka-3", "pushka-4"], "gainTo": 0.8, "vary": 0.03, "gde": "место не нужно. once('pushka', 1) ближе и звонче, once('pushka', 4) дальше и глуше, без номера любая. Удар сразу, потом раскат, 6 секунд"},
-    {"id": "raskat", "name": "Раскат канонады", "kind": "vezde", "files": ["raskat"], "gainTo": 0.7, "vary": 0, "gde": "место не нужно. once('raskat'), 14 секунд, громче всего в середине"}
+    {"id": "raskat", "name": "Раскат канонады", "kind": "vezde", "files": ["raskat"], "gainTo": 0.7, "vary": 0, "gde": "место не нужно. once('raskat'), 14 секунд, громче всего в середине"},
+    {"id": "f-vorota", "name": "Метель у ворот", "kind": "fon", "files": ["f-vorota"], "gainTo": 0.6, "scene": "str-vorota", "page": true, "whole": true, "base": 1, "spots": [], "gde": "страница «закрыть ворота»: scene('str-vorota', { solo: true })"},
+    {"id": "v-kostry", "name": "Костры за воротами", "kind": "fon", "files": ["f-kostry"], "gainTo": 0.9, "scene": "str-vorota", "page": true, "whole": true, "base": 1, "spots": [], "gde": "гаснут отдельно от метели: bed(0, 25, 'v-kostry')"},
+    {"id": "v-stuk", "name": "Стучат в ворота", "kind": "vezde", "files": ["v-stuk-1", "v-stuk-2", "v-stuk-3"], "gainTo": 0.72, "scene": "str-vorota", "page": true, "vary": 0, "gde": "once('v-stuk', 1) несколько рук, 2 реже, 3 один и слабо; по 3–5 секунд"},
+    {"id": "v-golosa", "name": "Голоса за воротами", "kind": "vezde", "files": ["v-golosa"], "gainTo": 0.68, "scene": "str-vorota", "page": true, "vary": 0, "gde": "10 секунд, на 3-й один просит хлеба по-русски с чужим выговором"},
+    {"id": "v-ruka", "name": "Сел у ворот", "kind": "vezde", "files": ["v-ruka"], "gainTo": 0.68, "scene": "str-vorota", "page": true, "vary": 0, "gde": "запасной конец вместо once('v-stuk', 3), 6 секунд"},
+    {"id": "f-pustit", "name": "Снаружи у окна", "kind": "fon", "files": ["f-pustit"], "gainTo": 0.62, "scene": "str-pustit", "page": true, "whole": true, "base": 1, "spots": [], "gde": "страница «пустить в избы»: scene('str-pustit', { solo: true }). Печь уже глухо слышна из-за стекла"},
+    {"id": "p-dver", "name": "Входят в избу", "kind": "vezde", "files": ["p-dver"], "gainTo": 0.65, "scene": "str-pustit", "page": true, "vary": 0, "gde": "8 секунд"},
+    {"id": "p-pesnya", "name": "Французская песня за стеклом", "kind": "vezde", "files": ["p-pesnya"], "gainTo": 0.45, "scene": "str-pustit", "page": true, "vary": 0, "gde": "20 секунд, две половины по 10: фразу лучше ставить после первой, на 10-й"},
+    {"id": "p-kashel", "name": "Кашель за стеклом", "kind": "vezde", "files": ["p-kashel-1", "p-kashel-2", "p-kashel-3"], "gainTo": 0.85, "scene": "str-pustit", "page": true, "vary": 0, "gde": "once('p-kashel', 1) двое, 2 один, 3 совсем слабо; по 3–5 секунд"},
+    {"id": "p-hrap", "name": "Изба спит", "kind": "vezde", "files": ["p-hrap"], "gainTo": 0.72, "scene": "str-pustit", "page": true, "vary": 0, "gde": "запасной конец вместо once('p-kashel', 3), 9 секунд"},
+    {"id": "f-hleb", "name": "Сумерки у дороги", "kind": "fon", "files": ["f-hleb"], "gainTo": 0.75, "scene": "str-hleb", "page": true, "whole": true, "base": 1, "spots": [], "gde": "страница «дать хлеба»: scene('str-hleb', { solo: true })"},
+    {"id": "h-golosa", "name": "Голоса у ворот", "kind": "vezde", "files": ["h-golosa"], "gainTo": 0.68, "scene": "str-hleb", "page": true, "vary": 0, "gde": "14 секунд, стихают сами"},
+    {"id": "h-idut", "name": "Колонна уходит", "kind": "vezde", "files": ["h-idut"], "gainTo": 0.72, "scene": "str-hleb", "page": true, "vary": 0, "gde": "20 секунд, с 12-й почти только ветер"},
+    {"id": "h-fonar", "name": "Скрипит фонарь", "kind": "vezde", "files": ["h-fonar"], "gainTo": 0.65, "scene": "str-hleb", "page": true, "vary": 0, "gde": "5 секунд"},
+    {"id": "h-nazad", "name": "Один возвращается", "kind": "vezde", "files": ["h-nazad"], "gainTo": 0.72, "scene": "str-hleb", "page": true, "vary": 0, "gde": "11 секунд, на 9,3 ставит фонарь в снег"},
+    {"id": "h-lay", "name": "Собаки вслед", "kind": "vezde", "files": ["h-lay"], "gainTo": 0.68, "scene": "str-hleb", "page": true, "vary": 0, "gde": "запасной конец вместо h-nazad, 11 секунд"}
   ]
 }
