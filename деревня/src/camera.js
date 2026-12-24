@@ -105,10 +105,10 @@ export class Rig {
   aim () { this.cam.position.copy(this.pos); this.cam.up.set(0, 1, 0); this.cam.lookAt(this.target()); this.cam.updateMatrixWorld() }
   stop () { if (this.glide) { this.glide = null; this.free_ = Math.max(0, this.pos.y - this.land.height(this.pos.x, this.pos.z) - HIGH); this.take(); this.sync() } }
 
-  // ---------------------------------------------------------------- что делает зритель
-  turn (dx, dy) { this.stop(); const g = this.goal; g.yaw -= dx * 0.0052; g.pitch = clamp(g.pitch + dy * 0.0042, -0.22, 1.35) }
-  zoom (k) { this.stop(); const g = this.goal; const d = g.dist * k; if (d < NEAR && k < 1) this.pan(0, (NEAR - d) * 1.4); g.dist = clamp(d, NEAR, FAR) }
-  pan (right, ahead) { this.stop(); const g = this.goal; const s = Math.sin(this.yaw); const c = Math.cos(this.yaw); const p = { x: g.tx + right * c - ahead * s, z: g.tz - right * s - ahead * c }; this.fence(p, 6); g.tx = p.x; g.tz = p.z }
+  // ---------------------------------------------------------------- что делает зритель. lock: камеру ведёт фильм года (kino.js), рука её не трогает
+  turn (dx, dy) { if (this.lock) return; this.stop(); const g = this.goal; g.yaw -= dx * 0.0052; g.pitch = clamp(g.pitch + dy * 0.0042, -0.22, 1.35) }
+  zoom (k) { if (this.lock) return; this.stop(); const g = this.goal; const d = g.dist * k; if (d < NEAR && k < 1) this.pan(0, (NEAR - d) * 1.4); g.dist = clamp(d, NEAR, FAR) }
+  pan (right, ahead) { if (this.lock) return; this.stop(); const g = this.goal; const s = Math.sin(this.yaw); const c = Math.cos(this.yaw); const p = { x: g.tx + right * c - ahead * s, z: g.tz - right * s - ahead * c }; this.fence(p, 6); g.tx = p.x; g.tz = p.z }
 
   update (dt) {
     if (this.folk.length) this.men = this.folk.filter(m => !m.gone && Math.abs(m.at.x - this.pos.x) < 14 && Math.abs(m.at.z - this.pos.z) < 14)

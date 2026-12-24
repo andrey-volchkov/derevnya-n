@@ -6,7 +6,7 @@ import { QUESTIONS } from './questions.js'
 import { coat, paint, font, share } from './kraska.js'
 
 const $ = s => document.querySelector(s); const calm = matchMedia('(prefers-reduced-motion: reduce)')
-const WORDS = { '#askBack': 'Показать все места', '#soundWho': 'Откуда звуки', '#soundOn': 'Звук', '#test': 'Скорость', '#runStop': 'Остановить', '#copy': 'Скопировать строку', '#close': 'Закрыть', '#whoClose': 'Закрыть', '#soundMine': 'Моя музыка', '#minePick': 'Выбрать файлы', '#mineClear': 'Убрать все', '#mineClose': 'Закрыть' }
+const WORDS = { '#askBack': 'Показать все места', '#begin': 'Начать', '#skip': 'Пропустить', '#soundWho': 'Откуда звуки', '#soundOn': 'Звук', '#test': 'Скорость', '#runStop': 'Остановить', '#copy': 'Скопировать строку', '#close': 'Закрыть', '#whoClose': 'Закрыть', '#soundMine': 'Моя музыка', '#minePick': 'Выбрать файлы', '#mineClear': 'Убрать все', '#mineClose': 'Закрыть' }
 
 // заставка: год закрашивается вместе с загрузкой. dark: небо у этого года тёмное, пишем светлым
 export function opening (year, line, dark) { document.body.classList.toggle('dark', dark); coat($('#loadYear'), String(year)); const under = $('#loadLine'); under.textContent = line; font().then(() => under.style.setProperty('--line', share(line))); $('#year').textContent = year }
@@ -18,12 +18,12 @@ export function fail (text, details = '') { $('#loadNote').textContent = text; c
 
 // вопрос года: кнопка под годами, а пока он задан, всё лишнее с экрана уходит. Начать сразу: ?god=1898&vybor
 function question (app, touched) {
-  const ask = $('#askOn'); const line = $('#line'); const again = $('#again'); const next = $('#next')
-  app.stage = (state, words = '') => { document.body.classList.toggle('asking', state === 'ask'); $('#ask').hidden = state === 'free'; $('#hint').classList.add('gone'); ask.hidden = !app.story || state === 'ask'; again.hidden = state !== 'after'; if (state === 'after') { app.answered = true; app.leap.ready() } next.hidden = !app.leap.next || state === 'ask' || !(app.answered || !app.story); if (words) coat(again, words); if (state !== 'ask') line.textContent = '' }
-  const begin = back => { touched(); $('#view').focus({ preventScroll: true }); app.story.begin(back) }; ask.onclick = () => begin(false); again.onclick = () => begin(true); next.onclick = () => { $('#view').focus({ preventScroll: true }); app.leap.go(app.leap.next) }
+  const ask = $('#askOn'); const line = $('#line'); const again = $('#again'); const next = $('#next'); const now = $('#askNow')
+  app.stage = (state, words = '') => { document.body.classList.toggle('asking', state === 'ask'); $('#ask').hidden = state === 'free'; $('#hint').classList.add('gone'); now.hidden = state === 'ask' || !app.story || app.answered || !app.kino.has(); ask.hidden = !app.story || state === 'ask' || !now.hidden; again.hidden = state !== 'after'; if (state === 'after') { app.answered = true; app.leap.ready() } next.hidden = !app.leap.next || state === 'ask' || !(app.answered || !app.story); if (words) coat(again, words); if (state !== 'ask') line.textContent = '' }
+  const begin = back => { touched(); $('#view').focus({ preventScroll: true }); app.story.begin(back) }; ask.onclick = now.onclick = () => begin(false); again.onclick = () => begin(true); next.onclick = () => { $('#view').focus({ preventScroll: true }); app.leap.go(app.leap.next) }
   // всё, что на странице своё у каждого года
-  app.renew = () => { ask.hidden = !app.story; if (app.story) coat(ask, QUESTIONS[app.year].name); again.hidden = true; const y = app.leap.next; next.hidden = !y || !!app.story; if (y) coat(next, `Дальше, ${y} год`); if (!app.story) app.leap.ready() }; app.renew()
-  addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('asking')) app.story?.end() }); if (app.story && new URLSearchParams(location.search).has('vybor')) setTimeout(() => begin(false), 1800)
+  app.renew = () => { now.hidden = !app.story || !app.kino.has(); ask.hidden = !app.story || !now.hidden; if (app.story) { coat(ask, QUESTIONS[app.year].name); coat(now, QUESTIONS[app.year].ask || QUESTIONS[app.year].name) } again.hidden = true; const y = app.leap.next; next.hidden = !y || !!app.story; if (y) coat(next, `Дальше, ${y} год`); if (!app.story) app.leap.ready() }; app.renew()
+  addEventListener('keydown', e => { if (e.key === 'Escape' && app.kino.on) app.kino.skip(); else if (e.key === 'Escape' && document.body.classList.contains('asking')) app.story?.end() }); if (app.story && new URLSearchParams(location.search).has('vybor')) setTimeout(() => begin(false), 1800)
 }
 
 export function start (app, rig, first) {
@@ -33,12 +33,15 @@ export function start (app, rig, first) {
   for (const [key, p] of Object.entries(POINTS)) { if (p.spare) continue; const b = document.createElement('button'); b.type = 'button'; b.dataset.point = key; coat(b, p.name); b.onclick = () => { rig.go(key, calm.matches); mark(key) }; points.append(b) } mark(first)
   // другие годы: если мы на точке обзора, ссылка ведёт на то же место. Через пруд начинается любой год, поэтому там сначала вход
   const years = $('#years'); const list = () => { years.replaceChildren(); for (const y of app.years) { if (y === app.year) continue; const a = coat(document.createElement('a'), String(y)); a.setAttribute('aria-label', `${y} год`); const to = () => { const p = points.querySelector('[aria-current]')?.dataset.point; a.href = `?god=${y}${p && p !== 'prud' ? '&t=' + p : ''}` }; to(); a.onpointerdown = a.onfocus = a.onmouseenter = to; years.append(a) } }; list()
-  const hint = $('#hint'); const touched = () => { hint.classList.add('gone'); mark(null); app.entry?.leave(true); app.story?.touched(); app.leap.hurry() }; if (matchMedia('(pointer: coarse)').matches) hint.textContent = 'Веди пальцем, чтобы осмотреться. Двумя пальцами приближай и двигай.'; rig.listen($('#view'), touched)
+  const hint = $('#hint'); const touched = () => { if (app.kino.on || app.entry?.wait) return; hint.classList.add('gone'); mark(null); app.entry?.leave(true); app.story?.touched(); app.leap.hurry() }; if (matchMedia('(pointer: coarse)').matches) hint.textContent = 'Веди пальцем, чтобы осмотреться. Двумя пальцами приближай и двигай.'; rig.listen($('#view'), touched)
   question(app, touched)
   // пришли в новый год своим ходом: адрес, угол с годом и список лет уже его
-  app.arrived = place => { const { classList } = document.body; $('#year').textContent = app.year; const at = new URLSearchParams(location.search); at.set('god', app.year); at.delete('t'); at.delete('vybor'); history.replaceState(null, '', '?' + at); list(); app.renew(); mark(place); if (!app.calm) { classList.add('signing'); $('#name').addEventListener('animationend', () => classList.remove('signing'), { once: true }) } }
+  app.arrived = (place, film) => { $('#year').textContent = app.year; const at = new URLSearchParams(location.search); at.set('god', app.year); at.delete('t'); at.delete('vybor'); history.replaceState(null, '', '?' + at); list(); app.renew(); mark(place); if (!film) app.signed() }
+  // год и название в углу пишутся краской
+  app.signed = () => { const { classList } = document.body; if (!app.calm) { classList.add('signing'); $('#name').addEventListener('animationend', () => classList.remove('signing'), { once: true }) } }
   // подсказка ждёт конца входа
-  const tip = () => setTimeout(() => hint.classList.add('gone'), 12000); if (app.entry) { mark(null); app.entry.then = own => { tip(); if (!own) { rig.go(first, app.calm); mark(first) } } } else tip()
+  const tip = () => setTimeout(() => hint.classList.add('gone'), 12000); $('#skip').onclick = () => app.kino.skip()
+  if (app.entry?.wait) { mark(null); hint.classList.add('gone'); const go = $('#begin'); go.hidden = false; go.onclick = () => { go.hidden = true; if (app.zvuk && !app.zvuk.on) $('#soundOn').click(); app.entry.leave(false); app.kino.start({ cold: true }) } } else if (app.entry) { mark(null); app.entry.then = own => { tip(); if (!own) { rig.go(first, app.calm); mark(first) } } } else tip()
 
   let shown = 0; app.onFrame = now => { if (now - shown < 500) return; shown = now; const n = Math.round(1000 / app.meter.ms); $('#rate').textContent = n }
 

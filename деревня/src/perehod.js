@@ -36,7 +36,7 @@ const flare = t => t < 0 ? 0 : (1 - Math.exp(-t * 60)) * (Math.exp(-t * 5.2) + 0
 
 class Sky {
   constructor (app, year, note) {
-    const { rig, camera, nebo } = app; this.app = app; this.year = year; this.note = note; this.face = look(year); this.t = 0; this.rate = 1; this.length = END; this.from = camera.position.clone(); const d = camera.getWorldDirection(V(0, 0, 0)); rig.glide = null; const [p, at] = rig.spot('prud'); const e = at.clone().sub(p).normalize()
+    const { rig, camera, nebo } = app; this.app = app; this.year = year; this.note = note; this.face = look(year); this.t = 0; this.rate = 1; this.length = END; this.from = camera.position.clone(); const d = camera.getWorldDirection(V(0, 0, 0)); rig.glide = null; const [p, at] = this.goal(); const e = at.clone().sub(p).normalize()
     const half = camera.fov * RAD / 2; this.el0 = Math.asin(d.y); this.az0 = Math.atan2(d.x, -d.z); const az1 = Math.atan2(e.x, -e.z); this.turn = Math.atan2(Math.sin(az1 - this.az0), Math.cos(az1 - this.az0)); this.el1 = Math.asin(e.y); this.top = half + OVER; this.end = p; this.at = at
     // небо сейчас: день, закат или то, что между ними
     const a = look(app.year).air; const k = this.k0 = nebo.k; this.now = { sky: a.day.map((c, i) => each([0, 0, 0], c, a.eve[i], k)), cover: a.cover }; this.sun0 = U.uDawn.value.clone(); this.sun1 = null; this.ran = U.uDrift.value; this.fall0 = U.uFall.value
@@ -58,7 +58,9 @@ class Sky {
   // деревни в кадре больше нет: переносим камеру туда, откуда будем спускаться, и начинаем собирать новый год
   above () { this.high = this.height(this.end, this.at); this.app.turn(this.year, () => this.t >= DOWN - 2.2).then(() => this.landed()).catch(e => { console.error(e); location.search = '?god=' + this.year }) }
   height (end, at) { const back = end.clone().sub(at).setY(0).normalize(); return end.clone().addScaledVector(back, 30).setY(end.y + HIGH) }
-  landed () { const { app } = this; const { rig } = app; const [p, at] = rig.spot('prud'); rig.solve(p); this.end = p; this.at = at; this.high = this.height(p, at); app.view.nebo(true); this.sun1 = U.uSun.value.clone(); if (this.sign) app.scene.add(this.sign.mesh); this.here = true }
+  // куда спускаемся: туда, где начнётся фильм нового года (kino.js), а нет его, к пруду
+  goal () { const { app, year } = this; return app.kino.has(year) ? app.kino.first(year) : app.rig.spot('prud') }
+  landed () { const { app } = this; const { rig } = app; const [p, at] = this.goal(); app.kino.ready(); if (!app.kino.has()) rig.solve(p); this.end = p; this.at = at; this.high = this.height(p, at); app.view.nebo(true); this.sun1 = U.uSun.value.clone(); if (this.sign) app.scene.add(this.sign.mesh); this.here = true }
 
   // краски: от нынешних к тучам, от туч к дню нового года
   air (t) {
@@ -104,7 +106,7 @@ export class Perehod {
     if (this.on) return; const { app } = this; app.entry?.leave(true); if (app.nebo.on) app.nebo.stop(); app.story?.end(); const pair = PAIRS[`${app.year}-${year}`] || {}; app.choice.close(); app.choice.say(''); this.run = app.calm ? new Fade(app, year) : (WAYS[pair.by] || WAYS.nebo)(app, year, pair); this.on = true
   }
   hurry () { if (this.on) this.run.hurry() }
-  move (dt) { if (this.run.move(dt)) return; const { place = 'prud' } = this.run; this.on = false; this.run = null; const { app } = this; app.zvuk?.scene(null); app.music?.(app.year, 'out'); app.arrived?.(place) }
+  move (dt) { if (this.run.move(dt)) return; const { place = 'prud' } = this.run; this.on = false; this.run = null; const { app } = this; app.zvuk?.scene(null); const film = app.kino.has(); if (!film) app.music?.(app.year, 'out'); app.arrived?.(place, film); if (film) app.kino.start() }
   /** снегопад после спуска понемногу редеет до обычного */
   step (dt) { const f = look(this.app.year).fall || 0; const u = U.uFall; if (u.value !== f) u.value = Math.abs(u.value - f) < 0.002 ? f : u.value + (f - u.value) * Math.min(1, dt * 0.16) }
 }

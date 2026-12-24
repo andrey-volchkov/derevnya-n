@@ -82,7 +82,7 @@ export class Oblet {
   // ---------------------------------------------------------------- новый год собирается, пока камера смотрит на дуб; старый при этом рисуется в своём свете
   build () {
     const { app } = this; const fail = e => { console.error(e); location.search = '?god=' + this.year }
-    app.load(this.year).then(() => { this.old = { view: app.view, garb: garb() }; wear(twin(this.old.garb)); return app.turn(this.year, () => true, true) }).then(() => { this.seam = new Seam(this.foot); this.seam.size(this.w, this.h); this.here = true }).catch(fail)
+    app.load(this.year).then(() => { this.old = { view: app.view, garb: garb() }; wear(twin(this.old.garb)); return app.turn(this.year, () => true, true) }).then(() => { this.seam = new Seam(this.foot); this.seam.size(this.w, this.h); app.kino.ready(); this.here = true }).catch(fail)
   }
   size (w, h) { this.w = w; this.h = h; if (this.old && this.old.view !== this.app.view) this.old.view.size(w, h); if (this.here && this.old) this.seam.size(w, h) }
   draw () {

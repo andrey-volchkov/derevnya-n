@@ -76,15 +76,15 @@ class Parad:
             limed = on & wall & (w | (near < .10 + .85 * f)); rot = on & wall & ~limed
             low = 1 - sm(.15, .55, q[:, 2]); lime = np.array([.86, .845, .79]) * (.90 + .16 * f)[:, None]; C[limed] = (lime * (1 - low[:, None] * .45) + lin('#a3603a') * low[:, None] * .45)[limed]      # понизу свежая полоса глины
             damp = (1 - sm(.3, 1.7, q[:, 2] + (g - .5) * 1.2))[:, None]; old = lin('#6f665b') * (.62 + .75 * f)[:, None]; old = old * (1 - damp * .75) + lin('#4d5436') * (.7 + .6 * g)[:, None] * damp * .75; C[rot] = (C * .22 + old * .78)[rot]
-            _, ks = s.side(h, p, m['n']); ws = np.array(h['white'])[ks]; new = on & straw & ws; dead = on & straw & ~ws; C[new] = (lin('#c9a860') * (.85 + .3 * f)[:, None])[new]; C[dead] = (lin('#3b332a') * (.75 + .5 * f)[:, None])[dead]
+            _, ks = s.side(h, p, m['n']); ws = np.array(h['white'])[ks]; new = on & straw & ws; dead = on & straw & ~ws; C[new] = (lin('#c9a860') * (.85 + .3 * f)[:, None])[new]; C[dead] = (lin('#87796a') * (.70 + .45 * f)[:, None])[dead]      # старая солома серая, а не чёрная: чёрные пятна Андрей принял за поломку (24 декабря 2026)
         return C
 
     def straw(s, id_, p, N, tn):
-        """пучки: на парадном скате свежие, сзади чёрные и мшистые, местами их сдуло. Возвращает оттенки и кто остался"""
+        """пучки: на парадном скате свежие, сзади серые и мшистые, кое-где поредели. Возвращает оттенки и кто остался"""
         tn = tn.copy(); keep = np.ones(len(p), bool)
         for h in s.mine(id_):
             q, k = s.side(h, p, N); on = (np.abs(q[:, 0] - h['mid'][0]) < h['half'][0] + 1.4) & (np.abs(q[:, 1] - h['mid'][1]) < h['half'][1] + 1.4); w = np.array(h['white'])[k]; f = fbm(p[:, 0] * .55, p[:, 1] * .55 + p[:, 2] * .4, 3, 25)
-            tn[on & w] = 1; tn[on & ~w] = np.where(f > .5, 3, 2)[on & ~w]; hole = fbm(p[:, 0] * .8 + 40, p[:, 1] * .8 + p[:, 2] * .6, 2, 27) > .62; keep &= ~(on & ~w & hole)
+            tn[on & w] = 1; tn[on & ~w] = np.where(f > .5, 3, 2)[on & ~w]; hole = fbm(p[:, 0] * .8 + 40, p[:, 1] * .8 + p[:, 2] * .6, 2, 27) > .70; keep &= ~(on & ~w & hole)
         return tn, keep
 
     def meta(s):

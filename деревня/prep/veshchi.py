@@ -1221,7 +1221,7 @@ def fasad():
     k.board((2.55, -.035, 1.08), (.98, .03, 1.95), TRIM); k.plain((2.90, -.056, 1.05), (.05, .02, .14), IRON); k.board((2.55, -.05, 2.10), (1.22, .05, .12), LIME)
     # скат: полоса соломы от застрехи до конька, дальше крыши нет
     a, b = np.array([0, -.62, 2.62]), np.array([0, .72, 4.25]); u = nrm(b - a); N = np.array([0, u[2] * -1, u[1]]); hw = lambda t: W / 2 + .45 - 1.5 * t
-    k.grid(np.array([[a + (b - a) * t + [s * hw(t), 0, 0] for s in np.linspace(-1, 1, 9)] for t in np.linspace(0, 1, 5)]), STRAW, col='#c9a860', smooth=False); k.grid(np.array([[a + (b - a) * t + [s * hw(t), .06, -.07] for s in np.linspace(-1, 1, 5)] for t in (0, 1)]), WOOD, col='#5d4a3a', smooth=False)
+    k.grid(np.array([[a + (b - a) * t + [s * hw(t), 0, 0] for s in np.linspace(-1, 1, 9)] for t in np.linspace(0, 1, 5)]), STRAW, col='#c9a860', smooth=False); k.grid(np.array([[a + (b - a) * t + [s * hw(t), .06, -.07] for s in np.linspace(-1, 1, 5)] for t in (0, 1)]), WOOD, col='#a98a5e', smooth=False)
     for t in np.linspace(-.02, .97, 13):
         n = int(46 - 14 * t); x = np.linspace(-hw(t), hw(t), n) + g.normal(0, .05, n); p = a + (b - a) * t + N * .05 + np.c_[x, np.zeros(n), np.zeros(n)]; k.stems(p, np.tile(-u * 1. + N * .10, (n, 1)) + g.normal(0, .06, (n, 3)), np.tile(N, (n, 1)), .30, .075, ('#dcbb6e', '#cfab5c', '#e6ca84', '#c39d50'))
     for s in (-1, 1): k.log((s * (hw(1) - .1), .72, 4.27), (0, .74, 4.30), .06, col=RAW, n=6)
@@ -1280,9 +1280,9 @@ def berezka_b(): return berezka(118, 2.8, .60)
 
 @thing
 def holmik():
-    """могила через двадцать пять лет: зарос травой, осел"""
-    k = Kit(115); g = k.g; mound(k, 1.02, .52, .34, 115, '#5d7a3c', n=(8, 21)); n = 230; a = g.uniform(0, TAU, n); q = np.sqrt(g.uniform(0, 1, n)); x, y = .98 * q * np.cos(a), .50 * q * np.sin(a); z = .32 * (1 - q ** 2) - .02
-    k.stems(np.c_[x, y, z], np.c_[np.cos(a) * .3 + g.normal(0, .15, n), np.sin(a) * .3 + g.normal(0, .15, n), np.ones(n)], np.c_[g.normal(0, 1, (n, 2)), np.zeros(n)], .26, .020, ('#54783a', '#6d9048', '#86a050', '#a59a55'), kind=FLAT)
+    """могила через двадцать пять лет: осела, трава взяла только края. Верх глиняный, иначе в траве её не видно"""
+    k = Kit(115); g = k.g; mound(k, 1.02, .52, .44, 115, '#8b7355', n=(8, 21)); n = 120; a = g.uniform(0, TAU, n); q = np.sqrt(g.uniform(.55, 1, n)); x, y = .98 * q * np.cos(a), .50 * q * np.sin(a); z = .42 * (1 - q ** 2) - .02
+    k.stems(np.c_[x, y, z], np.c_[np.cos(a) * .3 + g.normal(0, .15, n), np.sin(a) * .3 + g.normal(0, .15, n), np.ones(n)], np.c_[g.normal(0, 1, (n, 2)), np.zeros(n)], .20, .020, ('#54783a', '#6d9048', '#86a050', '#a59a55'), kind=FLAT)
     for i in range(9): a = g.uniform(0, TAU); q = g.uniform(.2, .8); k.blob((.9 * q * math.cos(a), .45 * q * math.sin(a), .40), (.035, .035, .02), ('#efe9da', '#e0bf3e')[i % 2], (4, 6))
     return k
 

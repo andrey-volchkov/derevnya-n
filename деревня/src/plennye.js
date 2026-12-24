@@ -60,13 +60,14 @@ export class Plennye {
     this.twelve.forEach((m, i) => this.put(m, TWELVE[i], TWELVE[i])); this.five.forEach((m, i) => this.put(m, FIVE[i], FIVE[i])); for (const m of this.later) m.gone = true
   }
 
-  async begin (again = false) {
+  /** shown: подводку уже показал фильм года (filmy.js) */
+  async begin (again = false, shown = false) {
     const { choice, stage, nebo, teams } = this.app; choice.close(true); choice.say(''); stage('ask'); const t = U.uTime.value
     // партия уже прошла мимо и уходит за плотину
     if (teams) { const s = teams.party(t, 0); if (s < 596 || s > 720) teams.lead(604, t) }
     if (this.answer) { again = true; this.own = false; this.state = 'назад'; await nebo.go({ to: this.up(OVER), swap: [() => this.reset()], evening: 0, pace: 1.35 }).seen; choice.wait(AT, 8) } else {
       nebo.evening = 0; this.reset(); choice.wait(AT, 8)
-      if (!again) { choice.say('Двенадцать пленных отстали от своих'); this.fly(NEAR); await this.wait(this.app.calm ? 3.5 : 6.6); choice.say('До темноты час'); this.fly(FIVE_); await this.wait(this.app.calm ? 3 : 5.2) }
+      if (!again && !shown) { choice.say('Двенадцать пленных отстали от своих'); this.fly(NEAR); await this.wait(this.app.calm ? 3.5 : 6.6); choice.say('До темноты час'); this.fly(FIVE_); await this.wait(this.app.calm ? 3 : 5.2) }
     }
     choice.cloud(1); if (!nebo.on) this.fly(OVER); await this.wait(again ? 1.6 : 4.2)
     const { key, own } = await choice.ask({ line: 'Двенадцать пленных замерзают у дороги. Что сделает деревня?', places: PLACES, from: this.up(OVER), glow: true, byDefault: 'пустить', minute: 60, aim: k => this.turnTo(k) }); await this.go(key, own)

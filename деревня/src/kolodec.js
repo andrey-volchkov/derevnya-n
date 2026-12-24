@@ -75,12 +75,13 @@ export class Kolodec {
     GROUP.forEach(({ at: [u, v], az }, i) => this.place(this.group[i], i, [AT[0] + u, AT[1] + v], az)); EMPTY.forEach(([u, v], i) => this.pails[i].stand(AT[0] + u, AT[1] + v, 40 + i * 70, { size: 1.15, up: 0.07 })); this.yoke.stand(AT[0] - 0.4, AT[1] - 0.5, 24, { size: 1.1, up: 0.1 })
   }
 
-  async begin (again = false) {
+  /** shown: подводку уже показал фильм года (filmy.js) */
+  async begin (again = false, shown = false) {
     const { choice, stage, nebo } = this.app; choice.close(true); choice.say(''); stage('ask'); this.sound(null)
     // колодец уже стоит: день возвращаем так же, через небо
     if (this.worn) { again = true; this.own = false; this.state = 'назад'; await nebo.go({ to: OVER, swap: [() => this.reset()], evening: 0, pace: 1.35 }).seen; this.sound('kolodec'); choice.wait(AT, 7) } else {
       nebo.evening = 0; this.reset(); this.sound('kolodec'); choice.wait(AT, 7)
-      if (!again) { choice.say('Воду носят из пруда'); this.fly(POND); await this.wait(this.app.calm ? 3 : 5.6); this.fly(NEAR); await this.wait(this.app.calm ? 3 : 5.6) }
+      if (!again && !shown) { choice.say('Воду носят из пруда'); this.fly(POND); await this.wait(this.app.calm ? 3 : 5.6); this.fly(NEAR); await this.wait(this.app.calm ? 3 : 5.6) }
     }
     choice.cloud(1); if (!nebo.on) this.fly(OVER); await this.wait(again ? 1.6 : 4.2)
     const { key, own } = await choice.ask({ line: 'Вода в пруду мутная. Где копать колодец?', places: PLACES, from: OVER, glow: true, byDefault: 'posredi', minute: 60, aim: k => this.turnTo(k) }); await this.go(key, own)

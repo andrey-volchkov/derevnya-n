@@ -88,6 +88,11 @@ button:focus-visible, a:focus-visible, #view:focus-visible, textarea:focus-visib
 #line { font-size: max(30px, 77 * var(--u)); line-height: 1.05; }
 #line.new { animation: come 1.1s ease both; }
 @keyframes come { from { opacity: 0; } }
+/* фильм года (kino.js): на экране картина, строка и маленькое «Пропустить» */
+.film #ui header, .film #tools, .film #after { opacity: 0; visibility: hidden; }
+#line { transition: opacity .45s; } #line.off { opacity: 0; animation: none; }
+#skip { position: fixed; right: var(--edge); top: calc(32 * var(--u)); font-size: var(--tiny); opacity: 0; visibility: hidden; } .film #skip { opacity: .85; visibility: visible; transition: opacity .9s 1.5s; }
+#begin { position: fixed; left: 50%; translate: -50% 0; bottom: calc(110 * var(--u)); font-size: max(38px, 92 * var(--u)); isolation: isolate; } #begin::before { content: ''; position: absolute; inset: -1em -2.2em; z-index: -1; background: radial-gradient(closest-side, rgb(18 13 9 / .62), transparent); } .entry #ui > #begin { opacity: 1; visibility: visible; }
 #askHint { min-height: 1.15em; margin-top: .25em; }
 #askBack, #after { position: fixed; left: 50%; translate: -50% 0; }
 #askBack { bottom: calc(150 * var(--u) + var(--small)); }

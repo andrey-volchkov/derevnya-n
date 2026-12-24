@@ -75,20 +75,20 @@ class Veil {
 
 // Вход в год. Пока деревня грузится, год на заставке пишется краской; потом небо заставки сходит мазками, под ним деревня, а год остаётся висеть над ней. Камера стоит чуть выше обычного.
 // Через несколько секунд год тает в облаках, а в углу его пишут маленьким, как художник подписывает картину; камера тем временем опускается на своё место. Тронул зритель что угодно: камера его
-const HOLD = 5.4; const MELT = 2.6; const FROM = [[-6, -165, 24], [45, 0, 43]]
+const HOLD = 5.4; const MELT = 2.6; export const FROM = [[-6, -165, 24], [45, 0, 43]]
 export class Entry {
-  constructor (app, line, cream, from = FROM) {
-    this.app = app; this.t = 0; this.out = 0; this.then = () => {}; const [p, t] = from; app.rig.put(V(p[0], p[2], -p[1]), V(t[0], t[2], -t[1])); this.sign = new Sign(app, app.year, line, cream); document.body.classList.add('entry'); this.meet(); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.veil = new Veil(document.querySelector('#load'))
+  constructor (app, line, cream, wait = false, from = FROM) {
+    this.app = app; this.wait = wait; this.t = 0; this.out = 0; this.then = () => {}; const [p, t] = from; app.rig.put(V(p[0], p[2], -p[1]), V(t[0], t[2], -t[1])); app.rig.lock = wait; this.sign = new Sign(app, app.year, line, cream); document.body.classList.add('entry'); this.meet(); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.veil = new Veil(document.querySelector('#load'))
   }
   /** заставка и небо: год и строка в одном и том же месте */
   meet () { for (const [id, q] of [['#loadYear', YEAR], ['#loadLine', this.sign.line]]) { const el = document.querySelector(id); el.style.transform = over(el, this.sign.spot(q)) } }
   resize () { if (!this.out) { this.sign.hang(); this.meet() } }
   step (dt) {
     dt = Math.min(dt, 0.1); if (this.veil && !this.veil.step(Math.min(dt, 0.05))) this.veil = null
-    if (!this.out) { this.t += dt; if (this.t > HOLD) this.leave(false); return true }
+    if (!this.out) { this.t += dt; if (this.t > HOLD && !this.wait) this.leave(false); return true }
     this.out += dt; this.sign.u.uGo.value = Math.min(this.out / MELT, 1); if (this.out < MELT || this.veil) return true; this.sign.gone(); return false
   }
-  /** own: зритель сам взялся за камеру */
+  /** own: зритель сам взялся за камеру. У года с фильмом (wait) год висит в небе, пока не нажали «Начать» */
   leave (own) {
     if (this.out) return; this.out = 1e-4; const { classList } = document.body; classList.remove('entry')
     if (!this.app.calm) { classList.add('signing'); document.querySelector('#name').addEventListener('animationend', () => classList.remove('signing'), { once: true }) }
