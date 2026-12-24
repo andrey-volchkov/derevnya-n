@@ -9,8 +9,8 @@ import { T, U, V, clamp, programs, smooth } from './core.js'
 import { Fires } from './ogon.js'
 import { Ink, hand } from './chernila.js'
 import { LEAVES } from './listy.js'
-import { PAGE } from './village.js'
-import { Piece } from './podvizh.js'
+import { PAGE, SOLID_F } from './village.js'
+import { Piece, Veil } from './podvizh.js'
 import { ease, mist } from './nebo.js'
 
 const INK = 2.5; const READ = 0.052; const LEAST = 2.6      // сколько секунд проступает фраза; сколько читать один знак и самое меньшее
@@ -39,7 +39,7 @@ export class Page {
   dress () { if (this.fire?.scene !== this.app.scene) this.fire = new Fires(this.app.scene) }
 
   /** вещь для этого кадра (prep/veshchi.py): поставить на землю или на высоту z. Она остаётся и в итоге, пока рассказ не начнут заново (tidy) */
-  thing (name, x, y, deg = 0, { z, size = 1, up = 0, tilt = 0, roll = 0 } = {}) { const { app } = this; const q = new Piece(app.goods, name, app.veil); app.scene.add(q.mesh); q.home = app.scene; this.things.push(q); const a = deg * Math.PI / 180; const e = new T.Matrix4().makeRotationY(a).multiply(new T.Matrix4().makeRotationZ(tilt)).multiply(new T.Matrix4().makeRotationX(roll)); const f = V(1, 0, 0).transformDirection(e); const u = V(0, 1, 0).transformDirection(e); const l = V(0, 0, -1).transformDirection(e); q.pose(V(x, z ?? app.land.height(x, -y) + up, -y), f, l, u, size); return q }
+  thing (name, x, y, deg = 0, { z, size = 1, up = 0, tilt = 0, roll = 0 } = {}) { const { app } = this; if (!app.veil) app.scene.add(...(app.veil = new Veil(app.land, SOLID_F)).meshes); const q = new Piece(app.goods, name, app.veil); app.scene.add(q.mesh); q.home = app.scene; this.things.push(q); const a = deg * Math.PI / 180; const e = new T.Matrix4().makeRotationY(a).multiply(new T.Matrix4().makeRotationZ(tilt)).multiply(new T.Matrix4().makeRotationX(roll)); const f = V(1, 0, 0).transformDirection(e); const u = V(0, 1, 0).transformDirection(e); const l = V(0, 0, -1).transformDirection(e); q.pose(V(x, z ?? app.land.height(x, -y) + up, -y), f, l, u, size); return q }
 
   spot ([x, y, h, flat]) { const { land } = this.app; return V(x, flat ? h : Math.max(land.height(x, -y), land.water) + h, -y) }
   open (year, key, story) {

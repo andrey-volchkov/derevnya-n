@@ -24,7 +24,7 @@ export class Kino {
   first (year) { const [o] = this.films(year); return [this.spot(o.cam[0]), this.spot(o.at[0])] }
 
   start ({ cold = false } = {}) {
-    const { app } = this; const film = FILMS[app.year]; this.list = [...(cold && film.cold || []), ...film.shots()]; this.i = -1; this.on = true; this.sung = false; app.rig.glide = null; app.rig.lock = true; app.stage('ask'); document.body.classList.add('film'); this.cut()
+    const { app } = this; const film = FILMS[app.year]; this.list = [...(cold && film.cold || []), ...film.shots()]; if (cold) this.lay(); this.i = -1; this.on = true; this.sung = false; app.rig.glide = null; app.rig.lock = true; app.stage('ask'); document.body.classList.add('film'); this.cut()
   }
   /** следующий план */
   cut () {
@@ -37,8 +37,10 @@ export class Kino {
   // ---------------------------------------------------------------- прохожие у самой камеры
   clear (o) { const { folk } = this.app; if (!folk) return; const path = Array.from({ length: 9 }, (_, i) => o.p(i / 8)); for (const m of folk.men) if (m.way && !m.led && !m.gone && path.some(p => Math.hypot(p.x - m.at.x, p.y - m.at.y - 1, p.z - m.at.z) < CLOSE)) { m.gone = true; this.hidden.push(m) } }
   back () { for (const m of this.hidden) m.gone = false; this.hidden = [] }
-  /** новый год уже стоит, но его ещё не видно: убрать прохожих с первого плана */
-  ready () { if (this.has()) { this.back(); this.clear(this.make(this.films(this.app.year)[0])) } }
+  /** вещи, которые нужны фильму: их видно и потом, а уберёт их рассказ года, когда начнётся (stranica.js, tidy) */
+  lay () { const { page } = this.app; page.tidy(); for (const o of this.films(this.app.year)) for (const [name, x, y, deg, more] of o.with || []) page.thing(name, x, y, deg, more) }
+  /** новый год уже стоит, но его ещё не видно: разложить вещи и убрать прохожих с первого плана */
+  ready () { if (this.has()) { this.lay(); this.back(); this.clear(this.make(this.films(this.app.year)[0])) } }
 
   move (dt) {
     dt = Math.min(dt, 0.1); const o = this.now; const { app } = this; const { camera, rig } = app; this.t = Math.min(this.t + dt, o.sec); const u = o.pace(this.t / o.sec); const p = o.p(u); const at = o.t(u)

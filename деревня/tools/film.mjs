@@ -10,7 +10,7 @@ const cfg = JSON.parse(process.argv[2]); const out = cfg.out || '/tmp/shots/film
 const { page, close } = await open({ query: `?shot&god=${cfg.god}`, width: cfg.w || 640, height: cfg.h || 360, root: fileURLToPath(new URL('../dist', import.meta.url)) })
 if (cfg.mind) { await page.evaluate(m => localStorage.setItem('derevnya-n', JSON.stringify(m)), cfg.mind); await page.reload() }
 await page.waitForFunction(() => window.app, null, { timeout: 60000 }); const fault = await page.evaluate(() => window.app.ready.then(() => '', e => String(e.stack || e))); if (fault) { console.log('Сбой:', fault); await close(); process.exit(1) }
-const n = await page.evaluate(() => { const a = window.app; const k = a.kino; window.list = k.films(a.year); return window.list.length })
+const n = await page.evaluate(() => { const a = window.app; const k = a.kino; window.list = k.films(a.year); k.lay(); return window.list.length })
 for (let i = 0; i < n; i++) {
   if (cfg.only && !cfg.only.includes(i)) continue
   const r = await page.evaluate(i => {
