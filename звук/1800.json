@@ -1,0 +1,32 @@
+{
+  "god": 1800, "kogda": "Май 1800 года",
+  "zametka": "Места пустые: их ставит «Движок» по своей карте 1800 года. gde это подсказка словами, модуль её не читает. Звук без места просто молчит.",
+  "sounds": [
+    {"id": "veter", "name": "Ветер", "kind": "fon", "files": ["veter"], "gainTo": 0.45, "base": 0.26, "up": 0.45, "spots": [], "gde": "весь фон, spots по желанию: холм сильнее"},
+    {"id": "pticy", "name": "Птицы", "kind": "fon", "files": ["pticy"], "gainTo": 0.5, "base": 0.45, "up": -0.25, "spots": [], "gde": "весь фон, spots по желанию: сады и роща сильнее"},
+    {"id": "listva", "name": "Листва", "kind": "loop", "files": ["listva"], "gainTo": 0.3, "ref": 9, "far": 90, "at": [], "gde": "старый дуб, деревья у пруда и на улице"},
+    {"id": "voda", "name": "Вода у берега", "kind": "loop", "files": ["voda"], "gainTo": 0.5, "ref": 16, "far": 110, "at": [], "gde": "точки по берегу пруда"},
+    {"id": "lyagushki-hor", "name": "Лягушачий хор", "kind": "loop", "files": ["lyagushki-hor"], "gainTo": 0.42, "ref": 20, "far": 190, "at": [], "gde": "берег пруда, 3–5 точек у камыша, подальше от изб"},
+    {"id": "zhavoronok", "name": "Жаворонок", "kind": "loop", "files": ["zhavoronok"], "gainTo": 0.36, "ref": 34, "far": 240, "at": [], "gde": "над пашней, 1–2 точки, третьим числом высота 30"},
+    {"id": "solovey", "name": "Соловей", "kind": "event", "files": ["solovey-1", "solovey-2", "solovey-3"], "gainTo": 0.6, "ref": 26, "far": 280, "at": [], "wait": [3, 10], "first": 1.5, "vary": 0.02, "gde": "кусты у оврага, роща, ветви у старого дуба, 3–4 точки"},
+    {"id": "kukushka", "name": "Кукушка", "kind": "event", "files": ["kukushka-1", "kukushka-2", "kukushka-3"], "gainTo": 0.5, "ref": 60, "far": 460, "at": [], "wait": [18, 45], "first": 7, "vary": 0.015, "gde": "роща за оврагом, только она"},
+    {"id": "pahar", "name": "Пахарь с лошадью", "kind": "loop", "files": ["pahar"], "gainTo": 0.6, "ref": 12, "far": 130, "at": [], "gde": "пашня, там где стоит лошадь с сохой. Если она ходит, вместо kind loop и at поставить kind path, path, speed 0.9, back"},
+    {"id": "loshad", "name": "Лошади", "kind": "event", "files": ["loshad-1", "loshad-2"], "gainTo": 0.42, "ref": 16, "far": 220, "at": [], "wait": [20, 50], "first": 9, "gde": "у пахаря и на дворах, где есть лошадь"},
+    {"id": "kolokol", "name": "Колокол", "kind": "event", "files": ["kolokol-malyj"], "gainTo": 0.6, "ref": 24, "far": 430, "at": [], "wait": [110, 200], "first": 14, "vary": 0, "series": {"n": [3, 5], "gap": 3.6}, "gde": "маленькая деревянная церковь, третьим числом высота колокола"},
+    {"id": "korova", "name": "Коровы", "kind": "event", "files": ["korova-1", "korova-2", "korova-3"], "gainTo": 0.55, "ref": 24, "far": 330, "at": [], "wait": [10, 28], "first": 4, "gde": "стадо у пруда и у оврага, один-два двора"},
+    {"id": "ovcy", "name": "Овцы", "kind": "event", "files": ["ovcy-1", "ovcy-2", "ovcy-3"], "gainTo": 0.5, "ref": 14, "far": 150, "at": [], "wait": [6, 18], "first": 3, "gde": "лужайка у дуба, рядом со стадом"},
+    {"id": "kury", "name": "Куры", "kind": "event", "files": ["kury-1", "kury-2", "kury-3"], "gainTo": 0.75, "ref": 17, "far": 95, "at": [], "wait": [1.5, 7], "first": 0.6, "gde": "дворы, где куры видны, до десяти точек"},
+    {"id": "petuh", "name": "Петухи", "kind": "event", "files": ["petuh-1", "petuh-2", "petuh-3", "petuh-4"], "gainTo": 0.6, "ref": 20, "far": 300, "at": [], "wait": [14, 32], "first": 5, "gde": "четыре-пять дворов в разных концах"},
+    {"id": "gusi", "name": "Гуси", "kind": "event", "files": ["gusi-1", "gusi-2", "gusi-3", "gusi-4"], "gainTo": 0.5, "ref": 20, "far": 190, "at": [], "wait": [12, 30], "first": 6, "gde": "берег пруда"},
+    {"id": "utki", "name": "Утки", "kind": "event", "files": ["utki-1", "utki-2"], "gainTo": 0.6, "ref": 24, "far": 170, "at": [], "wait": [5, 14], "first": 3, "gde": "вода пруда"},
+    {"id": "sobaka", "name": "Собаки", "kind": "event", "files": ["sobaka-1", "sobaka-2", "sobaka-3"], "gainTo": 0.34, "ref": 24, "far": 420, "at": [], "wait": [35, 70], "first": 16, "gde": "три-четыре двора"},
+    {"id": "svinya", "name": "Свиньи", "kind": "event", "files": ["svinya-1", "svinya-2"], "gainTo": 0.45, "ref": 13, "far": 90, "at": [], "wait": [14, 34], "first": 8, "gde": "два-три двора"},
+    {"id": "vorony", "name": "Грачи и вороны", "kind": "event", "files": ["vorony-1", "vorony-2", "vorony-3"], "gainTo": 0.4, "ref": 24, "far": 260, "at": [], "wait": [10, 28], "first": 5, "gde": "пашня за пахарем и деревья у церкви"},
+    {"id": "rebenok", "name": "Ребёнок плачет в избе", "kind": "event", "files": ["rebenok"], "gainTo": 0.22, "ref": 14, "far": 80, "at": [], "wait": [40, 80], "first": 20, "gde": "две избы"},
+    {"id": "voz", "name": "Телега на дороге", "kind": "path", "files": ["voz"], "gainTo": 0.8, "ref": 8, "far": 170, "path": [], "speed": 1.5, "count": 1, "gap": 50, "gde": "большая дорога, path это её точки"},
+    {"id": "shodka", "name": "Сходка", "kind": "loop", "files": ["shodka"], "gainTo": 1.1, "scene": "kolodec", "ref": 11, "far": 120, "at": [], "gde": "толпа у места, где решают про колодец. Когда выбор сделан, scene(null), голоса стихнут сами"},
+    {"id": "zastup", "name": "Заступ", "kind": "event", "files": ["zastup-1", "zastup-2", "zastup-3"], "gainTo": 0.95, "scene": "kopayut", "ref": 9, "far": 90, "at": [], "wait": [0.2, 0.9], "first": 0.2, "vary": 0.06, "gde": "там, где копают. Если копают в такт жесту: once('zastup') на каждый удар, а wait поставить [9999, 9999] и first тоже"},
+    {"id": "vedro-derevnya", "name": "Ведро в колодце", "kind": "event", "files": ["vedro-derevnya"], "gainTo": 0.85, "scene": "posredi", "ref": 13, "far": 110, "at": [], "wait": [14, 30], "first": 1, "vary": 0.03, "gde": "колодец посреди деревни, если выбрали его"},
+    {"id": "vedro-ovrag", "name": "Ведро в овраге", "kind": "event", "files": ["vedro-ovrag"], "gainTo": 0.85, "scene": "ovrag", "ref": 15, "far": 150, "at": [], "wait": [16, 34], "first": 1, "vary": 0.03, "gde": "колодец в овраге, если выбрали его. Отклик от склонов уже в записи"}
+  ]
+}

@@ -7,10 +7,10 @@ here = os.path.dirname(os.path.abspath(src)); code = open(src).read(); lic = {}
 for l in open(HOME + '/karolpiczak/esc-50/LICENSE', encoding='utf-8', errors='replace'):
     m = re.match(r'^- \[(.*?)\.ogg\]: clip derived from (.*) \(http\S+?/sounds/(\d+)/\) by (.*) \[(.*)\]', l)
     if m: lic[m[1]] = (m[4], m[3], m[5])
-FN = {n: code[code.index(f'def {n}('):].split('\n\n\n')[0] for n in ('creaks', 'hoofs', 'walk', 'voz', 'brichka', 'kolokol', 'kuznica', 'stuki', 'kolodec')}; FN['creaks'] += ''.join(f"'1-51805-{k}'" for k in 'ABE')
+FN = {n: code[code.index(f'def {n}('):].split('\n\n\n')[0] for n in ('creaks', 'hoofs', 'walk', 'voz', 'brichka', 'kolokol', 'kuznica', 'stuki', 'kolodec', 'lyagushki_hor', 'malyj', 'hoe', 'pahar', 'zastup', 'shodka', 'vedro')}; FN['creaks'] += ''.join(f"'1-51805-{k}'" for k in 'ABE')
 def text(t, seen=()): return t + ''.join(text(FN[n], seen + (n,)) for n in FN if n not in seen and re.search(rf'\b{n}\b', t))
-made = {'veter', 'listva', 'melnica', 'voz', 'brichka', 'valek-1', 'valek-2'}
-glued = {'kolokol', 'kuznica-1', 'kuznica-2', 'kolodec'}
+made = {'veter', 'listva', 'melnica', 'voz', 'brichka', 'valek-1', 'valek-2', 'pahar', 'kukushka-1', 'kukushka-2', 'kukushka-3'}
+glued = {'kolokol', 'kuznica-1', 'kuznica-2', 'kolodec', 'kolokol-malyj', 'lyagushki-hor', 'shodka', 'vedro-derevnya', 'vedro-ovrag', 'zastup-1', 'zastup-2', 'zastup-3'}
 rows = []
 for name in MAKE:
     line = re.search(rf"'{re.escape(name)}': \((.*?), (?:None|-?\d+), \d+\)", code)[1]; t = text(line); s = []
@@ -23,6 +23,8 @@ for name in MAKE:
     if 'boat.ogg' in t: s.append(('Falcet', 'https://freesound.org/s/439365/', 'CC0'))
     if 'gusi(' in t: s.append(('david m', 'https://archive.org/details/aporee_34333_39465', 'CC BY 3.0'))
     if 'pesnya(' in t: s.append(('Народный хор Травкина, «Уродилась», Петербург, 1907', 'https://archive.org/details/TravkinFolkChorus-TwoRussianFolkSongs', 'общественное достояние по давности'))
+    if 'solovey(' in t: s.append(('Peter Cusack', 'https://archive.org/details/aporee_13422_15670', 'общественное достояние'))
+    if '2312295339' in t: s.append(('david m', 'https://archive.org/details/aporee_61664_72008', 'CC BY 3.0'))
     if 'trezvon' in t: s.append(('Albert Vedeneev', 'https://archive.org/details/aporee_74230_86868', 'общественное достояние'))
     rows.append({'file': name, 'made': name in made, 'from': s})
 json.dump(rows, open(here + '/../istochniki.json', 'w'), ensure_ascii=False, indent=1)
