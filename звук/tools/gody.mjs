@@ -1,16 +1,16 @@
-// Проверяет 1800.json до того, как «Движок» расставил места: пустой список молчит и не падает, а с пробными местами всё звучит, сцены колодца включаются и стихают.
-//   python3 -m http.server 8123   (в папке звук), потом: node tools/god1800.mjs [куда сложить wav]
+// Проверяет 1800.json и 1812.json до того, как места расставлены: пустой список молчит и не падает, а с пробными местами всё звучит, сцены включаются и стихают, годы сменяются на одном AudioContext.
+//   python3 -m http.server 8123   (в папке звук), потом: node tools/gody.mjs [куда сложить wav]
 import { createRequire } from 'node:module'
 import { writeFileSync, mkdirSync } from 'node:fs'
 const { chromium } = createRequire(import.meta.url)('playwright'); const out = process.argv[2] || '/tmp/zvuk1800'; mkdirSync(out, { recursive: true })
 const b = await chromium.launch(); const fails = []; const ok = (t, v) => { console.log(v ? 'да ' : 'НЕТ', t); if (!v) fails.push(t) }
 const take = async ({ god, fill, plan, sec, only }) => {
   const { Zvuk } = await import('./zvuk.js'); const real = window.fetch; window.fetch = async u => {
-    if (!String(u).endsWith('1800.json') || !fill) return real(u)
+    if (!/18(00|12)\.json$/.test(String(u)) || !fill) return real(u)
     const d = await (await real(u)).json(); d.sounds.forEach((s, i) => { if (s.path) s.path = [[-40, 25], [40, 25]]; else if (s.at) { const a = i * 2.4; const r = s.ref * 1.4; s.at = [[Math.sin(a) * r, Math.cos(a) * r]] } }); if (only) d.sounds = d.sounds.filter(s => only.includes(s.id)); return new Response(JSON.stringify(d))
   }
   const sr = 44100; const c = new OfflineAudioContext(2, sr * sec, sr); let seed = 1800; const z = new Zvuk('./', { context: c, random: () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 } }); z.hear(0, 0, 2, 0); await z.build(god, () => {}); z.on = true; z.out.gain.value = 1; const live = {}
-  for (let t = 0.1; t < sec - 0.05; t += 0.1) c.suspend(t).then(() => { for (const p of plan || []) if (!p.done && t >= p.t) { p.done = true; p.once ? z.once(p.once) : z.scene(p.scene) } z.tick(); for (const s of z.list) if (s.kind === 'event' || s.kind === 'wave' ? c.currentTime < (s.busy || 0) : s.level > 0.02) (live[s.id] ||= []).push(+t.toFixed(1)); c.resume() })
+  for (let t = 0.1; t < sec - 0.05; t += 0.1) c.suspend(t).then(() => { for (const p of plan || []) if (!p.done && t >= p.t) { p.done = true; p.once ? z.once(p.once, p.n) : z.scene(p.scene) } z.tick(); for (const s of z.list) if (s.kind === 'event' || s.kind === 'wave' || s.kind === 'vezde' ? c.currentTime < (s.busy || 0) : s.level > 0.02) (live[s.id] ||= []).push(+t.toFixed(1)); c.resume() })
   z.tick(); const r = await c.startRendering(); window.fetch = real; const a = r.getChannelData(0); const d = r.getChannelData(1); let peak = 0; const buf = new Int16Array(a.length * 2); const rms = Array(sec).fill(0); for (let i = 0; i < a.length; i++) { peak = Math.max(peak, Math.abs(a[i]), Math.abs(d[i])); buf[2 * i] = Math.max(-1, Math.min(1, a[i])) * 32767; buf[2 * i + 1] = Math.max(-1, Math.min(1, d[i])) * 32767; rms[Math.floor(i / sr)] += (a[i] ** 2 + d[i] ** 2) / 2 / sr }
   const u8 = new Uint8Array(buf.buffer); let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768)); return { peak, lost: z.lost, ids: z.list.map(q => q.id), live: Object.fromEntries(Object.entries(live).map(([k, v]) => [k, [v[0], v.at(-1), v.length]])), db: rms.map(v => Math.round(10 * Math.log10(v + 1e-12))), wav: btoa(s) }
 }
@@ -21,4 +21,13 @@ ok('без мест не падает, звучит только фон', empty.
 const quiet = ['shodka', 'zastup', 'vedro-derevnya', 'vedro-ovrag']; ok('сцены колодца сами не звучат', quiet.every(k => !full.live[k])); const mute = full.ids.filter(k => !quiet.includes(k) && !full.live[k]); console.log('за 45 секунд молчали:', mute.join(', ') || 'никто')
 ok('каждая сцена звучит в своё время', scenes.live.shodka[0] < 4 && scenes.live.zastup[0] >= 12 && scenes.live['vedro-ovrag'][0] >= 20 && scenes.live['vedro-derevnya'][0] >= 32 && scenes.live.shodka[1] < 13); ok('после scene(null) тихо', scenes.db.at(-1) < scenes.db[8] - 15)
 ok('once бьёт сразу', !!tap.live.zastup); ok('1898 год не сломан', old.ids.length > 25 && !old.lost.length); ok('без перегруза', [full, scenes, old].every(r => r.peak < 1)); console.log('пик', +full.peak.toFixed(2), 'громкость по секундам', full.db.join(' ')); console.log(full.live); console.log('колодец', scenes.db.join(' '), scenes.live)
+
+const sky = [{ t: 1, scene: 'perehod' }, { t: 12, once: 'pushka', n: 4 }, { t: 15, once: 'pushka', n: 2 }, { t: 18, once: 'raskat' }, { t: 33, scene: null }]; const ans = k => run(k, { god: 1812, sec: 17, plan: [{ t: 0.5, once: k }], fill: true, only: [k] })
+const [bare, zima, up, ...three] = await Promise.all([run('1812-pusto', { god: 1812, sec: 10 }), run('1812', { god: 1812, fill: true, sec: 45 }), run('perehod', { god: 1812, sec: 42, plan: sky, fill: true, only: ['perehod', 'pushka', 'raskat'] }), ...['pustit', 'hleb', 'vorota'].map(ans)])
+const only = ['pustit', 'hleb', 'vorota', 'perehod', 'pushka', 'raskat']; ok('1812: без мест не падает', !bare.lost.length && Object.keys(bare.live).join() === 'veter-zima'); ok('1812: файлы на месте, сцены сами молчат', !zima.lost.length && only.every(k => !zima.live[k])); console.log('за 45 секунд молчали:', zima.ids.filter(k => !only.includes(k) && !zima.live[k]).join(', ') || 'никто')
+ok('переход: ветер крепчает, пушки бьют, потом тихо', up.db[24] > up.db[4] + 6 && up.live.pushka && up.live.raskat[0] >= 18 && up.db.at(-1) < up.db[24] - 20); ok('три ответа слышны без мест', three.every(r => Math.max(...r.db) > -32)); ok('1812: без перегруза', [zima, up, ...three].every(r => r.peak < 1)); console.log('1812', zima.db.join(' ')); console.log('переход', up.db.join(' ')); three.forEach(r => console.log(r.ids[0], r.db.join(' ')))
+{ // смена года вживую, на одном контексте
+  const p = await b.newPage(); p.on('pageerror', e => fails.push(e.message)); await p.goto('http://localhost:8123/1812.json'); const r = await p.evaluate(async () => { const { Zvuk } = await import('./zvuk.js'); const a = new Zvuk('./'); await a.start(1800); const n = new Zvuk('./', { context: a.ctx }); const q = n.start(1812); await a.leave(1.5); await q; n.scene('perehod'); await new Promise(r => setTimeout(r, 1200)); return { state: a.ctx.state, empty: a.list.length, old: +a.out.gain.value.toFixed(2), now: +n.out.gain.value.toFixed(2), wind: n.list.find(s => s.id === 'perehod').level, cannon: n.once('pushka', 1), dead: a.once('kury') } })
+  console.log(r); ok('год сменяется на том же AudioContext', r.state === 'running' && r.empty === 0 && r.old < 0.05 && r.now > 0.9 && r.wind > 0.5 && r.cannon && !r.dead)
+}
 await b.close(); console.log(fails.length ? fails : 'всё прошло'); process.exit(fails.length ? 1 : 0)
