@@ -8,7 +8,7 @@ from telo import BONES, ID, NAMES, UP, Clip, between, blend, grip, spin
 
 HEM = [f'hem_{l}{i}' for l in 'ab' for i in range(8)]; PROPS = ['prop_a', 'prop_b', 'prop_c']; ALL = NAMES + HEM + PROPS + ['hat']; AT = {n: i for i, n in enumerate(ALL)}
 SRC = {b[0]: b[2] for b in BONES}; TAU = 2 * np.pi
-BENCH = .45; YOKE = .70; SNATH = 1.48; GRAB = (0., .115, .31); FIRE = .58; SPADE = 1.36; WELL = (.58, .80)      # высота лавки, плечо коромысла, длина косовища, где на нём ручка, верх факела над кулаком (для роста 1,72), длина лопаты, колодец: сколько от человека до верёвки и высота сруба
+BENCH = .45; YOKE = .70; SNATH = 1.48; GRAB = (0., .115, .31); FIRE = .58; SPADE = 1.36; WELL = (.58, .80); ROD = 3.0; POLE = (.165, 1.48); CROWN = (-.05, .20, .085)      # высота лавки, плечо коромысла, длина косовища, где на нём ручка, верх факела над кулаком (для роста 1,72), длина лопаты, колодец: сколько от человека до верёвки и высота сруба, длина удочки, жердь на плече: вбок и высота, за какое место шапки берутся (от сустава головы)
 def wave(a, k):
     """оставить k плавных волн по кругу движения"""
     f = np.fft.rfft(a, axis=0); f[k + 1:] = 0; return np.fft.irfft(f, len(a), axis=0)
@@ -129,11 +129,13 @@ class Moves:
         """вода на коромысле: коромысло на плечах за шеей, руки держат его спереди, вёдра висят отвесно и чуть качаются"""
         c = [s.clip('Walk_Formal_Loop')]; p = carry(body, c, 0, 0., nod, tall); k = body.H / 1.72; n = p.n
         for b in ('spine_01', 'spine_02', 'spine_03', 'neck_01', 'head', 'clavicle_l', 'clavicle_r'): i = ID[b]; m = ortho(p.R[:, i].mean(0)); p.R[:, i] = np.array([blend(m, r, .35) for r in p.R[:, i]])      # несёт ровно, не расплёскивая
-        p.link(); p.ground(); p.P[..., 1] += .006; T = c[0].time / pace; v, _ = p.speed(T); J = body.j; mid = (J[ID['upperarm_l']] + J[ID['upperarm_r']]) / 2; Y0 = p.at('spine_03', mid + np.array([0, .078, -.050]) * k); lie = np.array([blend(np.eye(3), r, .5) for r in p.R[:, ID['spine_03']]]); t = np.arange(n) / n * TAU; on = lambda x, y=0., z=0.: Y0 + np.einsum('nij,j->ni', lie, np.array([x, y, z]))
+        p.link(); p.ground(); p.P[..., 1] += .006; T = c[0].time / pace; v, _ = p.speed(T); return p, p.out(s.koromyslo(p)), T, v
+    def koromyslo(s, p, swing=1.):
+        body = p.b; k = body.H / 1.72; n = p.n; J = body.j; mid = (J[ID['upperarm_l']] + J[ID['upperarm_r']]) / 2; Y0 = p.at('spine_03', mid + np.array([0, .078, -.050]) * k); lie = np.array([blend(np.eye(3), r, .5) for r in p.R[:, ID['spine_03']]]); t = np.arange(n) / n * TAU; on = lambda x, y=0., z=0.: Y0 + np.einsum('nij,j->ni', lie, np.array([x, y, z]))
         for q, sg in (('l', 1), ('r', -1)): h = on(sg * .36 * k, .0, .030); al = np.array([sg * .10, 1., -.12]); p.limb('upperarm_' + q, 'lowerarm_' + q, 'hand_' + q, h - unit(al) * .062 * k, np.tile([sg * .75, -1., .10], (n, 1))); p.hand(q, al, np.array([0, -.1, -1.]))
         p.link(); props = [(lie, Y0)]
-        for sg in (1, -1): a = .045 * np.sin(2 * t + .9 + .5 * sg); b = .030 * np.sin(t + .4); props.append((np.array([spin([1, 0, 0], x) @ spin([0, 0, 1], y) for x, y in zip(a, b)]), on(sg * YOKE * k, -.050 * k, .028 * k)))
-        return p, p.out([(R * k, P) for R, P in props]), T, v
+        for sg in (1, -1): a = swing * .045 * np.sin(2 * t + .9 + .5 * sg); b = swing * .030 * np.sin(t + .4); props.append((np.array([spin([1, 0, 0], x) @ spin([0, 0, 1], y) for x, y in zip(a, b)]), on(sg * YOKE * k, -.050 * k, .028 * k)))
+        return [(R * k, P) for R, P in props]
 
     def kosit(s, body, time=2.7, fps=20, go=.30):
         """косьба: взмах справа налево у самой земли, возврат поверху, за круг два коротких шага вперёд. Коса жёсткая, руки держатся за неё"""
@@ -190,7 +192,7 @@ class Moves:
         for b in ('foot_', 'ball_'): p.R[:, ID[b + 'l']] = spin([0, 1, 0], .55) @ spin([1, 0, 0], -.95); p.R[:, ID[b + 'r']] = spin([0, 1, 0], -.18) @ spin([1, 0, 0], .06)
         p.link(); s.put(p, 'zhivot', k); h = p.at('head', at('head') + np.array([.02, .10, -.105]) * k); al, pa = np.array([-.85, .0, -.35]), np.array([0, 1., .15]); p.limb('upperarm_l', 'lowerarm_l', 'hand_l', h - unit(al) * .075 * k - unit(pa) * .03 * k, np.tile([1., -.05, .25], (n, 1))); p.hand('l', al, pa); p.link(); return p, p.out(), time, 0.
 
-    def stoit(s, body, time=10., fps=6, torch=False, **kw): p = s.still(body, round(time * fps), time, **kw); return p, p.out([s.torch(p)] if torch else ()), time, 0.
+    def stoit(s, body, time=10., fps=6, torch=False, load=None, **kw): p = s.still(body, round(time * fps), time, **kw); return p, p.out([s.torch(p)] if torch else getattr(s, load)(p) if load else ()), time, 0.      # load: что при этом держит (plecho, opora, koromyslo, nosha)
 
     def govorit(s, body, hands='', stoop=0., much=1., fps=12):
         """полкруга говорит и машет руками, полкруга слушает и кивает: собеседник со сдвигом на полкруга отвечает"""
@@ -205,7 +207,7 @@ class Moves:
     def pack(s, body, v, share, arms, nod, tall): c = [s.clip('Walk_Loop'), s.clip('Walk_Formal_Loop')]; p = carry(body, c, share, arms, nod, tall); p.ground(); p.P[..., 1] += .006; T = c[0].time; v0, _ = p.speed(T); return p, T * v0 / v
     def tolpa(s, body, v=1.15, share=.30): p, T = s.pack(body, v, share, .10, .02, .0); return p, p.out(), T, v
 
-    def shag(s, body, share=.5, step=1., track=0., toe=0., arms=(1., 1.), spread=.10, twist=1., sway=0., bob=0., stoop=0., tilt=0., nod=.04, face=0., hands='', torch=False):
+    def shag(s, body, share=.5, step=1., track=0., toe=0., arms=(1., 1.), spread=.10, twist=1., sway=0., bob=0., stoop=0., tilt=0., nod=.04, face=0., hands='', torch=False, load=None):
         """та же ходьба, но своя походка. step длина шага против записи, track насколько шире ставит ноги, toe носки врозь; arms размах левой и правой руки, spread насколько они отставлены; twist как вертит плечами,
         sway как переваливается, bob как пружинит; stoop сутулость, tilt одно плечо ниже; nod голова выше, face повёрнута в сторону; hands куда деты руки (put). Ступня на земле идёт ровно, поэтому не скользит при любом шаге"""
         c = [s.clip('Walk_Loop'), s.clip('Walk_Formal_Loop')]; p = carry(body, c, share, spread, nod, .03); p.ground(); n = p.n; k = body.H / 1.72; J = body.j; T = c[0].time; v0, _ = p.speed(T); S = p.soles(); u = np.arange(n) / n; more = lambda ax, a: np.array([spin(ax, x) for x in a * np.ones(n)]); mid = {}; feet = {}
@@ -221,7 +223,7 @@ class Moves:
         for q in 'lr': d = p.P[:, ID['thigh_' + q]] - feet[q]; long = .992 * (np.linalg.norm(J[ID['calf_' + q]] - J[ID['thigh_' + q]]) + np.linalg.norm(J[ID['foot_' + q]] - J[ID['calf_' + q]])); room.append(np.sqrt(long ** 2 - d[:, 0] ** 2 - d[:, 2] ** 2) - d[:, 1])
         p.P[:, 0, 1] += min(0, np.min(room)) * .8; p.link()
         for q, sg in (('l', 1), ('r', -1)): p.limb('thigh_' + q, 'calf_' + q, 'foot_' + q, feet[q], np.tile([sg * (.10 + toe), 0., 1.], (n, 1))); p.turn(['foot_' + q, 'ball_' + q], spin([0, 1, 0], sg * toe))
-        p.link(); s.put(p, hands, k); p.link(); p.ground(); p.P[..., 1] += .006; v, _ = p.speed(T); return p, p.out([s.torch(p)] if torch else ())[::2], T, v      # через кадр: между кадрами страница переходит сама
+        p.link(); s.put(p, hands, k); p.link(); p.ground(); p.P[..., 1] += .006; v, _ = p.speed(T); return p, p.out([s.torch(p)] if torch else getattr(s, load)(p) if load else ())[::2], T, v      # через кадр: между кадрами страница переходит сама
 
     def fakel(s, body, v=1.15, share=.45):
         p, T = s.pack(body, v, share, .10, .04, .04); return p, p.out([s.torch(p)]), T, v
@@ -268,14 +270,75 @@ class Moves:
         speed = (deep + 1.10) / end; y = np.where(T < end, -deep + speed * T, 1.10); y = np.where(T > 10.4, 1.10 - (deep + 1.10) * step(10.4, 13., T), y); side = X((0, 0, 0, 0), (6.2, 0, 0, 0), (6.6, -.08, .20, -.04), (7.0, -.34, .20, -.18), (7.3, -.38, .112, -.21), (8.9, -.38, .112, -.21), (9.15, -.50, .18, -.18), (9.45, -.64, .04, -.14), (9.75, -.52, .18, -.18), (10.1, -.16, .20, -.08), (10.4, 0, 0, 0), (12.9, 0, 0, 0)); tip = X((0, 0), (8.95, 0), (9.38, 1.35), (9.60, 1.35), (9.85, 0), (12.9, 0))[:, 0]; B = np.stack([side[:, 0] * k, (y + side[:, 1]) * k, far + side[:, 2] * k], -1); tilt = np.array([spin([0, 0, 1], x + .05 * np.sin(t * 5) * (T_ < end)) for x, t, T_ in zip(tip, T, T)])
         own = {}      # руки: по очереди вверх вместе с верёвкой, вниз ближе к себе
         for q, ph in (('l', 0.), ('r', .5)):
-            w = (T / one + ph) % 1; on = w < .54; g = np.where(on, w / .54, 1 - step(0, 1, (w - .54) / .46)); h = np.stack([(.03 if q == 'l' else -.03) + 0 * w, .94 + .44 * g, far / k - np.where(on, 0, .10 * np.sin(np.clip((w - .54) / .46, 0, 1) * np.pi)) - .05 * g], -1) * k; own[q] = h
+            w = (np.where(T < 9, T, T - time) / one + ph) % 1; on = w < .54; g = np.where(on, w / .54, 1 - step(0, 1, (w - .54) / .46)); h = np.stack([(.03 if q == 'l' else -.03) + 0 * w, .94 + .44 * g, far / k - np.where(on, 0, .10 * np.sin(np.clip((w - .54) / .46, 0, 1) * np.pi)) - .05 * g], -1) * k; own[q] = h
         slide = np.stack([0 * T, 1.02 + .05 * np.sin(TAU * T / .7), 0 * T + far / k], -1) * k; rest = p.at('spine_01', [.205 * k, J[ID['spine_01']][1] - .06 * k, .07 * k]); w = lambda *t: X(*t)[:, 0][:, None]
-        kr = w((0, 0), (5.85, 0), (6.2, 1), (9.95, 1), (10.35, 0), (12.8, 0)); kd = w((0, 0), (9.95, 0), (10.4, 1), (12.6, 1), (12.99, 0)); kl = w((0, 0), (6.5, 0), (7.4, 1), (9.4, 1), (10.2, 0), (12.8, 0))
+        kr = w((0, 0), (5.85, 0), (6.2, 1), (9.95, 1), (10.35, 0), (12.8, 0)); kd = w((0, 0), (9.95, 0), (10.4, 1), (12.35, 1), (12.99, 0)); kl = w((0, 0), (6.5, 0), (7.4, 1), (9.4, 1), (10.2, 0), (12.8, 0))
         R = own['r'] * (1 - kd) + (slide - [.02, .10 * k, 0]) * kd; R = R * (1 - kr) + B * kr; L = own['l'] * (1 - kd) + (slide + [.02, .08 * k, 0]) * kd; L = L * (1 - kl) + rest * kl; up = np.tile([0, 1., 0], (n, 1)); bar = unit(up * (1 - kr) + np.einsum('nij,j->ni', tilt, [1., 0, 0]) * kr * 1.001); s.miss = {}
         s.miss['r'] = p.grab('r', R, bar, unit(np.array([.35, 0., 1.]) * (1 - kr) + np.array([0., -.25, 1.]) * kr), unit(np.array([1., 0, -.3]) * (1 - kr) + np.array([0., -1., -.2]) * kr), [-1., -.8, -.2]); s.miss['l'] = p.grab('l', L, unit(up * (1 - kl) + np.array([.3, .5, -.8]) * kl), unit(np.array([-.35, 0., 1.]) * (1 - kl) + np.array([-.15, -.6, .8]) * kl), unit(np.array([-1., 0, -.3]) * (1 - kl) + np.array([-1., .1, 0]) * kl), [1., -.7, -.35]); p.link()
         # верёвка от верхней руки до ручки; когда бадья снаружи, петля висит от ручки в колодец
         upper = np.maximum(np.maximum(own['l'][:, 1], own['r'][:, 1]) * (1 - kd[:, 0]) + 1.12 * k * kd[:, 0], .2); A = np.stack([0 * T, upper, 0 * T + far], -1); out_ = (T > 6.2) & (T < 10.35); A = np.where(out_[:, None], np.stack([0 * T, 0 * T + .55 * k, 0 * T + far], -1), A); d = B - A; l = np.linalg.norm(d, axis=1); Y = d / l[:, None]; Z = unit(np.array([0, 0, 1.]) - Y * Y[:, 2:]); rope = np.stack([np.cross(Y, Z), Y * l[:, None] / 2, Z], -1)
         return p, p.out([(rope, A), (tilt * k, B), (np.eye(3) * k, np.zeros(3))]), time, 0.
+
+    # ------------------------------------------------------------ 1800 год: что несут и держат. Каждая функция ставит руки и отдаёт предмет, стоять или идти при этом решает stoit или shag
+    def plecho(s, p):
+        """лопата на правом плече, лезвием назад и вверх"""
+        k = p.b.H / 1.72; J = p.b.j; S = p.at('spine_03', J[ID['upperarm_r']] + np.array([.055, .100, -.02]) * k); S = S.mean(0) + (S - S.mean(0)) * .8; H = S + np.array([-.015, -.235, .235]) * k; z = unit(S - H); p.grab('r', H, z, [.15, .8, .6], [1., 0, 0], [-.55, -1., -.15]); p.link(); y = unit(np.cross(z, [1., 0, 0])); return [(np.stack([np.cross(y, z), y, z], -1) * k, H - z * .14 * k)]
+    def opora(s, p):
+        """стоит, опершись на лопату: лезвие в земле, обе руки на верхнем конце"""
+        k = p.b.H / 1.72; low = np.array([.03, -.07, .40]) * k; z = unit(low - np.array([0., 1.28, .27]) * k); top = low - z * SPADE * k; at = lambda m: np.tile(top + z * m * k, (p.n, 1)); p.grab('r', at(.05), z, [1., 0, .25], [0, 0, 1.], [-1., -.6, -.3]); p.grab('l', at(.145), z, [-1., 0, .25], [0, 0, 1.], [1., -.6, -.3]); p.link(); y = unit(np.cross(z, [1., 0, 0])); return [(np.tile(np.stack([np.cross(y, z), y, z], -1) * k, (p.n, 1, 1)), at(0))]
+    def nosha(s, p):
+        """жердь на правом плече вместе с другими: сама жердь прямая и ровная, её рисует сцена (POLE: вбок и высота)"""
+        k = p.b.H / 1.72; h = np.tile([-POLE[0], POLE[1], .20 * k], (p.n, 1)); s.miss = dict(r=p.grab('r', h, [0, 0, 1.], [.35, 1., 0], [1., 0, 0], [-.7, -1., .25])); p.link(); return ()
+
+    def pokazyvaet(s, body, time=9., fps=8, stoop=0., turn=.75):
+        """рассказывает и показывает рукой вперёд и вправо: поднял, подержал, ткнул ещё раз, опустил"""
+        n = round(time * fps); p = s.still(body, n, time, stoop=stoop, look=.25); u = np.arange(n) / n; k = body.H / 1.72; g = keys(u, [(0, 0), (.08, 0), (.20, 1), (.36, .97), (.41, .80), (.47, 1), (.66, .98), (.80, 0)])[:, 0]; look = keys(u, [(0, 0), (.04, 0), (.15, 1), (.52, 1), (.60, .1), (.74, .2), (.80, 0)])[:, 0]; Y = lambda a: np.array([spin([0, 1, 0], x) for x in a])
+        for b, w in (('spine_02', .12), ('spine_03', .30), ('clavicle_l', .30), ('clavicle_r', .30), ('neck_01', .55), ('head', .95)): p.turn([b], Y(-turn * w * (look if b in ('neck_01', 'head') else g)))
+        p.link(); s.reach(p, 'r', g, p.P[:, ID['upperarm_r']] + unit(np.array([-np.sin(turn), .06, np.cos(turn)])) * .50 * k, [-np.sin(turn), .10, np.cos(turn)], [.55, -1., .2], [-.5, -1., -.1]); p.link(); return p, p.out(), time, 0.
+    def reach(s, p, q, g, to, along, palm, pole):
+        """рука от того, как висит (g 0), до точки to (g 1): идёт дугой, а не напрямик"""
+        A = p.P[:, ID['upperarm_' + q]]; i = ID['hand_' + q]; full = lambda x: np.broadcast_to(np.asarray(x, float), (p.n, 3)); g = np.asarray(g)[:, None]; d0 = p.P[:, i] - A; d1 = full(to) - A; l0, l1 = (np.linalg.norm(d, axis=1, keepdims=True) for d in (d0, d1)); G = p.b.hand[q]; W = p.R[:, i]; sg = 1 if q == 'l' else -1
+        al = unit(np.einsum('nij,j->ni', W, G[:, 0]) * (1 - g) + unit(full(along)) * g); pa = unit(np.einsum('nij,j->ni', W, G[:, 1]) * p.b.palm[q] * (1 - g) + unit(full(palm)) * g); out = np.array([sg * .35, 0, .25]) * (g * (1 - g)); p.limb('upperarm_' + q, 'lowerarm_' + q, 'hand_' + q, A + unit(unit(d0) * (1 - g) + unit(d1) * g + out) * (l0 * (1 - g) + l1 * g), unit(np.array([sg * .35, -.1, -1.]) * (1 - g) + unit(full(pole)) * g)); p.hand(q, al, pa)
+
+    def lepit(s, body, time=4., fps=8):
+        """ребёнок сидит на земле и мнёт в руках комок глины. Ноль под тазом"""
+        n = round(time * fps); q = s.still(body, 60, 10.); p = Pose(body, n); p.R[:] = q.R[:1]; J = body.j; k = body.H / 1.72; u = np.arange(n) / n; a = TAU * u; p.P[:, 0] = [0, body.seat + .012, 0]; s.trunk(p, .26 + .02 * np.sin(2 * a), .03 * np.sin(a), 0., .10 * np.sin(a + 1), .30 + .04 * np.sin(2 * a + 1)); p.link(); foot = J[ID['foot_l']][1]
+        for b, sg in (('l', 1), ('r', -1)):
+            p.limb('thigh_' + b, 'calf_' + b, 'foot_' + b, np.tile([sg * .15 * k, foot + .004, (.50 if sg > 0 else .43) * k], (n, 1)), np.tile([sg * .75, 1., .1], (n, 1)))
+            for c in ('foot_', 'ball_'): p.R[:, ID[c + b]] = spin([0, 1, 0], sg * .45)
+        p.link(); c = np.stack([.012 * np.sin(a), .36 + .012 * np.sin(2 * a), .36 + .010 * np.cos(a)], -1) * k; s.miss = {}
+        for b, sg in (('l', 1), ('r', -1)): h = c + np.stack([sg * (.050 + .010 * np.sin(2 * a)), .020 * np.sin(2 * a + (sg > 0) * np.pi), 0 * a], -1) * k; al = np.array([-sg * .35, .15, 1.]); pa = np.array([-sg * 1., -.25, .1]); s.miss[b] = p.limb('upperarm_' + b, 'lowerarm_' + b, 'hand_' + b, h - unit(al) * .055 * k - unit(pa) * .02 * k, np.tile([sg * 1., -.8, -.4], (n, 1))); p.hand(b, al, pa)
+        p.seat = .03; p.link(); return p, p.out([(np.array([spin([0, 1, 0], .5 * np.sin(x)) @ spin([1, 0, 0], .4 * np.sin(2 * x)) for x in a]), c), (np.eye(3), np.zeros(3))]), time, 0.
+
+    def udit(s, body, time=14., fps=5, low=.35):
+        """стоит с удочкой и почти не шевелится, раз за круг чуть поддёрнет. Поплавок впереди, на low ниже ступней: там должна быть вода"""
+        n = round(time * fps); p = s.still(body, n, time, look=.18, sway=.7, stoop=.07); k = body.H / 1.72; u = np.arange(n) / n; lift = .10 * keys(u, [(0, 0), (.50, 0), (.55, 1), (.60, .2), (.68, 0)])[:, 0] + .008 * np.sin(TAU * 3 * u); z = np.stack([0 * u + .02, np.sin(.40 + lift), np.cos(.40 + lift)], -1); z = unit(z); h = p.at('spine_01', p.b.j[ID['spine_01']] + np.array([-.13, .02, .27]) * k); s.miss = {}
+        s.miss['r'] = p.grab('r', h, z, [.5, 1., 0], [1., 0, 0], [-1., -.7, -.5]); s.miss['l'] = p.grab('l', h + z * .30 * k, z, [-.6, 1., 0], [-1., 0, 0], [1., -.8, -.2]); p.link(); y = unit(np.array([0, 1., 0]) - z * z[:, 1:2]); mid = h + z * (ROD / 2 - .16) * k; tip = h + z * (ROD - .16) * k; tip[:, 1] -= .10 * k; l = tip[:, 1] + low; far = tip * [1, 0, 1] + [0, -low, .10]; far = far * 0 + far.mean(0); Y = tip - far
+        return p, p.out([(np.stack([np.cross(y, z), y, z], -1) * k, mid), (np.stack([np.tile([1., 0, 0], (n, 1)), Y / 2, np.tile([0, 0, 1.], (n, 1))], -1), far)]), time, 0.
+
+    def pahat(s, body, v=.80, share=.5):
+        """идёт за сохой: налегает на рогач, соху чуть водит из стороны в сторону. Ноль под пахарем, лошадь впереди ставит сцена"""
+        p, T = s.pack(body, v, share, .10, .16, -.22); k = body.H / 1.72; n = p.n; t = np.arange(n) / n * TAU; roll = .035 * np.sin(t + .6); R = np.array([spin([0, 0, 1], x) @ spin([0, 1, 0], y) for x, y in zip(roll, .02 * np.sin(t))]); O = np.stack([.02 * np.sin(t), .008 * np.sin(2 * t), 0 * t + 1.60 * k], -1); s.miss = {}
+        for q, sg in (('l', 1), ('r', -1)): h = O + np.einsum('nij,j->ni', R, np.array([sg * .24, .90, -1.18]) * k); s.miss[q] = p.grab(q, h, R[:, :, 0], [0, -.15, 1.], [0, -1., 0], [sg * .9, -.35, -.8])
+        p.link(); return p, p.out([(R * k, O)]), T, v
+
+    def pravit(s, body, **kw):
+        """кучер на козлах: сидит прямо, вожжи в кулаках перед собой. Сиденье на той же высоте, что у sidit"""
+        p, _, T, _ = s.sidit(body, **kw); n = p.n; k = body.H / 1.72; t = np.arange(n) / n * TAU; s.miss = {}
+        for q, sg in (('l', 1), ('r', -1)): h = p.at('spine_02', body.j[ID['spine_02']] + np.array([sg * .085, -.07, .36]) * k) + np.stack([0 * t, .012 * np.sin(t + sg), .010 * np.cos(t + sg)], -1); s.miss[q] = p.grab(q, h, [-sg * .25, 1., .25], [-sg * .35, 0, 1.], [-sg * 1., 0, 0], [sg * .8, -1., -.4])
+        p.link(); return p, p.out(), T, 0.
+
+    # ------------------------------------------------------------ снять шапку: snimaet один раз, конец совпадает с началом bez_shapki
+    def shapka(s, p, take, down, left):
+        """take рука дошла до шапки, down шапка из-под головы до пояса, left подошла вторая рука (всё от 0 до 1 по кадрам)"""
+        b = p.b; J = b.j; k = b.H / 1.72; H = p.R[:, ID['head']]; hold = J[ID['head']] + np.array(CROWN) * k; F = spin([0, 0, 1], -.75) @ spin([1, 0, 0], 1.75); start = p.at('head', hold); end = p.at('spine_01', J[ID['spine_01']] + np.array([-.085, -.01, .285]) * k); d = np.asarray(down)[:, None]; R = np.array([blend(h, F, x) for h, x in zip(H, np.asarray(down))]); G = start * (1 - d) + end * d + np.array([-.10, .10, .26]) * k * (d * (1 - d) * 3)
+        p.hat = (R, G - np.einsum('nij,j->ni', R, hold)); on = lambda x: np.einsum('nij,j->ni', R, np.asarray(x, float)); al, pa = on(unit(np.array([.25, .55, -.75]))), on(unit(np.array([.1, -.75, -.6]))); s.reach(p, 'r', take, G - al * .065 * k - pa * .030 * k, al, pa, [-1., -.55, -.25]); side = G + on(np.array([.17, -.10, -.09]) * k); al, pa = unit(np.array([-.55, .1, .85])), unit(np.array([-.8, .3, -.4])); s.reach(p, 'l', left, side - al * .06 * k - pa * .035 * k, al, pa, [1., -.7, -.4]); p.link()
+    def bow(s, p, g):
+        for b, w in (('spine_03', .05), ('clavicle_l', .05), ('clavicle_r', .05), ('neck_01', .16), ('head', .34)): p.turn([b], np.array([spin([1, 0, 0], w * x) for x in g]))
+        p.link()
+    def bez_shapki(s, body, time=10., fps=6): p = s.still(body, round(time * fps), time, look=.12); one = np.ones(p.n); s.bow(p, one); s.shapka(p, one, one, one); return p, p.out(), time, 0.
+    def snimaet(s, body, time=2.4, fps=15):
+        n = round(time * fps); q = s.still(body, 60, 10., look=.12); p = Pose(body, n); p.R[:] = q.R[:1]; p.P[:] = q.P[:1]; u = np.arange(n) / (n - 1); s.bow(p, step(.45, 1., u)); s.shapka(p, step(0, .46, u), step(.50, 1., u), step(.58, 1., u)); return p, p.out(), time, 0.
 
     # ------------------------------------------------------------ застывшие позы для «ожившей картины»: один кадр, у каждой свой жест
     def pozy(s, body, kak): return s.poza(body, **POZY[kak])

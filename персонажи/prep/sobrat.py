@@ -35,23 +35,24 @@ SHAG = {
 TORCH = {'muzhik': dict(share=.2, step=.86, track=.03, toe=.16, arms=(.6, 1.), spread=.18, sway=1.5, stoop=-.03, nod=.08, torch=True), 'paren': dict(share=.1, step=1.0, arms=(1.5, 1.), spread=.16, twist=1.2, stoop=-.12, nod=.12, bob=.8, torch=True)}
 for n, (_, _, acts) in WHO.items(): acts.update({f'shag_{i + 1}': kw for i, kw in enumerate(SHAG[n])}, **({'fakel_1': TORCH[n]} if n in TORCH else {}))
 HOLD = {'kosit': 'kosa', 'voda': 'voda', 'sidit': 'lavka', 'fakel': 'fakel', 'zhdet_fakel': 'fakel', 'meshok': 'meshok', 'fakel_vverh': 'fakel', 'fakel_vpered': 'fakel', 'fakel_1': 'fakel'}      # при каком занятии какой предмет
-SAME = {'zhdet': 'stoit', 'zhdet_fakel': 'stoit', 'fakel_1': 'shag', **{f'shag_{i}': 'shag' for i in (1, 2, 3)}, **{n: 'pozy' for n in POZY}}      # то же движение, другие руки: zhdet с опущенными руками, на остановках в пути
+SAME = {'zhdet': 'stoit', 'zhdet_fakel': 'stoit', 'fakel_1': 'shag', **{f'shag_{i}': 'shag' for i in (1, 2, 3)}, **{n: 'pozy' for n in POZY}, 'lopata': 'shag', 'nesut': 'shag', **{n: 'stoit' for n in ('zhdet_lopata', 'stoit_lopata', 'zhdet_nesut', 'zhdet_voda')}}      # то же движение, другие руки: zhdet с опущенными руками, на остановках в пути
 
 
 # 1800 год: те же тела и походки, другая одежда и работа. Кто умеет меньше, того так и просили: в толпе с факелами здесь никто не ходит
+LOPATA = dict(lopata=dict(share=.4, step=.95, arms=(1.1, 1.), spread=.12, tilt=.03, load='plecho'), zhdet_lopata=dict(load='plecho'), stoit_lopata=dict(load='opora', stoop=.12, look=.6)); NOSHA = dict(nesut=dict(share=.5, step=.85, twist=.4, tilt=.05, spread=.10, bob=-.6, load='nosha'), zhdet_nesut=dict(load='nosha', look=.3, sway=.4))
 WHO_1800 = {
-    'muzhik': ((0, 0, 1024), (5800, 1600, 400), dict(idti={}, kopat={}, tyanut={}, sidit=dict(lay=.068, fore=.02), spit={}, stoit=dict(hands='poyas'), zhdet={}, govorit=dict(hands='poyas'), tolpa={}, meshok={})),
-    'baba': ((1024, 0, 1024), (5800, 1600, 400), dict(idti=dict(share=.8), voda={}, tyanut={}, sidit=dict(lay=.036, fore=.01), stoit=dict(hands='zhivot'), zhdet={}, govorit=dict(hands='zhivot', much=.9), tolpa=dict(share=.6), meshok=dict(share=.7))),
-    'starik': ((0, 1024, 1024), (5800, 1600, 400), dict(idti=dict(pace=.86, nod=.10, tall=-.02, share=.9), sidit=dict(lay=.058, fore=.02), stoit=dict(hands='spina', stoop=.12), zhdet=dict(stoop=.10), govorit=dict(hands='spina', stoop=.10, much=.85), tolpa=dict(share=.7))),
-    'paren': ((1024, 1024, 1024), (5800, 1600, 400), dict(idti=dict(share=.35, pace=1.05), kopat={}, bezhit={}, stoit=dict(hands='boki'), zhdet={}, govorit=dict(hands='boki'), tolpa=dict(share=.2), meshok={})),
-    'devochka': ((0, 2048, 768), (4600, 1300, 380), dict(idti=dict(pace=1.12), bezhit={}, sidit=dict(lay=.02), stoit=dict(hands='vniz'), zhdet={})),
-    'malchik': ((768, 2048, 768), (4600, 1300, 380), dict(idti=dict(pace=1.12, share=.3), bezhit={}, stoit=dict(sway=1.4, look=.7), zhdet={})),
-    'kucher': ((0, 2816, 1024), (5800, 1600, 400), dict(idti=dict(share=.6), sidit=dict(lay=.060, fore=.02), stoit=dict(hands='spina'), zhdet={}))}
-THINGS_1800 = {'voda': ((1536, 2048, 512), (1500, 420, 92)), 'lavka': ((1536, 2560, 256), (440, 150, 40)), 'badya': ((1024, 2816, 512), (1100, 380, 70)), 'meshok': ((1024, 3328, 512), (900, 300, 64)), 'lopata': ((1536, 3328, 256), (760, 240, 50))}
+    'muzhik': ((0, 0, 1024), (5800, 1600, 400), dict(idti={}, kopat={}, tyanut={}, sidit=dict(lay=.068, fore=.02), spit={}, stoit=dict(hands='poyas'), zhdet={}, govorit=dict(hands='poyas'), tolpa={}, meshok={}, **LOPATA, **NOSHA, pokazyvaet=dict(turn=.70), snimaet={}, bez_shapki={}, udit={}, pahat={}, pravit=dict(lay=.068, fore=.02))),
+    'baba': ((1024, 0, 1024), (5800, 1600, 400), dict(idti=dict(share=.8), voda={}, zhdet_voda=dict(load='koromyslo', look=.35), tyanut={}, sidit=dict(lay=.036, fore=.01), stoit=dict(hands='zhivot'), zhdet={}, govorit=dict(hands='zhivot', much=.9), tolpa=dict(share=.6), meshok=dict(share=.7))),
+    'starik': ((0, 1024, 1024), (5800, 1600, 400), dict(idti=dict(pace=.86, nod=.10, tall=-.02, share=.9), sidit=dict(lay=.058, fore=.02), stoit=dict(hands='spina', stoop=.12), zhdet=dict(stoop=.10), govorit=dict(hands='spina', stoop=.10, much=.85), tolpa=dict(share=.7), pokazyvaet=dict(stoop=.09), udit={})),
+    'paren': ((1024, 1024, 1024), (5800, 1600, 400), dict(idti=dict(share=.35, pace=1.05), kopat={}, bezhit={}, stoit=dict(hands='boki'), zhdet={}, govorit=dict(hands='boki'), tolpa=dict(share=.2), meshok={}, **LOPATA, **NOSHA)),
+    'devochka': ((0, 2048, 768), (4600, 1300, 380), dict(idti=dict(pace=1.12), bezhit={}, sidit=dict(lay=.02), lepit={}, stoit=dict(hands='vniz'), zhdet={})),
+    'malchik': ((768, 2048, 768), (4600, 1300, 380), dict(idti=dict(pace=1.12, share=.3), bezhit={}, sidit=dict(lay=.02), lepit={}, udit={}, stoit=dict(sway=1.4, look=.7), zhdet={})),
+    'kucher': ((0, 2816, 1024), (5800, 1600, 400), dict(idti=dict(share=.6), sidit=dict(lay=.060, fore=.02), stoit=dict(hands='spina'), zhdet={}, pravit=dict(lay=.060, fore=.02)))}
+THINGS_1800 = {'voda': ((1536, 2048, 512), (1500, 420, 92)), 'lavka': ((1536, 2560, 256), (440, 150, 40)), 'badya': ((1024, 2816, 512), (1100, 380, 70)), 'meshok': ((1024, 3328, 512), (900, 300, 64)), 'lopata': ((1536, 3328, 256), (760, 240, 50)), 'udochka': ((1792, 2560, 256), (300, 130, 40)), 'soha': ((1536, 2816, 512), (1000, 360, 90)), 'glina': ((1536, 3584, 256), (420, 160, 40))}
 for n in ('muzhik', 'baba', 'starik', 'paren', 'devochka', 'malchik'): WHO_1800[n][2].update({f'shag_{i + 1}': kw for i, kw in enumerate(SHAG[n])})
 GODA = {
     '1898': Bag(name='lyudi', kesh='kesh', sheet=SHEET, who=WHO, things=THINGS, figure=naryad.Figure, bones=ALL[:41], hold=HOLD, meta={}),
-    '1800': Bag(name='lyudi-1800', kesh='kesh-1800', sheet=(2048, 3840), who=WHO_1800, things=THINGS_1800, figure=naryad1800.Figure, bones=ALL, hold={'voda': 'voda', 'sidit': 'lavka', 'meshok': 'meshok', 'kopat': 'lopata', 'tyanut': 'badya'}, meta=dict(god=1800))}
+    '1800': Bag(name='lyudi-1800', kesh='kesh-1800', sheet=(2048, 3840), who=WHO_1800, things=THINGS_1800, figure=naryad1800.Figure, bones=ALL, hold={'voda': 'voda', 'sidit': 'lavka', 'meshok': 'meshok', 'kopat': 'lopata', 'lopata': 'lopata', 'zhdet_lopata': 'lopata', 'stoit_lopata': 'lopata', 'zhdet_voda': 'voda', 'tyanut': 'badya', 'udit': 'udochka', 'pahat': 'soha', 'lepit': 'glina'}, meta=dict(god=1800))}
 
 
 def one(job):
