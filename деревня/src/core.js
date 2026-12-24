@@ -97,12 +97,24 @@ export const mat = (vert, frag, { uniforms = {}, side = T.DoubleSide, ...rest } 
 export const depth = (vert, { uniforms = {}, cut = false } = {}) => mat(vert, cut ? 'in vec2 vUv; out vec4 o; void main() { if (texture(uBrush, vUv).r < .22) discard; o = vec4(1.); }' : 'out vec4 o; void main() { o = vec4(1.); }', { uniforms, colorWrite: false })
 export const mirror = (vert, frag, o = {}) => mat(vert, frag, { ...o, defines: { MIRROR: 1 } })
 
-// тень солнца считается один раз на всю деревню, для неё отдельная облегчённая сцена
-export function shadowMap (renderer, scene, box, size) {
+/** собрать программы заранее. Видеокарта делает это сама, пока идут кадры; если спросить готовую картинку сразу, страница замирает и ждёт */
+export async function programs (renderer, meshes, scene, camera) { const seen = new Set(); for (const o of meshes) { const m = o.material; const k = m.vertexShader + m.fragmentShader + JSON.stringify(m.defines || 0); if (seen.has(k)) continue; seen.add(k); await renderer.compileAsync(o, camera, scene) } }
+
+// тень солнца считается один раз на всю деревню, для неё отдельная облегчённая сцена. Граней в ней четыре с лишним миллиона: с pause рисуем её частями, по кадру на часть, иначе небо между годами на секунду замирает
+const SLICE = 25e4; const copies = o => o.geometry.isInstancedBufferGeometry ? Math.max(1, o.geometry.instanceCount) : 1
+export async function shadowMap (renderer, scene, box, size, pause = null) {
   const d = new T.DepthTexture(size, size, T.UnsignedIntType); d.compareFunction = T.LessEqualCompare; d.minFilter = d.magFilter = T.LinearFilter; const rt = new T.WebGLRenderTarget(size, size, { depthTexture: d, format: T.RedFormat, type: T.UnsignedByteType })
   const c = new T.OrthographicCamera(); const mid = box.getCenter(V(0, 0, 0)); c.position.copy(mid).addScaledVector(U.uSun.value, 600); c.up.set(0, 1, 0); c.lookAt(mid); c.updateMatrixWorld(); const inv = c.matrixWorld.clone().invert(); const b = new T.Box3()
   for (let i = 0; i < 8; i++) b.expandByPoint(V(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(inv)); c.left = b.min.x; c.right = b.max.x; c.bottom = b.min.y; c.top = b.max.y; c.near = 1; c.far = -b.min.z; c.updateProjectionMatrix(); c.matrixWorldInverse.copy(inv)
-  U.uEye.value.copy(c.position); U.uPx.value = 0; U.uSh.value = null; renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, c); renderer.setRenderTarget(null)      // мазки развёрнуты к солнцу, а не к зрителю
+  // куски: сетка, с какой вершины, сколько. Большие кроны делим и внутри
+  const all = []; scene.traverse(o => { if (o.isMesh) all.push(o) }); if (pause) await programs(renderer, all, scene, c); const auto = renderer.autoClear; const bits = []
+  for (const o of all) { const g = o.geometry; const { start, count } = g.drawRange; const many = Math.min(count, g.index ? g.index.count : Infinity); const part = pause && g.index ? Math.max(1, Math.floor(SLICE / copies(o) / 2)) * 6 : Infinity; let at = 0; do { bits.push([o, start + at, Math.min(part, many - at)]); at += part } while (at < many) }
+  const faces = ([o, , n]) => n / 3 * copies(o); const whole = all.map(o => ({ ...o.geometry.drawRange }))
+  for (let k = 0; k < bits.length;) {
+    const from = k; let n = 0; for (const o of all) o.visible = false; do { const [o, start, count] = bits[k]; o.visible = true; if (pause) o.geometry.setDrawRange(start, count); n += faces(bits[k++]) } while (k < bits.length && (!pause || n + faces(bits[k]) <= SLICE)); const was = U.uSh.value
+    U.uEye.value.copy(c.position); U.uPx.value = 0; U.uSh.value = null; renderer.setRenderTarget(rt); if (!from) renderer.clear(); renderer.autoClear = false; renderer.render(scene, c); renderer.autoClear = auto; renderer.setRenderTarget(null); U.uSh.value = was      // мазки развёрнуты к солнцу, а не к зрителю
+    if (pause) { all.forEach((o, i) => o.geometry.setDrawRange(whole[i].start, whole[i].count)); await pause() }
+  }
   U.uSh.value = d; U.uShM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(inv); U.uShR.value.set(1 / (c.right - c.left), 1 / (c.top - c.bottom)); return rt
 }
 

@@ -6,7 +6,7 @@ import { QUESTIONS } from './questions.js'
 import { coat, paint, font, share } from './kraska.js'
 
 const $ = s => document.querySelector(s); const calm = matchMedia('(prefers-reduced-motion: reduce)')
-const WORDS = { '#askBack': 'Показать все места', '#soundWho': 'Откуда звуки', '#soundOn': 'Звук', '#test': 'Проверить скорость', '#runStop': 'Остановить', '#copy': 'Скопировать строку', '#close': 'Закрыть', '#whoClose': 'Закрыть' }
+const WORDS = { '#askBack': 'Показать все места', '#soundWho': 'Откуда звуки', '#soundOn': 'Звук', '#test': 'Скорость', '#runStop': 'Остановить', '#copy': 'Скопировать строку', '#close': 'Закрыть', '#whoClose': 'Закрыть' }
 
 // заставка: год закрашивается вместе с загрузкой. dark: небо у этого года тёмное, пишем светлым
 export function opening (year, line, dark) { document.body.classList.toggle('dark', dark); coat($('#loadYear'), String(year)); const under = $('#loadLine'); under.textContent = line; font().then(() => under.style.setProperty('--line', share(line))); $('#year').textContent = year }
@@ -30,9 +30,9 @@ export function start (app, rig, first) {
   for (const [id, text] of Object.entries(WORDS)) coat($(id), text)
   app.calm = calm.matches; calm.addEventListener('change', () => { app.calm = calm.matches });
   const ui = $('#ui'); const points = $('#points'); const mark = key => points.querySelectorAll('button').forEach(b => { if (b.dataset.point === key) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current') })
-  for (const [key, p] of Object.entries(POINTS)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.point = key; coat(b, p.name); b.onclick = () => { rig.go(key, calm.matches); mark(key) }; points.append(b) } mark(first)
+  for (const [key, p] of Object.entries(POINTS)) { if (p.spare) continue; const b = document.createElement('button'); b.type = 'button'; b.dataset.point = key; coat(b, p.name); b.onclick = () => { rig.go(key, calm.matches); mark(key) }; points.append(b) } mark(first)
   // другие годы: если мы на точке обзора, ссылка ведёт на то же место. Через пруд начинается любой год, поэтому там сначала вход
-  const years = $('#years'); const list = () => { years.replaceChildren(); for (const y of app.years) { if (y === app.year) continue; const a = coat(document.createElement('a'), `${y} год`); const to = () => { const p = points.querySelector('[aria-current]')?.dataset.point; a.href = `?god=${y}${p && p !== 'prud' ? '&t=' + p : ''}` }; to(); a.onpointerdown = a.onfocus = a.onmouseenter = to; years.append(a) } }; list()
+  const years = $('#years'); const list = () => { years.replaceChildren(); for (const y of app.years) { if (y === app.year) continue; const a = coat(document.createElement('a'), String(y)); a.setAttribute('aria-label', `${y} год`); const to = () => { const p = points.querySelector('[aria-current]')?.dataset.point; a.href = `?god=${y}${p && p !== 'prud' ? '&t=' + p : ''}` }; to(); a.onpointerdown = a.onfocus = a.onmouseenter = to; years.append(a) } }; list()
   const hint = $('#hint'); const touched = () => { hint.classList.add('gone'); mark(null); app.entry?.leave(true); app.story?.touched(); app.leap.hurry() }; if (matchMedia('(pointer: coarse)').matches) hint.textContent = 'Веди пальцем, чтобы осмотреться. Двумя пальцами приближай и двигай.'; rig.listen($('#view'), touched)
   question(app, touched)
   // пришли в новый год своим ходом: адрес, угол с годом и список лет уже его
@@ -40,7 +40,7 @@ export function start (app, rig, first) {
   // подсказка ждёт конца входа
   const tip = () => setTimeout(() => hint.classList.add('gone'), 12000); if (app.entry) { mark(null); app.entry.then = own => { tip(); if (!own) { rig.go(first, app.calm); mark(first) } } } else tip()
 
-  let shown = 0; app.onFrame = now => { if (now - shown < 500) return; shown = now; const n = Math.round(1000 / app.meter.ms); $('#rate').textContent = `${n} ${plural(n, 'кадр', 'кадра', 'кадров')} в секунду` }
+  let shown = 0; app.onFrame = now => { if (now - shown < 500) return; shown = now; const n = Math.round(1000 / app.meter.ms); $('#rate').textContent = n }
 
   sound(app)
 
