@@ -13,7 +13,7 @@ import { PAGE } from './village.js'
 import { Piece } from './podvizh.js'
 import { ease, mist } from './nebo.js'
 
-const INK = 2.6; const READ = 0.058; const LEAST = 2.6      // сколько секунд проступает фраза; сколько читать один знак и самое меньшее
+const INK = 2.5; const READ = 0.052; const LEAST = 2.6      // сколько секунд проступает фраза; сколько читать один знак и самое меньшее
 const line = points => points.length === 1 ? () => points[0] : (c => u => c.getPointAt(clamp(u)))(points.length === 2 ? new T.LineCurve3(...points) : new T.CatmullRomCurve3(points, false, 'centripetal'))
 // между двумя видами света (nebo.plain): все числа по одному
 const mixed = (a, b, k) => Array.isArray(a) ? a.map((q, i) => mixed(q, b[i], k)) : a + (b - a) * k
@@ -47,7 +47,7 @@ export class Page {
 
   play (end) {
     const { app, o } = this; this.end = end; this.on = true; this.T = this.T0 = 0; this.t = 0; this.i = -1; this.phase = 'слова'; this.shift = null; this.fired = this.ahead = 0; this.owed = []; app.rig.lock = true; document.body.classList.add('page'); app.nebo.wear(this.mood)
-    const tall = innerWidth < innerHeight; this.ink.lay(o.words.map(q => q.say), tall ? o.tall || [0.07, 0.56, 0.86, 0.36] : o.box, { size: o.size, soft: o.soft, old: o.old }); const [cx, cy, r, k] = tall ? [0.5, 0.2, 0.75, 0.85] : o.nook || [0.25, 0.5, 0.7, 0]; this.nook = k; PAGE.uNook.value.set(cx, cy, r, 0); document.querySelector('#told').textContent = ''
+    const tall = innerWidth < innerHeight; this.ink.lay(o.words.map(q => q.say), tall ? o.tall || [0.07, 0.56, 0.86, 0.36] : o.box, { size: o.size, soft: o.soft, old: o.old, breaks: o.words.flatMap((q, i) => q.leaf ? [i] : []) }); const [cx, cy, r, k] = tall ? [0.5, 0.2, 0.75, 0.85] : o.nook || [0.25, 0.5, 0.7, 0]; this.nook = k; PAGE.uNook.value.set(cx, cy, r, 0); document.querySelector('#told').textContent = ''
     const done = new Promise(done => { this.done = done }); this.focus(0); this.next(); if (this.cut) this.live(); return done
   }
   focus (k) { const [near, far, more] = this.o.focus; PAGE.uFocus.value.set(near, far, more * k, 1); PAGE.uNook.value.w = this.nook * k }
@@ -77,7 +77,7 @@ export class Page {
     this.sec = (o.out?.sec ?? 8) * (this.cut ? 0.8 : 1); this.p = line([c, ...(o.out?.cam || []).map(q => this.spot(q)), p]); this.a = line([b, ...(o.out?.at || []).map(q => this.spot(q)), at]); this.lens = app.angle; if (app.calm) this.sec = 2.4
   }
   leave () {
-    const { app, t, sec } = this; const u = ease(clamp(t / sec)); const k = smooth(0, sec * 0.8, t); app.nebo.wear(blend(this.was, this.plain, k)); this.lit = 1 - smooth(0.05, 0.6, t / sec); this.focus(1 - smooth(0.05, 0.7, t / sec)); if (this.seen > 0) this.ink.show(this.seen, 1 - smooth(0, 1.3, t))
+    const { app, t, sec } = this; const u = ease(clamp(t / sec)); const k = smooth(0, sec * 0.8, t); app.nebo.wear(blend(this.was, this.plain, k)); this.lit = this.o.keep ? 1 : 1 - smooth(0.05, 0.6, t / sec); this.focus(1 - smooth(0.05, 0.7, t / sec)); if (this.seen > 0) this.ink.show(this.seen, 1 - smooth(0, 1.3, t))
     if (app.calm) { mist(app.nebo.air, 1 - Math.abs(t / sec * 2 - 1)); if (t > sec / 2) this.stand(...this.end, 40) } else this.stand(this.p(u), this.a(u), this.lens + (40 - this.lens) * u); if (t >= sec) this.finish()
   }
   finish () { const { app } = this; this.on = false; this.ink.gone(); this.focus(0); PAGE.uFocus.value.w = 1; this.fire.gone(); this.fire = null; app.nebo.mood = null; app.nebo.wear(this.plain); app.lens(40); app.rig.lock = false; app.rig.put(...this.end.map(q => q.clone())); document.body.classList.remove('page'); this.o.done?.(this); for (const q of this.things) { app.scene.remove(q.mesh); const i = app.veil.meshes.indexOf(q.mesh); if (i >= 0) app.veil.meshes.splice(i, 1); q.g.dispose(); q.mesh.material.dispose() } for (const q of this.o.words) q.told = false; this.done() }
@@ -86,7 +86,7 @@ export class Page {
   move (dt) {
     dt = Math.min(dt, 0.1); this.dt = dt; this.T += dt; const { app, o } = this; this.lit = 1
     if (this.phase !== 'уход') {
-      const u = app.calm ? 0 : clamp((this.T - this.T0) / (this.long - this.T0)); const p = this.cam.length > 1 ? this.cam[0].clone().lerp(this.cam[1], u) : this.cam[0]; const at = this.look.length > 1 ? this.look[0].clone().lerp(this.look[1], u) : this.look[0]; this.stand(p, at, this.wide(o.lens)); this.focus(smooth(0, 1.6, this.T)); const s = this.shift
+      const u = app.calm ? 0 : clamp((this.T - this.T0) / (this.long - this.T0)); const p = this.cam.length > 1 ? this.cam[0].clone().lerp(this.cam[1], u) : this.cam[0]; const at = o.aim ? this.spot(o.aim(this)) : this.look.length > 1 ? this.look[0].clone().lerp(this.look[1], u) : this.look[0]; this.stand(p, at, this.wide(o.lens)); this.focus(smooth(0, 1.6, this.T)); const s = this.shift
       if (s) { s.t += dt; this.mood = blend(s.from, s.to, smooth(0, s.sec, s.t)); app.nebo.wear(this.mood); if (s.t >= s.sec) this.shift = null } this.words(dt)
     }
     if (this.phase === 'уход') { this.t += dt; this.leave() } o.step?.(this, dt); if (this.on) this.lights(this.T)

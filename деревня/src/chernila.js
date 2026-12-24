@@ -9,14 +9,14 @@ export const hand = () => Promise.all(['Май', 'May'].map(s => document.fonts.
 
 export class Ink {
   constructor () { this.key = ''; this.tex = null; this.leaf = -1 }
-  /** soft: насколько широко проступает: 0.6 вся фраза понемногу, 0.05 будто пишет перо. size: кегль при высоте экрана 1080 */
-  lay (words, box, { size = 41, soft = 0.62, center = false, old = 1 } = {}) {
-    this.o = { words, box, size, soft, center, old }; const W = innerWidth; const H = innerHeight; const [x, y, w, h] = box; const dense = Math.min(devicePixelRatio || 1, 2); const u = Math.max(Math.min(W / 1920, H / 1080), 0.5)
+  /** soft: насколько широко проступает: 0.6 вся фраза понемногу, 0.05 будто пишет перо. size: кегль при высоте экрана 1080. breaks: номера фраз, с которых лист начинается заново */
+  lay (words, box, { size = 44, soft = 0.62, center = false, old = 1, breaks = [] } = {}) {
+    this.o = { words, box, size, soft, center, old, breaks }; const W = innerWidth; const H = innerHeight; const [x, y, w, h] = box; const dense = Math.min(devicePixelRatio || 1, 2); const u = Math.max(Math.min(W / 1920, H / 1080), 0.5)
     let px = Math.max(size * u, 21); const c = this.canvas ??= document.createElement('canvas'); const g = this.g ??= c.getContext('2d', { willReadFrequently: true }); const wide = w * W; const high = h * H
     const split = px => { g.font = `${px}px "${FACE}"`; const space = px * 0.27; return words.map(text => { const rows = [[]]; let at = 0; for (const word of text.split(' ')) { const l = g.measureText(word).width; if (at && at + l > wide * 0.985) { rows.push([]); at = 0 } rows.at(-1).push([word, at, l]); at += l + space } return rows }) }
     // длинный текст чуть мельчим, но не мельче, чем читается
-    let rows = split(px); const tall = r => r.reduce((s, q) => s + (q.length * LINE + GAP) * px, 0); while (tall(rows) > high && px > Math.max(size * u * 0.86, 21)) { px *= 0.97; rows = split(px) }
-    this.leaves = []; let top = 0; let leaf = []; rows.forEach((q, i) => { const l = (q.length * LINE + GAP) * px; if (leaf.length && top + l > high + GAP * px) { this.leaves.push(leaf); leaf = []; top = 0 } leaf.push({ i, rows: q, top }); top += l }); this.leaves.push(leaf)
+    let rows = split(px); const tall = r => { let most = 0; let s = 0; r.forEach((q, i) => { if (breaks.includes(i)) s = 0; s += (q.length * LINE + GAP) * px; most = Math.max(most, s) }); return most }; while (tall(rows) > high && px > Math.max(size * u * 0.86, 21)) { px *= 0.97; rows = split(px) }
+    this.leaves = []; let top = 0; let leaf = []; rows.forEach((q, i) => { const l = (q.length * LINE + GAP) * px; if (leaf.length && (breaks.includes(i) || top + l > high + GAP * px)) { this.leaves.push(leaf); leaf = []; top = 0 } leaf.push({ i, rows: q, top }); top += l }); this.leaves.push(leaf)
     this.px = px; this.dense = dense; this.wide = wide; this.high = high; this.at = null; this.leaf = -1; this.turn(0)
   }
   /** нарисовать лист: в красном буква, в зелёном сколько до неё идти по фразе, в синем буква с размытым краем, в прозрачности номер фразы */
