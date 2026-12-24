@@ -45,6 +45,16 @@ export const U = {
   // выбор: деревня в тени тучи (uGloom от 0 до 1), а на нескольких местах солнце (choice.js). uAsk: x, z, радиус, сила, пятое без лучей; uAskY: высота земли там; uBeam: насколько видны лучи, uRay: откуда они падают
   uGloom: { value: 0 }, uAsk: { value: [0, 1, 2, 3, 4].map(() => new T.Vector4(0, 0, 1, 0)) }, uAskY: { value: new T.Vector4() }, uBeam: { value: 0 }, uRay: { value: V(0, 1, 0) }
 }
+// Два года в одном кадре (oblet.js): свет, тень, небо и погода у каждого свои, остальное общее.
+//   const winter = garb(); wear(twin(winter))      // дальше пишут уже в копию, зима не тронута
+//   dressed(winter, () => old.draw())              // надеть, нарисовать, вернуть как было
+const OWN = ['uSun', 'uSunC', 'uSkyC', 'uLowC', 'uHazeA', 'uHazeB', 'uHaze', 'uShade', 'uSail', 'uSh', 'uShM', 'uShR', 'uClip', 'uDome', 'uEve', 'uDrift', 'uSkyD', 'uSkyE', 'uCover', 'uDawn', 'uSnow', 'uLamp', 'uFall', 'uEarth']
+const copy = v => Array.isArray(v) ? v.map(copy) : v?.clone && !v.isTexture ? v.clone() : v
+export const garb = () => Object.fromEntries(OWN.map(k => [k, U[k].value]))
+export const twin = g => Object.fromEntries(Object.entries(g).map(([k, v]) => [k, copy(v)]))
+export const wear = g => { for (const k in g) U[k].value = g[k] }
+export const dressed = (g, f) => { const mine = garb(); wear(g); f(); Object.assign(g, garb()); wear(mine) }
+
 export const HEAD = /* glsl */`
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
 uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uEye, uSun, uSunC, uSkyC, uLowC, uHazeA, uHazeB, uHaze; uniform vec2 uSail; uniform float uTime, uPx, uShade, uClip, uFine, uGloom, uBeam, uEve, uDrift, uSnow, uLamp, uFall; uniform vec3 uDrop, uEarth; uniform vec4 uAsk[5], uAskY; uniform vec3 uRay; uniform sampler2DShadow uSh; uniform mat4 uShM; uniform vec2 uShR; uniform sampler2D uBrush, uDaub, uFluff, uDome;

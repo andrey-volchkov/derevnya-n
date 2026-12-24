@@ -36,7 +36,7 @@ export function start (app, rig, first) {
   const hint = $('#hint'); const touched = () => { hint.classList.add('gone'); mark(null); app.entry?.leave(true); app.story?.touched(); app.leap.hurry() }; if (matchMedia('(pointer: coarse)').matches) hint.textContent = 'Веди пальцем, чтобы осмотреться. Двумя пальцами приближай и двигай.'; rig.listen($('#view'), touched)
   question(app, touched)
   // пришли в новый год своим ходом: адрес, угол с годом и список лет уже его
-  app.arrived = () => { const { classList } = document.body; $('#year').textContent = app.year; const at = new URLSearchParams(location.search); at.set('god', app.year); at.delete('t'); at.delete('vybor'); history.replaceState(null, '', '?' + at); list(); app.renew(); mark('prud'); if (!app.calm) { classList.add('signing'); $('#name').addEventListener('animationend', () => classList.remove('signing'), { once: true }) } }
+  app.arrived = place => { const { classList } = document.body; $('#year').textContent = app.year; const at = new URLSearchParams(location.search); at.set('god', app.year); at.delete('t'); at.delete('vybor'); history.replaceState(null, '', '?' + at); list(); app.renew(); mark(place); if (!app.calm) { classList.add('signing'); $('#name').addEventListener('animationend', () => classList.remove('signing'), { once: true }) } }
   // подсказка ждёт конца входа
   const tip = () => setTimeout(() => hint.classList.add('gone'), 12000); if (app.entry) { mark(null); app.entry.then = own => { tip(); if (!own) { rig.go(first, app.calm); mark(first) } } } else tip()
 

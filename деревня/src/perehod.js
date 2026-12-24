@@ -2,7 +2,7 @@
 // Приём у каждой пары лет может быть свой: он записан в PAIRS под именем из WAYS. Пары в списке нет: работает обычное небо, поэтому переход есть между любыми соседними годами.
 //   app.leap.go(1812)      // уйти в этот год
 //   app.leap.next          // какой год следующий, null: последний
-// Чтобы добавить приём (метель, отражение в пруду, облёт дуба), хватит класса с тем же, что у Sky: constructor (app, year, note), move (dt), который вернёт false, когда всё кончилось, и hurry ().
+// Чтобы добавить приём (метель, отражение в пруду, облёт дуба), хватит класса с тем же, что у Sky: constructor (app, year, note), move (dt), который вернёт false, когда всё кончилось, и hurry (). place: на какой точке обзора остановились, null: ни на какой.
 //
 // Музыка: место под неё готово. Если на странице есть app.music, её зовут трижды: app.music(год, 'in'), когда камера пошла вверх, app.music(год, 'down'), когда новый год собран и камера пошла вниз, и app.music(год, 'out'), когда зритель уже в деревне и песне пора стихать.
 import { U, V, clamp, smooth } from './core.js'
@@ -10,6 +10,7 @@ import { Sign, font } from './kraska.js'
 import { ease, slide, way, mist } from './nebo.js'
 import { air } from './village.js'
 import { look } from './years.js'
+import { Oblet } from './oblet.js'
 
 const RAD = Math.PI / 180
 
@@ -24,9 +25,10 @@ const PAIRS = {
     by: 'nebo', storm: STORM, snow: 9.6,
     // секунда, куда от взгляда (радианы), высота над горизонтом, сила, ширина, через сколько долетит звук, который из четырёх ударов
     guns: [[5.3, -0.42, 0.10, 1.0, 0.05, 1.5, 4], [6.7, 0.36, 0.12, 1.3, 0.06, 1.2, 3], [7.15, 0.24, 0.10, 0.9, 0.04, 1.3, 4], [8.3, -0.14, 0.16, 1.9, 0.12, 0.8, 2], [9.2, 0.10, 0.22, 2.6, 0.22, 0.55, 1], [10.5, -0.5, 0.08, 0.9, 0.05, 1.6, 4], [11.6, 0.44, 0.08, 1.1, 0.06, 1.4, 3], [12.7, -0.25, 0.06, 0.7, 0.05, 1.7, 4]], roll: 7.4
-  }
+  },
+  '1812-1837': { by: 'dub' }
 }
-const WAYS = { nebo: (...a) => new Sky(...a) }
+const WAYS = { nebo: (...a) => new Sky(...a), dub: (...a) => new Oblet(...a) }
 
 const mix = (a, b, k) => a + (b - a) * k; const each = (out, a, b, k) => out.map((q, i) => mix(a[i], b[i], k))
 // вспышка: сразу ярко, дрожит и гаснет
@@ -102,7 +104,7 @@ export class Perehod {
     if (this.on) return; const { app } = this; app.entry?.leave(true); if (app.nebo.on) app.nebo.stop(); app.story?.end(); const pair = PAIRS[`${app.year}-${year}`] || {}; app.choice.close(); app.choice.say(''); this.run = app.calm ? new Fade(app, year) : (WAYS[pair.by] || WAYS.nebo)(app, year, pair); this.on = true
   }
   hurry () { if (this.on) this.run.hurry() }
-  move (dt) { if (this.run.move(dt)) return; this.on = false; this.run = null; const { app } = this; app.zvuk?.scene(null); app.music?.(app.year, 'out'); app.arrived?.() }
+  move (dt) { if (this.run.move(dt)) return; const { place = 'prud' } = this.run; this.on = false; this.run = null; const { app } = this; app.zvuk?.scene(null); app.music?.(app.year, 'out'); app.arrived?.(place) }
   /** снегопад после спуска понемногу редеет до обычного */
   step (dt) { const f = look(this.app.year).fall || 0; const u = U.uFall; if (u.value !== f) u.value = Math.abs(u.value - f) < 0.002 ? f : u.value + (f - u.value) * Math.min(1, dt * 0.16) }
 }

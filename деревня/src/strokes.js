@@ -102,6 +102,7 @@ void main() {
   vec2 z = uLeaf.yz * vec2(.7 + .6 * r.z, .7 + .6 * r.x) * big * g; float near = 72. * (.75 + .5 * r.y); if (uFine > .5 && distance(A, uEye) < near) { stamp = uKind; z = vec2(z.x * 1.05, z.x * (uKind > 2. ? .62 : .85)); }
   // голая крона: ветки расходятся от ствола и к краю тоньше, между ними виден воздух
   if (uBare > .0) { vec3 h = h13(float(i) * .371 + tn.w * 31.), o = vec3(0., uBare, 0.); C = o + (C - o) * mix(.30, 1.04, sqrt(h.x)); A = M * C * at.w + at.xyz; vec3 q = M * (C - o); X = normalize(normalize(q) + (r - .5) * .8 + vec3(0., uKind > 2. ? .1 : .5, 0.)); bool white = r.y > 1. - uTopK && up > .35; c = white ? SNOW : mix(uDark, uMid, r.z); stamp = -1.; ao = max(ao, .55); z = vec2(uLeaf.y * (1.1 + 1.1 * r.z), (white ? .024 : .0105) * (1.5 - .8 * h.x) * (.7 + .6 * r.x)) * vec2(sqrt(big), big) * g; }
+  z *= smoothstep(1.9, 3.2, distance(A, uEye)); if (z.x < .004) { none(); return; }      // листья у самого глаза расступаются: под дубом камера проходит вплотную (oblet.js)
   put(corner, A, X, N, z.x, z.y, .62, .10 * big, fract(r.x + float(i / uAll) * .37), vec3(0.)); vC = vec4(paint(c, normalize(N + vec3(0., .35, 0.) + uSun * .25), vis, .30 + .70 * ao, r.xz, A), 0.); }`
 const SHAPE = { oak: [0.30, 0.112, 0.25], apple: [0.215, 0.097, 0.3], willow: [0.42, 0.105, 1.3], birch: [0.40, 0.12, 0.9] }      // мазок листвы: полдлины, полширины, насколько свисает
 const RICH = 2      // во сколько раз гуще заготовленного может быть крона вблизи: лишние мазки ложатся рядом с заготовленными и мельче

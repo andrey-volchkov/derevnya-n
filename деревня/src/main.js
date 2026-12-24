@@ -21,6 +21,7 @@ import { Carry, Veil } from './podvizh.js'
 import { Nebo } from './nebo.js'
 import { remember, trails } from './pamyat.js'
 import { Perehod } from './perehod.js'
+import { OAK } from './oblet.js'
 
 const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const READY = Object.keys(__SIZES__).map(Number); const YEAR = READY.find(y => y === +q.get('god')) || READY[0]; const canvas = document.querySelector('#view')
 const PLACE = POINTS[q.get('t')] ? q.get('t') : 'prud'; const face = look(YEAR); const LINE = face.line || 'Деревня N'; opening(YEAR, LINE, face.cream)
@@ -39,11 +40,11 @@ const app = window.app = { T, U, renderer, scene: null, camera, year: YEAR, year
 
 app.resize = () => {
   const w = innerWidth; const h = innerHeight; const pr = +q.get('pr') || Math.min(devicePixelRatio, Math.sqrt(MOST / (w * h))) * app.scale; renderer.setPixelRatio(pr); renderer.setSize(w, h, false)
-  camera.aspect = w / h; if (!SHOT) camera.fov = 2 * Math.atan(Math.tan(20 * Math.PI / 180) * Math.min(Math.max(1, 1.45 / camera.aspect), 1.9)) * 180 / Math.PI; camera.updateProjectionMatrix(); app.view.size(renderer.domElement.width, renderer.domElement.height)
+  camera.aspect = w / h; if (!SHOT) camera.fov = 2 * Math.atan(Math.tan(20 * Math.PI / 180) * Math.min(Math.max(1, 1.45 / camera.aspect), 1.9)) * 180 / Math.PI; camera.updateProjectionMatrix(); app.view.size(renderer.domElement.width, renderer.domElement.height); app.both?.size(renderer.domElement.width, renderer.domElement.height)
 }
 app.draw = () => {
   camera.updateMatrixWorld(); U.uEye.value.copy(camera.position); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height
-  renderer.info.reset(); app.meter.begin(); app.view.draw(); app.meter.end(); app.tris = renderer.info.render.triangles; app.calls = renderer.info.render.calls
+  renderer.info.reset(); app.meter.begin(); (app.both || app.view).draw(); app.meter.end(); app.tris = renderer.info.render.triangles; app.calls = renderer.info.render.calls
 }
 // для снимков: камера в координатах карты (x на восток, y на север, z вверх)
 app.look = (p, t, fov = 40) => { camera.position.set(p[0], p[2], -p[1]); camera.fov = fov; camera.up.set(0, 1, 0); camera.lookAt(t[0], t[2], -t[1]); camera.updateProjectionMatrix() }
@@ -56,10 +57,10 @@ const people = year => { const life = LIFE[year]; return PEOPLE[year] && [...PEO
 const kept = {}; const keep = (name, get) => kept[name] ??= get(name); const parcels = {}
 app.load = year => parcels[year] ??= Promise.all([bin(`${year}.bin`), keep('trees.bin', bin), keep('postroiki.json', json), image(`${year}-near.jpg`), image(`${year}-far.jpg`), keep('brush.png', image), keep('daub.png', image), LIFE[year] ? keep('zhivnost.bin', bin) : null, keep('veshchi.bin', bin), ...(PEOPLE[year] ? [bin(folkOf(year) + '.bin'), image(folkOf(year) + '.jpg')] : [null, null]), PEOPLE[year] && ROAD[year] ? keep('obozy.bin', bin) : null]).catch(e => { delete parcels[year]; throw e })
 
-/** собрать год. pause: отдать кадр, если на экране в это время что-то показывают */
-async function raise (year, pause = null) {
-  const [pk, plants, rows, near, far, brush, daub, beasts, goods, men, clothes, carts] = await app.load(year); delete parcels[year]; const life = LIFE[year]; const list = people(year); const road = list && ROAD[year]; const asks = QUESTIONS[year]; const scene = new T.Scene(); const dressed = parad(pk)
-  const view = await village({ renderer, scene, camera, year, pk, plants, rows, maps: { near, far, brush, daub }, dolls: !list, mown: MOWN[year], life, beasts, goods, things: [...things(year), ...dressed], trails: trails(year), pause }); view.detail(LOOK); const { land } = view
+/** собрать год. pause: отдать кадр, если на экране в это время что-то показывают. apart: прежний год остаётся в кадре */
+async function raise (year, pause = null, apart = false) {
+  const [pk, plants, rows, near, far, brush, daub, beasts, goods, men, clothes, carts] = await app.load(year); delete parcels[year]; const life = LIFE[year]; const list = people(year); const road = list && ROAD[year]; const asks = QUESTIONS[year]; const scene = new T.Scene(); const dressed = parad(pk); pk.head.trees.oak2.find(t => Math.hypot(t[0] - OAK[0], t[1] - OAK[1]) < 1)[3] *= look(year).oak
+  const view = await village({ renderer, scene, camera, year, pk, plants, rows, maps: { near, far, brush, daub }, dolls: !list, mown: MOWN[year], life, beasts, goods, things: [...things(year), ...dressed], trails: trails(year), pause, apart }); view.detail(LOOK); const { land } = view
   const w = { year, scene, view, land, goods, folk: null, teams: null, plough: null, veil: null, cast: null, ground: { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence } }
   if (list) {
     const fields = [FIELD[year]].flat().filter(Boolean)
@@ -78,10 +79,10 @@ function enter (w) {
 }
 // кадр, который отдаёт сборка
 const breaths = []; const pause = () => new Promise(done => breaths.push(done))
-/** следующий год, пока камера в небе: собрать, прогреть, поставить, прежний разобрать */
-app.turn = async (year, ready = () => true) => {
-  const w = await raise(year, pause); w.view.size(renderer.domElement.width, renderer.domElement.height); await w.view.warm(pause); while (!ready()) await pause()
-  const old = app.view; enter(w); await pause(); old.gone(); app.tidy?.()
+/** следующий год, пока камера в небе: собрать, прогреть, поставить, прежний разобрать. apart: прежний отдаём, его ещё показывают рядом с новым (oblet.js) */
+app.turn = async (year, ready = () => true, apart = false) => {
+  const w = await raise(year, pause, apart); w.view.size(renderer.domElement.width, renderer.domElement.height); await w.view.warm(pause); while (!ready()) await pause()
+  const old = app.view; enter(w); if (apart) return old; await pause(); old.gone(); app.tidy?.()
 }
 
 async function boot () {
