@@ -4,7 +4,7 @@
 //   app.leap.next          // какой год следующий, null: последний
 // Чтобы добавить приём (метель, отражение в пруду, облёт дуба), хватит класса с тем же, что у Sky: constructor (app, year, note), move (dt), который вернёт false, когда всё кончилось, и hurry ().
 //
-// Музыка: место под неё готово. Если на странице есть app.music, её зовут дважды: app.music(год, 'in'), когда камера пошла вверх, и app.music(год, 'out'), когда зритель уже в деревне и песне пора стихать.
+// Музыка: место под неё готово. Если на странице есть app.music, её зовут трижды: app.music(год, 'in'), когда камера пошла вверх, app.music(год, 'down'), когда новый год собран и камера пошла вниз, и app.music(год, 'out'), когда зритель уже в деревне и песне пора стихать.
 import { U, V, clamp, smooth } from './core.js'
 import { Sign, font } from './kraska.js'
 import { ease, slide, way, mist } from './nebo.js'
@@ -44,7 +44,7 @@ class Sky {
 
   move (dt) {
     const { app, note } = this; const { camera, rig } = app; const was = this.t; let t = was + dt * this.rate
-    if (was < UP && t >= UP) this.above(); if (t > DOWN && !this.here) t = Math.min(t, Math.max(was, DOWN)); this.t = t = Math.min(t, END); this.age = (this.age || 0) + dt
+    if (was < UP && t >= UP) this.above(); if (t > DOWN && !this.here) t = Math.min(t, Math.max(was, DOWN)); this.t = t = Math.min(t, END); if (!this.fell && this.here && t > DOWN) { this.fell = true; app.music?.(this.year, 'down') } this.age = (this.age || 0) + dt
     // дольше, чем задумано, в небе не стоим молча: пушки и облака продолжают своё
     this.air(t); this.shoot(t); this.write(t)
     const az = this.az0 + this.turn * ease(t / (UP + 0.9)) + 0.05 * Math.sin((t - UP) * 0.16) * smooth(UP, UP + 3, t) * (1 - smooth(DOWN, END - 1, t)); const el = t < UP ? slide(this.el0, 0, this.top, 0.01, UP, t) : t < DOWN ? this.top + 0.01 * Math.sin((t - UP) * 0.35) : mix(this.top, this.el1, ease((t - DOWN) / 5.6)) - 10.5 * RAD * Math.sin(Math.PI * clamp((t - DOWN - 0.9) / (END - DOWN - 0.9))) ** 2
@@ -88,7 +88,7 @@ class Fade {
   constructor (app, year) { this.app = app; this.year = year; this.t = 0; document.body.classList.add('up', 'leap'); app.music?.(year, 'in'); app.sound?.turn(year) }
   hurry () {}
   move (dt) {
-    const { app } = this; if (U.uHaze.value !== this.mine) { this.mine = U.uHaze.value; this.air = this.mine.clone() } this.t += dt; if (!this.here) { mist(this.air, clamp(this.t / 1.2)); if (this.t > 1.2 && !this.asked) { this.asked = true; app.turn(this.year).then(() => { app.rig.jump('prud'); app.view.nebo(false); U.uDawn.value.copy(U.uSun.value); U.uFall.value = look(this.year).fall || 0; air(look(this.year).air); app.view.heaven(); this.here = true; this.t = 0 }).catch(e => { console.error(e); location.search = '?god=' + this.year }) } return true }
+    const { app } = this; if (U.uHaze.value !== this.mine) { this.mine = U.uHaze.value; this.air = this.mine.clone() } this.t += dt; if (!this.here) { mist(this.air, clamp(this.t / 1.2)); if (this.t > 1.2 && !this.asked) { this.asked = true; app.turn(this.year).then(() => { app.rig.jump('prud'); app.view.nebo(false); U.uDawn.value.copy(U.uSun.value); U.uFall.value = look(this.year).fall || 0; air(look(this.year).air); app.view.heaven(); this.here = true; this.t = 0; app.music?.(this.year, 'down') }).catch(e => { console.error(e); location.search = '?god=' + this.year }) } return true }
     mist(this.air, clamp(1 - this.t / 1.2)); if (this.t < 1.2) return true; document.body.classList.remove('up', 'leap'); return false
   }
 }

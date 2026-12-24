@@ -6,7 +6,7 @@ import { QUESTIONS } from './questions.js'
 import { coat, paint, font, share } from './kraska.js'
 
 const $ = s => document.querySelector(s); const calm = matchMedia('(prefers-reduced-motion: reduce)')
-const WORDS = { '#askBack': 'Показать все места', '#soundWho': 'Откуда звуки', '#soundOn': 'Звук', '#test': 'Скорость', '#runStop': 'Остановить', '#copy': 'Скопировать строку', '#close': 'Закрыть', '#whoClose': 'Закрыть' }
+const WORDS = { '#askBack': 'Показать все места', '#soundWho': 'Откуда звуки', '#soundOn': 'Звук', '#test': 'Скорость', '#runStop': 'Остановить', '#copy': 'Скопировать строку', '#close': 'Закрыть', '#whoClose': 'Закрыть', '#soundMine': 'Моя музыка', '#minePick': 'Выбрать файлы', '#mineClear': 'Убрать все', '#mineClose': 'Закрыть' }
 
 // заставка: год закрашивается вместе с загрузкой. dark: небо у этого года тёмное, пишем светлым
 export function opening (year, line, dark) { document.body.classList.toggle('dark', dark); coat($('#loadYear'), String(year)); const under = $('#loadLine'); under.textContent = line; font().then(() => under.style.setProperty('--line', share(line))); $('#year').textContent = year }
