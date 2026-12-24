@@ -38,6 +38,23 @@ export const LIFE = {
     // вороны: у церкви, над большой дорогой, над прорубью
     rooks: [{ n: 14, at: [-26, 104], r: 19, h: 19, land: [-44, 78], spread: 7, fly: 75, sit: 40 }, { n: 11, at: [108, 6], r: 16, h: 13, land: [104, 24], spread: 4, fly: 34, sit: 70 }, { n: 7, at: [20, -70], r: 15, h: 9, land: [14, -66], spread: 3, fly: 30, sit: 60 }]
   },
+  1837: {
+    grazing: ['horse4', 'horse5'],
+    marches: [{ from: [3.4, -8.4], near: 6, way: [[5.5, -12.5], [12, -17.5], [14, -25], [13.6, -32], [11, -38], [7.5, -44], [2.5, -51], [-1, -57], [-2.5, -60.5]], home: 34, swim: 45 }],
+    dogs: [{ act: 'spit', at: [22.6, -14.7], az: 60, dye: ['#4a3a2e', '#e2d6c0'], tall: 1.12 }, { act: 'cep', at: [8, -1], az: 113, dye: ['#5a4a3c', '#cdbfa6'], tall: 1.1 }, { act: 'cep', at: [127.6, -26.4], az: 250, dye: ['#a5673a', '#e2d2b6'], tall: 1.15 }],
+    rooks: [{ n: 16, at: [-37, 100], r: 21, h: 25, land: [-54, 72], spread: 7, fly: 75, sit: 40 }],
+    swallows: [{ n: 5, at: [6, 2], r: 14, h: 8.5 }, { n: 4, at: [-2, -64], r: 17, h: 3.4 }, { n: 4, at: [50, 40], r: 14, h: 9 }],
+    // бельё висит только с изнанки: с улицы верёвки велели снять
+    wash: {
+      lines: [
+        { from: [-25.8, 50], to: [-25.8, 55.6], items: [['rubaha', LINEN], ['porty', LINEN], ['rushnik', WHITE], ['rubaha', '#c98a78']] },
+        { from: [72.7, 8.1], to: [77.6, 5.3], items: [['prostynya', LINEN], ['yubka', '#4f5f8c'], ['rubaha', WHITE]] },
+        { from: [-6.6, -40.6], to: [-0.6, -41.2], items: [['rubaha', LINEN], ['rushnik', WHITE], ['porty', LINEN], ['rubaha', WHITE, 0.62]] }
+      ],
+      rugs: [{ at: [-10.9, 2.4], tones: ['#8a4a44', '#d9c7a6', '#8a4a44', '#4f5f8c'] }]
+    },
+    mills: [{ id: 'мельница1-1', at: [-66, 84], face: 0.95, size: 1.05, turns: 7 }]
+  },
   1898: {
     // какие лошади с карты пасутся, опустив голову
     grazing: ['horse4', 'horse5'],

@@ -25,6 +25,9 @@ const SWATH = 2.7; const top = i => 37 - i * 2.6; const swath = i => -58.4 + i *
 const mower = (i, who) => { const x = swath(i) + 0.5; const y = top(i); return { who, act: 'kosit', way: [[x, y - 7.2], [x + 0.1, y - 4], [x, y - 1.4], [x - 0.6, y - 0.5], [x - 1.2, y - 1.4], [x - 1.1, y - 4], [x - 1.2, y - 7.2], [x - 0.6, y - 8]], start: 3 + i * 0.7, late: i * 1.3 } }
 export const MOWN = { 1898: [0, 1, 2, 3].map(i => [swath(i), 18, top(i), SWATH + 0.1]) }
 
+// к пруду между стогом и новым забором, 1837 год
+const TRACK = [[7.6, -16], [9.1, -20.6], [9.2, -26], [8.7, -31], [6.2, -36.6], [2.4, -41.5], [3, -48]]
+
 // ---------------------------------------------------------------- 1800 год, май
 const POND = [[7, -15.6], [8, -20.6], [8, -26], [7.2, -31.4], [5.4, -36.6], [2.4, -41.5], [2.6, -48], [1.8, -54.2]]; const LONGWAY = [[11, -7.4], [15.4, -1.6], [16.2, 6], [14.6, 14], [12, 21], [8.4, 28], [7, 35.4], [5, 41], [2.4, 46.6]]
 // портрет носят по улице туда и обратно: четверо, жердь у каждого на плече, рама посередине
@@ -86,6 +89,23 @@ export const PEOPLE = {
     // пастух у оврага; на лавках
     { who: 'starik', act: 'stoit', at: [-37.2, 27.6], az: 230, late: 6 }, { who: 'starik', act: 'sidit', at: [-3.4, -3.43], az: 180, bench: false, late: 0 },
     { who: 'muzhik', act: 'sidit', at: [117.81, -17.59], az: 286, bench: false, late: 2 }, { who: 'devochka', act: 'lepit', at: [6.4, -5.6], az: 235, late: 2 }
+  ],
+  1837: [
+    // у поворота с большой дороги ждут наследника: все смотрят на север, откуда едут. Старику показывают на пустую дорогу уже который раз
+    { who: 'muzhik', act: 'stoit', at: [92.4, -14.6], az: 28, late: 1 }, { who: 'baba', act: 'stoit', at: [93.4, -16.2], az: 24, late: 4 }, { who: 'starik', act: 'pokazyvaet', at: [94.4, -12.4], az: 340, late: 0 }, { who: 'devochka', act: 'stoit', at: [92.1, -17.4], az: 30, late: 6 },
+    { who: 'malchik', act: 'stoit', at: [97.2, -9.8], az: 18, late: 2 }, { who: 'muzhik', act: 'stoit_lopata', at: [90.6, -26.6], az: 20, late: 3 },
+    // женщина в синем платке на той же лавке, что и в 1812-м, на двадцать пять лет старше. Одна из всех смотрит не туда, а на юг, вслед ушедшим
+    { who: 'baba', act: 'sidit', at: [91.2, -37.4], az: 118, late: 2, gaze: [90, -66], dye: { top: '#e6dcc6', hat: '#7f9ad0', hair: '#a8a29a' } },
+    // улицу ровняют и метут до последнего часа, староста показывает, где недобелили
+    { who: 'muzhik', act: 'lopata', way: lane(YARDS, 1.8), late: 20 }, { who: 'paren', act: 'lopata', way: lane(YARDS, 1.8), late: 88 }, { who: 'starik', act: 'pokazyvaet', at: [19.2, 2.2], az: 40, late: 5 }, { who: 'baba', act: 'stoit', at: [21.5, 5.4], az: 100, late: 3 },
+    { who: 'muzhik', act: 'meshok', way: lane(LONGWAY, 1.5), late: 10 }, { who: 'baba', act: 'idti', way: lane(LONGWAY, 1.5), late: 52 }, { who: 'baba', act: 'voda', way: lane(LONGWAY, 1.3), late: 86 },
+    { who: 'devochka', act: 'bezhit', way: CHASE, late: 3 }, { who: 'malchik', act: 'bezhit', tall: 1.076, way: CHASE, late: 1.2 }, { who: 'malchik', act: 'bezhit', way: OAK.map(([x, y]) => [x + 1.1, y]), late: 0 },
+    { who: 'starik', act: 'idti', way: lane(HILL, 2), late: 0 }, { who: 'baba', act: 'idti', way: lane(HILL, 2.4), late: 19 }, { who: 'muzhik', act: 'idti', way: lane(SIDE, 2.2), late: 12 }, { who: 'baba', act: 'idti', way: lane(SIDE, 2.2), late: 60 },
+    // пруд, лавки, рыбак на том берегу
+    { who: 'baba', act: 'voda', way: lane(TRACK, 0.7), late: 6 }, { who: 'devochka', act: 'idti', way: lane(TRACK, 0.5), late: 64 }, { who: 'starik', act: 'udit', at: [8.6, -120.5], az: 8, late: 0 },
+    { who: 'starik', act: 'sidit', at: [-14.86, 17.26], az: 180, bench: false, late: 3 }, { who: 'starik', act: 'sidit', at: [-3.4, -3.43], az: 180, bench: false, late: 0 }, { who: 'muzhik', act: 'sidit', at: [117.81, -17.59], az: 286, bench: false, late: 2 },
+    // за нарисованной избой: спрятался от старосты и от солнца
+    { who: 'muzhik', act: 'sidit', at: [51.7, -22.6], az: 187, late: 4 }
   ],
   1898: [
     // двор у избы и улица рядом

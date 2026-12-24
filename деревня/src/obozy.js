@@ -28,6 +28,12 @@ export const ROAD = {
     { sled: true, to: -1, at: 395, load: 'drova', horse: DUN, duga: '#8a4a36', man: { who: 'muzhik', act: 'idti' } }, { sled: true, to: -1, at: 384, load: 'drova', horse: GREY, duga: '#8d7350', man: { who: 'muzhik', act: 'idti' } },
     { sled: true, to: -1, at: 170, load: 'seno', horse: RED, duga: '#8d7350', man: { who: 'muzhik', act: 'pravit' } }, { sled: true, to: -1, at: 730, load: 'meshki', horse: DARK, duga: '#8a4a36', man: { who: 'starik', act: 'idti' } }
   ],
+  1837: [
+    // дорогу перед наследником чистят от возов: успевают проехать последние. Бричка с чиновником скачет вперёд
+    { to: -1, at: 372, load: 'meshki', horse: DARK, duga: '#8a4a36', man: { who: 'muzhik', act: 'idti' } }, { to: -1, at: 362, load: 'seno', horse: RED, duga: '#8d7350', man: { who: 'muzhik', act: 'spit', dye: { top: '#ead9b8', low: '#8f9bb8', hat: '#6b5a4c' } } },
+    { to: 1, at: 205, load: 'snopy', horse: BAY, duga: '#8d7350', man: { who: 'muzhik', act: 'sidit' } }, { to: -1, at: 740, load: 'korob', horse: GREY, duga: '#8a4a36', man: { who: 'starik', act: 'sidit' } },
+    { fast: true, to: 1, at: 100, horse: DARK, duga: '#b5472a', man: { who: 'muzhik', act: 'sidit' }, guest: { who: 'starik', act: 'sidit', dye: { top: '#3e4a5c' } } }
+  ],
   1898: [
     // снопы с дальнего поля
     { to: 1, at: 512, load: 'snopy', horse: BAY, duga: '#b5472a', man: { who: 'muzhik', act: 'idti' } }, { to: 1, at: 502.6, load: 'snopy', horse: DUN, duga: '#8d7350', man: { who: 'baba', act: 'sidit' } }, { to: 1, at: 493, load: 'snopy', horse: DARK, duga: '#2f6a78', man: { who: 'paren', act: 'idti' } },
