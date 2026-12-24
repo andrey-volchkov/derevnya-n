@@ -25,7 +25,7 @@ const res = await page.evaluate(() => {
     if (steep > 0.55) bad['круто'] = +steep.toFixed(2); out.push([`${i} ${m.who} ${a.cast[i]?.who === m.who && typeof a.cast[i].act === 'string' ? a.cast[i].act : ''}`, m.way ? `${Math.round(m.way.long)} м, ${Math.round(long)} с` : 'на месте', bad])
   })
   // тропы рассказа: первый идёт посередине, остальные по бокам
-  for (const [key, w] of Object.entries(a.story?.tracks || {})) for (const off of a.story.answers[key].row ? [-0.5, 0, 0.5] : [-1, 0, 1]) {      // втроём идут почти гуськом
+  for (const [key, w] of Object.entries(a.story?.tracks || {})) for (const off of a.story.answers[key].row ? [-0.5, 0, 0.5] : [-1, 0, 1].map(q => q * (a.story.answers[key].wide || 1))) {      // втроём идут почти гуськом
     const bad = {}; const note = (k, d, p) => { if (!bad[k] || d < bad[k][0]) bad[k] = [+d.toFixed(2), +p.x.toFixed(1), +(-p.z).toFixed(1)] }; let last = null; let steep = 0
     for (let d = 0; d <= w.long - 5; d += 0.25) {
       const p = w.side(d, off, new a.T.Vector3()); const { x, z } = p; const g = a.land.height(x, z); if (last) steep = Math.max(steep, Math.abs(g - last.g) / Math.max(0.05, Math.hypot(x - last.x, z - last.z))); last = { x, z, g }; if (g < a.land.water + 0.12) note('вода', g - a.land.water, p); for (const [k, hx, hz, r] of herd) { const q = Math.hypot(x - hx, z - hz) - r; if (q < 0) note(k, q, p) }

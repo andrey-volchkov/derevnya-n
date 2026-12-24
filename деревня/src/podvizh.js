@@ -16,8 +16,11 @@ export class Veil {
     this.land = land; this.solidF = solidF; this.n = 0; this.spots = Array.from({ length: MOST * 4 }, () => new T.Vector4()); this.meshes = []
     this.mesh = still(quads(1, 0, MOST), mat(VEIL_V, VEIL_F, { uniforms: { uSpot: { value: this.spots } }, depthWrite: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.ZeroFactor, blendDst: T.SrcColorFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor }), 62); this.meshes.push(this.mesh)
   }
-  // куда падает тень точки: идём по лучу вниз, пока не встретим землю
-  fall (p, out, w) { const S = U.uSun.value; let k = Math.max(0, p.y - this.land.height(p.x, p.z)) / S.y; for (let i = 0; i < 4; i++) k += (p.y - S.y * k - this.land.height(p.x - S.x * k, p.z - S.z * k)) / S.y * 0.7; const x = p.x - S.x * k; const z = p.z - S.z * k; return out.set(x, this.land.height(x, z), z, w) }
+  // куда падает тень точки: идём по лучу, пока не уйдём под землю, и уточняем место. Склон бывает круче луча, поэтому шагами
+  fall (p, out, w) {
+    const S = U.uSun.value; const under = k => p.y - S.y * k < this.land.height(p.x - S.x * k, p.z - S.z * k); let a = 0; let b = 0; if (!under(0)) { while (b < 14 && !under(b)) { a = b; b += 0.35 } for (let i = 0; i < 5; i++) { const m = (a + b) / 2; if (under(m)) b = m; else a = m } }
+    const x = p.x - S.x * b; const z = p.z - S.z * b; return out.set(x, this.land.height(x, z), z, w)
+  }
 }
 
 export class Piece {

@@ -912,7 +912,7 @@ def heap(seed, cols):
 @thing
 def kucha(): return heap(62, ('#4a3a2e', '#3f3127', '#574536', '#5f4a38'))
 @thing
-def kucha_glina(): return heap(63, ('#774434', '#824c3a', '#6a3b2d', '#8e5745'))
+def kucha_glina(): return heap(63, ('#6b4738', '#744f3f', '#5f3e31', '#7f5a49'))
 
 
 @thing
