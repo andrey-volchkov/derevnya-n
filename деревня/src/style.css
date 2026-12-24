@@ -91,7 +91,7 @@ button:focus-visible, a:focus-visible, #view:focus-visible, textarea:focus-visib
 #places button { position: fixed; left: 0; top: 0; width: max-content; max-width: 88vw; pointer-events: none; opacity: 0; transition: opacity .6s; text-align: center; }
 #places button.lit, #places button.near { opacity: 1; }
 #places b { font-weight: inherit; line-height: 1; font-size: max(25px, 58 * var(--u)); transition: font-size .3s ease-out; }
-#places .near b { font-size: max(38px, 107 * var(--u)); }
+#places .near b { font-size: min(max(38px, 107 * var(--u)), 8.6vw); }
 #places span { display: block; font-size: max(21px, 42 * var(--u)); line-height: 1.1; max-height: 0; opacity: 0; transition: max-height .3s ease-out, opacity .3s; }
 #places .near span { max-height: 2.3em; opacity: 1; }
 #places span + span { color: #e6d3ae; }
