@@ -113,6 +113,8 @@ dialog textarea { width: 100%; resize: none; padding: 0; border: 0; background: 
 #resultActs { display: flex; gap: 1.4em; margin-top: .8em; font-size: var(--mid); }
 #whoList { margin: .7em 0; } #whoList li { padding: .15em 0; } #whoList a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
 #whoClose { font-size: var(--mid); }
+#mine { width: min(92vw, 34em); } #mineList { margin: .8em 0; } #mineList li { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; padding: .2em 0; } #mineList button, #mineList i { flex: none; font-style: normal; } #mineList i { color: rgb(248 239 219 / .6); }
+#mineNote { min-height: 1.15em; margin-bottom: .6em; } #mineActs { display: flex; flex-wrap: wrap; gap: .2em 1.4em; font-size: var(--mid); }
 
 /* узкий экран: места внизу встают в два, а на телефоне в четыре ряда, и всё, что над ними, выше */
 @media (max-width: 1100px) { #points { justify-content: flex-start; } #hint { bottom: calc(44 * var(--u) + 3.6em); } #after { bottom: calc(44 * var(--u) + 2.5em); } }

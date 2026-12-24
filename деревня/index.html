@@ -29,7 +29,7 @@
     <div id="after"><button type="button" id="again" hidden></button><button type="button" id="next" hidden></button></div>
     <div id="tools">
       <div id="sound" hidden>
-        <button type="button" id="soundWho" hidden></button><input type="range" id="volume" min="0" max="1.5" step="0.05" value="1" aria-label="Громкость" hidden>
+        <button type="button" id="soundMine" hidden></button><button type="button" id="soundWho" hidden></button><input type="range" id="volume" min="0" max="1.5" step="0.05" value="1" aria-label="Громкость" hidden>
         <button type="button" id="soundOn" aria-pressed="false"></button>
       </div>
       <button type="button" id="test"></button>
@@ -51,6 +51,14 @@
     <p>Записи обрезаны, очищены и выровнены по громкости.</p>
     <ul id="whoList"></ul>
     <button type="button" id="whoClose"></button>
+  </dialog>
+  <dialog id="mine" tabindex="-1" aria-labelledby="mineHead">
+    <h2 id="mineHead">Моя музыка</h2>
+    <p>Она звучит между годами. Записи остаются в этом браузере и никуда не отправляются.</p>
+    <ul id="mineList"></ul>
+    <p id="mineNote" role="status"></p>
+    <input type="file" id="mineFiles" accept="audio/*,.mp3,.m4a,.ogg,.wav" multiple hidden>
+    <div id="mineActs"><button type="button" id="minePick"></button><button type="button" id="mineClear" hidden></button><button type="button" id="mineClose"></button></div>
   </dialog>
   <script type="module" src="/src/main.js"></script>
 </body>
