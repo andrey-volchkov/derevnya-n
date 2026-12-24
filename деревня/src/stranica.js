@@ -17,7 +17,8 @@ const INK = 2.5; const READ = 0.052; const LEAST = 2.6      // сколько с
 const line = points => points.length === 1 ? () => points[0] : (c => u => c.getPointAt(clamp(u)))(points.length === 2 ? new T.LineCurve3(...points) : new T.CatmullRomCurve3(points, false, 'centripetal'))
 // между двумя видами света (nebo.plain): все числа по одному
 const mixed = (a, b, k) => Array.isArray(a) ? a.map((q, i) => mixed(q, b[i], k)) : a + (b - a) * k
-export const blend = (a, b, k) => Object.fromEntries(Object.keys(a).map(n => [n, mixed(a[n], b[n] ?? a[n], k)]))
+// туман (uMist: высота, толщина, густота) приходит и уходит на своём месте
+export const blend = (a, b, k) => Object.fromEntries(Object.keys(a).map(n => [n, n === 'uMist' ? [...(a[n][2] ? a[n] : b[n]).slice(0, 2), mixed(a[n][2], b[n][2], k)] : mixed(a[n], b[n] ?? a[n], k)]))
 const wait = q => q.lag ?? 2.2; const stay = q => (q.stay ?? Math.max(LEAST, q.say.length * READ))
 
 export class Page {

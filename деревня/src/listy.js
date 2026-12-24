@@ -10,7 +10,7 @@
 // Тексты: голос человека, который это пересказывает. Имён нет, выводов нет, странные мелочи важнее красивых слов.
 import { U, V, smooth } from './core.js'
 import { frost } from './ogon.js'
-import { Track } from './led.js'
+import { Track, azimuth } from './led.js'
 
 // небо: четырнадцать красок вечера этого года, помноженные на свет. even: насколько они сведены к одной, в метель облаков почти не видно
 const tint = (list, [r, g, b], { shine = 1, even = 0 } = {}) => { const use = list.filter((c, i) => i !== 5); const mean = [0, 1, 2].map(k => use.reduce((s, c) => s + c[k], 0) / use.length); return list.map((c, i) => i === 5 ? c.map(x => x * shine) : [r, g, b].map((m, k) => (c[k] + (mean[k] - c[k]) * even) * m)) }
@@ -24,7 +24,49 @@ const PITCH = plain => ({ ...NIGHT(plain), uSunC: [0.004, 0.006, 0.013], uSkyC: 
 const DAWN = plain => ({ ...plain, uSunC: [0.10, 0.09, 0.10], uSkyC: [0.155, 0.200, 0.310], uLowC: [0.080, 0.092, 0.130], uHazeA: [0.200, 0.245, 0.350], uHazeB: [0.330, 0.300, 0.350], uHaze: [22, 130, 0.92], uLamp: 0, uFall: 0.22, uShade: 1, sky: tint(plain.sky, [0.42, 0.60, 0.86], { shine: 0, even: 0.35 }) })
 const DUSK = plain => ({ ...plain, uSunC: [0.045, 0.060, 0.105], uSkyC: [0.075, 0.108, 0.200], uLowC: [0.040, 0.050, 0.086], uHazeA: [0.070, 0.098, 0.172], uHazeB: [0.090, 0.112, 0.180], uHaze: [16, 85, 0.95], uLamp: 0, uFall: 1, uShade: 1, sky: tint(plain.sky, [0.110, 0.210, 0.360], { shine: 0, even: 0.5 }) })
 
+// ---------------------------------------------------------------- свет 1800 года: закат против солнца, раннее утро в тумане
+const SUNSET = plain => ({ ...plain, uSunC: [3.4, 1.12, 0.26], uSkyC: [0.066, 0.074, 0.145], uLowC: [0.046, 0.038, 0.046], uHazeA: [0.080, 0.060, 0.085], uHazeB: [0.95, 0.33, 0.085], uHaze: [6, 70, 0.94], uShade: 1, sky: tint(plain.sky, [0.52, 0.48, 0.55], { shine: 1 }) })
+const MORNING = (plain, z) => ({ ...plain, uSunC: [2.3, 1.32, 0.72], uSkyC: [0.20, 0.27, 0.46], uLowC: [0.080, 0.085, 0.11], uHazeA: [0.40, 0.42, 0.55], uHazeB: [1.0, 0.72, 0.52], uHaze: [14, 120, 0.92], uShade: 1, uMist: [z, 1.9, 0.085], sky: tint(plain.sky, [0.52, 1.08, 1.95], { shine: 0.9, even: 0.4 }) })
+
 export const LEAVES = {
+  1800: {
+    'posredi': ({ app, story, page, plain }) => {
+      // против низкого солнца: ведро на свежем срубе, рядом брошены заступы, за срубом стоят те, кто пьёт
+      const C = [33.6, 57]; const men = [[0, [29.6, 58.0], 84, 'stoit_lopata'], [1, [29.6, 55.4], 60, 'stoit_lopata'], [3, [30.9, 54.6], 40, 'govorit'], [4, [28.4, 56.6], 82, 'stoit'], [5, [31.7, 53.9], 30, 'govorit']]
+      return {
+        sound: 'str-derevnya', after: 'posredi', cam: [[35.75, 58.0, 1.42], [35.55, 57.9, 1.42]], at: [[30.5, 56.0, 1.36], [30.5, 56.0, 1.36]], lens: 38, focus: [3.2, 8, 3.2], box: [0.05, 0.10, 0.40, 0.80], nook: [0.22, 0.6, 0.62, 0.5],
+        moods: [SUNSET(plain)],
+        set: [() => { story.men.forEach(m => { m.gone = true }); for (const [i, at, az, stand] of men) story.place(story.men[i], i, at, az, stand); page.thing('vedro_polnoe', 33.86, 57.70, 30, { up: 1.04 }); page.thing('kucha', 32.2, 54.6, 40, { size: 0.55, up: -0.1 }); page.thing('lopata', 32.75, 55.15, 40, { up: 0.12 }); page.thing('lopata', 32.3, 55.5, 160, { up: 0.1 }) }],
+        live: () => story.settle('posredi')[0](),
+        words: [
+          { cues: [[0.4, 'd-zastup']], lag: 5.2, say: 'Рыть начали на другой же день, прямо посреди улицы. Куры ходили вокруг ямы и всем мешали.' },
+          { cues: [[-3.5, 'd-vorot']], lag: 4.4, say: 'Сверху шла сухая земля, за ней глина, такая, что заступ отдирали вдвоём. Спускали вниз самого лёгкого, на верёвке.' },
+          { cues: [[-0.5, 'd-kamen']], lag: 3.8, say: 'На восьмой сажени упёрлись в камень. Сверху кричали: ну что там? Он отвечал, что темно.' },
+          { cues: [[-1, 'd-voda']], lag: 6.4, say: 'А раз под вечер крикнул, чтоб тащили скорее: стоит по колено.' },
+          { lag: 5.0, stay: 6, say: 'Вода была мутная и ледяная, от неё ломило зубы. Пили всей улицей, по кругу, из одного ведра.' }
+        ],
+        out: { sec: 8, cam: [[38.8, 55.2, 3.2]], at: [[32.5, 56.5, 1.6]] }
+      }
+    },
+    'ovrag': ({ app, story, page, plain }) => {
+      // со дна оврага вверх: вёдра и коромысло у самых глаз, за ними в тумане сруб, ступеньки уходят в гору, наверху уже солнце
+      const low = app.land.height(-44, 7); const top = story.climb(8.9); const up = story.climb(10)
+      return {
+        sound: 'str-ovrag', after: 'ovrag', cam: [[-47.6, -13.0, 0.72], [-47.4, -12.7, 0.72]], at: [[-39.9, -2.0, low + 2.3, true], [-39.9, -2.0, low + 2.3, true]], lens: 42, focus: [3.6, 9, 2.6], box: [0.05, 0.09, 0.40, 0.70], nook: [0.22, 0.72, 0.6, 0.4],
+        moods: [MORNING(plain, low)],
+        set: [() => { story.men.forEach(m => { m.gone = true }); story.place(story.men[4], 4, top, azimuth(top, up), 'zhdet_voda'); page.thing('vedro_polnoe', -45.6, -10.5, 30, { up: 0.02, size: 1.15 }); page.thing('vedro_polnoe', -44.95, -10.15, 70, { up: 0.02, size: 1.15 }); page.thing('koromyslo', -45.75, -9.9, 30, { up: 0.04, size: 1.2 }) }],
+        live: () => story.settle('ovrag')[0](),
+        words: [
+          { cues: [[0.4, 'o-kopayut']], lag: 6.0, say: 'В овраге управились за три дня: вода там стояла близко, только копни.' },
+          { lag: 2.4, say: 'Мужики хвалились, что сберегли деревне целое лето. Бабы молчали, потому что носить воду не мужикам.' },
+          { cues: [[-2.5, 'o-gora']], lag: 6.0, say: 'Сорок саженей в гору, и ни одного ровного места. Поставишь вёдра отдышаться, а они норовят уехать обратно.' },
+          { cues: [[-1, 'o-stavit']], lag: 4.6, say: 'Дети лепили там свистульки из красной глины и приходили домой рыжие по уши.' },
+          { lag: 5.0, stay: 6, say: 'За лето тропу выбили такую, что зимой её и под снегом ногой находишь.' }
+        ],
+        out: { sec: 8, cam: [[-46.0, -12.4, 2.4]], at: [[-40.6, -1.4, -3.4, true]] }
+      }
+    }
+  },
   1812: {
     'закрыть': ({ story, plain }) => {
       // трое стоят у самых ворот, остальные у костров. К полуночи костры прогорают, и в темноте остаются одни бугры

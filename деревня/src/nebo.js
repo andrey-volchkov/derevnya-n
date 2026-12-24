@@ -25,18 +25,18 @@ export class Nebo {
   }
   /** деревня другого года: у неё свой свет */
   renew () {
-    this.evening = 0; this.k = 0; this.ground = 0; U.uEve.value = 0; this.air = U.uHaze.value.clone(); this.shade = U.uShade.value; this.mood = null
+    this.evening = 0; this.k = 0; this.ground = 0; U.uEve.value = 0; this.air = U.uHaze.value.clone(); this.shade = U.uShade.value; this.low = U.uLowC.value.clone(); this.mood = null; U.uMist.value.z = 0
     this.dusk = look(app.year).dusk; this.day = Object.fromEntries(Object.keys(this.dusk).filter(n => n !== 'lamp').map(n => [n, U[n].value.clone()]))
   }
 
   // ---------------------------------------------------------------- свет: 0 как задумано в years.js, 1 закат
   // Обычный вечер готовыми числами, теми же именами, что у U; sky: четырнадцать красок неба. Живая страница (stranica.js) приносит вместо него свой свет: ночь, рассвет в тумане
-  plain () { const { air, fall = 0 } = look(this.app.year); return { ...Object.fromEntries(Object.entries(this.day).map(([n, c]) => [n, c.toArray().map((x, i) => x * this.dusk[n][i])])), uHaze: this.air.toArray(), uLamp: this.dusk.lamp || 0, uFall: fall, uShade: this.shade, sky: air.eve } }
+  plain () { const { air, fall = 0 } = look(this.app.year); return { uLowC: this.low.toArray(), uMist: [0, 1, 0], ...Object.fromEntries(Object.entries(this.day).map(([n, c]) => [n, c.toArray().map((x, i) => x * this.dusk[n][i])])), uHaze: this.air.toArray(), uLamp: this.dusk.lamp || 0, uFall: fall, uShade: this.shade, sky: air.eve } }
   /** надеть такой свет сразу целиком */
   wear (m) { for (const n in m) { if (n === 'sky') m.sky.forEach((c, i) => U.uSkyE.value[i].set(...c)); else if (typeof m[n] === 'number') U[n].value = m[n]; else U[n].value.set(...m[n]) } this.app.view.heaven() }
   sky (k) { if (k === this.k) return; this.k = U.uEve.value = k; this.app.view.heaven() }
   /** свет на самой деревне. Тени стоят, меняется цвет */
-  light (k) { if (k === this.ground) return; this.ground = k; const s = smooth(0, 1, k); if (this.mood) { const m = this.mood; for (const n in this.day) U[n].value.copy(this.day[n]).lerp(v.set(...m[n]), s); mist(this.air, 0); U.uHaze.value.lerp(v.set(...m.uHaze), s); const { fall = 0 } = look(this.app.year); U.uFall.value = fall + (m.uFall - fall) * s; U.uLamp.value = m.uLamp * s; U.uShade.value = this.shade + (m.uShade - this.shade) * s; return } for (const n in this.day) { const [r, g, b] = this.dusk[n]; U[n].value.copy(this.day[n]).multiply(v.set(1 + (r - 1) * s, 1 + (g - 1) * s, 1 + (b - 1) * s)) } U.uLamp.value = (this.dusk.lamp || 0) * s }
+  light (k) { if (k === this.ground) return; this.ground = k; const s = smooth(0, 1, k); if (this.mood) { const m = this.mood; for (const n in this.day) U[n].value.copy(this.day[n]).lerp(v.set(...m[n]), s); if (!this.day.uLowC) U.uLowC.value.copy(this.low).lerp(v.set(...m.uLowC), s); U.uMist.value.set(m.uMist[0], m.uMist[1], m.uMist[2] * s); mist(this.air, 0); U.uHaze.value.lerp(v.set(...m.uHaze), s); const { fall = 0 } = look(this.app.year); U.uFall.value = fall + (m.uFall - fall) * s; U.uLamp.value = m.uLamp * s; U.uShade.value = this.shade + (m.uShade - this.shade) * s; return } for (const n in this.day) { const [r, g, b] = this.dusk[n]; U[n].value.copy(this.day[n]).multiply(v.set(1 + (r - 1) * s, 1 + (g - 1) * s, 1 + (b - 1) * s)) } U.uLamp.value = (this.dusk.lamp || 0) * s }
 
   // ---------------------------------------------------------------- движение
   go (o) {
