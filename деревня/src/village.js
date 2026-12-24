@@ -6,6 +6,7 @@ import { look as lookOf } from './years.js'
 import { Zoo } from './zhivnost.js'
 import { Sails, Wash, cut } from './veter.js'
 import { freedom } from './melochi.js'
+import { glue, lay } from './veshchi.js'
 
 // Насколько подробно рисуем. leaf и straw: насколько гуще кроны и крыши и предел густоты, near: до какого расстояния подробные фигуры и стволы,
 // oil: крупность размывки краски, glass: чёткость отражения в пруду. Мельчат мазки земли, воды, плетней и неба в strokes.js.
@@ -102,10 +103,10 @@ const SPROUT = [
 // к вечеру топят не в одной избе: к дымам с карты добавляем ещё, примерно у половины остальных изб
 function smokes (head) { const r = rng(9); const out = head.smoke.slice(); for (const [kind, x, y, , top] of head.boxes) if (kind === 'izba' && !out.some(q => Math.hypot(q[0] - x, q[1] - y) < 9) && r() < 0.5) out.push([x, y, top - 0.2]); return out }
 
-export default async function village ({ renderer, scene, camera, year, pk, plants, rows, maps, dolls = true, mown = [], life = null, beasts = null }) {
+export default async function village ({ renderer, scene, camera, year, pk, plants, rows, maps, dolls = true, mown = [], life = null, beasts = null, goods = null, things = [] }) {
   const look = lookOf(year); const L = look.light; const v = a => V(...a); U.uSun.value.copy(sunDir(...look.sun)); U.uSunC.value = v(L.sun); U.uSkyC.value = v(L.sky); U.uLowC.value = v(L.low); U.uHazeA.value = v(L.hazeFar); U.uHazeB.value = v(L.hazeSun); U.uHaze.value = v(L.haze); U.uShade.value = L.shade; U.uSail.value.set(...L.clouds)
   U.uBrush.value = tex(maps.brush, { wrap: T.ClampToEdgeWrapping, aniso: 4 }); U.uDaub.value = tex(maps.daub); U.uFluff.value = fluff()
-  const land = new Land(pk); land.mow(mown); const G = land.uniforms(maps.near, maps.far, look.rich, look.green); const shade = new T.Scene(); const glass = new T.Scene(); const picks = []; const add = (...m) => scene.add(...m)
+  const land = new Land(pk); land.mow(mown); const laid = things.length ? lay(goods, land, things) : null; if (laid) pk.head.boxes.push(...laid.boxes); const G = land.uniforms(laid ? land.soil(maps.near, laid.spots) : maps.near, maps.far, look.rich, look.green); const shade = new T.Scene(); const glass = new T.Scene(); const picks = []; const add = (...m) => scene.add(...m)
 
   // ---- земля
   const ground = land.meshes(mat(GROUND_V, GROUND_F, { uniforms: G }), 0.08); add(...ground); const groundM = mirror(GROUND_V, GROUND_F, { uniforms: G }); for (const g of ground) glass.add(still(g.geometry, groundM, 60))
@@ -118,10 +119,14 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
   const alive = (g, o) => {
     const mill = life.mills?.find(q => q.id === o.id); if (mill) sails.push(new Sails(g, o, mill, land, SOLID_F)); const { half, mid } = o.solid
     for (const { bare, from: [x0, y0], to: [x1, y1] } of life.wash?.lines || []) { if (!bare || Math.hypot((x0 + x1) / 2 - mid[0] - o.at[0], (y0 + y1) / 2 + mid[2] + o.at[2]) > half * 1.5) continue; const L = Math.hypot(x1 - x0, y1 - y0); const c = (x1 - x0) / L; const s = (y1 - y0) / L; const g0 = land.height(x0, -y0); cut(g, o, (x, y, z) => { const u = (x - x0) * c + (-z - y0) * s; const v = -(x - x0) * s + (-z - y0) * c; return Math.abs(v) < 0.3 && u > 0.09 && u < L - 0.09 && y > g0 + 0.35 && y < g0 + 2.6 }) } }
+  const stand = (g, o) => {
+    const body = new Body(g, o, o.solid); bodies.push(body); for (const [s, m, step] of [[scene, solid, 0], [glass, solidM, 2], [shade, solidS, 0]]) { const q = still(step || s === shade ? body.part(step) : g, m, 10); q.frustumCulled = true; q.matrix.makeScale(o.solid.half, o.solid.half, o.solid.half).setPosition(...o.solid.mid.map((c, i) => c + o.at[i])); q.matrixWorldNeedsUpdate = true; if (s === scene) part('дома', [q]); s.add(q) }
+  }
   for (const o of [...here.map(r => model.get(r.id)).filter(Boolean), ...pk.head.objects.filter(o => o.id.startsWith('общее'))]) {
-    const key = o.id; if (o.solid) { const g = geometry(pk, key + '.', { aC: key + '.c', aU: key + '.u' }); g.boundingSphere = new T.Sphere(V(0, 0, 0), 1.74); if (life) alive(g, o); const body = new Body(g, o, o.solid); bodies.push(body); for (const [s, m, step] of [[scene, solid, 0], [glass, solidM, 2], [shade, solidS, 0]]) { const q = still(step || s === shade ? body.part(step) : g, m, 10); q.frustumCulled = true; q.matrix.makeScale(o.solid.half, o.solid.half, o.solid.half).setPosition(...o.solid.mid.map((c, i) => c + o.at[i])); q.matrixWorldNeedsUpdate = true; if (s === scene) part('дома', [q]); s.add(q) } }
+    const key = o.id; if (o.solid) { const g = geometry(pk, key + '.', { aC: key + '.c', aU: key + '.u' }); g.boundingSphere = new T.Sphere(V(0, 0, 0), 1.74); if (life) alive(g, o); stand(g, o) }
     if (o.straw) { const r = roof(pk, key, o); roofs.push(r); add(...part('дома', [r.m])) }
   }
+  if (laid) for (const o of glue(goods, laid.all)) stand(o.g, o)
 
   // бельё, половики и крылья мельниц: их шевелит ветер, поэтому они отдельно от построек
   if (life) { const wash = new Wash(land, life.wash || {}, pk.head.fence).meshes(SOLID_F, depth); if (wash) { add(...part('дома', [wash.main])); shade.add(wash.shade); glass.add(wash.glass) } add(...part('дома', sails.map(q => q.main))); glass.add(...sails.map(q => q.glass)) }

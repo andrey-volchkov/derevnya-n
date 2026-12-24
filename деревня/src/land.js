@@ -15,6 +15,18 @@ export class Land {
   cover (x, z) { const u = x - this.cx; const v = -z - this.cy; const near = Math.max(Math.abs(u), Math.abs(v)) < this.half; const h = near ? this.half : this.far; const a = near ? this.cn : this.cf; const i = clamp(Math.floor((u / h * 0.5 + 0.5) * 1024), 0, 1023); const j = clamp(Math.floor((v / h * 0.5 + 0.5) * 1024), 0, 1023); const k = (j * 1024 + i) * 4; return [a[k] / 255, Math.round(a[k + 1] / 16), a[k + 2] / 255 * 2.65, a[k + 3] / 255] }
   // скошенные полосы: [[x, y от, y до, ширина], ...] в метрах карты, рожь в них становится жнивьём. now: косим на глазах, когда всё уже нарисовано
   mow (rows, now = false) { const k = this.half / 512; for (const [x, y0, y1, w] of rows) for (let y = y0; y < y1; y += k) for (let u = x - w / 2; u < x + w / 2; u += k) { const i = (Math.floor((y - this.cy + this.half) / k) * 1024 + Math.floor((u - this.cx + this.half) / k)) * 4 + 1; if (Math.round(this.cn[i] / 16) === 1) this.cn[i] = 112 } if (now) this.crops.needsUpdate = true }
+  // место под вещью: на карте x, y прямоугольник hu на hv, повёрнутый на a. Трава в нём вытоптана, по краю короче; left: какая доля остаётся
+  trample (x, y, hu, hv, a, left = 0) {
+    const k = this.half / 512; const c = Math.cos(a); const s = Math.sin(a); const r = Math.hypot(hu, hv) + 1; for (let j = Math.floor((y - r - this.cy + this.half) / k); j <= (y + r - this.cy + this.half) / k; j++) for (let i = Math.floor((x - r - this.cx + this.half) / k); i <= (x + r - this.cx + this.half) / k; i++) {
+      if (i < 0 || j < 0 || i > 1023 || j > 1023) continue; const dx = this.cx - this.half + (i + 0.5) * k - x; const dy = this.cy - this.half + (j + 0.5) * k - y; const out = Math.max(Math.abs(dx * c + dy * s) - hu, Math.abs(-dx * s + dy * c) - hv); if (out > 0.9) continue; const q = (j * 1024 + i) * 4; const kind = Math.round(this.cn[q + 1] / 16); if (kind === 10) continue
+      const f = out <= 0 ? left : left + (1 - left) * (0.35 + 0.65 * clamp(out / 0.9)); this.cn[q] *= f; if (kind === 0) this.cn[q + 2] *= 0.45 + 0.55 * f }
+  }
+  // земля под вещами темнее и голая: рисуем её на той же картинке, по которой красятся мазки. spots: [x, y, hu, hv, a, сила]
+  soil (image, spots, colour = '112,88,60') {
+    const w = image.width; const o = document.createElement('canvas'); o.width = o.height = w; const g = o.getContext('2d'); g.drawImage(image, 0, 0); const k = w / 2 / this.half
+    for (const [x, y, hu, hv, a, force] of spots) { g.save(); g.translate((x - this.cx + this.half) * k, (y - this.cy + this.half) * k); g.rotate(a); g.scale(hu * 1.5 * k, hv * 1.5 * k); const d = g.createRadialGradient(0, 0, 0, 0, 0, 1); d.addColorStop(0, `rgba(${colour},${force})`); d.addColorStop(0.6, `rgba(${colour},${force * 0.8})`); d.addColorStop(1, `rgba(${colour},0)`); g.fillStyle = d; g.fillRect(-1, -1, 2, 2); g.restore() }
+    return o
+  }
   low (x0, z0, s) { let a = 1e9; let b = -1e9; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) { const h = this.height(x0 + s * i / 4, z0 + s * j / 4); if (h < a) a = h; if (h > b) b = h } return [a - 0.6, b + 1.4] }
 
   // высота и наклон для видеокарты

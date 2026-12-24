@@ -79,10 +79,12 @@ def wheel(k, x, y, r, col='#7b6852', tyre='#5a534c', spokes=10, hub='#6b5843', w
     bar(k, (x, y - .11, r), (x, y + .11, r), .062, hub, 9); s = math.copysign(1, y); bar(k, (x, y + s * .10, r), (x, y + s * .15, r), .030, '#3d3833', 6); k.now = (0, 0, 0, 0)
 
 
-def telega():
+def telega(skip=()):
+    """skip: какие колёса сняты, номера 0-3"""
     k = Kit(); g = np.random.default_rng(2); W = lambda: WOODS[g.integers(4)]; xf, xr, rf, rr = .86, -.80, .40, .46
     for x, r in ((xf, rf), (xr, rr)):
-        for s in (-1, 1): wheel(k, x, s * .74, r)
+        for s in (-1, 1):
+            if (x == xr) * 2 + (s > 0) not in skip: wheel(k, x, s * .74, r)
         bar(k, (x, -.74, r), (x, .74, r), .045, W(), 6); plank(k, x - .07, x + .07, -.52, .52, r + .03, .67, W())
     for s in (-1, 1): plank(k, -1.42, 1.34, s * .40 - .035, s * .40 + .035, .66, .73, W())
     for y in np.linspace(-.42, .42, 6): plank(k, -1.36 + g.uniform(-.04, .04), 1.28 + g.uniform(-.03, .05), y - .078, y + .078, .73, .755, W())
