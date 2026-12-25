@@ -7,6 +7,7 @@ import { Zoo } from './zhivnost.js'
 import { Sails, Wash, cut } from './veter.js'
 import { freedom } from './melochi.js'
 import { glue, lay } from './veshchi.js'
+import { strokes } from './ruka.js'
 
 // Живая страница: чем управляет stranica.js. Одно на все годы, в обычной деревне всё выключено. uEdge: темнеют ли края картины, 1 да, в небе, в переходах и в фильме года 0 (main.js). uNook: темнота в том углу картины, где лежат слова: середина, радиус, сила
 export const PAGE = { uFocus: { value: new T.Vector4(0, 1, 0, 1) }, uWords: { value: null }, uInk: { value: new T.Vector4(0, 0.6, 0, 1) }, uPlace: { value: new T.Vector4(0, 0, 1, 1) }, uNook: { value: new T.Vector4(0, 0, 1, 0) }, uEdge: { value: 1 } }
@@ -169,6 +170,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
   }
   if (looks.size) { show('церковь/ветхая'); show('школа/') }
   await rest(); if (laid) for (const o of glue(goods, laid.all, land)) { stand(o.g, o); if (++turn % 3 === 0) await rest() }
+  const hand = laid ? strokes(goods, laid.all) : []; if (hand.length) add(...hand)      // мазки на вещах и пятна касания под ними
 
   // бельё, половики и крылья мельниц: их шевелит ветер, поэтому они отдельно от построек
   if (life) { const wash = new Wash(land, life.wash || {}, pk.head.fence).meshes(SOLID_F, depth); if (wash) { add(...part('дома', [wash.main])); shade.add(wash.shade); glass.add(wash.glass) } if (sails.length) { add(...part('дома', sails.map(q => q.main))); glass.add(...sails.map(q => q.glass)) } } await rest()

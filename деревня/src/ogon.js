@@ -49,7 +49,7 @@ export class Fires {
   set (i, o) { Object.assign(this.list[i], o) }
   step (t) {
     let n = 0; this.list.forEach((q, i) => {
-      const on = q.power > 0.001; if (on) n = i + 1; const shake = 1 + q.calm * (Math.sin(t * 9.1 + i * 3) * 0.5 + Math.sin(t * 15.7 + i * 7) * 0.35 + Math.sin(t * 4.3 + i) * 0.6); const [x, y, z] = q.at; const k = on ? q.power * shake : 0; const [lx, ly, lz] = q.lamp || [0, 0, 0]; U.uFireP.value[i].set(x + lx + 0.05 * q.calm * 10 * Math.sin(t * 6 + i), z + lz + 0.45 * q.flame, -(y + ly), k); U.uFireC.value[i].set(...q.color)
+      const on = q.power > 0.001; if (on) n = i + 1; const shake = 1 + q.calm * (Math.sin(t * 9.1 + i * 3) * 0.5 + Math.sin(t * 15.7 + i * 7) * 0.35 + Math.sin(t * 4.3 + i) * 0.6); const [x, y, z] = q.at; const k = on ? q.power * shake : 0; const [lx, ly, lz] = q.lamp || [0, 0, 0]; U.uFireP.value[i].set(x + lx + 0.05 * q.calm * 10 * Math.sin(t * 6 + i), z + lz + 0.45 * q.flame, -(y + ly), k); U.uFireC.value[i].set(...q.color); U.uFireK.value[i].set(q.soft ?? 0.30, q.reach ? 1 / q.reach ** 2 : 0, ...(q.board || [0, 0]))
       this.flame.value[i].set(x, z, -y, on ? q.flame * Math.min(1, q.lit ?? 1) : 0); this.halo.value[i].set(x, z + 0.4 * q.flame, -y, on ? q.halo : 0); this.tone.value[i].set(...q.color).multiplyScalar(q.glow * shake * Math.min(1, q.lit ?? 1))
     }); U.uFires.value = n; for (const m of this.meshes) m.visible = n > 0
   }

@@ -1,6 +1,7 @@
 // Вещи, которые двигаются, растут или появляются по ходу рассказа: яма, куча, венцы сруба, лопата в руках, портрет на плечах.
 // Модели те же, что в veshchi.js (prep/veshchi.py), но каждая своей сеткой: её можно двигать каждый кадр. Тень дома и плетни бросают общую, один раз; этим вещам считаем свою, полоской по земле.
 import { T, U, V, mat, quads, still } from './core.js'
+import { own, wipe } from './ruka.js'
 import { Trail } from './zhivnost.js'
 
 const MOST = 32; const LIFT = 0.045
@@ -24,12 +25,13 @@ export class Veil {
 }
 
 export class Piece {
-  /** shade: четыре точки вещи, от которых ложится тень, в её осях [вперёд, влево, вверх], по кругу; можно несколько таких четвёрок подряд */
-  constructor (pk, name, veil, shade = null) {
+  /** shade: четыре точки вещи, от которых ложится тень, в её осях [вперёд, влево, вверх], по кругу; можно несколько таких четвёрок подряд. air: вещь висит, и пятна касания под ней нет */
+  constructor (pk, name, veil, shade = null, air = false) {
     const I = pk.head.veshchi[name]; this.I = I; const g = this.g = new T.BufferGeometry(); for (const [a, k] of [['position', 'p'], ['aN', 'n'], ['aC', 'c'], ['aU', 'u']]) g.setAttribute(a, pk.at(`${name}.${k}`)); g.setIndex(pk.at(name + '.i')); this.from = I.n.map((n, i) => I.n.slice(0, i).reduce((a, b) => a + b, 0) * 3); g.setDrawRange(0, I.n[0] * 3)
-    this.turn = new T.Matrix3(); this.mesh = still(g, mat(PIECE_V, veil.solidF, { uniforms: { uTurn: { value: this.turn } } }), 14); this.mesh.visible = false; this.veil = veil; this.rows = shade ? shade.length / 4 : 0; this.row = shade ? veil.n : -1; veil.n += this.rows; if (veil.n > MOST) throw new Error('мало места для теней'); this.shade = shade; this.m = new T.Matrix4(); veil.meshes.push(this.mesh)
+    this.turn = new T.Matrix3(); this.mesh = still(g, mat(PIECE_V, veil.solidF, { uniforms: { uTurn: { value: this.turn } } }), 14); this.mesh.visible = false; this.veil = veil; this.rows = shade ? shade.length / 4 : 0; this.row = shade ? veil.n : -1; veil.n += this.rows; if (veil.n > MOST) throw new Error('мало места для теней'); this.shade = shade; this.m = new T.Matrix4(); this.hand = own(pk, name, this.m, air); if (this.hand.length) this.mesh.add(...this.hand); veil.meshes.push(this.mesh)
   }
   hide () { this.mesh.visible = false; for (let i = 0; i < this.rows; i++) this.veil.spots[(this.row + i) * 4].w = 0 }
+  gone () { this.g.dispose(); this.mesh.material.dispose(); wipe(this.hand) }
   /** поставить: место в браузере, оси вещи (вперёд, влево, вверх), рост по каждой, насколько густа тень */
   pose (p, f, l, u, size = 1, tall = size, dark = 1) {
     const h = this.I.half; const m = this.m; m.set(f.x * size, u.x * tall, -l.x * size, p.x, f.y * size, u.y * tall, -l.y * size, p.y, f.z * size, u.z * tall, -l.z * size, p.z, 0, 0, 0, 1); this.turn.setFromMatrix4(m); this.mesh.matrix.copy(m); this.mesh.matrix.scale(s3.set(h, h, h)); this.mesh.matrixWorldNeedsUpdate = true; this.mesh.visible = true

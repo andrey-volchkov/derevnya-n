@@ -9,7 +9,7 @@ const DRAPE = /^(holsty|svinya|yama|sugrob|gorka|lapnik)/      // лежит п�
 const AFLOAT = /^(lodka|mostki|prorub)$/; const PLUMB = /^(golubyatnya|krest|versta|srub|stan|seti|gorshki|pugalo|kacheli|podsolnuhi|malvy|luk|konovyaz|lestnitsa|grabli|borona|koleso|soha|gnezdo|molbert|zontik|pavlin|tsaplya|beryozka|lyulka|lopata|snezhnaya_baba|vorota_\w+|zherdi|fasad|truba|podpora|berezka)/; const GREEN = /^(podsolnuhi|malvy|tykvy|krest|pugalo|seti|gorshki|golubyatnya|konovyaz|kozly|molbert|holsty|beryozka|lyulka|tsaplya|vedro|koromyslo|lopata)/
 const CLEAN = /^(luk|gnezdo|zabor|podpora|truba|berezka)/      // трава под вещью не ложится
 // насколько вещь мешает пройти: полуширины по её осям, высота. 0: не мешает. Чего здесь нет, берём по размерам самой вещи
-const BULK = { koloda: [0.55, 0.55, 0.9], srub: [2.9, 2.4, 2.2], shalash: [1.6, 1.4, 2.3], kacheli: 0, luk: 0, gnezdo: 0, zontik: 0, malvy: [1.1, 0.25, 1.9], tykvy: [1.2, 1, 0.6], brevna: [2.8, 1, 1.2], mostki: 0, lodka: 0, krest: [0.55, 0.55, 3.8], stol: [1, 1, 1.3], versta: [0.2, 0.2, 3.2], pugalo: [0.3, 0.9, 2.1], golubyatnya: [0.95, 0.85, 4.7], lestnitsa: 0, grabli: [0.8, 0.3, 1.8], koleso: [0.5, 0.2, 1], holsty: [4.6, 1.9, 0.3], beryozka: [0.35, 0.35, 4], lyulka: [0.9, 0.9, 2.3], tsaplya: 0, vedro: [0.2, 0.2, 0.3], koromyslo: 0, lopata: 0, pavlin: [0.6, 1.2, 1.6], vorota_otkryty: 0, vorota_zakryty: 0, zherdi: 0, salazki: 0, prorub: 0, lapnik: 0, truba_belaya: 0, holmik: 0, berezki: 0, berezka_a: [0.5, 0.5, 3.1], berezka_b: [0.5, 0.5, 3.1], podpora: [0.9, 1.5, 1.6], fasad: [4, 1.3, 4.6], hleb: 0, kiver: 0, bugorok: 0, sugrob: 0, snezhnaya_baba: [0.6, 0.6, 1.9], gorka: [3, 1, 1.4], sani_pustye: [1.7, 0.8, 0.8], drovni: [1.7, 0.8, 1.2], furgon: [2.4, 1.4, 2] }
+const BULK = { koloda: [0.55, 0.55, 0.9], srub: [2.9, 2.4, 2.2], shalash: [1.6, 1.4, 2.3], kacheli: 0, luk: 0, gnezdo: 0, zontik: 0, malvy: [1.1, 0.25, 1.9], tykvy: [1.2, 1, 0.6], brevna: [2.8, 1, 1.2], mostki: 0, lodka: 0, krest: [0.55, 0.55, 3.8], stol: [1, 1, 1.3], stol_v_mae: [1, 1, 1.3], versta: [0.2, 0.2, 3.2], pugalo: [0.3, 0.9, 2.1], golubyatnya: [0.95, 0.85, 4.7], lestnitsa: 0, grabli: [0.8, 0.3, 1.8], koleso: [0.5, 0.2, 1], holsty: [4.6, 1.9, 0.3], beryozka: [0.35, 0.35, 4], lyulka: [0.9, 0.9, 2.3], tsaplya: 0, vedro: [0.2, 0.2, 0.3], koromyslo: 0, lopata: 0, pavlin: [0.6, 1.2, 1.6], vorota_otkryty: 0, vorota_zakryty: 0, zherdi: 0, salazki: 0, prorub: 0, lapnik: 0, truba_belaya: 0, holmik: 0, berezki: 0, berezka_a: [0.5, 0.5, 3.1], berezka_b: [0.5, 0.5, 3.1], podpora: [0.9, 1.5, 1.6], fasad: [4, 1.3, 4.6], hleb: 0, kiver: 0, bugorok: 0, sugrob: 0, snezhnaya_baba: [0.6, 0.6, 1.9], gorka: [3, 1, 1.4], sani_pustye: [1.7, 0.8, 0.8], drovni: [1.7, 0.8, 1.2], furgon: [2.4, 1.4, 2] }
 
 // [вещь, x, y, куда повёрнута (градусы против часовой, 0 на восток), рост, выше земли на столько метров]
 /** все вещи года: свои и те, что остались от прежних решений зрителя */
@@ -104,13 +104,13 @@ export const THINGS = {
     ['krest', 77.2, -75, -78], ['versta', 92.1, -45, 10], ['konovyaz', 115.9, -15.6, -105], ['koryto', 113.4, -22.8, 75], ['telega', 119.4, -7, -20], ['kadki', 116.4, -32.2, 0], ['stanok_kuznechny', 109.8, -41, -20], ['koleso', 112.9, -48, -108],
     // холм, дальние дворы, лужайка перед усадьбой
     ['zhernova', -62.4, 79.6, 20], ['polennitsa', 14.2, 135.7, -115], ['kadki', -13.6, 153.6, 174], ['telega', 17.6, 167.8, 40], ['stupa', 23.7, 162.4, -96], ['borona', -2.4, 161.4, 20], ['kozly', 21.6, 130, 30],
-    ['stol', -43.2, 173.4, -20, 1.12], ['kadki', -48, 184.6, 20, 1.2], ['tachka_trava', -38.4, 170.2, -35, 1.1], ['suslon', -57.4, 20.6, 0], ['suslon', -52.2, 20.2, 50], ['suslon', -58.2, 25, 100]
+    ['stol', -53.4, 172.2, -20, 1.12], ['kadki', -48, 184.6, 20, 1.2], ['tachka_trava', -38.4, 170.2, -35, 1.1], ['suslon', -57.4, 20.6, 0], ['suslon', -52.2, 20.2, 50], ['suslon', -58.2, 25, 100]
   ],
   1861: [
     // сад у оврага: ульи между рядами, лестница, шалаш сторожа, кадка и лопата с посадки
     ['uli', -61.8, 6, 200], ['uli', -57.6, -7.6, 160], ['uli', -69.8, 14.4, 150], ['lestnitsa', -55.4, 7.0, 100], ['shalash', -65.6, -10.2, 14], ['bochka', -61, -8, 30], ['tachka', -49, 14.6, 200],
     // первый двор
-    ['bochka', 2.8, -2.8, 2], ['stupa', -7.6, 2.6, 0], ['polennitsa', 3.9, 1, 92], ['koloda', 8.4, 1.2, 40], ['stol', -8.2, 8.4, 20], ['telega', 18.2, -4.4, 96],
+    ['bochka', 2.8, -2.8, 2], ['stupa', -7.6, 2.6, 0], ['polennitsa', 3.9, 1, 92], ['koloda', 8.4, 1.2, 40], ['stol_v_mae', -8.2, 8.4, 20], ['telega', 18.2, -4.4, 96],
     // соседи; плотник рубит сруб на продажу
     ['borona', 29.4, 11.5, -107], ['rozvalni', 29.2, 3.6, 24], ['stan', 27.4, 22, 60], ['kozly', 8.6, 47, 40], ['brevna', 10.8, 43.4, 64], ['srub', 65, 56.4, 14], ['brevna', 70.6, 61.6, -30], ['kozly', 61.8, 63, 30],
     ['koleso', -14.1, 36.2, 33], ['soha', -28, 56.3, -6], ['koryto', -12.6, 61.6, 70], ['uli', 2, 73.4, 25], ['tachka_trava', -2.6, 25.4, 164],
@@ -127,7 +127,7 @@ export const THINGS = {
     // большая дорога: крест, верста, постоялый двор, кузница
     ['krest', 77.2, -75, -78], ['versta', 91.3, -45, 10], ['konovyaz', 115.9, -15.6, -105], ['koryto', 113.4, -22.8, 75], ['telega', 119.4, -7, -20], ['kadki', 116.4, -32.2, 0], ['stanok_kuznechny', 109.8, -41, -20], ['koleso', 112.9, -48, -108],
     // холм, дальние дворы, лужайка перед усадьбой: стол вынесли, гостей нет
-    ['zhernova', -62.4, 79.6, 20], ['polennitsa', 14.2, 135.7, -115], ['kadki', -13.6, 153.6, 174], ['telega', 17.6, 167.8, 40], ['stupa', 23.7, 162.4, -96], ['borona', -2.4, 161.4, 20], ['kozly', 21.6, 130, 30], ['stol', -43.2, 173.4, -20, 1.12], ['tachka_trava', -38.4, 170.2, -35, 1.1]
+    ['zhernova', -62.4, 79.6, 20], ['polennitsa', 14.2, 135.7, -115], ['kadki', -13.6, 153.6, 174], ['telega', 17.6, 167.8, 40], ['stupa', 23.7, 162.4, -96], ['borona', -2.4, 161.4, 20], ['kozly', 21.6, 130, 30], ['stol_v_mae', -53.4, 172.2, -20, 1.12], ['tachka_trava', -38.4, 170.2, -35, 1.1]
   ],
   1898: [
     // первый двор, Жердевы: запасливый хозяин
@@ -167,7 +167,7 @@ export const THINGS = {
     // большая дорога: крест, сломанная телега, постоялый двор, кузница
     ['krest', 77.2, -75, -78], ['telega_bez_kolesa', 86.8, -89.6, 66], ['konovyaz', 115.9, -15.6, -105], ['koryto', 120.4, -8.4, 165], ['stanok_kuznechny', 109.8, -41, -20], ['koleso', 112.9, -48, -108],
     // лужайка перед усадьбой: чай остыл
-    ['stol', -43.2, 173.4, -20, 1.12], ['kadki', -48, 184.6, 20, 1.2], ['grabli', -46.4, 171, 60],
+    ['stol', -53.4, 172.2, -20, 1.12], ['kadki', -48, 184.6, 20, 1.2], ['grabli', -46.4, 171, 60],
     // холм и поле
     ['zhernova', -62.4, 79.6, 20], ['tachka', -84.6, 103.8, -30],
     // гнездо аистов, художник, красный зонтик: ДЕТАЛИ.md, 3, 10, 12

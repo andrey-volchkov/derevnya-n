@@ -39,7 +39,7 @@ export class Page {
   dress () { if (this.fire?.scene !== this.app.scene) this.fire = new Fires(this.app.scene) }
 
   /** вещь для этого кадра (prep/veshchi.py): поставить на землю или на высоту z. Она остаётся и в итоге, пока рассказ не начнут заново (tidy) */
-  thing (name, x, y, deg = 0, { z, size = 1, up = 0, tilt = 0, roll = 0 } = {}) { const { app } = this; if (!app.veil) app.scene.add(...(app.veil = new Veil(app.land, SOLID_F)).meshes); const q = new Piece(app.goods, name, app.veil); app.scene.add(q.mesh); q.home = app.scene; this.things.push(q); const a = deg * Math.PI / 180; const e = new T.Matrix4().makeRotationY(a).multiply(new T.Matrix4().makeRotationZ(tilt)).multiply(new T.Matrix4().makeRotationX(roll)); const f = V(1, 0, 0).transformDirection(e); const u = V(0, 1, 0).transformDirection(e); const l = V(0, 0, -1).transformDirection(e); q.pose(V(x, z ?? app.land.height(x, -y) + up, -y), f, l, u, size); return q }
+  thing (name, x, y, deg = 0, { z, size = 1, up = 0, tilt = 0, roll = 0, air = false } = {}) { const { app } = this; if (!app.veil) app.scene.add(...(app.veil = new Veil(app.land, SOLID_F)).meshes); const q = new Piece(app.goods, name, app.veil, null, air); app.scene.add(q.mesh); q.home = app.scene; this.things.push(q); const a = deg * Math.PI / 180; const e = new T.Matrix4().makeRotationY(a).multiply(new T.Matrix4().makeRotationZ(tilt)).multiply(new T.Matrix4().makeRotationX(roll)); const f = V(1, 0, 0).transformDirection(e); const u = V(0, 1, 0).transformDirection(e); const l = V(0, 0, -1).transformDirection(e); q.pose(V(x, z ?? app.land.height(x, -y) + up, -y), f, l, u, size); return q }
 
   spot ([x, y, h, flat]) { const { land } = this.app; return V(x, flat ? h : Math.max(land.height(x, -y), land.water) + h, -y) }
   open (year, key, story) {
@@ -97,7 +97,7 @@ export class Page {
 
   /** убрать вещи страницы. Зовёт рассказ, когда начинается сначала */
   tidy () { for (const q of this.things) this.drop(q); this.things = [] }
-  drop (q) { q.home.remove(q.mesh); const { meshes } = q.veil; const i = meshes.indexOf(q.mesh); if (i >= 0) meshes.splice(i, 1); q.g.dispose(); q.mesh.material.dispose() }
+  drop (q) { q.home.remove(q.mesh); const { meshes } = q.veil; const i = meshes.indexOf(q.mesh); if (i >= 0) meshes.splice(i, 1); q.gone() }
 
   stand (p, at, lens) { const { camera, rig } = this.app; this.aim = at.clone(); camera.position.copy(p); camera.up.set(0, 1, 0); this.app.lens(lens); camera.lookAt(at); camera.updateMatrixWorld(); rig.pos.copy(p) }
   move (dt) {
