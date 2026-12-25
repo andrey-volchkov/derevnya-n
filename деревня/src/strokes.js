@@ -205,11 +205,12 @@ export function sky () {
 }
 
 // ---------------------------------------------------------------- дым: мазки поднимаются от трубы и тают
-const SMOKE_V = DAB_V + /* glsl */`uniform sampler2D uSet; out float vFade;
-void main() { ${CORNER}int i = dabId(); vec4 iP = texelFetch(uSet, ivec2(i & 255, i >> 8), 0); vec3 r = h13(iP.w * 917.), z = h13(iP.w * 313. + 5.); float t = fract(r.x + uTime * (.030 + .010 * r.y)), w = .15 + 1.5 * t; vec3 A = iP.xyz + vec3(6.5 * t * t + (z.x - .5) * w + .5 * sin(uTime * .4 + t * 5.), -.1 + 7.8 * t - 1.6 * t * t, 1.4 * t * t + (z.y - .5) * w), X = normalize(vec3(.35 + 1.3 * t, 1. - .55 * t, .2)); vFade = smoothstep(0., .04, t) * (1. - t) * (1. - t);
-  float vis = cloud(A.xz); vC = vec4(paint(vec3(.70, .62, .66) * 1.1, normalize(vec3(0., .75, 0.) + uSun * .75), vis, 1., mix(vec2(.5), z.yz, .7), A), .1); put(corner, A, X, vec3(0., .4, .9), .35 + 1.05 * t, .11 + .42 * t, .95, 0., z.z, vec3(0.)); }`
+const SMOKE_V = DAB_V + /* glsl */`uniform sampler2D uSet; uniform float uBig; out float vFade;
+void main() { ${CORNER}int i = dabId(); vec4 iP = texelFetch(uSet, ivec2(i & 255, i >> 8), 0); vec3 r = h13(iP.w * 917.), z = h13(iP.w * 313. + 5.); float t = fract(r.x + uTime * (.030 + .010 * r.y) / sqrt(uBig)), w = .15 + 1.5 * t; vec3 A = iP.xyz + uBig * vec3(6.5 * t * t + (z.x - .5) * w + .5 * sin(uTime * .4 + t * 5.), -.1 + 7.8 * t - 1.6 * t * t, 1.4 * t * t + (z.y - .5) * w), X = normalize(vec3(.35 + 1.3 * t, 1. - .55 * t, .2)); vFade = smoothstep(0., .04, t) * (1. - t) * (1. - t);
+  float vis = cloud(A.xz); vC = vec4(paint(vec3(.70, .62, .66) * 1.1, normalize(vec3(0., .75, 0.) + uSun * .75), vis, 1., mix(vec2(.5), z.yz, .7), A), .1); put(corner, A, X, vec3(0., .4, .9), uBig * (.35 + 1.05 * t), uBig * (.11 + .42 * t), .95, 0., z.z, vec3(0.)); }`
 const SMOKE_F = DAB_F.replace('in float vT, vS;', 'in float vT, vS, vFade;').replace('smoothstep(.22, .62, b.r)', 'smoothstep(.22, .9, b.r) * .52 * vFade')
-export function smoke (list) { const r = rng(3); const a = []; for (const [x, y, z] of list) for (let i = 0; i < 60; i++) a.push(x, z, -y, r()); return still(quads(a.length / 4), mat(SMOKE_V, SMOKE_F, { transparent: true, depthWrite: false, uniforms: { uSet: { value: table(new Float32Array(a)) } } }), 90) }
+/** list: откуда идёт, [x, y, высота]. big: во сколько раз клуб больше печного */
+export function smoke (list, big = 1) { const r = rng(3); const a = []; for (const [x, y, z] of list) for (let i = 0; i < 60; i++) a.push(x, z, -y, r()); return still(quads(a.length / 4), mat(SMOKE_V, SMOKE_F, { transparent: true, depthWrite: false, uniforms: { uSet: { value: table(new Float32Array(a)) }, uBig: { value: big } } }), 90) }
 
 // ---------------------------------------------------------------- снег идёт: хлопья в коробке вокруг зрителя, вышел за край и вернулся с другой стороны
 // uFall больше единицы: метель, лишние хлопья летят у самых глаз

@@ -5,6 +5,7 @@
 
 import { PORTRAIT } from './people.js'
 import { HERD } from './tserkov.js'
+import { recall } from './pamyat.js'
 
 const WHITE = '#ddd6c8'; const RED = '#b7372c'; const BLUE = '#35507f'; const LINEN = '#d8cbb0'
 const COACH = ['#5a3626', '#1c1512']; const team = [[3.75, 0.56], [3.75, -0.56], [6.45, 0.56], [6.45, -0.56]]; const FROM = [92.42, -57.5]; const WAY = [-0.3486, -0.9373]      // четвёрка в карете: где стоит карета и куда смотрит
@@ -73,6 +74,26 @@ export const LIFE = {
       rugs: [{ at: [-10.9, 2.4], tones: ['#a8332a', '#e0cda2', '#a8332a', '#4f5f8c'] }]
     },
     mills: [{ id: 'мельница1-1', at: [-66, 84], face: 0.95, size: 1.05, turns: 7 }]
+  },
+  // апрель: грачи везде, они и есть главные птицы этого года. Лошади по дворам, если общие деньги в 1861-м раздали
+  get 1873 () {
+    return {
+      grazing: ['horse4', 'horse5'],
+      marches: [{ from: [3.4, -8.4], near: 6, way: [[5.5, -12.5], [12, -17.5], [14, -25], [13.6, -32], [11, -38], [7.5, -44], [2.5, -51], [-1, -57], [-2.5, -60.5]], home: 34, swim: 45 }],
+      stand: recall(1861, 'побелка') === 'раздать' ? HERD.slice(0, 7).map(h => ({ ...h, later: false })) : [],
+      dogs: [{ act: 'spit', at: [22.6, -14.7], az: 60, dye: ['#4a3a2e', '#e2d6c0'], tall: 1.12 }, { act: 'cep', at: [8, -1], az: 113, dye: ['#a5673a', '#e2d2b6'], tall: 1.1 }, { act: 'cep', at: [127.6, -26.4], az: 250, dye: ['#5a4a3c', '#cdbfa6'], tall: 1.15 }],
+      // за сохой, над гнёздами у церкви и над барским садом, где рубят
+      rooks: [{ n: 12, at: [88, -14], r: 17, h: 13, land: [89.2, -10.6], spread: 2.4, fly: 34, sit: 90 }, { n: 22, at: [-37, 100], r: 17, h: 27, land: [-54, 72], spread: 7, fly: 95, sit: 26 }],
+      wash: {
+        lines: [
+          { from: [-25.8, 50], to: [-25.8, 55.6], items: [['prostynya', LINEN], ['rubaha', '#9a8f7c'], ['porty', LINEN], ['rushnik', WHITE]] },
+          { from: [72.7, 8.1], to: [77.6, 5.3], items: [['rubaha', WHITE], ['yubka', '#7a4f44'], ['prostynya', LINEN]] },
+          { from: [-6.6, -40.6], to: [-0.6, -41.2], items: [['rubaha', LINEN], ['rushnik', WHITE], ['porty', LINEN], ['rubaha', WHITE, 0.62]] }
+        ],
+        rugs: [{ at: [-10.9, 2.4], tones: ['#8c3b30', '#d3c29a', '#8c3b30', '#5a6480'] }]
+      },
+      mills: [{ id: 'мельница1-1', at: [-66, 84], face: 0.95, size: 1.05, turns: 7 }]
+    }
   },
   1898: {
     // какие лошади с карты пасутся, опустив голову

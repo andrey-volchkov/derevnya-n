@@ -41,6 +41,11 @@ export const ROAD = {
     // бричка: чиновник объезжает деревни, растолковывает бумагу
     { fast: true, to: 1, at: 100, horse: DARK, duga: '#b5472a', man: { who: 'muzhik', act: 'sidit' }, guest: { who: 'starik', act: 'sidit', dye: { top: '#3e4a5c' } } }
   ],
+  1873: [
+    // чугунка отобрала извоз: возов вдвое меньше, чем в 1861-м. Соль ещё везут, старик дремлет на сене, кто-то едет порожняком
+    { to: -1, at: 372, load: 'korob', horse: GREY, duga: '#2f6a78', man: { who: 'muzhik', act: 'idti' } }, { to: 1, at: 205, load: 'seno', horse: BAY, duga: '#8d7350', man: { who: 'muzhik', act: 'spit', dye: { top: '#ead9b8', low: '#8f9bb8', hat: '#6b5a4c' } } },
+    { to: 1, at: 690, load: 'meshki', horse: DUN, duga: '#8a4a36', man: { who: 'starik', act: 'sidit' } }
+  ],
   1898: [
     // снопы с дальнего поля
     { to: 1, at: 512, load: 'snopy', horse: BAY, duga: '#b5472a', man: { who: 'muzhik', act: 'idti' } }, { to: 1, at: 502.6, load: 'snopy', horse: DUN, duga: '#8d7350', man: { who: 'baba', act: 'sidit' } }, { to: 1, at: 493, load: 'snopy', horse: DARK, duga: '#2f6a78', man: { who: 'paren', act: 'idti' } },
@@ -54,7 +59,7 @@ export const ROAD = {
 }
 // Пахарь: кольцо борозд, лошадь без телеги (bare), за ней человек с сохой
 const FURROWS = { way: [[86.4, -4.6], [86.2, -8], [86.2, -13], [86.6, -17], [89.2, -19.6], [92, -17], [92.3, -13], [92.2, -8], [92, -4.6], [89.2, -2]], horse: DUN, man: { who: 'muzhik', act: 'pahat', dye: { top: '#ffffff', low: '#8f9bb8' } } }
-export const FIELD = { 1800: FURROWS, 1861: { ...FURROWS, horse: BAY, man: { who: 'muzhik', act: 'pahat', dye: { top: '#f0dcd0', low: '#6b6a78' } } } }
+export const FIELD = { 1800: FURROWS, 1861: { ...FURROWS, horse: BAY, man: { who: 'muzhik', act: 'pahat', dye: { top: '#f0dcd0', low: '#6b6a78' } } }, 1873: { ...FURROWS, horse: GREY, man: { who: 'muzhik', act: 'pahat', dye: { top: '#e9e0cc', low: '#5a5a66' } } } }
 // кого слышно: у «Звука» четыре воза и бричка, отдаём им места настоящих. Каравану хватает одного голоса на весь
 const VOICE = [1, 3, 5, 6]
 

@@ -1,7 +1,7 @@
-"""Крупные неподвижные вещи дворов, улицы, пруда и поля. Одни на все годы: python veshchi.py ПАПКА_ВЫХОДА [ПАПКА_ДЛЯ_ПРОСМОТРА] -> veshchi.bin
+"""Крупные неподвижные вещи дворов, улицы, пруда и поля. Одни на все годы: python veshchi.py ПАПКА_ВЫХОДА [вещь,вещь] -> veshchi.bin
 Оси: x вперёд, y влево, z вверх, метры, ноль на земле под серединой вещи. Где что стоит и в каком году, решает src/veshchi.js.
 Рисует их та же краска, что и постройки (SOLID в src/village.js): вид поверхности 0 гладкая, 1 дерево с волокнами, 3 солома, 4 стекло и вода."""
-import math, os, sys
+import gzip, json, math, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.join(HERE, '..', '..', 'сцена', 'prep')]; sys.dont_write_bytecode = True
 import numpy as np
 import common as K
@@ -1693,6 +1693,282 @@ def homut():
     k.pipe([(-.05, .93 + .03 * math.cos(q), .70 + .03 * math.sin(q)) for q in np.linspace(0, TAU, 13)], .006, ('#7a756d', '#6b665f'), n=6, L=.025, W=.012, shine=.3); return k.seen(-1.8, 0, 1.2)
 
 
+# ---------------------------------------------------------------- 1873 год: чем жить
+TILTH = ('#3a302a', '#443831', '#322923'); RAW = ('#8f755c', '#8a7058', '#957b61', '#856b54'); FIRED = ('#8c4334', '#97503d', '#813b2f', '#a05a45', '#74372d'); RAG = ('#a04438', '#ac5142', '#933c32')
+
+
+def clods(k, n, x, y, r=(.03, .08), z=0., cols=TILTH):
+    """комья пашни вразброс: x, y от и до"""
+    for _ in range(n): q = k.g.uniform(*r); k.lump((k.g.uniform(*x), k.g.uniform(*y), z + q * .25), (q * k.g.uniform(1., 1.5), q, q * .72), k.near(cols), at(0, 0, 0), .16, (6, 9), L=q * .8, W=min(.016, q * .42), cover=1.7)
+
+
+@thing
+def soha_v_borozde():
+    """соху оставили в борозде: рукояти вверх, сошники в земле, на рукояти узелок с обедом"""
+    k = Live(150, .085, .0145, 1.7); g = k.g; w = ('#7d684f', '#8b745a', '#6f5b45'); D = -.07
+    k.pipe(ruka.curve([(-.62, 0, .98 + D), (-.42, 0, .86 + D), (-.18, 0, .52 + D), (.02, 0, .24 + D), (.18, 0, .10 + D)], 17), np.interp(np.linspace(0, 4, 17), range(5), [.043, .050, .066, .076, .058]), w, n=12, kind=WOOD, **k.how)
+    for s in (-1, 1):
+        k.pipe(ruka.curve([(-.02, s * .02, .28 + D), (.14, s * .10, .15 + D), (.27, s * .13, .02 + D)], 9), [.050, .049, .047, .045, .043, .041, .038, .036, .034], w, n=10, kind=WOOD, **k.how)
+        M = at(.27, s * .135, .045 + D, 0, .30, s * .10) @ at(0, 0, 0, s * .7); k.patch([(-.06, .058), (.10, .036), (.24, -.075), (.08, -.066), (-.06, -.045)], ('#56524e', '#625d58', '#4a4643'), M, .016, .05, .012, 2.4, -.35, edge=('#8a857c',), shine=.35)
+        k.pipe(ruka.curve([(-.52, 0, .92 + D), (-.68, s * .20, 1.0 + D), (-.84, s * .33, 1.03 + D)], 9), [.032, .031, .030, .029, .028, .028, .027, .027, .026], w, n=10, kind=WOOD, **k.how)
+        k.pipe(ruka.curve([(-.05, s * .06, .52 + D), (.7, s * .36, .56 + D), (1.6, s * .41, .33 + D), (2.6, s * .37, .035)], 21), np.linspace(.036, .023, 21), ('#75614b', '#826c54', '#685542'), n=10, kind=WOOD, **k.how)
+    k.log((-.02, -.32, .56 + D), (-.02, .32, .56 + D), .030, col=OLD[1]); k.log((1.0, -.41, .50 + D), (1.0, .41, .49 + D), .023, col=OLD[1]); k.log((-.60, -.13, .96 + D), (-.60, .13, .965 + D), .021, col=OLD[0])
+    for s in (-1, 1): k.rope(ruka.curve([(-.30, 0, .74 + D), (-.02, s * .1, .57 + D), (.10, s * .02, .20 + D)], 9), .014)
+    for z in (.50, .535, .57): k.trail([(-.09 + .07 * math.cos(t), .075 * math.sin(t), z + D + .02 * math.cos(t)) for t in np.linspace(0, TAU, 13)], [(math.cos(t), math.sin(t), .1) for t in np.linspace(0, TAU, 13)], ('#8d7c5e', '#9a8968'), .035, .008, 0)
+    # борозда: пласт отвалился на сторону, за сохой тянется тёмный след
+    x = np.linspace(-3.2, .42, 40); q = ruka.noise(np.c_[x * 3, 0 * x, 0 * x], 4); z = np.stack([np.full(40, .0), .10 + .035 * q, .17 + .05 * q, .13 + .05 * ruka.noise(np.c_[x * 4, 0 * x, 0 * x], 9), np.full(40, -.02)], 1) * np.minimum(1, (x - x[0] + .1) * 2.4)[:, None]
+    P = np.stack([np.repeat(x[:, None], 5, 1), np.array([.16, .22, .34, .47, .62])[None] + .03 * q[:, None], z], -1); k.grid(P, FLAT, col=k.under(TILTH, .8), smooth=True); k.brush(P, TILTH, .10, .024, 2.0, 0, .3, .06, out=-1)
+    P = np.stack([np.repeat(x[:, None], 4, 1), np.array([-.22, -.10, .06, .20])[None] + .03 * q[:, None], np.array([.045, .012, .010, .03])[None] * np.ones((40, 1))], -1); k.grid(P, FLAT, col=k.under(('#231c18', '#2b231e'), .9), smooth=True); k.brush(P, ('#251e1a', '#2e2520', '#1f1916'), .12, .026, 1.8, 0, .15, out=-1)
+    clods(k, 26, (-3.0, .7), (.30, .85)); clods(k, 12, (-1.6, .9), (-.62, -.24), (.02, .05)); k.touch(.12, 0, .02, .42, .26, dark=.9); k.touch(2.5, .37, .02, .16, .07, dark=.8); k.touch(2.5, -.37, .02, .16, .07, dark=.8)
+    # узелок: холст с хлебом висит на рукояти, два угла завязаны, два торчат. Вторая вещь в кадре, на которую смотрят
+    C = np.array([-.80, .315, .755 + D]); CL = ('#cfc3ab', '#c4b79e', '#d9cfba'); t = np.linspace(0, TAU, 25); fold = lambda q: 1 + .07 * np.sin(5 * q + 1) + .05 * np.sin(8 * q)
+    P = np.array([[C + [r * math.cos(q) * 1.10 * (1 + (fold(q) - 1) * w), r * math.sin(q) * .95 * (1 + (fold(q) - 1) * w), z] for q in t] for r, z, w in ((.004, -.128, .1), (.062, -.118, .1), (.108, -.082, .2), (.128, -.025, .4), (.122, .030, .8), (.094, .078, 1.3), (.058, .118, 2.), (.030, .150, 2.6), (.024, .172, 1.5))]); P[:, -1] = P[:, 0]; k.grid(P, FLAT, col=k.under(CL, .82), smooth=True); k.brush(P, CL, .060, .0125, 2.6, 0, .05, out=-1, loop=True)
+    for z, r in ((-.040, .1275), (-.062, .1200)): k.trail([C + [r * 1.10 * math.cos(q) * (1 + (fold(q) - 1) * .3), r * .95 * math.sin(q) * (1 + (fold(q) - 1) * .3), z] for q in t], [(math.cos(q), math.sin(q), -.2) for q in t], RAG, .026, .0050, 0, lay=.009)
+    k.lump(C + [0, 0, .188], (.036, .030, .028), CL, None, .10, (7, 10), .022, .009, 2.2)
+    for a, L, lift in ((.45, .17, .55), (3.35, .16, .75), (1.9, .10, .1), (5.0, .11, -.1)):
+        d = np.array([math.cos(a), math.sin(a), 0]); u = np.array([-d[1], d[0], 0]); k.cloth([[C + [0, 0, .190] + d * q * L + u * v * L * .36 * math.sin(math.pi * min(.97, .10 + q * .80)) + [0, 0, lift * L * q - .55 * L * q * q + .012 * v * v] for v in (-1, 0, 1)] for q in np.linspace(0, 1, 7)], CL); q = 1.; k.stroke(C + [0, 0, .192] + d * L * .55 + [0, 0, lift * L * .55 - .55 * L * .30 + .004], d + [0, 0, lift - .6], (-d[0] * .3, -d[1] * .3, 1.), RAG[0], L * .30, .0040, 0, .05)
+    return k
+
+
+def scion(k, x, y, H, r, seed, bend=.05, shoots=4, leaves=True, M=None, buds=True):
+    """молодая яблонька: хлыст, несколько побегов, почки. Возвращает линию хлыста и концы побегов"""
+    g = np.random.default_rng(seed); a = g.uniform(0, TAU); P = ruka.curve([(x, y, -.04), (x + bend * .3 * math.cos(a), y + bend * .3 * math.sin(a), H * .33), (x + bend * math.cos(a), y + bend * math.sin(a), H * .68), (x + bend * .5 * math.cos(a + .8), y + bend * .5 * math.sin(a + .8), H)], 17); BK = ('#6a4e40', '#5d4437', '#775a4a'); how = k.how
+    k.size(.05, max(r * .8, .004), 1.7); k.pipe(P, np.linspace(r, r * .36, 17), BK, M, 9, shine=.1, **k.how); tips = []
+    for i in range(shoots):
+        t = .36 + .56 * (i + g.uniform(0, .6)) / shoots; j = int(t * 16); b = a + i * 2.4 + g.uniform(-.3, .3); L = H * g.uniform(.16, .26) * (1.15 - t * .5); p = P[j]; q = np.array([p, p + [L * .5 * math.cos(b), L * .5 * math.sin(b), L * .40], p + [L * .72 * math.cos(b), L * .72 * math.sin(b), L * .95]]); Q = ruka.curve(q, 9); k.pipe(Q, np.linspace(r * .52, r * .22, 9), BK, M, 7, L=.035, W=max(r * .45, .0025), cover=1.6); tips.append(Q)
+    k.size(**how)
+    for Q in [P[6:], *tips]:
+        n = max(2, int(len(Q) / 2.6)) if buds else 0
+        for i in range(n): u = (i + .6) / n * (len(Q) - 1); j = int(u); p = Q[j] + (Q[min(j + 1, len(Q) - 1)] - Q[j]) * (u - j); b = g.uniform(0, TAU); d = np.array([math.cos(b), math.sin(b), .9]); k.lump(p + d * r * .5, (r * .55, r * .5, r * .95), ('#7d6a4c', '#8b7a55'), M, .05, (5, 7), r, r * .35, 1.5)
+        if leaves:
+            for m in range(3): b = g.uniform(0, TAU); d = np.array([math.cos(b) * .8, math.sin(b) * .8, .8]); p = Q[-1] - (Q[-1] - Q[-3]) * .22 * m; leaflet(k, p, d, r * g.uniform(4.2, 6.), M)
+    return P, tips
+
+
+def leaflet(k, p, d, L, M=None, cols=('#7f9a48', '#8ca653', '#728d40')):
+    """листок в два-три мазка: снизу темнее"""
+    d = nrm(np.asarray(d, float)); n = nrm(np.cross(np.cross(d, (0, 0, 1.)), d) + [0, 0, .2]); p = np.asarray(p, float)
+    if M is not None: R = np.asarray(M)[:3, :3]; p = ruka.put(p, M); d = R @ d; n = R @ n
+    u = np.cross(d, n); c = k.near(cols); k.stroke(p + d * L * .5 + u * L * .10, d, n, c[0], L * .50, L * .17, .05, .35); k.stroke(p + d * L * .52 - u * L * .08 + n * .001, d, n, c[2], L * .46, L * .13, .05, .35)
+
+
+def tied(k, x0, y0, x1, y1, z, r, cols, stripe=None, tail=.12, seed=0):
+    """подвязано тряпкой: два витка вокруг ветки и кола, узел, два хвоста висят"""
+    g = np.random.default_rng(seed); c = np.array([(x0 + x1) / 2, (y0 + y1) / 2]); a = math.atan2(y1 - y0, x1 - x0); R = math.hypot(x1 - x0, y1 - y0) / 2 + r; f = np.array([math.cos(a), math.sin(a)]); s = np.array([-f[1], f[0]]); t = np.linspace(0, TAU, 21); wide = .017
+    for i, dz in enumerate((-.012, .014)):
+        q = np.stack([np.r_[c + f * R * math.cos(b) + s * (r * 1.6) * math.sin(b), z + dz + .010 * math.sin(b + i * 2)] for b in t]); n = np.stack([np.r_[f * math.cos(b) / R + s * math.sin(b) / (r * 1.6), 0] for b in t]); n = nrm(n); P = np.stack([q + [0, 0, -wide], q + n * .004, q + [0, 0, wide]], 1); k.grid(P, FLAT, col=k.under(cols, .85), smooth=True); k.brush(P, cols, .024, .0062, 2.2, 0, .08, out=-1, loop=True)
+        if stripe: k.trail(q + n * .004, n, stripe, .02, .0028, 0, lay=.006)
+    o = np.r_[c + s * r * 2.3, z]; k.lump(o, (.017, .014, .019), cols, None, .1, (7, 9), .014, .006, 2.2)
+    for i, b in enumerate((-.5, .45)):
+        d = np.r_[f * math.sin(b) * .5 + s * .30, 0]; L = tail * g.uniform(.8, 1.2); C = ruka.curve([o, o + d * L * .5 + [0, 0, -.03], o + d * L * .7 + [0, 0, -L * .6], o + d * L * (.8 + .3 * i) + [0, 0, -L]], 9); u = np.r_[f, 0]; P = np.stack([C + u * v * np.linspace(.008, .019, 9)[:, None] + np.r_[s, 0] * .004 * np.sin(np.linspace(0, 5, 9) + v)[:, None] for v in (-1, 0, 1)], 1); k.cloth(P, cols)
+        if stripe: k.trail(P[:, 1], np.tile(np.r_[s, 0], (9, 1)), stripe, .018, .0026, 0, lay=.007)
+
+
+@thing
+def grach():
+    """грач в борозде: клюв светлый у основания, крылья сложены, голова набок"""
+    k = Live(161, .05, .012, 1.6); B = ('#23252d', '#2b2e38', '#1c1d24'); M = at(0, 0, .235, 0, -.30, 0); k.lump((0, 0, 0), (.165, .078, .085), B, M, .03, (9, 13), .06, .015, 2.2); k.lump((.150, .012, .355), (.056, .045, .047), B, None, .04, (8, 11), .03, .011, 2.2); k.pipe([(.075, .004, .285), (.115, .008, .325), (.150, .012, .355)], [.062, .050, .044], B, n=10, L=.04, W=.012)
+    k.pipe([(.190, .016, .355), (.235, .022, .343), (.272, .027, .322)], [.0165, .0105, .0030], ('#8f887c', '#7d766b'), n=8, L=.02, W=.006); k.blob((.176, .050, .368), .006, '#0d0d10', (5, 6)); k.stroke((.172, .0565, .371), (1, 0, 0), (0, 1, .2), '#8a93a8', .0035, .0018, 0, 0)
+    for s in (-1, 1):
+        P = np.array([[(x, s * (.070 - .055 * abs(t) ** 2 * (x < -.12) + .010 * math.sin(3 * t)) * (1 if x > -.18 else .55), .235 - .30 * x * -1 * .32 + .062 * t - .02 * abs(x) * 2) for t in (-1, -.3, .4, 1)] for x in np.linspace(.09, -.27, 9)]); k.grid(P, FLAT, col=k.under(B, .9), smooth=True); k.brush(P, ('#262a36', '#31374a', '#1d1f28'), .07, .013, 2.2, 0, .10, out=s); k.brush(P, B, .07, .013, 1., 0, .1, out=-s)
+        k.rope([(-.005, s * .035, .17), (.004, s * .038, .09), (-.004, s * .038, .012)], .0085, '#2a2622', 6)
+        for a in (-.45, 0, .45, math.pi): k.rope([(-.004, s * .038, .012), (-.004 + .050 * math.cos(a), s * .038 + .050 * math.sin(a), .006)], .0052, '#2a2622', 4)
+    P = np.array([[(-.12 - .19 * t, y * (.045 + .025 * t), .195 - .085 * t) for y in (-1, 0, 1)] for t in np.linspace(0, 1, 5)]); k.cloth(P, B); k.touch(0, 0, .010, .17, .10, dark=.85); return k
+
+
+@thing
+def prutik():
+    """прутик из барского сада: воткнут у избы, подвязан к колышку тряпкой от старой рубахи"""
+    k = Live(151, .05, .0085, 1.9); g = k.g; scion(k, 0, 0, 1.28, .0092, 5, .045); k.log((.052, .012, -.05), (.040, .006, .93), .0165, .0140, OLD[1], end=CUT[0] if isinstance(CUT, tuple) else CUT, n=9, bend=.006); tied(k, .012, .0, .046, .01, .63, .015, RAG, ('#c2b49c',), .13, 2)
+    # лунка: землю примяли ладонями и полили
+    a = np.linspace(0, TAU, 25); P = np.array([[(q * (1 + .06 * math.sin(3 * t + 1)) * math.cos(t), q * (1 + .06 * math.sin(2 * t)) * math.sin(t), z) for t in a] for q, z in ((.0, .035), (.09, .03), (.16, .045), (.215, .075), (.27, .055), (.34, -.03))]); P[:, -1] = P[:, 0]; k.grid(P, FLAT, col=k.under(TILTH, .85), smooth=True); k.brush(P, TILTH, .040, .0125, 2.2, 1, .25, .08, out=1, loop=True); clods(k, 9, (-.33, .33), (-.33, .33), (.010, .024), .02); k.touch(0, 0, .04, .055, dark=.9); k.touch(.05, .01, .045, .05, dark=.85)
+    return k
+
+
+@thing
+def prutik_tsvet():
+    """шестая весна: деревце по плечо, кора потемнела, на одном побеге первый цветок"""
+    k = Live(152, .05, .0085, 1.9); P, tips = scion(k, 0, 0, 1.86, .0185, 8, .05, 5); k.log((.075, .012, -.05), (.058, .006, .98), .0175, .0150, OLD[0], end=OLD[3], n=9, bend=.008); tied(k, .012, .0, .066, .01, .70, .017, ('#8d857a', '#9a9287', '#80786d'), None, .09, 4)
+    # цветок: пять вогнутых лепестков, снаружи розовее, тычинки, рядом три бутона и листья розеткой. Смотрит от ствола
+    Q = tips[2]; ax = nrm(np.array([.75, .42, .45])); c = Q[-1] + ax * .030 + [0, 0, .016]; u = nrm(np.cross(ax, (0, 0, 1.))); w = np.cross(u, ax); r = np.random.default_rng(7); WH, PK, RS = (np.array(lin(q)) for q in ('#fbf1e6', '#efb3ac', '#cf6673')); k.rope([Q[-1], Q[-1] + ax * .014 + [0, 0, .010], c], .0022, '#7f9a48')
+    def bloom(o, ax, size, open_, pink):
+        u = nrm(np.cross(ax, (0, 0, 1.))); w = np.cross(u, ax); turn = r.uniform(0, 1.2)
+        for i in range(5):
+            a = turn + i * TAU / 5 + r.normal(0, .06); d = u * math.cos(a) + w * math.sin(a); e = np.cross(ax, d); lift = open_ + r.normal(0, .06); curl = r.uniform(.5, 1.2); wide = r.uniform(.88, 1.10); U, V = np.linspace(0, 1, 9), np.linspace(-1, 1, 9); P = np.empty((9, 9, 3)); K = np.empty((9, 9, 3))
+            for m, x in enumerate(U):
+                half = .40 * wide * math.sin(math.pi * min(.999, .05 + .80 * x)) ** 1.15
+                for n, y in enumerate(V): out = (.08 + .94 * x) * (1 - .10 * x * x * y * y); g_ = lift * (.35 + .65 * x); P[m, n] = o + d * size * out * math.cos(g_) + e * size * half * y + ax * size * (out * math.sin(g_) + .30 * y * y * x - .16 * curl * x ** 3 + .020 * i); q = min(1, pink * (.10 + .85 * x * x * (.30 + .70 * y * y) + .20 * y * y)); K[m, n] = WH + (PK - WH) * q; K[m, n] += (RS - K[m, n]) * .28 * pink * y * y * x
+            k.grid(P, FLAT, col=K.reshape(-1, 3), smooth=True)
+            for y in (-.45, .05, .5): p0, p1 = P[3, int((y + 1) * 4)], P[7, int((y + 1) * 4)]; k.stroke((p0 + p1) / 2 + ax * .0009, p1 - p0, ax, K[5, int((y + 1) * 4)] * 1.02, size * .22, size * .050, 0, .15)
+        for i in range(13): a = r.uniform(0, TAU); d = nrm(ax * .9 + (u * math.cos(a) + w * math.sin(a)) * r.uniform(.25, .6)); L = size * r.uniform(.28, .44); k.rope([o + ax * size * .03, o + d * L], size * .013, '#d8d3b4', 4); k.lump(o + d * L, (size * .036,) * 3, ('#c99a35', '#b98a2c'), None, .05, (5, 6), size * .04, size * .025, 1.6)
+    bloom(c, ax, .040, .50, .80)
+    for d, z in (((-.55, .75, .55), .046), ((.45, -.80, .40), .050), ((-.15, .0, 1.), .044)): d = nrm(np.array(d)); p = Q[-1] + d * z; k.rope([Q[-1], Q[-1] + d * z * .5 + [0, 0, -.003], p], .0018, '#7f9a48'); k.lump(p, (.0090, .0090, .0115), ('#b9606f', '#c87682', '#d9a0a4'), None, .05, (8, 10), .009, .0045, 2.4); k.lump(p - d * .008, (.0058,) * 3, ('#7f9a48',), None, .05, (5, 7), .006, .004, 1.6)
+    for i in range(6): a = i * 1.05 + .3; k.leaf(Q[-1], u * math.cos(a) + w * math.sin(a) - ax * .10 + [0, 0, .12], ax, .046 + .010 * (i % 3), .0135, ('#8fa95a', '#9db866', '#7f9a48')[i % 3], .10)
+    a = np.linspace(0, TAU, 21); R = np.array([[(q * math.cos(t), q * math.sin(t), z) for t in a] for q, z in ((.0, .03), (.14, .025), (.26, -.02))]); R[:, -1] = R[:, 0]; k.grid(R, FLAT, col=k.under(TILTH, .85), smooth=True); k.brush(R, ('#4c4035', '#574a3d', '#43382f'), .04, .013, 2., 1, .25, out=1, loop=True); k.touch(0, 0, .035, .07, dark=.9); return k
+
+
+@thing
+def prutiki():
+    """четыре прутика издалека: колышек, хлыст и тряпка, больше отсюда не видно"""
+    k = Live(153, .16, .030, 1.0); g = k.g; T = (('#a89b86',), ('#9a5a4c',), ('#8f97a4',), ('#b3a794',))
+    for i, (x, y) in enumerate(((-1.7, -1.6), (1.6, -1.8), (-1.5, 1.7), (1.8, 1.5))):
+        x, y = x + g.normal(0, .18), y + g.normal(0, .18); H = g.uniform(1.35, 1.7); b = g.uniform(0, TAU); top = np.array([x + .10 * math.cos(b), y + .10 * math.sin(b), H]); k.log((x + .06, y, -.5), (x + .05, y, .95), .021, .018, OLD[i], n=6); Kit.rope(k, [(x, y, -.4), (x, y, H * .5), top], .013, '#5f473a', 5)
+        for j in range(4): t = .5 + .13 * j; a = b + j * 2.4; p = np.array([x, y, H * t]); Kit.rope(k, [p, p + [.16 * math.cos(a), .16 * math.sin(a), .20]], .007, '#6b5142', 4)
+        for j in range(6): a = g.uniform(0, TAU); k.stroke(top + [g.normal(0, .12), g.normal(0, .12), g.uniform(-.6, .04)], (math.cos(a), math.sin(a), .6), (math.cos(a + 1.5), math.sin(a + 1.5), .5), '#87a04c', .035, .018, 0, .5)
+        Kit.blob(k, (x + .02, y, .64), (.050, .034, .040), T[i][0], (6, 8), wob=.1); Kit.plain(k, (x + .03, y - .035, .56), (.030, .008, .17), T[i][0], (.15, .1, 0)); k.touch(x, y, .02, .17, dark=.75); Kit.blob(k, (x, y, -.02), (.25, .24, .075), TILTH[i % 3], (5, 11), wob=.12)
+    return k
+
+
+@thing
+def cherenki():
+    """охапка черенков из барского сада: связаны мочалом, концы срезаны наискось"""
+    k = Live(154, .07, .0085, 1.6); g = k.g
+    for i in range(34): a = g.uniform(0, TAU); r = .085 * math.sqrt(g.uniform(0, 1)); L = g.uniform(.95, 1.25); s = 1 + g.uniform(.3, 1.5); y, z = r * math.cos(a), .085 + r * math.sin(a); P = ruka.curve([(-.55, y * 1.1, z), (0, y * .7, z), (L * .6, y * s * 1.2, z + .05 + g.uniform(-.03, .06)), (L, y * s * 2.2 + g.normal(0, .03), max(.012, z + .06 + g.normal(0, .07)))], 9); k.pipe(P, np.linspace(.0085, .0032, 9), ('#6a4e40', '#5d4437', '#775a4a'), n=7, L=.06, W=.006, cover=1.3); k.disc(P[0], (-1., g.normal(0, .3), .5), .0088, '#c2ab82', rings=False, n=7)
+    for x in (-.16, -.13, -.10): k.trail([(x, .078 * math.cos(t), .085 + .078 * math.sin(t)) for t in np.linspace(0, TAU, 17)], [(0, math.cos(t), math.sin(t)) for t in np.linspace(0, TAU, 17)], ('#a3916c', '#b09e78'), .026, .008, 0, lay=.010)
+    k.touch(.1, 0, .012, .75, .19, dark=.85); return k
+
+
+@thing
+def pen():
+    """свежий пень старой яблони: светлый срез, щепа, рядом чурбак и сучья"""
+    k = Live(155, .10, .019, 1.4); g = k.g; k.pipe([(0, 0, -.12), (0, 0, .02), (.01, 0, .17), (.02, .01, .36)], [.34, .27, .215, .20], BARK, n=16, **k.how); k.slab((.02, .01, .362), (.10, -.06, 1.), .196, ('#b89666', '#c4a272', '#aa8859'), None, .05, 16, 4, L=.055, W=.016, cover=2.2, paint=lambda u, v, c: c * (.84 + .22 * u)[:, None]); k.touch(0, 0, .015, .40, dark=.9)
+    k.litter(.1, -.1, .85, 60, ('#c4a272', '#b08d5e', '#d0b184'), .075, .028); k.log((.62, -.42, .11), (1.15, -.10, .11), .105, .10, BARK, n=12); k.touch(.88, -.26, .012, .36, .14, .54, dark=.85)
+    for i in range(7): a = .5 + g.uniform(-.35, .35); x, y = g.uniform(-1.1, -.3), g.uniform(-.1, .75); L = g.uniform(.9, 1.7); d = np.array([math.cos(a), math.sin(a), 0]); p = np.array([x, y, .03 + .035 * i]); k.pipe(ruka.curve([p - d * L / 2, p + [0, 0, .03], p + d * L / 2 + [0, 0, g.uniform(.0, .10)]], 7), np.linspace(.030, .009, 7), BARK, n=7, **k.how); [Kit.rope(k, [p + d * L * t, p + d * L * (t + .16) + [.16 * s * -d[1], .16 * s * d[0], g.uniform(.0, .14)]], .006, '#4f3d32', 4) for t in (.05, .2, .33) for s in (-1, 1)]
+    k.touch(-.6, .35, .012, .85, .45, .5, dark=.7); return k
+
+
+def bricks(k, rows, cols, size=(.268, .132, .070), gap=.055, L=.05, W=.0125, tones=RAW, skip=(), wild=.045, M=None):
+    """кирпичи рядами плашмя, вразнобой. Возвращает место каждого"""
+    out = {}
+    for i in range(rows):
+        for j in range(cols):
+            if (i, j) in skip: continue
+            x = (j - (cols - 1) / 2) * (size[0] + gap) + (i % 2) * .09 + k.g.normal(0, wild * .35); y = (i - (rows - 1) / 2) * (size[1] + gap * .8) + k.g.normal(0, wild * .2); m = at(x, y, size[2] / 2 + .006, 0, 0, k.g.normal(0, wild)); m = m if M is None else M @ m; k.bar((0, 0, 0), np.array(size) * k.g.uniform(.975, 1.02, 3), k.near(tones), m, .005, 9., 20, L=L, W=W, cover=1.9, dark=.84); k.touch(0, 0, -size[2] / 2 - .002, size[0] * .58, size[1] * .66, dark=.75, M=m); out[i, j] = m
+    return out
+
+
+@thing
+def syrec_lapa():
+    """сырец сохнет рядами на песке, по одному кирпичу прошлась гусыня"""
+    k = Live(156, .05, .0125, 1.9); g = k.g; x = np.linspace(-1.35, 1.35, 15); y = np.linspace(-.72, .74, 9); X, Y = np.meshgrid(x, y, indexing='ij'); e = np.minimum(1.35 - np.abs(X), .73 - np.abs(Y)); Z = np.where(e < .02, -.24, np.where(e < .14, -.03, .004)) + .004 * ruka.noise(np.stack([X * 4, Y * 4, 0 * X], -1).reshape(-1, 3), 3).reshape(X.shape); P = np.stack([X + .05 * np.sin(Y * 5), Y + .05 * np.sin(X * 4), Z], -1); SAND = ('#7f6a50', '#8a755a', '#745f47'); k.grid(P, FLAT, col=k.under(SAND, .85), smooth=True); k.brush(P, SAND, .11, .026, 1.8, 0, .35, out=1)
+    B = bricks(k, 6, 7, L=.034, W=.0145, skip={(5, 6), (0, 6), (5, 0)}); M = B[1, 3]; top = .035
+    # след: три пальца, перепонка между ними вдавлена мельче, сзади точка
+    H = M @ at(-.045, -.004, top + .0015, 0, 0, .16); toes = [(.0, .098), (.50, .084), (-.50, .084)]; web = [(-.014, 0), (.068 * math.cos(-.50), .068 * math.sin(-.50)), (.058, -.014), (.080, 0), (.058, .014), (.068 * math.cos(.50), .068 * math.sin(.50))]; k.patch(web, ('#5f4a39', '#69533f'), H, .0035, .02, .0062, 2.4, 0, fill=False)
+    for a, L in toes: q = np.array([(L * t * math.cos(a), L * t * math.sin(a), .006) for t in np.linspace(-.12, 1, 7)]); k.trail(ruka.put(q, H), np.tile(H[:3, 2], (7, 1)), ('#3a2c22',), .020, .0082, 0, 0, .05, .004); k.stroke(ruka.put(q[-1], H), H[:3, :3] @ (math.cos(a), math.sin(a), 0), H[:3, 2], '#2e231b', .012, .0046, 0, .05)
+    for a, L in toes: q = np.array([(L * t * math.cos(a) + .0090 * math.sin(a) * -1, L * t * math.sin(a) + .0092, .006) for t in np.linspace(.1, .95, 6)]); k.trail(ruka.put(q, H), np.tile(H[:3, 2], (6, 1)), ('#ac9274',), .018, .0018, 0, 0, .05, .006)      # край, поднятый лапой, ловит свет
+    # рогожа, которой их укрывают от дождя, откинута
+    t = np.linspace(0, 1, 13); v = np.linspace(-.62, .62, 9); C = np.array([[(-1.02 - .55 * a + .02 * math.sin(b * 9), b * (1 + .05 * math.sin(a * 5)) + .05, .018 + .12 * math.sin(min(a * 2.3, 1) * math.pi) * (1 + .3 * math.sin(b * 7)) + .01 * math.sin(a * 22)) for b in v] for a in t]); MAT_ = ('#8f7d58', '#9c8a63', '#81704e'); k.grid(C, FLAT, col=k.under(MAT_, .8), smooth=True); k.brush(C, MAT_, .06, .016, 2.2, 1, .06, out=1); k.brush(C, MAT_, .06, .016, 1.2, 1, .06, out=-1); k.touch(-1.25, .05, .01, .42, .75, dark=.7)
+    k.litter(0, 0, 1.5, 60, ('#a08c60', '#8f7c54', '#b09c70'), .10, .009); return k
+
+
+@thing
+def pech_kirpich():
+    """напольная печь: толстые стены из битого кирпича и глины, два устья, над ними навес на столбах. Внутри темно, жар рисует страница. Устья в сторону минус y"""
+    k = Live(157, .20, .042, 1.15); g = k.g; HX, HY, H = 3.1, 2.3, 2.55; OLDB = ('#7a4a3a', '#875544', '#6c4133', '#8f6350', '#5d392d'); CLAYW = ('#7b5b47', '#866652', '#6e503e')
+    def wall(ax, s, keep=None):      # стена из кирпича: каждый кирпич одним мазком, книзу шире
+        L = HX if ax == 'y' else HY; n = 27; u = np.linspace(-L, L, n); z = np.linspace(-.35, H, 9); b = lambda zz: .34 * (1 - np.clip(zz, 0, H) / H) ** 1.2
+        P = np.array([[((a * (1 + b(q) / L)), s * ((HY if ax == 'y' else HX) + b(q)), q) if ax == 'y' else (s * (HX + b(q)), a * (1 + b(q) / L), q) for q in z] for a in u]); P += ruka.noise(P, 5, 1.2)[..., None] * .03
+        if keep is None: k.grid(P, FLAT, col=k.under(('#5a4539', '#64503f'), .85), smooth=True)
+        else:
+            for i in range(n - 1):
+                for j in range(8):
+                    if keep((u[i] + u[i + 1]) / 2, (z[j] + z[j + 1]) / 2): k.add([P[i, j], P[i + 1, j], P[i + 1, j + 1], P[i, j + 1]], [[0, 1, 2, 3]], FLAT, col=k.under(('#5a4539', '#64503f'), .85))
+        N = np.array((0, s, .13) if ax == 'y' else (s, 0, .13), float); r = 0
+        for zz in np.arange(.06, H - .02, .118):
+            r += 1
+            for a in np.arange(-L + (r % 2) * .16, L, .315):
+                if keep and not keep(a, zz): continue
+                if g.random() < .06: continue
+                q = [a * (1 + b(zz) / L) + g.normal(0, .012), s * ((HY if ax == 'y' else HX) + b(zz)), zz + g.normal(0, .008)]; q = q if ax == 'y' else [q[1], q[0], q[2]]; q = np.array(q) + ruka.noise(np.array([q]), 5, 1.2)[0] * .03; sm = .55 if (keep and zz > .8 and min(abs(a - m) for m in (-1.25, 1.25)) < .42 and zz < 1.9) else 1.; k.stroke(q + N * .020, (1, 0, 0) if ax == 'y' else (0, 1, 0), N, np.array(lin(OLDB[g.integers(5)])) * g.uniform(.88, 1.1) * sm, .142, .049, 0, .08)
+    arch = lambda a, zz: all(not (abs(a - m) < .40 and (zz < .62 or (zz - .62) ** 2 + (a - m) ** 2 < .16)) for m in (-1.25, 1.25)); wall('y', -1, arch); wall('y', 1); wall('x', -1); wall('x', 1)
+    for m in (-1.25, 1.25):      # устье: свод, внутри копоть и под
+        t = np.linspace(0, math.pi, 13); prof = [(m - .40, -.05), *[(m - .40 * math.cos(q), .62 + .40 * math.sin(q)) for q in t], (m + .40, -.05)]; IN = np.array([[(x, yy, z) for x, z in prof] for yy in (-HY - .30, -HY + .5, -HY + 1.5)]); k.grid(IN, FLAT, col='#2a1d18', smooth=True); k.add([(m - .42, -HY + 1.5, -.05), (m + .42, -HY + 1.5, -.05), (m + .42, -HY + 1.5, 1.1), (m - .42, -HY + 1.5, 1.1)], [[0, 1, 2, 3]], FLAT, col='#3d2119'); k.add([(m - .40, -HY - .35, .03), (m + .40, -HY - .35, .03), (m + .40, -HY + 1.5, .03), (m - .40, -HY + 1.5, .03)], [[0, 1, 2, 3]], FLAT, col='#33241d')
+        for q in np.linspace(.08, math.pi - .08, 11): d = np.array([-math.cos(q), 0, math.sin(q)]); yy = -HY - .34 * (1 - (.62 + .47 * math.sin(q)) / H) ** 1.2 - .045; k.stroke(np.array([m, yy, .62]) + d * .485, d, (0, -1., .13), OLDB[g.integers(4)], .085, .050, 0, .08)
+        k.touch(m, -HY - .55, .02, .60, .34, dark=.75); clods(k, 7, (m - .55, m + .55), (-HY - .95, -HY - .45), (.03, .07), 0, ('#4a4440', '#575049', '#3a3532'))
+    top = np.array([[(x, y, H + .10 * (1 - max(abs(x) / HX, abs(y) / HY) ** 4) + .03 * math.sin(x * 3 + y * 2)) for y in np.linspace(-HY, HY, 9)] for x in np.linspace(-HX, HX, 11)]); k.grid(top, FLAT, col=k.under(CLAYW, .8), smooth=True); k.brush(top, CLAYW, .20, .05, 1.2, 0, .5, out=1)
+    # навес: столбы, прогоны, тёс внахлёст. Опирается на землю, а не на печь
+    zt = lambda y: 4.35 - .16 * (y + 3.9)
+    for x in (-3.9, 0, 3.9):
+        for y in (-3.9, 3.0): k.log((x, y, -.5), (x + g.normal(0, .03), y, zt(y)), .105, .09, ('#4e4238', '#5a4c40', '#443930'), n=9, bend=.03); k.touch(x, y, .02, .20, dark=.85)
+    for y in (-3.9, 3.0): k.log((-4.4, y, zt(y) + .06), (4.4, y, zt(y) + .06), .085, .08, OLD, n=9, bend=.03)
+    for x in np.arange(-4.4, 4.5, .27): k.board((x, -.45, zt(-.45) + .20 + .03 * (int(round(x / .27)) % 2)), (.29, 8.0 + g.uniform(-.25, .25), .035), ('#6a5d4e', '#776856', '#5d5144', '#83735f')[g.integers(4)], (-.159, 0, g.normal(0, .008)))
+    # дрова у стены и сырец в клетках по другую сторону
+    for i in range(3):
+        for j in range(9 - i): y = -1.9 + j * .34 + i * .17; k.log((3.75, y, .16 + i * .27), (4.75, y + g.normal(0, .02), .16 + i * .27), .145, .135, BARK, n=8)
+    k.touch(4.25, -.5, .02, .7, 1.7, dark=.8); k.touch(0, -HY - .3, .02, 3.4, .40, dark=.8); k.touch(0, HY + .3, .02, 3.4, .40, dark=.8); [k.touch(s * (HX + .32), 0, .02, .4, 2.4, dark=.8) for s in (-1, 1)]; return k
+
+
+@thing
+def kletka():
+    """сырец сложен клеткой, чтобы продувало: через щели видно насквозь"""
+    k = Live(158, .11, .026, 1.1); g = k.g; n = 0
+    for i in range(9):
+        for j in range(7):
+            if i > 6 and j > 4 - (i - 7): continue
+            x = (j - 3) * .30; m = at(x, 0, .075 + i * .135, 0, 0, math.pi / 2 + (.32 if i % 2 else -.32) + g.normal(0, .03)); Kit.plain(k, (0, 0, 0), (.27, .13, .125), k.near(RAW)[1], M=m); k.stroke(ruka.put(np.array([0, -.067, 0.]), m), m[:3, 0], -m[:3, 1], k.near(RAW)[2], .125, .055, 0, .08); k.stroke(ruka.put(np.array([-.137, 0, 0.]), m), (0, 0, 1.), -m[:3, 0], k.near(RAW)[1], .058, .055, 0, .08)
+    k.touch(0, 0, .015, 1.15, .28, dark=.85); return k
+
+
+@thing
+def kirpichi():
+    """обожжённый кирпич: стопка, сверху битый"""
+    k = Live(159, .08, .019, 1.5); g = k.g
+    for i in range(5):
+        for j in range(4):
+            for q in range(2):
+                if i == 4 and (j > 1 or q): continue
+                x, y = ((j - 1.5) * .272, (q - .5) * .138 * 2) if i % 2 else ((j - 1.5) * .272, (q - .5) * .138 * 2); k.bar((x + g.normal(0, .010), y + g.normal(0, .010), .036 + i * .073), (.262, .262 if False else .130 * 2, .068), k.near(FIRED), at(0, 0, 0), .006, 10., 16, L=.07, W=.018, cover=1.5, dark=.8)
+    for x, y, a in ((.72, .10, .4), (.66, -.24, 1.5), (-.70, -.20, 2.2)): k.bar((0, 0, 0), (.17, .13, .068), k.near(FIRED), at(x, y, .036, 0, 0, a), .010, 7., 16, L=.05, W=.017, cover=1.7, dark=.8); k.touch(x, y, .01, .13, .10, dark=.8)
+    k.touch(0, 0, .012, .66, .36, dark=.9); k.litter(.1, 0, 1.0, 30, ('#8c4334', '#74372d'), .035, .018); return k
+
+
+@thing
+def stena_krasnaya():
+    """первая красная стена: угол будущего дома, окно с перемычкой, верх ступенями ещё не выложен, рядом козлы с доской. Лицом в сторону минус y"""
+    k = Live(160, .12, .030, 1.2); g = k.g; L, D, H = 5.6, 2.6, 2.75; MORT = ('#6f4d40', '#775548', '#684638'); hole = lambda x, z: abs(x - .75) < .55 and .85 < z < 2.15
+    top = lambda x: H - (0 if x < .3 else .15 * math.ceil((x - .3) / .55)); step = .082
+    def face(o, u, n, wide, high, gap=lambda a, z: False):
+        o, u, n = (np.asarray(q, float) for q in (o, u, n)); W_ = np.linspace(0, wide, int(wide / .14) + 1)
+        for a, b in zip(W_[:-1], W_[1:]):
+            m = (a + b) / 2; seg = [(0, high(m))]
+            if any(gap(m, z) for z in (1.2, 1.5)): seg = [(0, .85), (2.15, high(m))]
+            for z0, z1 in seg:
+                if z1 > z0: k.add([o + u * a + [0, 0, z0 - (.3 if z0 == 0 else 0)], o + u * b + [0, 0, z0 - (.3 if z0 == 0 else 0)], o + u * b + [0, 0, z1], o + u * a + [0, 0, z1]], [[0, 1, 2, 3]], FLAT, col=k.under(MORT, .72))
+        r = 0
+        for z in np.arange(step / 2, H, step):
+            r += 1; a = (r % 2) * .07
+            while a < wide - .02:
+                w = .265 if r % 6 else .128; w = min(w, wide - a); m = a + w / 2
+                if z < high(m) - .01 and not gap(m, z): pt = o + u * m + [0, 0, z]; q = float(ruka.noise(pt[None] * 1.1, 3)[0]); k.stroke(pt + [0, 0, g.normal(0, .003)] + n * .012, u + [0, 0, g.normal(0, .012)], n, np.array(lin(FIRED[int(g.choice(5, p=(.30, .28, .20, .12, .10)))])) * (.93 + .13 * q) * g.uniform(.95, 1.05), w / 2 - .002, step / 2 - .003, 0, .10)
+                a += w
+    face((-L / 2, -D / 2, 0), (1, 0, 0), (0, -1, 0), L, lambda a: top(a - L / 2), lambda a, z: hole(a - L / 2, z)); face((-L / 2, D / 2, 0), (0, -1, 0), (-1, 0, 0), D, lambda a: H - .15 * math.floor(max(0, (1.2 - a)) / .30)); T_ = .40
+    face((L / 2, -D / 2 + T_, 0), (-1, 0, 0), (0, 1, 0), L - T_, lambda a: top(L / 2 - a), lambda a, z: hole(L / 2 - a, z)); face((L / 2, -D / 2, 0), (0, 1, 0), (1, 0, 0), T_, lambda a: top(L / 2)); face((-L / 2 + T_, -D / 2 + T_, 0), (0, 1, 0), (1, 0, 0), D - T_, lambda a: H - .15 * math.floor(max(0, (1.2 - (D - T_ - a))) / .30))
+    for x in np.arange(-L / 2, L / 2, .14): z = top(x + .07); k.board((x + .07, -D / 2 + T_ / 2, z - .02), (.135, T_, .04), FIRED[int(g.integers(5))])      # верх кладки
+    for i in range(int(D / .14)): y = D / 2 - .07 - i * .14; z = H - .15 * math.floor(max(0, (1.2 - (D / 2 - y))) / .30); k.board((-L / 2 + T_ / 2, y, z - .02), (T_, .135, .04), FIRED[int(g.integers(5))])
+    for s in (-1, 1): k.add([(.75 + s * .55, -D / 2, .85), (.75 + s * .55, -D / 2 + T_, .85), (.75 + s * .55, -D / 2 + T_, 2.15), (.75 + s * .55, -D / 2, 2.15)], [[0, 1, 2, 3]], FLAT, col=k.under(FIRED, .55))
+    for i, a in enumerate(np.linspace(-.52, .52, 11)): k.stroke((.75 + a * 1.12, -D / 2 - .020, 2.235 + .035 * math.cos(a * 2.4)), (a * .35, 0, 1.), (0, -1., 0), FIRED[(i * 2 + 1) % 5], .125, .048, 0, .06)      # перемычка кирпичом на ребро
+    k.board((.75, -D / 2 + .15, .83), (1.2, .44, .06), NEW[1]); [k.log((x, -D / 2 - .85, -.3), (x, -D / 2 - .85, 1.55), .05, .045, OLD, n=9) for x in (-2.4, .1)]; [k.log((x, -D / 2 - .95, 1.30), (x, -D / 2 - .02, 1.30), .042, .04, OLD, n=8) for x in (-2.4, .1)]; [k.board((-1.15, -D / 2 - .72 + .24 * i, 1.365), (3.3, .22, .045), NEW, (0, 0, g.normal(0, .01))) for i in range(3)]
+    k.lump((-2.1, -D / 2 - .5, 1.43), (.16, .13, .05), MORT, None, .12, (6, 11), .06, .02, 1.8); [k.bar((x, -D / 2 - .45, 1.425), (.262, .13, .068), k.near(FIRED), at(0, 0, 0, 0, 0, 0), .006, 9., 14, L=.07, W=.019, cover=1.5) for x in (-.55, -.24)]; k.touch(0, -D / 2 - .1, .02, L / 2 + .1, .30, dark=.85); k.touch(-L / 2 - .08, 0, .02, .26, D / 2, dark=.8); [k.touch(x, -D / 2 - .85, .02, .13, dark=.85) for x in (-2.4, .1)]; k.litter(-.6, -1.9, 1.5, 46, ('#8c4334', '#74372d', '#8e7f6e'), .05, .024); return k
+
+
+@thing
+def gnezda():
+    """грачиное гнездо: тёмный ком прутьев в развилке"""
+    k = Live(161, .20, .016, 1.); g = k.g; k.lump((0, 0, .02), (.27, .25, .17), ('#3f342d', '#4a3d34', '#352b25'), None, .16, (8, 13), .10, .022, 1.5); n = 70; a = g.uniform(0, TAU, n)
+    for i in range(n): r = g.uniform(.15, .27); p = np.array([r * math.cos(a[i]), r * math.sin(a[i]), g.uniform(-.13, .17)]); k.stroke(p * 1.05, (-math.sin(a[i]) + g.normal(0, .5), math.cos(a[i]) + g.normal(0, .5), g.normal(0, .5)), (math.cos(a[i]), math.sin(a[i]), .3), ('#54453a', '#6a584a', '#3a302a')[g.integers(3)], .16, .008, 0, .5)
+    return k
+
+
+@thing
+def treshchina():
+    """трещина по стене церкви: побелка вдоль неё осыпалась до кирпича. Стена в сторону минус x, ноль у земли"""
+    k = Live(162, .07, .015, 1.8); g = k.g; M = np.array([[0, 0, 1., .0], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1]]); q = np.array([(-.10, 0), (.12, .55), (-.05, 1.0), (.22, 1.55), (.10, 2.05), (.42, 2.7), (.35, 3.2), (.70, 3.9), (.66, 4.5)]); r = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; t = np.linspace(0, r[-1], 70); C = np.stack([np.interp(t, r, q[:, 0]), np.interp(t, r, q[:, 1])], 1) + g.normal(0, .012, (70, 2))
+    for a, b, w, h in ((.02, 1.25, .30, .34), (.24, 2.85, .24, .30), (.60, 4.05, .16, .22)): e = np.linspace(0, TAU, 15)[:-1]; R = 1 + .28 * np.sin(3 * e + a * 9) + .16 * np.sin(5 * e + b); k.patch(np.c_[a + w * R * np.cos(e), b + h * R * np.sin(e)], ('#7f5344', '#8a5d4c', '#734a3d'), M, .010, .10, .026, 1.9, 0., edge=('#8f8778',))
+    k.trail(np.c_[np.full(70, .016), C], np.tile([1., 0, 0], (70, 1)), ('#231d1a',), .05, .017, 0, lay=.012)
+    for i in (12, 27, 41, 55): s = 1 if i % 2 else -1; e = np.array([C[i], C[i] + [s * .16, .13], C[i] + [s * .24, .34]]); k.trail(np.c_[np.full(3, .016), e], np.tile([1., 0, 0], (3, 1)), ('#2d2622',), .04, .008, 0, lay=.010)
+    k.litter(.45, 0, .55, 34, ('#b5ab9b', '#a59a89', '#8a5d4c'), .07, .035); return k
+
+
 def finish(k):
     """нормали наружу: где с изнанки неба видно больше, там грань вывернута; мягкая тень по обе стороны"""
     m = arrays(k, KINDS); p, n, tri = m['p'], m['n'], m['i']; ao, f1 = occlusion(p, n, p, tri, 48); back, f2 = occlusion(p, -n, p, tri, 48); bad = f2 > f1 + .10; n = np.where(bad[:, None], -n, n); ao = np.where(bad, back, ao); wood = m['mat'] == WOOD
@@ -1700,8 +1976,14 @@ def finish(k):
 
 
 def main():
-    pk = Pack(); kinds = {}; look = sys.argv[2] if len(sys.argv) > 2 else None; only = sys.argv[3].split(',') if len(sys.argv) > 3 else None; total = 0
+    pk = Pack(); kinds = {}; only = sys.argv[2].split(',') if len(sys.argv) > 2 else None; total = 0; had = {}
+    # python prep/veshchi.py ВЫХОД имя,имя: переделать только эти вещи, остальные взять из прошлого veshchi.bin там же. Быстро, пока вещь подбирают; напоследок собрать всё без имён
+    if only: raw = gzip.decompress(open(os.path.join(K.OUT, 'veshchi.bin'), 'rb').read()); n = int.from_bytes(raw[:4], 'little'); had = json.loads(raw[8:8 + n]); body = raw[8 + n:]
     for name, f in MODELS.items():
+        if only and name not in only and name in had['veshchi']:
+            for key, h in had.items():
+                if key.rsplit('.', 1)[0] == name and isinstance(h, dict) and 'o' in h: pk.add(key, np.frombuffer(body, '<' + h['t'], h['n'] * h['c'], h['o']), h['c'], h['norm'])
+            kinds[name] = had['veshchi'][name]; continue
         lib.R = A.R = np.random.default_rng(len(name) * 7 + 1); obozy.lib.R = lib.R; k = f(); p, n, c, ao, uv, kind, tri = finish(k); steps = [tri] + [lighter(p, n, np.sqrt(c), tri, e) for e in ERR[1:]]; steps = [t if len(t) else tri[:1] for t in steps]; lo, hi = p.min(0), p.max(0); half = float(np.abs(p).max()); hand = getattr(k, 'dabs', None)
         if hand: half = max(half, float(max(np.abs(q[:, :3]).max() for q in hand)))
         hand = ruka.finish(k, lambda q: u8(srgb8(q)), lambda q, m: occlusion(q, m, p, tri, 48)[0], half)

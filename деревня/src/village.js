@@ -8,6 +8,7 @@ import { Sails, Wash, cut } from './veter.js'
 import { freedom } from './melochi.js'
 import { glue, lay } from './veshchi.js'
 import { strokes } from './ruka.js'
+import { standing } from './pamyat.js'
 
 // Живая страница: чем управляет stranica.js. Одно на все годы, в обычной деревне всё выключено. uEdge: темнеют ли края картины, 1 да, в небе, в переходах и в фильме года 0 (main.js). uNook: темнота в том углу картины, где лежат слова: середина, радиус, сила
 export const PAGE = { uFocus: { value: new T.Vector4(0, 1, 0, 1) }, uWords: { value: null }, uInk: { value: new T.Vector4(0, 0.6, 0, 1) }, uPlace: { value: new T.Vector4(0, 0, 1, 1) }, uNook: { value: new T.Vector4(0, 0, 1, 0) }, uEdge: { value: 1 } }
@@ -161,14 +162,14 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
   const stand = (g, o, dark = true) => {
     const all = []; const body = new Body(g, o, o.solid); bodies.push(body); for (const [s, m, step] of [[scene, solid, 0], [glass, solidM, 2], ...(dark ? [[shade, solidS, 0]] : [])]) { const q = still(step || s === shade ? body.part(step) : g, m, 10); q.frustumCulled = true; q.matrix.makeScale(o.solid.half, o.solid.half, o.solid.half).setPosition(...o.solid.mid.map((c, i) => c + o.at[i])); q.matrixWorldNeedsUpdate = true; if (s === scene) { part('дома', [q]); homes.push({ body, mesh: q }) } if (s !== shade) all.push(q); s.add(q) } return all
   }
-  // тела с чертой в имени меняет рассказ: «церковь/ветхая», «церковь/роспись»; пока зритель не ответил, стоит первое тело церкви, а «школы» ещё нет
+  // тела с чертой в имени меняет рассказ: «церковь/ветхая», «церковь/роспись»; что стоит сначала, говорит pamyat.js, standing
   const looks = new Map(); const show = id => { const [what] = id.split('/'); for (const [k, l] of looks) if (k.split('/')[0] === what) for (const m of l) m.visible = k === id }
   let turn = 0; for (const o of [...here.map(r => model.get(r.id)).filter(Boolean), ...pk.head.objects.filter(o => o.id.includes('/') || o.id.startsWith('общее'))]) {
     if (++turn % 6 === 0) await rest()
-    const key = o.id; if (o.solid) { const g = geometry(pk, key + '.', { aC: key + '.c', aU: key + '.u' }); g.boundingSphere = new T.Sphere(V(0, 0, 0), 1.74); if (life) alive(g, o); const l = stand(g, o, !key.includes('/') || key === 'церковь/ветхая'); if (key.includes('/')) looks.set(key, l) }
+    const key = o.id; if (o.solid) { const g = geometry(pk, key + '.', { aC: key + '.c', aU: key + '.u' }); g.boundingSphere = new T.Sphere(V(0, 0, 0), 1.74); if (life) alive(g, o); const l = stand(g, o, !key.includes('/') || standing(year).includes(key)); if (key.includes('/')) looks.set(key, l) }
     if (o.straw) { const r = roof(pk, key, o); roofs.push(r); add(...part('дома', [r.m])); looks.get(key)?.push(r.m) }
   }
-  if (looks.size) { show('церковь/ветхая'); show('школа/') }
+  if (looks.size) for (const id of standing(year)) show(id)
   await rest(); if (laid) for (const o of glue(goods, laid.all, land)) { stand(o.g, o); if (++turn % 3 === 0) await rest() }
   const hand = laid ? strokes(goods, laid.all) : []; if (hand.length) add(...hand)      // мазки на вещах и пятна касания под ними
 

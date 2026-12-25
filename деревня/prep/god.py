@@ -83,7 +83,7 @@ LATER = {}
 
 
 def later(loc):
-    """школа 1862 года: простая изба за церковью, строка «школа-0» в списке"""
+    """школа 1862 года: простая изба за церковью, строка «школа-0» в списке. В 1873-м она стоит, только если зритель в 1861-м открыл школу, поэтому тоже отдельное тело, а строку из списка убираем (NOWROWS)"""
     K_ = barskoe.kamen
     M = loc['at'](*P.SCHOOL, .2) @ K_.place(0, 0, .9); B = loc['B']; NOW[0] = None; LATER[len(CALLS)] = 'школа/изба'
     # своё крыльцо и лавка у избы рассчитаны на ровную землю: на подклете они висели бы в воздухе. Лавку (y = -.62) пропускаем, крыльцо ниже своё
@@ -112,6 +112,8 @@ def build(level):
     skip = lambda f, when: lambda mb, *a, **k: f(lib.MB() if when(k) else mb, *a, **k)
     if STONE.church: V.church = skip(keep['church'], lambda k: True)
     if STONE.manor: V.manor = skip(keep['manor'], lambda k: True); V.barn = (lambda f: lambda mb, M, *a, **k: keep['barn'](lib.MB(), M, *a, **k) if k.get('seed') == 210 else f(mb, M, *a, **k))(V.barn)
+    # школа 1873 года зависит от ответа 1861-го: ту, что в исходнике, собираем впустую, настоящую поставит later()
+    if YEAR == 1873: V.izba = skip(V.izba, lambda k: k.get('seed') == 220 and k.get('dens') == 30)
     # возы на большой дороге едут сами (src/obozy.js), стоит только воз во дворе
     if YEAR in MOVING: V.cart = (lambda f: lambda mb, M, *a, **k: f(mb, M, *a, **k) if math.hypot(M[0, 3] - 14.3, M[1, 3] - 1.6) < 2 else keep['cart'](lib.MB(), M, *a, **k))(V.cart)
     V.poles = tagged('poles', keep['poles']); V.MB = Rec; lib.MB.build = lambda s, *a, **k: s; V.Big.ground = ground
@@ -136,7 +138,7 @@ def build(level):
     except Stop as e:
         t = e.__traceback__
         while t.tb_frame.f_code.co_name != 'build' or 'TR' not in t.tb_frame.f_locals: t = t.tb_next
-        if YEAR == 1861: later(t.tb_frame.f_locals)
+        if YEAR in (1861, 1873): later(t.tb_frame.f_locals)
         return dict(t.tb_frame.f_locals), list(CALLS), list(STRAW), list(FIG), list(FENCE)
     finally:
         for k, f in keep.items(): setattr(V, k, f)
@@ -311,6 +313,7 @@ def main():
     # ---- постройки: каждая кучка граней получает хозяина из списка
     who = []; own = {}
     for t, (kind, M) in enumerate(calls): own[t] = known.get(t) or LATER.get(t) or (owner(kind, M[0, 3], M[1, 3]) if needed(kind, M) else 'нет')
+    if YEAR == 1873: own.update({t: 'нет' for t, (kind, M) in enumerate(calls) if t not in LATER and kind == 'izba' and math.hypot(M[0, 3] - P.SCHOOL[0], M[1, 3] - P.SCHOOL[1]) < 1}); loc['SMOKE'] = [q for q in loc['SMOKE'] if math.hypot(q[0] - P.SCHOOL[0], q[1] - P.SCHOOL[1]) > 6]
     for i, t in enumerate(B.tag): q = B.V[i].mean(0); who.append(own[t] if t is not None else owner('misc', q[0], q[1]))
     SHOW = parad.Parad(P, B, calls, own) if YEAR == 1837 else None      # 1837: побелено только то, что видно с дороги
     if SHOW: pk.meta('parad', SHOW.meta())

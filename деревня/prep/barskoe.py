@@ -9,7 +9,7 @@ TURN = lambda x, y, a: (x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y *
 
 class Stone:
     def __init__(s, V, year):
-        s.V, s.P, s.year = V, V.P, year; s.church = 1819 <= year < 1930; s.manor = year <= 1905; s.looks = [('церковь/' + q, q) for q in ('ветхая', 'роспись', 'побелка')] if year == 1861 else [('церковь-2', 'белёная')]; s.ids = [i for i, on in (*((i, s.church) for i, _ in s.looks), ('усадьба-1', s.manor)) if on]; s.weeds = []; s.vid = 'ветхая' if year >= 1886 else 'новая'
+        s.V, s.P, s.year = V, V.P, year; s.church = 1819 <= year < 1930; s.manor = year <= 1905; s.looks = [('церковь/' + q, q) for q in ('ветхая', 'роспись', 'побелка')] if year in (1861, 1873) else [('церковь-2', 'белёная')]; s.ids = [i for i, on in (*((i, s.church) for i, _ in s.looks), ('усадьба-1', s.manor)) if on]; s.weeds = []; s.vid = 'ветхая' if year >= 1886 else 'новая'
         s.C = (-24., 101., -.12); s.M = (-62., 196., .35); s.S = (-33., 211.5, -.5); s.G = (-14., 200.2, 1.74); s.FLOOR = 15.9; first = V.Big.__init__
         # церковь стоит на склоне. Землю под ней ровняем тремя уступами: у звонницы вровень с порогом, у алтаря на два метра ниже
         flat = ([(-42., 103., 9., 17., 15.9), (-31., 102., 8., 15., 15.3), (-21., 100.5, 5.5, 13., 14.0)] if s.church else []) + ([(-62., 194., 25., 37., 18.25), (-33., 211.5, 10.5, 17., 17.3)] if s.manor else [])

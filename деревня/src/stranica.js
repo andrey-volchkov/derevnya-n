@@ -12,6 +12,7 @@ import { LEAVES } from './listy.js'
 import { PAGE, SOLID_F } from './village.js'
 import { Piece, Veil } from './podvizh.js'
 import { ease, mist } from './nebo.js'
+import { smoke } from './strokes.js'
 
 const READ = 0.040; const LEAST = 2; const ink = q => 0.45 + q.say.length * 0.010      // сколько читать один знак и самое меньшее; за сколько секунд проступает фраза. Было вдвое дольше, Андрей: «слишком медленно»
 const line = points => points.length === 1 ? () => points[0] : (c => u => c.getPointAt(clamp(u)))(points.length === 2 ? new T.LineCurve3(...points) : new T.CatmullRomCurve3(points, false, 'centripetal'))
@@ -39,13 +40,18 @@ export class Page {
   dress () { if (this.fire?.scene !== this.app.scene) this.fire = new Fires(this.app.scene) }
 
   /** вещь для этого кадра (prep/veshchi.py): поставить на землю или на высоту z. Она остаётся и в итоге, пока рассказ не начнут заново (tidy) */
-  thing (name, x, y, deg = 0, { z, size = 1, up = 0, tilt = 0, roll = 0, air = false } = {}) { const { app } = this; if (!app.veil) app.scene.add(...(app.veil = new Veil(app.land, SOLID_F)).meshes); const q = new Piece(app.goods, name, app.veil, null, air); app.scene.add(q.mesh); q.home = app.scene; this.things.push(q); const a = deg * Math.PI / 180; const e = new T.Matrix4().makeRotationY(a).multiply(new T.Matrix4().makeRotationZ(tilt)).multiply(new T.Matrix4().makeRotationX(roll)); const f = V(1, 0, 0).transformDirection(e); const u = V(0, 1, 0).transformDirection(e); const l = V(0, 0, -1).transformDirection(e); q.pose(V(x, z ?? app.land.height(x, -y) + up, -y), f, l, u, size); return q }
+  thing (name, x, y, deg = 0, { z, size = 1, up = 0, tilt = 0, roll = 0, air = false, lay = 0 } = {}) { const { app } = this; if (!app.veil) app.scene.add(...(app.veil = new Veil(app.land, SOLID_F)).meshes); const q = new Piece(app.goods, name, app.veil, null, air); app.scene.add(q.mesh); q.home = app.scene; this.things.push(q); const a = deg * Math.PI / 180; const e = new T.Matrix4().makeRotationY(a).multiply(new T.Matrix4().makeRotationZ(tilt)).multiply(new T.Matrix4().makeRotationX(roll)); const f = V(1, 0, 0).transformDirection(e); const u = V(0, 1, 0).transformDirection(e); const l = V(0, 0, -1).transformDirection(e); if (lay) { const h = (i, j) => app.land.height(x + i, -y - j); u.set((h(-1, 0) - h(1, 0)) / 2 * lay, 1, (h(0, 1) - h(0, -1)) / 2 * lay).normalize(); f.addScaledVector(u, -f.dot(u)).normalize(); l.crossVectors(u, f) } q.pose(V(x, z ?? app.land.height(x, -y) + up, -y), f, l, u, size); return q }
+
+  /** дым на странице: list и big как в strokes.js. Живёт, пока рассказ не начнут заново, спрятать: hide() */
+  smoke (list, big) { const { app } = this; const { land } = app; const mesh = smoke(list.map(([x, y, h]) => [x, y, land.height(x, -y) + h]), big); app.scene.add(mesh); const q = { mesh, home: app.scene, veil: { meshes: [] }, hide () { mesh.visible = false }, gone () { mesh.geometry.dispose(); mesh.material.dispose() } }; this.things.push(q); return q }
+  /** вытоптать землю под вещами страницы: spots как в land.soil. Трава и краска вернутся в tidy */
+  earth (spots) { const { land, view } = this.app; this.grass ??= { land, cn: land.cn.slice() }; for (const [x, y, hu, hv, a] of spots) land.trample(x, y, hu * 0.8, hv * 0.8, a, 0); view.wear(spots) }
 
   spot ([x, y, h, flat]) { const { land } = this.app; return V(x, flat ? h : Math.max(land.height(x, -y), land.water) + h, -y) }
   open (year, key, story) {
     const make = this.leaf(year, key); if (!make) return null; const { app } = this; this.dress(); const plain = app.nebo.plain(); this.tidy(); this.v = {}; this.dt = 0; this.lit = 1; this.i = 0; this.phase = ''; const o = this.o = make({ app, story, page: this, plain }); this.story = story; this.cut = false; this.plain = plain; this.moods = o.moods; this.mood = o.moods[0]
     this.cam = o.cam.map(q => this.spot(q)); this.look = o.at.map(q => this.spot(q)); const flat = p => [p.x, -p.z, p.y]; this.long = o.words.reduce((s, q) => s + wait(q) + ink(q) + stay(q), 0) + 4
-    return { way: { to: [flat(this.cam[0]), flat(this.look[0])], lens: this.wide(o.lens), free: true, high: o.high, down: o.down, mood: o.moods[0], evening: 1 }, swap: [...o.set || [], () => { this.lights(0); app.led?.(); this.freeze(true) }], sound: o.sound }
+    return { way: { to: [flat(this.cam[0]), flat(this.look[0])], lens: this.wide(o.lens), free: true, high: o.high, down: o.down, mood: o.moods[0], evening: 1 }, swap: [...(o.soil ? [() => this.earth(o.soil)] : []), ...o.set || [], () => { this.lights(0); app.led?.(); this.freeze(true) }], sound: o.sound }
   }
   /** на узком экране слова ложатся вниз, а кадр чуть шире */
   wide (f) { return innerWidth < innerHeight ? f * 0.82 : f }
@@ -96,7 +102,7 @@ export class Page {
   finish () { const { app } = this; this.on = false; this.ink.gone(); this.focus(0); PAGE.uFocus.value.w = 1; this.fire.gone(); this.fire = null; app.nebo.mood = null; app.nebo.wear(this.plain); app.lens(40); app.rig.lock = false; app.rig.put(...this.end.map(q => q.clone())); document.body.classList.remove('page'); this.o.done?.(this); for (const q of this.o.words) q.told = false; this.done() }
 
   /** убрать вещи страницы. Зовёт рассказ, когда начинается сначала */
-  tidy () { for (const q of this.things) this.drop(q); this.things = [] }
+  tidy () { for (const q of this.things) this.drop(q); this.things = []; const { grass, app } = this; this.grass = null; if (grass && grass.land === app.land) { app.land.cn.set(grass.cn); app.view.wear([]) } }
   drop (q) { q.home.remove(q.mesh); const { meshes } = q.veil; const i = meshes.indexOf(q.mesh); if (i >= 0) meshes.splice(i, 1); q.gone() }
 
   stand (p, at, lens) { const { camera, rig } = this.app; this.aim = at.clone(); camera.position.copy(p); camera.up.set(0, 1, 0); this.app.lens(lens); camera.lookAt(at); camera.updateMatrixWorld(); rig.pos.copy(p) }

@@ -39,6 +39,10 @@ const bearer = (u, v, who = 'muzhik') => ({ who, act: 'nesut', way: PORTRAIT, ta
 // ---------------------------------------------------------------- 1861 год, май: проход между рядами яблонь у оврага
 const ROWS = [[-57.7, -0.6], [-57.9, 4], [-57.5, 9.4], [-56.8, 13], [-56.9, 16.2]]
 
+// ---------------------------------------------------------------- 1873 год, апрель: межа над большой дорогой, по ней дети бегают смотреть дым; глина на краю оврага
+const FIELDSIDE = [[101, 26], [104.6, 36], [108.6, 47], [113, 58]]
+export const CLAYS = [[-46.4, -27.6], [-45.2, -26.4]]
+
 // ---------------------------------------------------------------- 1812 год, декабрь
 // к проруби и обратно; по улице к колодцу; вдоль дворов
 const ICE = [...POND.slice(0, -1), [1.8, -54], [1.2, -58.2]]; const YARDS = [[15.4, -13.4], [23, -12.8], [31, -15.8], [40, -17.8], [50, -17], [58, -13.6], [68, -15.6], [76, -20]]
@@ -127,6 +131,25 @@ export const PEOPLE = {
     // пруд, лавки, рыбак на том берегу
     { who: 'baba', act: 'voda', way: lane(TRACK, 0.7), late: 6 }, { who: 'devochka', act: 'idti', way: lane(TRACK, 0.5), late: 64 }, { who: 'starik', act: 'udit', at: [8.6, -120.5], az: 8, late: 0 },
     { who: 'starik', act: 'sidit', at: [-14.86, 17.26], az: 180, bench: false, late: 3 }, { who: 'starik', act: 'sidit', at: [-3.4, -3.43], az: 180, bench: false, late: 0 }, { who: 'muzhik', act: 'sidit', at: [117.81, -17.59], az: 286, bench: false, late: 2 }
+  ],
+  1873: [
+    // мужики с мешками уходят по большой дороге на заработки: косить в степь, строить чугунку
+    { who: 'muzhik', act: 'meshok', way: lane(ROAD, 3.2), late: 0 }, { who: 'paren', act: 'meshok', way: lane(ROAD, 3.2), late: 5 }, { who: 'muzhik', act: 'meshok', way: lane(ROAD, 4.2), late: 9.5 },
+    // постоялый двор пустой, хозяин вышел посмотреть на дорогу
+    { who: 'muzhik', act: 'stoit', at: [111.4, -20.8], az: 262, late: 3 }, { who: 'starik', act: 'sidit', at: [117.81, -17.59], az: 286, bench: false, late: 2 },
+    { who: 'baba', act: 'govorit', at: [29.4, 51.6], az: 72, late: 0 }, { who: 'baba', act: 'govorit', at: [30.6, 52], az: 252, late: 5.83 },
+    // та же лавка у дороги и тот же синий платок
+    { who: 'baba', act: 'sidit', at: [91.2, -37.4], az: 118, late: 2, gaze: [90, -66], dye: { top: '#cfc6b4', hat: '#7f9ad0', hair: '#ece8e0' } },
+    // улицы
+    { who: 'muzhik', act: 'lopata', way: lane(LONGWAY, 1.5), late: 10 }, { who: 'baba', act: 'voda', way: lane(LONGWAY, 1.5), late: 52 }, { who: 'paren', act: 'idti', way: lane(LONGWAY, 1.3), late: 80 },
+    { who: 'starik', act: 'idti', way: lane(HILL, 2), late: 0 }, { who: 'baba', act: 'idti', way: lane(HILL, 2.4), late: 19 }, { who: 'baba', act: 'idti', way: lane(SIDE, 2.2), late: 60 }, { who: 'muzhik', act: 'lopata', way: lane(SIDE, 2.2), late: 12 },
+    { who: 'muzhik', act: 'idti', way: lane(YARDS, 1.8), late: 34 }, { who: 'devochka', act: 'idti', way: lane(YARDS, 1.4), late: 118 }, { who: 'devochka', act: 'bezhit', way: CHASE, late: 3 }, { who: 'malchik', act: 'bezhit', tall: 1.076, way: CHASE, late: 1.2 },
+    // барский сад у оврага: сторож у шалаша; на обрыве, где из-под травы лезет глина, двое лепят
+    { who: 'starik', act: 'sidit', at: [-63.2, -9.4], az: 40, late: 1 }, { who: 'devochka', act: 'lepit', at: CLAYS[0], az: 200, late: 1 }, { who: 'malchik', act: 'lepit', at: CLAYS[1], az: 120, late: 6 },
+    // трое бегут вдоль поля смотреть, где дымит чугунка
+    { who: 'malchik', act: 'bezhit', way: lane(FIELDSIDE, 1.2), late: 0 }, { who: 'devochka', act: 'bezhit', way: lane(FIELDSIDE, 1.2), late: 1.4 }, { who: 'malchik', act: 'bezhit', tall: 1.09, way: lane(FIELDSIDE, 2), late: 2.6 },
+    // пруд, лавки
+    { who: 'baba', act: 'voda', way: lane(TRACK, 0.7), late: 6 }, { who: 'devochka', act: 'idti', way: lane(TRACK, 0.5), late: 64 }, { who: 'starik', act: 'udit', at: [8.6, -120.5], az: 8, late: 0 }, { who: 'starik', act: 'sidit', at: [-14.86, 17.26], az: 180, bench: false, late: 3 }, { who: 'starik', act: 'sidit', at: [-3.4, -3.43], az: 180, bench: false, late: 0 }
   ],
   1898: [
     // двор у избы и улица рядом
