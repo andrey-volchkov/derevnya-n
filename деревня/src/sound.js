@@ -3,6 +3,7 @@ import { T } from './core.js'
 import { Zvuk } from '../../звук/zvuk.js'
 import { Muzyka, PIECES } from '../../звук/muzyka.js'
 import { coat, paint } from './kraska.js'
+import { PEOPLE } from './people.js'
 
 const $ = s => document.querySelector(s); const LICENSE = { CC0: 'https://creativecommons.org/publicdomain/zero/1.0/deed.ru', 'CC BY 3.0': 'https://creativecommons.org/licenses/by/3.0/deed.ru', 'CC BY-SA 3.0': 'https://creativecommons.org/licenses/by-sa/3.0/deed.ru' }
 const link = (href, text) => Object.assign(document.createElement('a'), { href, textContent: text, target: '_blank', rel: 'noopener' })
@@ -10,11 +11,11 @@ const link = (href, text) => Object.assign(document.createElement('a'), { href, 
 export function sound (app) {
   const on = $('#soundOn'); const volume = $('#volume'); const who = $('#soundWho'); const mine = $('#soundMine'); const v = new T.Vector3(); const has = year => __SOUNDS__.includes(year)
   // у каждого года свои звуки. Возы и пахарь звучат там, где едут
-  const make = (year, context = null) => { if (!has(year)) return null; const z = new Zvuk('zvuk/', { context }); z.onPath = s => s.id === 'pahar' ? app.plough?.voice(0) : s.id === 'plennye' ? app.teams?.tramp(s.i || 0) : app.teams?.voice(s.i || 0, s.id === 'brichka'); return z }
+  const make = (year, context = null) => { if (!has(year)) return null; const at = PEOPLE[year]?.find(o => o.act === 'chitaet')?.at; const z = new Zvuk('zvuk/', { context, places: at ? { chitaet: [[...at, 1.2]] } : {} }); z.onPath = s => s.id === 'pahar' ? app.plough?.voice(0) : s.id === 'plennye' ? app.teams?.tramp(s.i || 0) : app.teams?.voice(s.i || 0, s.id === 'brichka'); return z }
   app.zvuk = make(app.year); $('#sound').hidden = !app.zvuk
   // слушаем оттуда, где камера: стороны света и метры как на карте
   // а пока камера смотрит в небо, над тем местом, где идёт дело (nebo.js)
-  app.hear = () => { const { zvuk } = app; if (!zvuk?.on) return; if (app.nebo.ear) return zvuk.hear(...app.nebo.ear); const p = app.camera.position; app.camera.getWorldDirection(v); zvuk.hear(p.x, -p.z, p.y - Math.max(app.land.height(p.x, p.z), app.land.water), Math.atan2(v.x, -v.z) * 180 / Math.PI) }
+  app.hear = () => { const { zvuk } = app; const reader = app.folk?.men.find(m => m.who === 'babushka'); if (reader) reader.tiho = !(zvuk?.on && zvuk.list.some(s => s.kind === 'rasskaz' && s.src)); if (!zvuk?.on) return; if (app.nebo.ear) return zvuk.hear(...app.nebo.ear); const p = app.camera.position; app.camera.getWorldDirection(v); zvuk.hear(p.x, -p.z, p.y - Math.max(app.land.height(p.x, p.z), app.land.water), Math.atan2(v.x, -v.z) * 180 / Math.PI) }
   app.sound = {
     /** записи следующего года везём заранее, если звук включён */
     async fetch (year) { if (!app.zvuk?.on || !has(year)) return; try { const { sounds } = await (await fetch(`zvuk/${year}.json`)).json(); const first = s => ['perehod', 'pushka', 'raskat', 'zhuravli', 'metel', 'sad'].includes(s.id) ? 0 : 1; for (const f of new Set(sounds.sort((a, b) => first(a) - first(b)).flatMap(s => s.files))) await (await fetch(`zvuk/sounds/${f}.mp3`)).arrayBuffer() } catch {} },

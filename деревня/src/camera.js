@@ -15,6 +15,7 @@ export const POINTS = {
   holm: { name: 'Церковный холм', at: [-15, 88], h: 13, az: 157, pitch: -12, far: 62 },
   usadba: { name: 'Усадьба', at: [-29, 162], z: 21.8, az: -42, pitch: -1.5, far: 46 },
   stol: { spare: true, name: 'Стол у барского дома', at: [-51.9, 169.3], h: 1.7, az: -27, pitch: -14, far: 3.3 },
+  lavochka: { spare: true, name: 'Бабушка у воды', at: [4, -124.1], h: 1.5, az: -34, pitch: -8, far: 6 },
   verh: { name: 'С высоты', at: [-60, -116], z: 60, az: 30, pitch: -20, far: 140 }
 }
 

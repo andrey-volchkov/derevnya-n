@@ -16,6 +16,7 @@ const WEST = [[4, -9.6], [-4, -11], [-14, -12.4], [-25, -13.2], [-36, -14.4]]
 const EAST = [[60, -9.4], [59.8, 4], [58.6, 16], [55, 30], [53.2, 41]]
 const ROAD = [[69, -98], [77.3, -84], [85.5, -66], [92.1, -48]]
 const SOUTH = [[8.4, -126], [-2, -127.4], [-14, -126], [-27, -125.6]]
+const SOUTH_98 = [[7.4, -130.4], [-2, -131.6], [-14, -129.6], [-27, -126.6]]      // подальше от лавочки у воды, чтобы не ходили перед тем, кто слушает
 // дети носятся: перед избой и под старым дубом
 const CHASE = [[-17, -11.7], [-9, -11], [-1, -11.2], [7, -11.6], [10.6, -10.6], [11.4, -11.8], [8, -13.2], [-1, -12.9], [-9, -12.7], [-16.6, -13.4], [-18, -12.6]]
 const OAK = [[-24, 9], [-22.8, 14], [-22.6, 20], [-22.8, 26], [-23.8, 27], [-24.4, 22], [-24.4, 15]]
@@ -157,8 +158,8 @@ export const PEOPLE = {
     { who: 'paren', act: 'idti', way: lane(ROAD, 2.6), late: 46 },
     { who: 'starik', act: 'idti', way: lane(ROAD, 2), late: 92 },
     // берег напротив деревни
-    { who: 'baba', act: 'voda', way: lane(SOUTH, 1.8), late: 22 },
-    { who: 'muzhik', act: 'idti', way: lane(SOUTH, 1.4), late: 62 },
+    { who: 'baba', act: 'voda', way: lane(SOUTH_98, 1.8), late: 22 },
+    { who: 'muzhik', act: 'idti', way: lane(SOUTH_98, 1.4), late: 62 },
     // на лавках: у избы, под дубом (дед с внучкой), у соседей на улице, у постоялого двора. Лавки там уже стоят, свою принёс только старик у холма
     { who: 'starik', act: 'sidit', at: [-3.4, -3.43], az: 180, bench: false, late: 0 },
     { who: 'starik', act: 'sidit', at: [-14.86, 17.26], az: 180, bench: false, late: 3 },
@@ -167,8 +168,10 @@ export const PEOPLE = {
     { who: 'baba', act: 'sidit', at: [0.27, 24.55], az: 111, bench: false, late: 8 },
     { who: 'starik', act: 'sidit', at: [2.15, 84.95], az: 278, late: 11 },
     { who: 'muzhik', act: 'sidit', at: [117.81, -17.59], az: 286, bench: false, late: 2 },
+    // бабушка на лавочке у воды читает вслух монолог Чатского. Голос (chitaet в ../звук/1898.json) берёт место отсюда, src/sound.js. down: лавка чуть вкопана, берег покатый
+    { who: 'babushka', act: 'chitaet', at: [-0.4, -121.6], az: 12, down: 0.07 },
     // художник на том берегу пишет деревню; барышня из усадьбы с красным зонтиком у кузницы, кузнец забыл про работу. Мольберт и зонтик в veshchi.js
-    { who: 'paren', act: 'stoit', at: [5.3, -122.1], az: 322, late: 1, dye: { top: '#efe8d6', low: '#6b6a78', hat: '#e6cf96' } },
+    { who: 'paren', act: 'stoit', at: [8.9, -122.3], az: 322, late: 1, dye: { top: '#efe8d6', low: '#6b6a78', hat: '#e6cf96' } },
     { who: 'baba', act: 'stoit', at: [110.7, -45.3], az: 108, late: 3, dye: { top: '#ffffff', low: '#f6ecdc', hat: '#e9d7b0' } },
     { who: 'muzhik', act: 'stoit', at: [112.3, -45.9], az: 288, late: 0, dye: { top: '#8c5a48', low: '#4a4440' } }
   ]
