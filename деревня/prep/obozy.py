@@ -160,8 +160,10 @@ def harness(rein=(1.42, 1.12), shaft=(1.02, .56)):
     """оглобли, дуга, хомут, седёлка, вожжи. Ноль как у воза, лошадь на HORSE впереди"""
     k = Kit(); h = HORSE; le, lt = '#4a3426', '#6b4c33'
     for s in (-1, 1): k.tube([(shaft[0], s * .46, shaft[1]), (2.1, s * .46, .80), (h + .74, s * .40, 1.04)], [.034, .031, .026], 6, P, col=WOODS[1])
-    a = np.linspace(0, math.pi, 15); arc = lambda q, z: np.stack([h + .72 + 0 * a, np.cos(a) * .42 * q, 1.02 + np.sin(a) ** .82 * z], 1); k.dye = 1; k.tube(arc(1., 1.10), [.030 + .012 * math.sin(q) for q in a], 7, P, col='#ffffff'); k.dye = 0
-    for i in (3, 7, 11): p = arc(1., 1.10)[i]; k.box(p, (.085, .10, .085), P, col='#d8b25a')
+    # дуга гнутая из ствола: толщина и изгиб чуть гуляют, вместо накладок обмотка потемневшей соломой
+    bend = lambda a: np.stack([h + .72 + .008 * np.sin(2.3 * a + 1), np.cos(a) * .42 * (1 + .012 * np.sin(5 * a)), 1.02 + np.sin(a) ** .82 * 1.10 * (1 + .008 * np.sin(4 * a + 2))], 1); thick = lambda a: .030 + .012 * np.sin(a) + .0022 * np.sin(9 * a + .7)
+    a = np.linspace(0, math.pi, 23); k.dye = 1; k.tube(bend(a), list(thick(a)), 9, P, col='#ffffff'); k.dye = 0
+    for t, w, c in ((.62, .075, '#a08450'), (1.55, .10, '#ab8e58'), (2.50, .07, '#967a48')): b = np.linspace(t - w, t + w, 7); k.tube(bend(b), list(thick(b) + np.array([.001, .0075, .006, .009, .0065, .008, .001])), 9, P, col=c)
     a = np.linspace(0, TAU, 17); k.tube(np.stack([h + .66 - .10 * np.cos(a), .255 * np.sin(a), 1.22 + .345 * np.cos(a)], 1), .055, 7, P, col=lt); k.tube(np.stack([h + .72 - .10 * np.cos(a), .275 * np.sin(a), 1.23 + .37 * np.cos(a)], 1), .024, 6, P, col='#8a7355')
     k.box((h + .08, 0, 1.40), (.26, .26, .07), P, col=le); k.tube(np.stack([h + .08 + 0 * a, .287 * np.sin(a), 1.10 + .300 * np.cos(a)], 1), .017, 5, P, col=le)
     a = np.linspace(-1.25, 1.25, 11)      # шлея вокруг крупа
@@ -205,8 +207,10 @@ def sheaves():
 def sacks():
     k = Kit(); g = np.random.default_rng(4); col = ('#b8ab92', '#a89a80', '#c4b89f', '#9d8f78'); put = [(-1.02, -.27, 0), (-1.02, .27, 0), (-.42, -.26, 0), (-.42, .28, 0), (.18, -.27, 0), (.18, .26, 0), (-.74, .02, 1), (-.12, -.04, 1), (-.42, .0, 2)]
     for i, (x, y, l) in enumerate(put):
-        a = np.linspace(0, TAU, 13); rz = g.normal(0, .16) + (0 if l < 2 else 1.3); M = place(x, y, .90 + l * .27, rz); f = g.uniform(0, 6, 3); S = [(-.44, .03, .03), (-.40, .17, .12), (-.22, .245, .155), (.05, .255, .165), (.24, .225, .145), (.34, .10, .08), (.39, .045, .045), (.46, .085, .07)]
-        R = np.stack([[(t, ry * math.cos(q) * (1 + .06 * math.sin(3 * q + f[0] + t * 5)), rz_ * math.sin(q) * (1 + .07 * math.sin(2 * q + f[1])) - .02 * abs(t)) for q in a] for t, ry, rz_ in S]); k.grid(R, P, col=lin(col[g.integers(4)]), smooth=True, M=M); k.tube([(.385, .05 * math.cos(q), .05 * math.sin(q)) for q in a], .014, 4, P, col='#6a5a42', M=M)
+        # мешок осел под своим весом: снизу плоский, бока в складках от завязки
+        a = np.linspace(0, TAU, 21); rz = g.normal(0, .16) + (0 if l < 2 else 1.3); M = place(x, y, .90 + l * .27, rz); f = g.uniform(0, 6, 4); S = np.array([(-.462, .001, .001), (-.455, .05, .035), (-.43, .150, .100), (-.36, .205, .138), (-.22, .246, .156), (-.08, .256, .163), (.06, .254, .165), (.18, .236, .152), (.27, .185, .122), (.33, .110, .082), (.375, .052, .050), (.41, .060, .056), (.455, .092, .074), (.47, .060, .045), (.465, .001, .001)])
+        R = np.stack([[(t + .012 * math.sin(2 * q + f[3]), ry * math.cos(q) * (1 + .05 * math.sin(3 * q + f[0] + t * 5) + .10 * sm(.10, .38, t) * math.sin(7 * q + f[1])), max(-.135, rz_ * math.sin(q) * (1 + .06 * math.sin(2 * q + f[1]) + .10 * sm(.10, .38, t) * math.sin(6 * q + f[2]))) - .02 * abs(t)) for q in a] for t, ry, rz_ in S]); T, Q = np.meshgrid(S[:, 0], a, indexing='ij'); tone = 1 - .20 * sm(.0, -1., np.sin(Q)) - .16 * sm(.14, .36, T) * (.5 - .5 * np.sin(7 * Q + f[1])) - .13 * np.exp(-(np.abs(np.cos(Q)) - 1) ** 2 / .0016) + .07 * np.sin(4 * T * 6 + 2 * Q + f[0])      # низ в тени, складки у завязки, шов сбоку
+        k.grid(R, P, col=(tone[..., None] * lin(col[g.integers(4)])).reshape(-1, 3), smooth=True, M=M); k.tube([(.382 + .006 * math.sin(2 * q), .056 * math.cos(q), .054 * math.sin(q)) for q in a[::2]], .012, 5, P, col='#6a5a42', M=M)
     return k
 
 

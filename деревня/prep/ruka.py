@@ -1,5 +1,5 @@
 """Рисовка предметов: вещь сделана руками, покрыта мазками и стоит, а не висит. Общие приёмы для любой мелкой вещи вблизи, правила в README, «Рисовка предметов».
-ФОРМА: bar (доска, книга, ножка), pot (всё, что точили и лепили на круге), lump (хлеб, яблоко), slab (плоский срез), drape (ткань, которая правда упала на стол). Ни одного ровного ребра.
+ФОРМА: bar (доска, книга, ножка), pipe (жердь, ремень, дуга), pot (всё, что точили и лепили на круге), lump (хлеб, яблоко), slab (плоский срез), patch (плоское пятно любой формы), drape (ткань, которая правда упала на стол). Ни одного ровного ребра.
 МАЗОК: brush кладёт мазки по поверхности вдоль формы, 2-3 близких тона. Рисует их src/ruka.js той же кистью, что траву и плетень. Сама сетка под мазками темнее, она видна только в просветах.
 КАСАНИЕ: touch, мягкое тёмное пятно там, где вещь стоит.
 Мазок описан строкой из 16 чисел: место 3, случай 1, вдоль 3, полдлины 1, наружу 3, полширины 1, цвет 3, упаковка 1 (тень, блеск, насколько повёрнут к зрителю)."""
@@ -40,7 +40,7 @@ class Hand:
     def hands(s):
         if not hasattr(s, 'dabs'): s.dabs = []; s.spots = []
         return s
-    def tone(s, cols): return np.array([s.lin(c) for c in ((cols,) if isinstance(cols, str) else cols)])
+    def tone(s, cols): return np.atleast_2d(cols) if isinstance(cols, np.ndarray) else np.array([s.lin(c) for c in ((cols,) if isinstance(cols, str) else cols)])
 
     # ---------------------------------------------------------------- мазок
     def brush(s, P, cols, L=.07, W=.017, cover=2.2, along=0, turn=.12, shine=0., face=.10, paint=None, keep=None, out=1, clump=9., seat=.003, loop=False, N=None):
@@ -112,6 +112,33 @@ class Hand:
         P += noise(P, int(g.integers(1 << 30)), 6.)[..., None] * wob * .5 * np.where(np.arange(3) == ax, 1.5, 1.); P = put(P + c, M); a0 = np.linspace(0, float(np.sum(size[o]) * 2), n + 1); uv = np.stack(np.broadcast_arrays((w * len_)[:, None] + g.uniform(0, 40), a0[None] + g.uniform(0, 40)), -1); out = 1 if np.linalg.det(np.eye(3)[[o[0], o[1], ax]]) > 0 else -1
         s.grid(P, kind, uv=uv, col=s.under(cols, dark), smooth=True, flip=out > 0); cap = (.5 - 1.02 / (m + 1)) if size[o].min() < 2.5 * W else 1.
         s.brush(P, cols, min(L, len_ * .42), W, cover, 0, turn, shine, face, paint, lambda u, v: (np.abs(u - .5) < cap) & (True if keep is None else keep(u, v)), -out); return P      # у тонкой доски торец мазками не трогаем: мазок шире него и лёг бы на соседнюю вещь
+    def pipe(s, pts, rad, cols, M=None, n=9, kind=0, wob=.045, L=.09, W=.018, cover=1.6, dark=.90, shine=0., face=.06, turn=.05, paint=None):
+        """жердь, ветка, ремень, дужка: круглое вдоль линии, толщина дышит. Кольцо, если концы сошлись. Тонкое рисуем двумя линиями, повёрнутыми к зрителю"""
+        g = s.g; P = put(pts, M); m = len(P); r = np.broadcast_to(np.asarray(rad, float), (m,)); closed = np.linalg.norm(P[0] - P[-1]) < 1e-6; T = nrm(np.gradient(P, axis=0))
+        if closed: T[0] = T[-1] = nrm(P[1] - P[-2])
+        U = np.zeros_like(P); u = nrm(np.cross(T[0], (0, 0, 1.) if abs(T[0][2]) < .9 else (1., 0, 0)))
+        for i in range(m): u = nrm(u - (u @ T[i]) * T[i]); U[i] = u
+        V = np.cross(T, U); t = np.linspace(0, TAU, n + 1); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; f = g.uniform(0, TAU, 2); q = 0 if closed else l[:, None] * 2.4 / max(r.mean() * 8, .2)
+        if closed:
+            a = math.atan2(U[-1] @ V[0], U[-1] @ U[0]) * l / l[-1]; U, V = U * np.cos(a)[:, None] - V * np.sin(a)[:, None], V * np.cos(a)[:, None] + U * np.sin(a)[:, None]
+        R = (r[:, None] * (1 + wob * (np.sin(2 * t + f[0] + q) + .7 * np.sin(3 * t + f[1] - q))))[..., None]; Q = P[:, None] + R * (np.cos(t)[:, None] * U[:, None] + np.sin(t)[:, None] * V[:, None])
+        s.grid(Q, kind, uv=np.stack(np.broadcast_arrays(l[:, None] + g.uniform(0, 40), t[None] * r.mean() + g.uniform(0, 40)), -1), col=s.under(cols, dark), var=.5, smooth=True)
+        if r.mean() < W * .62: [s.trail(P, U * k, cols, L * .8, float(r.mean()) * 1.02, 0, shine, .8, float(r.mean())) for k in (-1, 1)]
+        else: s.brush(Q, cols, L, min(W, r.mean() * .95), cover, 0, turn, shine, face, paint, out=-1, loop=closed)
+        return Q
+    def patch(s, pts, cols, M=None, z=0., L=.08, W=.018, cover=2., ang=0., turn=.10, edge=None, dark=.88, shine=0., face=.05, fill=True, paint=None):
+        """плоское пятно любой формы: осколок, звезда, фигура на иконе. pts: углы по кругу (x, y), должно быть видно из середины. Мазки в одну сторону, каждый обрезан по краю. edge: цвет обводки, True свой"""
+        g = s.g; s.hands(); A = np.asarray(pts, float); B = np.roll(A, -1, 0); c = A.mean(0); n = len(A); cr = np.abs((A - c)[:, 0] * (B - c)[:, 1] - (A - c)[:, 1] * (B - c)[:, 0]); area = cr.sum() / 2; k = max(2, int(round(area * cover / (4 * L * W * .5)))); M = np.eye(4) if M is None else np.asarray(M)
+        if fill: s.add([(*c, z), *np.c_[A, np.full(n, z)]], [[0, 1 + i, 1 + (i + 1) % n] for i in range(n)], 0, col=s.under(cols, dark), smooth=False, M=M)
+        i = g.choice(n, k, p=cr / cr.sum()); a, b = np.sqrt(g.uniform(0, 1, k))[:, None], g.uniform(0, 1, k)[:, None]; p = c * (1 - a) + (A[i] * (1 - b) + B[i] * b) * a; t = ang + g.normal(0, turn, k); d = np.stack([np.cos(t), np.sin(t)], -1); e = B - A
+        def reach(p, d):      # сколько до края в эту сторону
+            q = d[:, None, 0] * e[None, :, 1] - d[:, None, 1] * e[None, :, 0]; q = np.where(np.abs(q) < 1e-9, 1e-9, q); w = A[None] - p[:, None]; l = (w[..., 0] * e[None, :, 1] - w[..., 1] * e[None, :, 0]) / q; u = (w[..., 0] * d[:, None, 1] - w[..., 1] * d[:, None, 0]) / q; return np.where((l > 0) & (u >= -1e-6) & (u <= 1 + 1e-6), l, 9.).min(1).clip(0, 9)
+        y = np.stack([-d[:, 1], d[:, 0]], -1); up, dn = reach(p, y), reach(p, -y); wide = np.minimum(W * g.uniform(.86, 1.14, k), np.maximum((up + dn) / 2, .001)); p = p + y * (np.maximum(wide - dn, 0) - np.maximum(wide - up, 0))[:, None]; h = L * g.uniform(.84, 1.14, k); f, r = h, h
+        for v in (-.7, .7): q = p + y * (wide * v)[:, None]; f, r = np.minimum(f, reach(q, d)), np.minimum(r, reach(q, -d))
+        p = p + d * ((f - r) / 2)[:, None]; h = np.maximum((f + r) / 2, .002); ok = h > .15 * L; R = M[:3, :3]; X = np.c_[d, np.zeros(k)] @ R.T; N = np.tile(R[:, 2], (k, 1)); P = put(np.c_[p, np.full(k, z)], M) + N * .003; T = s.tone(cols); v = np.clip((noise(np.c_[p, p[:, :1]], int(g.integers(1 << 30)), .9 / max(math.sqrt(area), .05)) * .8 + g.uniform(-.22, .22, k)) * .5 + .5, 0, .999); C = T[(v * len(T)).astype(int)] * g.uniform(.975, 1.025, k)[:, None]
+        if paint is not None: C = paint(p, C)
+        s.dabs.append(np.c_[P, g.uniform(0, 1, k), X, h, N, np.minimum(wide, h * .8), C, np.full((k, 3), (1., shine, face))][ok])
+        if edge is not None: q = c + (A - c) * (1 - .45 * W / max(math.sqrt(area / math.pi), W)); q = put(np.c_[np.r_[q, q[:1]], np.full(n + 1, z)], M); s.trail(q, np.tile(R[:, 2], (n + 1, 1)), cols if edge is True else edge, L * .6, W * .45, 0, shine, face, .005)
     def slab(s, c, d, r, cols, M=None, wob=.03, n=16, rings=4, L=.045, W=.017, cover=2.2, paint=None, dark=.85, shine=0., side=(1., 0, 0), keep=None):
         """плоский срез: круг с неровным краем. Мазки поперёк, а не по кругу"""
         d = nrm(np.asarray(d, float)); u = nrm(np.cross(np.cross(d, side), d)); w = np.cross(d, u); t = np.linspace(0, TAU, n + 1); f = s.g.uniform(0, TAU, 2); q = np.linspace(0, 1, rings + 1)[:, None]; R = r * q * (1 + wob * (np.sin(2 * t + f[0]) + .6 * np.sin(5 * t + f[1])) * q); P = np.asarray(c, float) + (R * np.cos(t))[..., None] * u + (R * np.sin(t))[..., None] * w; P = put(P, M); s.grid(P, 0, col=s.under(cols, dark), smooth=True); s.brush(P, cols, min(L, r * .6), W, cover, 1, .20, shine, .05, paint, keep, 1, loop=True); return P

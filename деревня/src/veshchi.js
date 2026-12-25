@@ -6,10 +6,10 @@ import { T, V } from './core.js'
 
 const OIL = 24      // метров: сколько вещей склеиваем в одну сетку
 const DRAPE = /^(holsty|svinya|yama|sugrob|gorka|lapnik)/      // лежит по земле, повторяя её бугры
-const AFLOAT = /^(lodka|mostki|prorub)$/; const PLUMB = /^(golubyatnya|krest|versta|srub|stan|seti|gorshki|pugalo|kacheli|podsolnuhi|malvy|luk|konovyaz|lestnitsa|grabli|borona|koleso|soha|gnezdo|molbert|zontik|pavlin|tsaplya|beryozka|lyulka|lopata|snezhnaya_baba|vorota_\w+|zherdi|fasad|truba|podpora|berezka)/; const GREEN = /^(podsolnuhi|malvy|tykvy|krest|pugalo|seti|gorshki|golubyatnya|konovyaz|kozly|molbert|holsty|beryozka|lyulka|tsaplya|vedro|koromyslo|lopata)/
+const AFLOAT = /^(lodka|mostki|prorub)$/; const PLUMB = /^(golubyatnya|krest|versta|srub|stan|seti|gorshki|pugalo|kacheli|podsolnuhi|malvy|luk|konovyaz|lestnitsa|grabli|borona|koleso|soha|gnezdo|molbert|zontik|pavlin|tsaplya|beryozka|lyulka|lopata|snezhnaya_baba|vorota_\w+|zherdi|kolodec_dvor|fasad|truba|podpora|berezka)/; const GREEN = /^(podsolnuhi|malvy|tykvy|krest|pugalo|seti|gorshki|golubyatnya|konovyaz|kozly|molbert|holsty|beryozka|lyulka|tsaplya|vedro|koromyslo|lopata)/
 const CLEAN = /^(luk|gnezdo|zabor|podpora|truba|berezka)/      // трава под вещью не ложится
 // насколько вещь мешает пройти: полуширины по её осям, высота. 0: не мешает. Чего здесь нет, берём по размерам самой вещи
-const BULK = { koloda: [0.55, 0.55, 0.9], srub: [2.9, 2.4, 2.2], shalash: [1.6, 1.4, 2.3], kacheli: 0, luk: 0, gnezdo: 0, zontik: 0, malvy: [1.1, 0.25, 1.9], tykvy: [1.2, 1, 0.6], brevna: [2.8, 1, 1.2], mostki: 0, lodka: 0, krest: [0.55, 0.55, 3.8], stol: [1, 1, 1.3], stol_v_mae: [1, 1, 1.3], versta: [0.2, 0.2, 3.2], pugalo: [0.3, 0.9, 2.1], golubyatnya: [0.95, 0.85, 4.7], lestnitsa: 0, grabli: [0.8, 0.3, 1.8], koleso: [0.5, 0.2, 1], holsty: [4.6, 1.9, 0.3], beryozka: [0.35, 0.35, 4], lyulka: [0.9, 0.9, 2.3], tsaplya: 0, vedro: [0.2, 0.2, 0.3], koromyslo: 0, lopata: 0, pavlin: [0.6, 1.2, 1.6], vorota_otkryty: 0, vorota_zakryty: 0, zherdi: 0, salazki: 0, prorub: 0, lapnik: 0, truba_belaya: 0, holmik: 0, berezki: 0, berezka_a: [0.5, 0.5, 3.1], berezka_b: [0.5, 0.5, 3.1], podpora: [0.9, 1.5, 1.6], fasad: [4, 1.3, 4.6], hleb: 0, kiver: 0, bugorok: 0, sugrob: 0, snezhnaya_baba: [0.6, 0.6, 1.9], gorka: [3, 1, 1.4], sani_pustye: [1.7, 0.8, 0.8], drovni: [1.7, 0.8, 1.2], furgon: [2.4, 1.4, 2] }
+const BULK = { kolodec_dvor: 0, koloda: [0.55, 0.55, 0.9], srub: [2.9, 2.4, 2.2], shalash: [1.6, 1.4, 2.3], kacheli: 0, luk: 0, gnezdo: 0, zontik: 0, malvy: [1.1, 0.25, 1.9], tykvy: [1.2, 1, 0.6], brevna: [2.8, 1, 1.2], mostki: 0, lodka: 0, krest: [0.55, 0.55, 3.8], stol: [1, 1, 1.3], stol_v_mae: [1, 1, 1.3], versta: [0.2, 0.2, 3.2], pugalo: [0.3, 0.9, 2.1], golubyatnya: [0.95, 0.85, 4.7], lestnitsa: 0, grabli: [0.8, 0.3, 1.8], koleso: [0.5, 0.2, 1], holsty: [4.6, 1.9, 0.3], beryozka: [0.35, 0.35, 4], lyulka: [0.9, 0.9, 2.3], tsaplya: 0, vedro: [0.2, 0.2, 0.3], koromyslo: 0, lopata: 0, pavlin: [0.6, 1.2, 1.6], vorota_otkryty: 0, vorota_zakryty: 0, zherdi: 0, salazki: 0, prorub: 0, lapnik: 0, truba_belaya: 0, holmik: 0, berezki: 0, berezka_a: [0.5, 0.5, 3.1], berezka_b: [0.5, 0.5, 3.1], podpora: [0.9, 1.5, 1.6], fasad: [4, 1.3, 4.6], hleb: 0, kiver: 0, bugorok: 0, sugrob: 0, snezhnaya_baba: [0.6, 0.6, 1.9], gorka: [3, 1, 1.4], sani_pustye: [1.7, 0.8, 0.8], drovni: [1.7, 0.8, 1.2], furgon: [2.4, 1.4, 2] }
 
 // [вещь, x, y, куда повёрнута (градусы против часовой, 0 на восток), рост, выше земли на столько метров]
 /** все вещи года: свои и те, что остались от прежних решений зрителя */
@@ -87,6 +87,7 @@ export const THINGS = {
     // белили до последнего дня: лестница у стены, кадки с известью; воз свежих берёзок у ворот и ещё одна куча на обочине
     ['lestnitsa', 23.3, 5.9, 5], ['kadki', 21.4, 3.2, 40], ['telega', 73.6, -23.4, 24], ['berezki', 73.4, -23.4, 24, 0.8, 1.02], ['berezki', 27.4, -12.1, -28, 0.95], ['berezki', 101.2, -14.4, 70, 1], ['lestnitsa', 33.5, -9.4, 100], ['kadki', 37.4, -10.6, 0],
     // первый двор
+    ['kolodec_dvor', 66, -4, 22.9],
     ['bochka', 2.8, -2.8, 2], ['stupa', -7.6, 2.6, 0], ['polennitsa', 3.9, 1, 92], ['koloda', 8.4, 1.2, 40], ['malvy', 4.7, -3.6, 2, 1.25], ['stol', -8.2, 8.4, 20], ['grabli', -5.2, 11.8, 3],
     // соседи, плотник, изба у колеи
     ['borona', 29.4, 11.5, -107], ['rozvalni', 29.2, 3.6, 24], ['stan', 27.4, 22, 60], ['kozly', 8.6, 47, 40], ['brevna', 10.8, 43.4, 64], ['srub', 65, 56.4, 14], ['brevna', 70.6, 61.6, -30],
@@ -110,6 +111,7 @@ export const THINGS = {
     // сад у оврага: ульи между рядами, лестница, шалаш сторожа, кадка и лопата с посадки
     ['uli', -61.8, 6, 200], ['uli', -57.6, -7.6, 160], ['uli', -69.8, 14.4, 150], ['lestnitsa', -55.4, 7.0, 100], ['shalash', -65.6, -10.2, 14], ['bochka', -61, -8, 30], ['tachka', -49, 14.6, 200],
     // первый двор
+    ['kolodec_dvor', 66, -4, 22.9],
     ['bochka', 2.8, -2.8, 2], ['stupa', -7.6, 2.6, 0], ['polennitsa', 3.9, 1, 92], ['koloda', 8.4, 1.2, 40], ['stol_v_mae', -8.2, 8.4, 20], ['telega', 18.2, -4.4, 96],
     // соседи; плотник рубит сруб на продажу
     ['borona', 29.4, 11.5, -107], ['rozvalni', 29.2, 3.6, 24], ['stan', 27.4, 22, 60], ['kozly', 8.6, 47, 40], ['brevna', 10.8, 43.4, 64], ['srub', 65, 56.4, 14], ['brevna', 70.6, 61.6, -30], ['kozly', 61.8, 63, 30],
@@ -130,6 +132,7 @@ export const THINGS = {
     ['zhernova', -62.4, 79.6, 20], ['polennitsa', 14.2, 135.7, -115], ['kadki', -13.6, 153.6, 174], ['telega', 17.6, 167.8, 40], ['stupa', 23.7, 162.4, -96], ['borona', -2.4, 161.4, 20], ['kozly', 21.6, 130, 30], ['stol_v_mae', -53.4, 172.2, -20, 1.12], ['tachka_trava', -38.4, 170.2, -35, 1.1]
   ],
   1898: [
+    ['kolodec_dvor', 66, -4, 22.9],      // колодец крайнего двора собран вместе с домами, это его мазки (Over в prep/veshchi.py)
     // первый двор, Жердевы: запасливый хозяин
     ['malvy', 4.7, -3.6, 2, 1.25], ['bochka', 3.1, -3.7, 2], ['polennitsa', 6.4, 0.6, 92], ['koloda', 8.9, 2.6, 40], ['lestnitsa', 7.2, 12.3, -90], ['kadki', 2.2, 6.6, 30, 1.15],
     ['grabli', -5.2, 11.8, 3], ['stol', -8.2, 8.4, 20], ['telega', 20.9, -4.9, 152], ['rozvalni', -14.2, -7.2, 6],

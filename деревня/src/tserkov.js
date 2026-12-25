@@ -2,6 +2,7 @@
 // Устроено как plennye.js: сход у церкви, вопрос, камера уходит в небо, живая страница (listy.js), камера отходит к готовому итогу. Метры карты: x на восток, y на север.
 import { V } from './core.js'
 import { Led, azimuth } from './led.js'
+import { Piece } from './podvizh.js'
 import { look as years } from './years.js'
 
 const AT = [-9.6, 81.5]; const NEAR = [[-5.4, 67.8, 2.2], [-15, 88, 3]]; const OVER = [[72, 74, 40], [-14, 86, 4]]
@@ -44,7 +45,7 @@ const BODY = [[-0.75, 0.62], [0.62, 0.62], [0.95, 1.42], [-0.62, 1.38]]      // 
 export class Tserkov {
   constructor (app) {
     this.app = app; this.answers = ANSWERS; this.cast = GROUP; const { folk, veil } = app; this.led = folk.led = new Led(folk); const men = this.men = this.led.men; this.group = men.slice(0, GROUP.length); this.later = men.slice(GROUP.length); this.others = folk.men.filter(m => !m.led); this.timers = []; this.state = ''
-    this.herd = app.view.zoo.list.filter(b => b.later); this.row = veil.n; veil.n += this.herd.length; this.reset()
+    this.herd = app.view.zoo.list.filter(b => b.later); this.row = veil.n; veil.n += this.herd.length; this.porch = new Piece(app.goods, 'kryltso', veil); this.reset()
   }
 
   // ---------------------------------------------------------------- время рассказа. Начали заново: всё, что ждало, забыто
@@ -57,7 +58,7 @@ export class Tserkov {
   /** улица: кто ходит, на странице не виден */
   street (on) { for (const m of this.others) m.gone = !on && !!m.way; if (this.app.teams) this.app.teams.hush = !on }
   /** какая стоит церковь, есть ли школа и горит ли вечером свет. Стену школы камера обходит, только когда та построена */
-  look (a) { const { view, rig } = this.app; view.show(a?.church || 'церковь/ветхая'); view.show(a?.school ? 'школа/изба' : 'школа/'); this.app.nebo.dusk = { ...years(this.app.year).dusk, ...(a?.school ? { lamp: 0.9 } : {}) }; const box = a?.school && Object.values(view.later || {})[0]; rig?.extra(box ? [[box[1], box[2], box[3], box[4], box[5], box[6], box[7]]] : []) }
+  look (a) { const { view, rig } = this.app; view.show(a?.church || 'церковь/ветхая'); view.show(a?.school ? 'школа/изба' : 'школа/'); if (a?.school) this.porch.stand(-25, 134, 11.459, { up: 0.9 }); else this.porch.hide(); this.app.nebo.dusk = { ...years(this.app.year).dusk, ...(a?.school ? { lamp: 0.9 } : {}) }; const box = a?.school && Object.values(view.later || {})[0]; rig?.extra(box ? [[box[1], box[2], box[3], box[4], box[5], box[6], box[7]]] : []) }
   horses (on) {
     const { veil, land } = this.app; this.herd.forEach((b, i) => {
       b.away = !on; const c = Math.cos(b.yaw); const s = Math.sin(b.yaw); BODY.forEach(([f, h], k) => { const q = veil.spots[(this.row + i) * 4 + k]; if (!on) { q.w = 0; return } const x = b.x + c * f * b.grow; const z = b.z - s * f * b.grow; veil.fall(V(x, land.height(x, z) + h * b.grow, z), q, 1) })
@@ -97,5 +98,5 @@ export class Tserkov {
   /** зритель передумал смотреть: день возвращается, люди остаются, где были */
   end () { this.app.nebo.stop(); this.timers = []; this.app.choice.close(); this.state = 'вышли'; if (!this.answer) this.app.nebo.evening = 0; this.app.stage('free') }
 
-  step (dt) { for (const q of this.timers.slice()) { q.left -= dt; if (q.left <= 0) { this.timers.splice(this.timers.indexOf(q), 1); q.done() } } this.led.step(dt) }
+  step (dt) { for (const q of this.timers.slice()) { q.left -= dt; if (q.left <= 0) { this.timers.splice(this.timers.indexOf(q), 1); q.done() } } this.led.step(dt); this.porch.far(this.app.camera.position) }
 }
