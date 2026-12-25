@@ -61,7 +61,7 @@
     const ABOUT = {
       nachalo: 'Темнота и петух, потом над деревней встаёт солнце, и вступает хор. Когда камера идёт по улице, песня отступает.',
       snop: 'Последний куплет, тихий, издалека, как будто поют в поле. Звучит, пока выбираешь, кому нести сноп.',
-      provody: 'Первый куплет. Год ещё не собран, поэтому здесь только песня.'
+      plennye: 'Зима, двенадцать пленных отстали и сидят в снегу. Не для них придёт весна. К вопросу, что с ними делать, песня стихает.'
     }
     const note = document.getElementById('note'); const songs = () => document.getElementById('songs').replaceChildren(...Object.keys(PESNI).map(k => { const li = document.createElement('li'); const h = document.createElement('h2'); h.textContent = PIECES[k].where; const p = document.createElement('p'); p.textContent = `${PIECES[k].name}. ${ABOUT[k]}`; const b = document.createElement('button'); b.type = 'button'; b.textContent = tune.has(k) ? 'Слушать' : 'Нет записи'; b.disabled = !tune.has(k); b.setAttribute('aria-pressed', 'false'); b.onclick = () => play(PESNI[k], b, k); li.append(h, p, b); return li }))
     songs(); tune.open().then(songs).catch(e => { console.error(e); note.textContent = 'Браузер не открыл хранилище: ' + e.message })
