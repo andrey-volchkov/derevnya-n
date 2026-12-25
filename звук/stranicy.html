@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Деревня N: звук начала и страниц</title>
+  <style>
+    @font-face { font-family: 'Old Standard TT'; src: url(fonts/standard.woff2); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116 }
+    @font-face { font-family: 'Old Standard TT'; src: url(fonts/standard-lat.woff2); unicode-range: U+0000-00FF, U+2000-206F }
+    :root { color-scheme: dark }
+    body { margin: 0; min-height: 100vh; background: #1d2126; color: #f3ead6; font: 1.15rem/1.5 "Old Standard TT", Georgia, serif }
+    main { max-width: 40rem; margin: 0 auto; padding: 3rem 1.25rem 5rem }
+    h1 { font-weight: 500; font-size: 2.1rem; margin: 0 0 .4rem } p { margin: 0 0 1.4rem; opacity: .85 }
+    ul { list-style: none; margin: 0; padding: 0 } li { padding: 1rem 0; border-top: 1px solid #f3ead633 }
+    h2 { font-weight: 500; font-size: 1.35rem; margin: 0 } li p { margin: .1rem 0 .6rem }
+    button { font: inherit; color: inherit; background: none; border: 1px solid #f3ead680; border-radius: .3rem; padding: .35rem .9rem; margin: 0 .5rem .3rem 0; cursor: pointer }
+    button:hover, button[aria-pressed=true] { background: #c98f3c; border-color: #c98f3c; color: #1d2126 } button:focus-visible { outline: 2px solid #c98f3c; outline-offset: 2px }
+    #line { position: fixed; left: 0; bottom: 0; height: 4px; width: 0; background: #c98f3c }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Звук начала и страниц</h1>
+    <p>Без картинки и текста: паузы между звуками оставлены под фразы. Лучше в наушниках.</p>
+    <ul id="list"></ul>
+  </main>
+  <div id="line"></div>
+  <script type="module">
+    import { Zvuk } from './zvuk.js'
+    import { PLANS, ZAPAS } from './plany.js'
+    const TEXT = {
+      nachalo: ['Начало, 1800 год', 'Темнота, далёкий петух, дверь, негромкий оклик, человек с вёдрами. Потом рассвет и утро в деревне.'],
+      'str-derevnya': ['Колодец посреди деревни', 'Заступ глубоко внизу, землю тянут наверх, камень, вода.', 'Конец: первый глоток'],
+      'str-ovrag': ['Колодец в овраге', 'Копают мокрую землю, потом с вёдрами в гору.', 'Конец: поднял вёдра и пошёл дальше'],
+      'str-vorota': ['Закрыть ворота', 'Метель, костры, стук всё реже, голоса за воротами.', 'Конец: сел у ворот'],
+      'str-pustit': ['Пустить в избы', 'Снаружи у окна: за стеклом печь, французская песня и кашель.', 'Конец: изба спит'],
+      'str-hleb': ['Дать хлеба', 'Колонна уходит по снегу, один возвращается с фонарём.', 'Конец: никто не вернулся, собаки лают вслед'],
+      perehod: ['Переход 1837 → 1861', 'Клин журавлей, вьюга, и она оказывается садом с пчёлами. Музыки здесь нет, её ставит сцена.'],
+      'str-rospis': ['Расписать церковь, 1861', 'Молотки на лесах, кисть по стене, голоса внизу, один удар колокола.', 'Конец: мастер спустился и ушёл'],
+      'str-shkola': ['Побелить и открыть школу', 'Щётка с мелом, топор, за стеной дети читают по складам.', 'Конец: один дочитывает сам'],
+      'str-loshadi': ['Раздать деньги на лошадей', 'Лошади в тумане, монеты, копыта, в пустой церкви падает штукатурка.', 'Конец: лошадь ржёт в тумане']
+    }
+    let run = null; const line = document.getElementById('line')
+    const stop = async () => { if (!run) return; const r = run; run = null; r.timers.forEach(clearTimeout); r.button.setAttribute('aria-pressed', 'false'); r.button.textContent = r.word; line.style.transition = 'none'; line.style.width = 0; await r.zvuk?.leave(0.6); r.ctx.close() }
+    const play = async (plan, button) => {
+      const again = run?.button === button; const old = stop(); if (again) return old
+      const ctx = new AudioContext(); const r = run = { button, word: button.textContent, timers: [], ctx }; button.setAttribute('aria-pressed', 'true'); button.textContent = 'Загружаю…'; const z = r.zvuk = new Zvuk('./', { context: ctx }); z.hear(...plan.eye)
+      z.scene(plan.plan[0].scene, plan.plan[0].opt); await z.start(plan.god); if (run !== r) return; button.textContent = 'Остановить'
+      for (const p of plan.plan.slice(1)) r.timers.push(setTimeout(() => p.once ? z.once(p.once, p.n) : 'bed' in p ? z.bed(p.bed, p.sec, p.id) : z.scene(p.scene, p.opt), p.t * 1000))
+      r.timers.push(setTimeout(stop, plan.sec * 1000)); line.style.transition = `width ${plan.sec}s linear`; line.style.width = '100%'
+    }
+    for (const [k, [name, about, end]] of Object.entries(TEXT)) {
+      const li = document.createElement('li'); const h = document.createElement('h2'); h.textContent = name; const p = document.createElement('p'); p.textContent = about; li.append(h, p)
+      for (const [word, plan] of [['Слушать', PLANS[k]], [end, ZAPAS[k]]]) if (plan) { const b = document.createElement('button'); b.type = 'button'; b.textContent = word; b.setAttribute('aria-pressed', 'false'); b.onclick = () => play(plan, b); li.append(b) }
+      document.getElementById('list').append(li)
+    }
+  </script>
+</body>
+</html>

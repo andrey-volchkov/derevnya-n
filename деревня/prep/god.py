@@ -11,18 +11,24 @@ import common as K
 from common import A, lib, fbm, sm, Pack, u8, s8, srgb8, to_three, arrays, occlusion
 from models import detail, euler_axes, quat
 import village as V
+V.CO['забор'] = None      # жердей к дубу нет ни в одном году: вместе с общей историей ушёл и забор между братьями
 from legche import STEPS, lighter
-K.OUT = DEST; P, L = V.P, V.LST
+from models import refine
+import barskoe, parad
+K.OUT = DEST; P, L = V.P, V.LST; STONE = barskoe.Stone(V, YEAR)      # каменная церковь и усадьба: строим сами, в исходнике они набросаны коробками
 
 # ---------------------------------------------------------------- краски месяца: чем заменить цвета исходника
 # Правило для всех лет, пока крыши соломенные: трава и склоны не жёлтые, иначе с высоты крыши в них теряются.
 # grass: трава двух тонов, низина, глина в овраге. turf: какую долю оврага затянуло травой. Поля: рожь, залежь или жнивьё, конопля, гречиха, пар, овёс, картошка, клевер
+MONTH = {1800: 'май', 1812: 'декабрь', 1861: 'май'}.get(YEAR, 'август'); WINTER = MONTH == 'декабрь'
 PAINT = {
     # май: озимая рожь зелёная, овёс взошёл, конопля и гречиха только посеяны
     'май': dict(grass=('#547d33', '#76984b', '#478038', '#6a5142'), turf=.85, crops=dict(rye='#4f8549', stub='#749052', hemp='#66593d', buck='#725a42', fallow='#46362b', oat='#7c8c56', potato='#669660', clover='#6b9750')),
     # август, жатва: несжатая рожь густого золота, как на картинке «5 натура 1898», жнивьё бурое, а не соломенное
     'август': dict(grass=('#527434', '#75874a', '#4d7436', '#7a5e47'), turf=.6, crops=dict(rye='#b3935a', stub='#a08767', hemp='#4c7436', buck='#c9a59b', fallow='#3a2c23', oat='#a2a266', potato='#557a3e', clover='#6d8a4d')),
-}[{1800: 'май'}.get(YEAR, 'август')]
+    # декабрь: сами поля и трава под снегом, цвет видно только там, где его сдуло. Снег кладёт frost()
+    'декабрь': dict(grass=('#7d7458', '#948868', '#6f6a50', '#7a5e47'), turf=.6, crops=dict(rye='#6f7350', stub='#a08a62', hemp='#8a7a58', buck='#6b5946', fallow='#4a3a2e', oat='#a08a62', potato='#5c4a3a', clover='#7c7552')),
+}[MONTH]
 new = dict(zip(('#5d7431', '#8d8a44', '#56732f', '#b98a54'), PAINT['grass'])); old_lin = V.lin; V.lin = lambda c: old_lin(new.get(c, c)); V.CROPS.update(PAINT['crops'])
 KIND = dict(rye=1, oat=2, hemp=3, clover=4, potato=5, buck=6, stub=7, fallow=8); BED, WATER = 9, 10
 CX, CY, SIZE = -15., 20., 512.; FAR = 3584.                       # подробный квадрат вокруг деревни и дальняя земля
@@ -69,6 +75,26 @@ def labelled(kind, f, **fix):
     return g
 
 
+# Чего в этом году ещё нет, но после ответа появится: страница прячет эти тела, пока не понадобятся (village.js, show).
+# Имя через черту: что/какое. У «церкви» всегда стоит одно из трёх, «школы» сначала нет
+LATER = {}
+
+
+def later(loc):
+    """школа 1862 года: простая изба за церковью, строка «школа-0» в списке"""
+    K_ = barskoe.kamen
+    M = loc['at'](*P.SCHOOL, .2) @ K_.place(0, 0, .9); B = loc['B']; NOW[0] = None; LATER[len(CALLS)] = 'школа/изба'
+    # своё крыльцо и лавка у избы рассчитаны на ровную землю: на подклете они висели бы в воздухе. Лавку (y = -.62) пропускаем, крыльцо ниже своё
+    B.box = lambda c, *a, **k: None if abs(c[1] + .62) < 1e-6 else Rec.box(B, c, *a, **k)
+    try: V.izba(B, M, L=11.6, W=5.8, rows=13, white=False, win=(-4.5, -2.8, -1.1, .6), door=3.9, roofh=3.3, side_win=True, paint='cream', shut=None, dens=60, seed=220, detail=2, wall2='wood', porch=False)
+    finally: del B.box
+    # склон под ней падает на восток: каменный подклет, а от двери дощатое крыльцо с лестницей до земли
+    NOW[0] = len(CALLS) - 1; K_.box(B, M, -6.0, 6.0, -3.1, 3.1, -3.4, .02, '#a89c86'); K_.box(B, M, -6.08, 6.08, -3.18, 3.18, -.16, .06, '#b9ae98')
+    for i, (x, y, z, w) in enumerate(((-3.2, -3.1, -.7, .9), (-.6, -3.1, -.9, 1.1), (1.9, -3.1, -1.2, .8), (5.2, -3.1, -1.5, 1.0), (4.4, 3.1, -1.4, 1.2), (.8, 3.1, -.8, .9))): K_.box(B, M, x - w / 2, x + w / 2, y - .035, y + .035, z - .16, z + .16, ('#978b76', '#b5a992')[i % 2])
+    def ground(x, y): p = M @ (x, y, 0, 1); return float(loc['H'](p[0], p[1])) - M[2, 3]
+    K_.porch(B, M, 3.9, -3.0, .36, ground); NOW[0] = None
+
+
 def build(level):
     """вся сборка исходника; останавливаем её перед травой, дальше браузер рисует сам"""
     lib.R = A.R = V.R = np.random.default_rng(11); CALLS.clear(); STRAW.clear(); FIG.clear(); FENCE.clear(); NOW[0] = None
@@ -80,6 +106,12 @@ def build(level):
         return np.zeros(x.shape), np.zeros(x.shape + (3,))
     keep = {k: getattr(V, k) for k in ('izba', 'barn', 'shed', 'cellar', 'stack', 'well', 'cart', 'church', 'mill', 'manor', 'stove', 'verst', 'poles', 'scatter', 'add_sdf', 'tree', 'apples', '_thatch', 'person', 'horse', 'cow', 'sheep', 'goose', 'hen', 'MB')}; build_, straw_, sdf_ = lib.MB.build, V.A0.add_straw, A.sdf
     for k in ('izba', 'barn', 'shed', 'cellar', 'stack', 'well', 'cart', 'church', 'mill', 'manor', 'stove', 'verst'): setattr(V, k, named(k, keep[k]))
+    # церковь, барский дом и конюшня исходника собираются впустую: так остальная деревня остаётся прежней до последней жерди
+    skip = lambda f, when: lambda mb, *a, **k: f(lib.MB() if when(k) else mb, *a, **k)
+    if STONE.church: V.church = skip(keep['church'], lambda k: True)
+    if STONE.manor: V.manor = skip(keep['manor'], lambda k: True); V.barn = (lambda f: lambda mb, M, *a, **k: keep['barn'](lib.MB(), M, *a, **k) if k.get('seed') == 210 else f(mb, M, *a, **k))(V.barn)
+    # возы на большой дороге едут сами (src/obozy.js), стоит только воз во дворе
+    if YEAR in MOVING: V.cart = (lambda f: lambda mb, M, *a, **k: f(mb, M, *a, **k) if math.hypot(M[0, 3] - 14.3, M[1, 3] - 1.6) < 2 else keep['cart'](lib.MB(), M, *a, **k))(V.cart)
     V.poles = tagged('poles', keep['poles']); V.MB = Rec; lib.MB.build = lambda s, *a, **k: s; V.Big.ground = ground
     # скаты в исходнике выпуклые и на рёбрах расходятся, между ними чёрная щель: сшиваем соседние скаты полосой соломы
     def hipped(mb, M, L_, W_, z0, h, dens=60, **k):
@@ -96,12 +128,13 @@ def build(level):
     A.sdf = V.sdf = lib.sdf = lambda p, res=.02, k=.03, pad=.08: sdf_(p, res * 1.9, max(k, res * 1.2), max(pad, res * 3))
     for k in ('horse', 'cow', 'sheep', 'goose', 'hen'): setattr(V, k, labelled(k, keep[k]))
     V.person = labelled('man', keep['person']); V.person = (lambda f: lambda kind='woman', **k: f(kind, **{**k, 'res': .019}))(V.person)      # лицо и шапка должны читаться
-    V.add_sdf = lambda mb, fig, M, mat='painted', sc=1.: FIG.append((fig, np.asarray(M, float), sc)); V.tree = lambda *a: (Rec(), Rec(), None); V.apples = lambda *a, **k: Rec()
+    V.add_sdf = lambda mb, fig, M, mat='painted', sc=1.: None if YEAR in MOVING and fig[0][:5] == 'horse' and P.near(M[0, 3], M[1, 3], P.dense(P.BIG))[0] < 5 else FIG.append((fig, np.asarray(M, float), sc)); V.tree = lambda *a: (Rec(), Rec(), None); V.apples = lambda *a, **k: Rec()
     try:
         with detail(level): V.build((0., 10., 0.), 0., 60., grid=(0., 2., 0., 2., 1.))
     except Stop as e:
         t = e.__traceback__
         while t.tb_frame.f_code.co_name != 'build' or 'TR' not in t.tb_frame.f_locals: t = t.tb_next
+        if YEAR == 1861: later(t.tb_frame.f_locals)
         return dict(t.tb_frame.f_locals), list(CALLS), list(STRAW), list(FIG), list(FENCE)
     finally:
         for k, f in keep.items(): setattr(V, k, f)
@@ -111,15 +144,17 @@ def build(level):
 
 # ---------------------------------------------------------------- чья это постройка
 ROWS = json.load(open(LIST, encoding='utf-8')); assert ROWS == json.loads(json.dumps(L.rows())), 'список построек в main и на карте разошлись'
-NOWROWS = [r for r in ROWS if r['обычно'] and (r['с'] or 0) <= YEAR and (r['по'] is None or YEAR <= r['по'])]      # пока выбора в сцене нет, стоит обычный путь
+NOWROWS = [r for r in ROWS if r['обычно'] and (r['с'] or 0) <= YEAR and (r['по'] is None or YEAR <= r['по']) and r['место'] != 'забор']      # пока выбора в сцене нет, стоит обычный путь. Забора между братьями больше нет: общую историю Андрей убрал 24 декабря 2026
+MOVING = {1800, 1812, 1837, 1861, 1898}      # годы, где по дороге едут настоящие возы
 SMALL = {'двор': 34, 'усадьба': 44, 'церковь': 22, 'кладбище': 20, 'мост': 13, 'роща': 0}
 
 
 def needed(kind, M):
     """колодцы у пустых мест не ставим: на лужайке он по списку, остальные только рядом с дворами этого года"""
     if kind != 'well': return True
+    if YEAR < 1813: return False      # где копать первый колодец, решает зритель в 1800 году (РЕШЕНИЯ-1800.md): в 1812-м, 1837-м и 1861-м его ставит страница, src/pamyat.js
     x, y = M[0, 3], M[1, 3]
-    if math.hypot(x - P.MIDWELL[0], y - P.MIDWELL[1]) < 3: return any(r['место'] == 'колодец' for r in NOWROWS)
+    if math.hypot(x - P.MIDWELL[0], y - P.MIDWELL[1]) < 3: return YEAR > 1861 and any(r['место'] == 'колодец' for r in NOWROWS)
     return any(r['вид'] != 'общая' and math.hypot(r['x'] - x, r['y'] - y) < 38 for r in NOWROWS)
 
 
@@ -164,7 +199,7 @@ def paint(m):
     """один цвет на вершину: средний цвет фактуры на краску, брёвна разного тона"""
     T = [K.MATS[x] for x in m['names']]; k = m['mat']; a = lambda i: np.array([t[i] for t in T])[k]; l0, l1, wear = a(0), a(2), a(4)
     c0 = np.array([lib.lin(t[1]) if t[1] else (1, 1, 1) for t in T])[k] * np.where(np.array([t[1] is None for t in T])[k][:, None], m['col'], 1); c1 = np.array([lib.lin(t[3]) for t in T])[k]
-    wood = np.isin(l0, (K.WOOD, K.GREY)); f = np.where(wood, .66 + .68 * m['var'], 1.); return np.clip(np.where((wear >= 0)[:, None], AVG[l1] * c1, AVG[l0] * c0 * f[:, None]), 0, 1)
+    wood = np.isin(l0, (K.WOOD, K.GREY)); f = np.where(wood, .66 + .68 * m['var'], 1.); C = np.clip(np.where((wear >= 0)[:, None], AVG[l1] * c1, AVG[l0] * c0 * f[:, None]), 0, 1); return m['dress'](m, C) if 'dress' in m else C
 
 
 def grain(m):
@@ -182,7 +217,8 @@ def open_sky(p, n, tri):
     return g
 
 
-def pack_solid(pk, name, m, base, rays):
+def pack_solid(pk, name, m, base, rays, stone=False):
+    if stone: m = dict(m, p=m['p'] - base); m = refine(m, m['p'].copy(), m['i'].copy(), 1.6, .12, 3); m['p'] = m['p'] + base      # у больших гладких стен тень считается не только по углам
     p = m['p'] - base; ao, _ = occlusion(p, m['n'], p, m['i'], rays); tri = m['i']
     # вывернутые грани и грани, которых никто не увидит
     g1, g2 = open_sky(p, lib.nrm(m['n'][tri].mean(1)), tri); bad = np.unique(tri[g2 > g1 * 1.6 + .04]); m['n'][bad] *= -1; tri = tri[(g1 > 0) | (g2 > 0)]
@@ -194,12 +230,12 @@ def pack_solid(pk, name, m, base, rays):
     pk.add(name + '.i', np.concatenate(steps).astype('<u4' if len(p) > 65535 else '<u2').ravel(), 1); return dict(mid=[round(float(v), 4) for v in to_three(mid)], half=round(float(half), 5), n=[len(t) for t in steps])
 
 
-def boxes(B, calls, own):
+def boxes(B, calls, own, only=None):
     """объёмы построек для камеры: прямоугольник в осях самой постройки"""
     out = []; by = {}
     for i, t in enumerate(B.tag): by.setdefault(t, []).append(i)
     for t, idx in by.items():
-        if t is None or own[t] == 'нет' or calls[t][0] in ('poles', 'cart'): continue
+        if t is None or own[t] == 'нет' or calls[t][0] in ('poles', 'cart') or ('/' in own[t] and own[t] != only and own[t] != 'церковь/ветхая') or (only and own[t] != only): continue
         M = calls[t][1]; Q = np.concatenate([B.V[i] for i in idx]); s = np.linalg.norm(M[:3, 0]); q = (Q - M[:3, 3]) @ (M[:3, :3] / s); lo, hi = q.min(0), q.max(0); c = M[:3, :3] / s @ ((lo + hi) / 2) + M[:3, 3]
         out.append([calls[t][0], *[round(float(v), 2) for v in (c[0], c[1], M[2, 3] + lo[2], M[2, 3] + hi[2], (hi[0] - lo[0]) / 2, (hi[1] - lo[1]) / 2, math.atan2(M[1, 0], M[0, 0]))]])
     return out
@@ -210,6 +246,21 @@ W = None; FREE = None; WEEDS = []; HERD = []
 
 
 def axis(size, n): return (np.arange(n) + .5) / n * size - size / 2
+
+
+def frost(X, Y, C, m, patch, ang):
+    """снег: белый с голубыми впадинами, на дорогах и дворах утоптан и испачкан, на пашне из-под него видны гребни борозд, крутая глина голая, на пруду лёд"""
+    lin = lambda c: np.array(old_lin(c)); n = fbm(X * .09, Y * .09, 4, 61)[..., None]; q = fbm(X * 1.3, Y * 1.3, 3, 62)[..., None]; e = lambda k: m[k][..., None]
+    S = lin('#e3e9f1') * n + lin('#ccd8e8') * (1 - n); S = S * (.93 + .14 * q)
+    # пашня и жнивьё: полосы земли, где снег тоньше
+    row = (.5 + .5 * np.sin((X * np.cos(m['ang']) + Y * np.sin(m['ang'])) * math.tau / 1.1))[..., None]; bare = e('field') * (.10 + .34 * sm(.46, .66, n)) * row * (.5 + .7 * q); S = S * (1 - bare) + C * bare
+    # овраг: на крутизне снег не держится
+    a = e('ravine') * sm(.52, .64, patch[..., None]) * .62; S = S * (1 - a) + C * a
+    # дороги и дворы: укатанный снег, навоз и сено по колее
+    t = np.clip(e('dirt') * 1.1, 0, 1) * (.62 + .38 * q); pack = lin('#c9bda9') * q + lin('#a8957a') * (1 - q); S = S * (1 - t * .78) + pack * t * .78
+    d = np.clip(e('dirt') * 1.3 - .3, 0, 1) * sm(.55, .72, fbm(X * .8, Y * .8, 3, 63)[..., None]) * .5; S = S * (1 - d) + lin('#7d6547') * d
+    # лёд: тёмный, местами заметён
+    k = sm(.40, .62, fbm(X * .055 + 3, Y * .11, 4, 64))[..., None] * .86; ice = lin('#7d95a9') * (.85 + .3 * q); S = np.where(e('wet') > .5, ice * (1 - k) + lin('#dfe7f0') * k, S); return np.clip(S, 0, 1)
 
 
 def strip(size, n, i0, i1):
@@ -235,6 +286,8 @@ def strip(size, n, i0, i1):
     if HERD:
         d = np.min([np.hypot(X - x, Y - y) for x, y in HERD], 0); w = (1 - sm(7, 11, d + (patch - .5) * 7)) * (m['field'] > .02); t = w[..., None]; n1 = fbm(X * .22, Y * .22, 5, 41)[..., None]
         C = C * (1 - t) + (V.lin('#5d7431') * (1 - n1) + V.lin('#8d8a44') * n1) * (.72 + .5 * patch[..., None]) * t; in_ = w > .5; k[in_] = 0; g[in_] = np.clip(.55 + .6 * patch, 0, 1)[in_]; h[in_] = (.5 + .5 * patch)[in_]; last[in_] = .1
+    # из-под снега торчит бурьян, и то местами
+    if WINTER: C = frost(X, Y, C, m, patch, ang); g = np.where(k > 0, g, g * (.18 + .5 * sm(.56, .74, patch))) * (1 - np.clip(m['dirt'] * 1.4, 0, 1)); k[(k == BED) | (k == WATER)] = 0; g = np.where(m['wet'] > .5, 0, g)
     return u8(srgb8(C)), np.dstack([u8(g), k * 16, u8(h / 2.65), u8(last)])
 
 
@@ -248,24 +301,33 @@ def main():
     global W, FREE
     from concurrent.futures import ProcessPoolExecutor
     from PIL import Image
-    loc, calls, straw, figs, fence = build(1); B = loc['B']; W, FREE = loc['W'], loc['free']; WEEDS.extend(q for q in loc['STUFF'] if q[0] == 'weeds'); pk = Pack()
+    loc, calls, straw, figs, fence = build(1); B = loc['B']; W, FREE = loc['W'], STONE.free(loc['free']); known = {}
+    def part(owner_): return lambda kind, M: (NOW.__setitem__(0, len(calls)), known.__setitem__(len(calls), owner_), calls.append((kind, np.asarray(M, float))))
+    STONE.build(B, part, W); NOW[0] = None; STONE.trees(loc['TR'], loc['H']); WEEDS.extend(STONE.weeds); WEEDS.extend(q for q in loc['STUFF'] if q[0] == 'weeds'); pk = Pack()
     if any(r['id'] == 'церковь-1' for r in NOWROWS): logs(B, loc['at'])
-    base = {r['id']: np.array([r['x'], r['y'], loc['H'](r['x'], r['y'])], float) for r in NOWROWS}
+    base = {r['id']: np.array([r['x'], r['y'], loc['H'](r['x'], r['y'])], float) for r in NOWROWS}; looks = [i for i in dict.fromkeys([*known.values(), *LATER.values()]) if '/' in i]; base.update({i: base['церковь-2'] if i[0] == 'ц' else np.array([*P.SCHOOL, loc['H'](*P.SCHOOL)], float) for i in looks})
     # ---- постройки: каждая кучка граней получает хозяина из списка
     who = []; own = {}
-    for t, (kind, M) in enumerate(calls): own[t] = owner(kind, M[0, 3], M[1, 3]) if needed(kind, M) else 'нет'
+    for t, (kind, M) in enumerate(calls): own[t] = known.get(t) or LATER.get(t) or (owner(kind, M[0, 3], M[1, 3]) if needed(kind, M) else 'нет')
     for i, t in enumerate(B.tag): q = B.V[i].mean(0); who.append(own[t] if t is not None else owner('misc', q[0], q[1]))
+    SHOW = parad.Parad(P, B, calls, own) if YEAR == 1837 else None      # 1837: побелено только то, что видно с дороги
+    if SHOW: pk.meta('parad', SHOW.meta())
     if '-v' in sys.argv: print({k: sum(1 for t, c in enumerate(calls) if (own[t], c[0]) == k) for k in sorted({(own[t], c[0]) for t, c in enumerate(calls)}, key=str)})
     # общая мелочь (колодцы, возы, снопы) разбросана по всей деревне: делим её на квадраты, чтобы дальние рисовались проще
     square = lambda x, y: f'общее {math.floor(x / 45)} {math.floor(y / 45)}'; own = {t: v or square(calls[t][1][0, 3], calls[t][1][1, 3]) for t, v in own.items()}
     who = [w or (own[t] if t is not None else square(*B.V[i][:, :2].mean(0))) for i, (w, t) in enumerate(zip(who, B.tag))]; rest = sorted({w for w in who if w.startswith('общее')} | {own[s[0]] for s in straw if s[0] is not None and own[s[0]].startswith('общее')}); base.update({k: np.zeros(3) for k in rest})
     objs = []
-    for id_ in [r['id'] for r in NOWROWS] + rest:
+    for id_ in [r['id'] for r in NOWROWS] + looks + rest:
         idx = [i for i, w in enumerate(who) if w == id_]; o = dict(id=id_, at=[round(float(v), 3) for v in to_three(base[id_])]); key = id_; objs.append(o)
-        if idx: o['solid'] = pack_solid(pk, key, arrays(take(B, idx)), base[id_], 40)
+        if idx:
+            m = arrays(take(B, idx))
+            if SHOW and SHOW.mine(id_): m['dress'] = lambda m, C, id_=id_: SHOW.dress(id_, m, C)
+            o['solid'] = pack_solid(pk, key, m, base[id_], 40, id_ in STONE.ids)
         S = [s for s in straw if s[0] is not None and own[s[0]] == id_]
         if S:
-            p, X, N, s, tn = (np.concatenate(q) for q in zip(*[(a, b, c, d, np.full(len(a), t)) for _, a, b, c, d, t in S])); e = lib.euler_from_axes(lib.nrm(X), lib.nrm(np.cross(N, X)), lib.nrm(np.cross(X, np.cross(N, X)))); X, Y, Z = euler_axes(e); o_ = np.random.default_rng(5).permutation(len(p)); p, X, Y, Z, s, tn = (q[o_] for q in (p, X, Y, Z, s, tn))
+            p, X, N, s, tn = (np.concatenate(q) for q in zip(*[(a, b, c, d, np.full(len(a), t)) for _, a, b, c, d, t in S]))
+            if SHOW: tn, ok = SHOW.straw(id_, p, N, tn); p, X, N, s, tn = (q[ok] for q in (p, X, N, s, tn))
+            e = lib.euler_from_axes(lib.nrm(X), lib.nrm(np.cross(N, X)), lib.nrm(np.cross(X, np.cross(N, X)))); X, Y, Z = euler_axes(e); o_ = np.random.default_rng(5).permutation(len(p)); p, X, Y, Z, s, tn = (q[o_] for q in (p, X, Y, Z, s, tn))
             sol = arrays(take(B, idx)); ao, _ = occlusion(p - base[id_] + Z * .04 + X * .3, Z + X * .15, sol['p'] - base[id_], sol['i'], 32); q = p - base[id_]; lo, hi = q.min(0), q.max(0); mid, half = (lo + hi) / 2, (hi - lo).max() / 2
             pk.add(key + '.sp', np.c_[np.round(to_three((q - mid) / half) * 32767), np.round(s * 8000)].astype('<i2'), 4, True); pk.add(key + '.sq', np.round(np.clip(quat(to_three(X), to_three(Y), to_three(Z)), -1, 1) * 127).astype('i1'), 4, True); pk.add(key + '.ss', np.c_[u8(ao), (tn * 60).astype(np.uint8), np.random.default_rng(6).integers(0, 256, (len(p), 2), np.uint8)], 4, True); o['straw'] = dict(mid=[round(float(v), 4) for v in to_three(mid)], half=round(float(half), 5), n=len(p))
         print(f"  {key:12s} треугольников {str(o.get('solid', {}).get('n', 0)):22s}, пучков {o.get('straw', {}).get('n', 0):6d}", flush=True)
@@ -276,14 +338,22 @@ def main():
             kinds[nm] = []
             for tag, (v, f, c) in (('', vfc), ('.far', coarse(*vfc, .115 if nm[:3] in ('hor', 'cow') else .085 if nm[:3] in ('man', 'she') else .055))): m = lib.nrm(vert_normals(v, f)); q = f'fig.{nm}{tag}'; pk.add(q + '.p', to_three(v).astype('<f4'), 3); pk.add(q + '.n', np.c_[s8(to_three(m)), np.zeros(len(v), np.int8)], 4, True); pk.add(q + '.c', np.c_[u8(srgb8(c)), np.full(len(v), 255, np.uint8)], 4, True); pk.add(q + '.i', f.astype('<u2').ravel(), 1)
         kinds[nm].append([round(float(v), 3) for v in (M[0, 3], M[1, 3], M[2, 3], math.atan2(M[1, 0], M[0, 0]), sc)])
+    # зимой скотина и гуси в хлеву, на дворе только лошади и куры
+    if WINTER: kinds = {nm: q for nm, q in kinds.items() if nm[:3] not in ('cow', 'she', 'goo')}
     HERD.extend((q[0], q[1]) for nm, L_ in kinds.items() if nm[:3] in ('cow', 'she') for q in L_)
     # ---- плетни, деревья, дым, вода
     for k, T in grove().items(): loc['TR'].setdefault(k, []).extend(T)
     fp, fr, fs = fence[0] if fence else (np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 3))); pk.meta('fence', np.round(np.c_[fp, fr[:, 2], fr[:, 1], fs[:, 0] * 1.98], 3).tolist())
     trees = {}
     for (k, s), T in loc['TR'].items(): trees.setdefault(f'{k}{5 if k == "birch" else s}', []).extend([round(float(v), 2) for v in t] for t in T if np.hypot(t[0] - CX, t[1] - CY) < 330)
+    # к 1861-му дички у оврага разрослись: на карте это молодые прутики, а здесь кроны почти сходятся
+    if YEAR == 1861:
+        g = np.random.default_rng(1861)
+        for T in (T for k, T in trees.items() if k[:5] == 'apple'):
+            for t in T:
+                if t[3] < 1: t[0], t[1], t[3] = round(t[0] + g.uniform(-.35, .35), 2), round(t[1] + g.uniform(-.35, .35), 2), round(g.uniform(.95, 1.28), 2)
     pk.meta('trees', trees)
-    pk.meta('smoke', [[round(float(v), 2) for v in s] for s in loc['SMOKE']]); pk.meta('objects', objs); pk.meta('figures', kinds); pk.meta('boxes', boxes(B, calls, own)); pk.meta('beds', [[round(float(v), 2) for v in b[:5]] + [b[5]] for b in loc['BEDS']]); pk.meta('year', YEAR); pk.meta('camera', json.load(open(os.path.join(MAP, 'camera.json')))); pk.meta('water', P.WATER); pk.meta('oak', list(P.OAK))
+    pk.meta('smoke', [[round(float(v), 2) for v in s] for s in loc['SMOKE']]); pk.meta('objects', objs); pk.meta('figures', kinds); pk.meta('boxes', boxes(B, calls, own)); pk.meta('later', {i: boxes(B, calls, own, i)[0] for i in LATER.values()}); pk.meta('beds', [[round(float(v), 2) for v in b[:5]] + [b[5]] for b in loc['BEDS']]); pk.meta('year', YEAR); pk.meta('camera', json.load(open(os.path.join(MAP, 'camera.json')))); pk.meta('water', P.WATER); pk.meta('oak', list(P.OAK)); pk.meta('road', [[round(float(v), 2) for v in q] for q in P.dense(P.BIG)])
     gy = np.arange(-150, -30, 2.) + 1; gx = np.arange(-172, 100, 1.); X, Y = np.meshgrid(gx, gy); bs = V.pd(X, Y, P.BIG, 300)[1]; side = np.sign(V.pd(np.array([0.]), np.array([-86.]), P.BIG, 300)[1][0]); ok = (np.sign(bs) == side) & (W.height(X, Y) < P.WATER + .3); pk.meta('pond', [[float(y - 1), float(y + 1), float(gx[a].min() - 1), float(gx[a].max() + 1)] for y, a in zip(gy, ok) if a.any()])
     # ---- рельеф и карты
     g = np.arange(513.) - 256; X, Y = np.meshgrid(CX + g, CY + g); g2 = np.linspace(-FAR / 2, FAR / 2, 257); X2, Y2 = np.meshgrid(CX + g2, CY + g2)

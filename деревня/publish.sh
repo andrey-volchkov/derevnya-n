@@ -14,7 +14,7 @@ npx vite build
 rm -rf "${SITE:?}/$NAME"; mkdir -p "$SITE/$NAME"; cp -r dist/. "$SITE/$NAME/"
 git -C "$SITE" add -A "$NAME"
 if git -C "$SITE" diff --cached --quiet; then echo "Изменений нет, выкладывать нечего"; exit 0; fi
-git -C "$SITE" commit -q -m "${1:-Черновик деревни: новая сборка}" -m "$(printf 'Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01HitdsvWWVigxsNvRqzTHVV')"
+git -C "$SITE" commit -q -m "${1:-Черновик деревни: новая сборка}" -m "$(printf 'Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01HitdsyCDVRb6tHiK3Jzhgz')"
 git -C "$SITE" show --stat --format=%h HEAD | tail -1
 git -C "$SITE" push -q origin HEAD:gh-pages
 git -C "$SITE" log --oneline -1

@@ -1,29 +1,34 @@
 // Камера: свободная, но с границами. Внутри черты вокруг деревни можно всё, наружу, под землю, в воду, сквозь стены и кроны нельзя.
 import * as T from 'three'
 
-const LOW = 1.5; const HIGH = 72; const NEAR = 3.4; const FAR = 190; const CELL = 16
+const LOW = 1.5; const HIGH = 72; const NEAR = 3.4; const FAR = 190; const CELL = 16; const APART = 3      // к людям ближе трёх метров не подходим: лица у них только намечены
 const clamp = T.MathUtils.clamp; const ease = t => t * t * t * (t * (t * 6 - 15) + 10)
 
-// Точки с лучшими видами, одни и те же во всех эпохах. Первые пять предложила «Деревня» (camera.json), «Через пруд» сдвинута на 19 метров, чтобы ивы не закрывали деревню. Координаты карты: x на восток, y на север.
+// Точки с лучшими видами, одни и те же во всех эпохах. Первые пять предложила «Деревня» (camera.json), «Через пруд» сдвинута на 19 метров, чтобы ивы не закрывали деревню. «С высоты» и «Усадьбу» добавил «Движок». Координаты карты: x на восток, y на север.
+// spare: кнопки у места нет, Андрей оставил пять (24 декабря 2026); для снимков, проверок и ссылки ?t= оно живо.
 // h: высота над землёй, az: куда смотрим от севера по часовой, pitch: наклон, far: на каком расстоянии точка, вокруг которой крутимся.
 export const POINTS = {
-  prud: { name: 'Через пруд', at: [-6, -165], h: 15, az: 17, pitch: -6.5, far: 125 },
+  prud: { name: 'Пруд', at: [-6, -165], h: 15, az: 17, pitch: -6.5, far: 125 },
   dvor: { name: 'Двор у избы', at: [18.5, -32], z: 13.2, az: -25, pitch: -9.3, far: 32 },
-  doroga: { name: 'Большая дорога', at: [74, -112], h: 3.4, az: 1, pitch: -2.5, far: 46 },
-  dub: { name: 'Старый дуб', at: [-29.5, 8], h: 4.5, az: 50, pitch: 2, far: 18 },
+  doroga: { spare: true, name: 'Большая дорога', at: [74, -112], h: 3.4, az: 1, pitch: -2.5, far: 46 },
+  dub: { spare: true, name: 'Старый дуб', at: [-29.5, 8], h: 4.5, az: 50, pitch: 2, far: 18 },
   holm: { name: 'Церковный холм', at: [-15, 88], h: 13, az: 157, pitch: -12, far: 62 },
+  usadba: { name: 'Усадьба', at: [-29, 162], z: 21.8, az: -42, pitch: -1.5, far: 46 },
+  stol: { spare: true, name: 'Стол у барского дома', at: [-51.9, 169.3], h: 1.7, az: -27, pitch: -14, far: 3.3 },
   verh: { name: 'С высоты', at: [-60, -116], z: 60, az: 30, pitch: -20, far: 140 }
 }
 
 export class Rig {
   constructor (camera, land, scene, crop = 0) {
-    this.cam = camera; this.land = land; this.crop = crop; this.pos = new T.Vector3(); this.tx = 0; this.tz = 0; this.th = 2; this.goal = { yaw: 0, pitch: 0.3, dist: 30, tx: 0, tz: 0, th: 2 }; this.yaw = 0; this.pitch = 0.3; this.dist = 30
-    this.t = new T.Vector3(); this.keys = new Set(); this.glide = null; this.free_ = 0; this.edge = scene.edge.map(([x, y]) => [x, -y]); this.solids(scene)
+    this.cam = camera; this.crop = crop; this.pos = new T.Vector3(); this.tx = 0; this.tz = 0; this.th = 2; this.goal = { yaw: 0, pitch: 0.3, dist: 30, tx: 0, tz: 0, th: 2 }; this.yaw = 0; this.pitch = 0.3; this.dist = 30
+    this.t = new T.Vector3(); this.keys = new Set(); this.glide = null; this.free_ = 0; this.settle(land, scene)
   }
+  /** деревня другого года: своя земля, свои стены и деревья */
+  settle (land, scene) { this.land = land; this.folk = []; this.men = []; this.side_ = 0; this.edge = scene.edge.map(([x, y]) => [x, -y]); this.solids(scene) }
 
   // ---------------------------------------------------------------- куда нельзя
   solids ({ boxes, trees, kinds, fence }) {
-    this.cells = new Map(); const put = (o, x, z, r) => { for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) { const k = i * 4096 + j; if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push(o) } }
+    this.cells = new Map(); const put = this.block = (o, x, z, r) => { for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) { const k = i * 4096 + j; if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push(o) } }
     // дом: стены и двускатная крыша; колодец, верстовой столб и стога проще
     for (const [kind, x, y, z0, z1, hx, hy, a] of boxes) { const flat = !/izba|barn|shed|manor|church/.test(kind); put({ t: 0, x, z: -y, y0: z0, y1: z1 + 0.3, u: hx, v: hy, c: Math.cos(a), s: Math.sin(a), flat, wall: z0 + (z1 - z0) * (flat ? 1 : 0.45) }, x, -y, Math.hypot(hx, hy) + 5) }
     for (const [name, list] of Object.entries(trees)) { const o = kinds[name].oval; const trunk = /oak/.test(name) ? 0.75 : 0.45; for (const [x, y, z, s, rz] of list) { const c = Math.cos(rz); const n = Math.sin(rz); const cx = x + (o[0] * c + o[2] * n) * s; const cz = -y + (o[2] * c - o[0] * n) * s; put({ t: 1, x: cx, z: cz, y: z + o[1] * s, r: o[3] * s * 0.92 + 0.5, k: o[4] * s * 0.92 + 0.5 }, cx, cz, o[3] * s + 5); put({ t: 2, x, z: -y, r: trunk * s + 0.5, y1: z + o[1] * s }, x, -y, 4) } }
@@ -40,6 +45,7 @@ export class Rig {
       if (o.t === 0) { const dx = x - o.x; const dz = -(z - o.z); const u = Math.abs(dx * o.c + dz * o.s) - o.u; const v = Math.abs(-dx * o.s + dz * o.c) - o.v; const w = y - o.y1; if (o.flat) q = Math.max(u, v, w); else { const slope = (o.y1 - o.wall) / o.v; const n = 1 / Math.hypot(1, slope); q = Math.max(u, v, ((v + o.v) * slope + (y - o.y1)) * n) } if (q > 0) q = Math.hypot(Math.max(u, 0), Math.max(v, 0), Math.max(w, 0)) || q; q -= 0.8 } else if (o.t === 1) { const a = Math.hypot(x - o.x, z - o.z) / o.r; const b = (y - o.y) / o.k; q = (Math.hypot(a, b) - 1) * Math.min(o.r, o.k) } else if (o.t === 2) { const a = Math.hypot(x - o.x, z - o.z) - o.r; const c = y - o.y1; q = a > 0 && c > 0 ? Math.hypot(a, c) : Math.max(a, c) } else continue
       if (q < d) d = q
     }
+    for (const { at } of this.men) d = Math.min(d, Math.hypot(x - at.x, y - clamp(y, at.y, at.y + 1.5), z - at.z) - APART)
     return d
   }
 
@@ -69,9 +75,13 @@ export class Rig {
 
   free (p) { const q = p.clone(); return this.sdf(p.x, p.y, p.z) > -0.05 && (!this.fence(q) || q.distanceTo(p) < 0.03) && p.y > this.floor(p.x, p.z) - 0.03 && p.y < this.top(p.x, p.z) + 0.03 }
 
+  /** препятствия, которые появились по ходу рассказа: [x, y, низ, верх, полуширины, поворот]; [] убрать */
+  extra (boxes) { for (const [k, L] of this.cells) this.cells.set(k, L.filter(o => !o.extra)); for (const [x, y, y0, y1, u, v, a] of boxes) this.block({ t: 0, x, z: -y, y0, y1, u, v, c: Math.cos(a), s: Math.sin(a), flat: true, wall: y1, extra: true }, x, -y, Math.hypot(u, v) + 5) }
+
   // идём мелкими шагами: так камера скользит вдоль стены, а не проскакивает сквозь неё
   walk (to, reach) {
-    const p = this.pos; const was = new T.Vector3(); const d = new T.Vector3(); const st = clamp(reach / 60, 0.25, 0.7); const n = Math.min(160, Math.ceil(reach / st))
+    const p = this.pos; const was = p.clone(); if (this.men.length && this.sdf(p.x, p.y, p.z) < -0.01 && !this.solve(p)) p.copy(was)      // человек подошёл сам: отступаем
+    const d = new T.Vector3(); const st = clamp(reach / 60, 0.25, 0.7); const n = Math.min(160, Math.ceil(reach / st))
     for (let i = 0; i < n; i++) { d.subVectors(to, p); const l = d.length(); if (l < 0.004) break; was.copy(p); p.addScaledVector(d, Math.min(1, st / l)); if (!this.solve(p)) { p.copy(was); break } if (p.distanceTo(was) < 0.002) break }
   }
 
@@ -83,23 +93,26 @@ export class Rig {
   spot (key) { const q = POINTS[key]; const [x, y] = q.at; const p = new T.Vector3(x, q.z ?? this.land.height(x, -y) + q.h, -y); const a = q.az * Math.PI / 180; const e = q.pitch * Math.PI / 180; return [p, p.clone().add(new T.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)).multiplyScalar(q.far))] }
   jump (key) { this.glide = null; const [p, t] = this.spot(key); this.solve(p); this.put(p, t) }
 
-  // плавный переезд: дугой над крышами, высоту дуги подбираем так, чтобы ничего не задеть
-  go (key, calm = false) {
-    const [p1, t1] = this.spot(key); this.solve(p1); const p0 = this.pos.clone(); const t0 = this.target().clone(); if (calm) { this.put(p1, t1); return }
+  // плавный переезд к точке обзора или в любое место карты: дугой над крышами, высоту дуги подбираем так, чтобы ничего не задеть
+  go (key, calm = false) { this.ride(...this.spot(key), calm, key) }
+  fly ([x, y, z], [u, v, w], { calm = false, long = 6.5 } = {}) { this.ride(new T.Vector3(x, z, -y), new T.Vector3(u, w, -v), calm, null, long) }
+  ride (p1, t1, calm, key = null, long = 6.5) {
+    this.solve(p1); const p0 = this.pos.clone(); const t0 = this.target().clone(); if (calm) { this.put(p1, t1); return }
     const p = new T.Vector3(); let arc = 0; const at = k => { const e = ease(k); p.lerpVectors(p0, p1, e); p.y += arc * 4 * e * (1 - e); return p }
     for (; arc < 48; arc += 1.5) { let ok = true; for (let i = 2; i < 200 && ok; i++) { at(i / 200); ok = this.sdf(p.x, p.y, p.z) > (i < 24 || i > 176 ? 0 : 0.12) && p.y > this.floor(p.x, p.z) - 0.05 } if (ok) break }
-    this.glide = { t: 0, len: clamp(1.4 + p0.distanceTo(p1) / 42, 1.6, 6.5), at, t0, t1, key, fast: p0.distanceTo(p1) }
+    this.glide = { t: 0, len: clamp(1.4 + p0.distanceTo(p1) / 42, 1.6, long), at, t0, t1, key, fast: p0.distanceTo(p1) }
   }
 
   aim () { this.cam.position.copy(this.pos); this.cam.up.set(0, 1, 0); this.cam.lookAt(this.target()); this.cam.updateMatrixWorld() }
   stop () { if (this.glide) { this.glide = null; this.free_ = Math.max(0, this.pos.y - this.land.height(this.pos.x, this.pos.z) - HIGH); this.take(); this.sync() } }
 
-  // ---------------------------------------------------------------- что делает зритель
-  turn (dx, dy) { this.stop(); const g = this.goal; g.yaw -= dx * 0.0052; g.pitch = clamp(g.pitch + dy * 0.0042, -0.22, 1.35) }
-  zoom (k) { this.stop(); const g = this.goal; const d = g.dist * k; if (d < NEAR && k < 1) this.pan(0, (NEAR - d) * 1.4); g.dist = clamp(d, NEAR, FAR) }
-  pan (right, ahead) { this.stop(); const g = this.goal; const s = Math.sin(this.yaw); const c = Math.cos(this.yaw); const p = { x: g.tx + right * c - ahead * s, z: g.tz - right * s - ahead * c }; this.fence(p, 6); g.tx = p.x; g.tz = p.z }
+  // ---------------------------------------------------------------- что делает зритель. lock: камеру ведёт фильм года (kino.js), рука её не трогает
+  turn (dx, dy) { if (this.lock) return; this.stop(); const g = this.goal; g.yaw -= dx * 0.0052; g.pitch = clamp(g.pitch + dy * 0.0042, -0.22, 1.35) }
+  zoom (k) { if (this.lock) return; this.stop(); const g = this.goal; const d = g.dist * k; if (d < NEAR && k < 1) this.pan(0, (NEAR - d) * 1.4); g.dist = clamp(d, NEAR, FAR) }
+  pan (right, ahead) { if (this.lock) return; this.stop(); const g = this.goal; const s = Math.sin(this.yaw); const c = Math.cos(this.yaw); const p = { x: g.tx + right * c - ahead * s, z: g.tz - right * s - ahead * c }; this.fence(p, 6); g.tx = p.x; g.tz = p.z }
 
   update (dt) {
+    if (this.folk.length) this.men = this.folk.filter(m => !m.gone && Math.abs(m.at.x - this.pos.x) < 14 && Math.abs(m.at.z - this.pos.z) < 14)
     this.free_ = Math.max(0, this.free_ - dt * 9)
     if (this.glide) {
       // точка едет по дуге, а камера идёт за ней теми же мелкими шагами, поэтому и в переезде ничего не задевает

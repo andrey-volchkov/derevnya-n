@@ -1,93 +1,146 @@
-@import '@fontsource/old-standard-tt/cyrillic-400.css';
-@import '@fontsource/old-standard-tt/latin-400.css';
-@import '@fontsource/golos-text/cyrillic-400.css';
-@import '@fontsource/golos-text/cyrillic-500.css';
-@import '@fontsource/golos-text/latin-400.css';
-@import '@fontsource/golos-text/latin-500.css';
+/* Один шрифт на всё, рукописный. Цифры у него сразу одной высоты. */
+@font-face { font-family: 'Cormorant Infant'; font-weight: 700; font-display: block; src: url('@fontsource/cormorant-infant/files/cormorant-infant-cyrillic-700-normal.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Cormorant Infant'; font-weight: 700; font-display: block; src: url('@fontsource/cormorant-infant/files/cormorant-infant-latin-700-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2212; }
+/* Живые страницы (chernila.js) написаны от руки: Marck Script, лицензия OFL */
+@font-face { font-family: 'Marck Script'; font-display: block; src: url('@fontsource/marck-script/files/marck-script-cyrillic-400-normal.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Marck Script'; font-display: block; src: url('@fontsource/marck-script/files/marck-script-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F; }
+@property --f { syntax: '<number>'; inherits: true; initial-value: 0; }
 
-/* Цвета взяты с самой избы: лазурь наличника, побелка, охра двери, тёмное бревно. */
+/* Вид надписей выбрал Андрей: слова написаны краской, без рамок, подложек и украшений. Размеры даны для экрана 1920 на 1080, --u это одна такая точка. */
 :root {
-  --azure: #2f6f9e; --lime: #f6eedd; --ochre: #e39a4f; --log: #2a1d12; --shade: rgb(24 16 9 / .74);
-  --book: 'Old Standard TT', 'Times New Roman', serif; --text: 'Golos Text', system-ui, sans-serif; --edge: clamp(14px, 2.2vw, 30px);
+  --u: max(min(100vw / 1920, 100vh / 1080), .56px); --cream: #f8efdb; --blue: #3a4465; --sky: #cfdbe0; --dark: 18 11 6;
+  --small: max(20px, 30 * var(--u)); --tiny: max(18px, 25 * var(--u)); --mid: max(22px, 37 * var(--u)); --edge: max(16px, 64 * var(--u)); --soft: 0 1px 3px rgb(var(--dark) / .9), 0 0 7px rgb(var(--dark) / .5), 0 2px 18px rgb(var(--dark) / .7);
 }
+.dark { --sky: #1d2438; --blue: #f8efdb; }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #cfdbe0; color: var(--lime); font: 400 15px/1.4 var(--text); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--sky); color: var(--cream); font: 700 var(--small)/1.15 'Cormorant Infant', 'Times New Roman', serif; }
 [hidden] { display: none !important; }
+p, h1, h2, ul { margin: 0; padding: 0; font: inherit; list-style: none; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; outline: none; }
 #view.held { cursor: grabbing; }
-button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-button:focus-visible, a:focus-visible, #view:focus-visible, textarea:focus-visible { outline: 2px solid var(--lime); outline-offset: 4px; }
-#view:focus-visible { outline-offset: -4px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-shadow: inherit; text-align: inherit; }
+a { color: inherit; text-decoration: none; }
+button:focus-visible, a:focus-visible, #view:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--cream); outline-offset: 5px; }
+#view:focus-visible { outline: none; }      /* белую рамку по краю экрана Андрей попросил убрать 24 декабря 2026 */
 
-/* ---------- загрузка: навершие наличника, лепестки солнца прибывают по мере загрузки */
-#load { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; background: var(--azure); text-align: center; transition: opacity .9s ease, visibility 0s .9s; }
-#load svg { width: min(300px, 62vw); display: block; }
-#load .board { fill: none; stroke: var(--lime); stroke-width: 3; }
-#load g path { fill: var(--lime); opacity: .16; transition: opacity .35s; }
-#load g path.on { opacity: 1; }
-#load g circle { fill: var(--lime); }
-#loadName { margin: 26px 0 0; font: 400 clamp(38px, 6vw, 60px)/1 var(--book); }
-#loadNote { margin: 12px 0 0; max-width: 34ch; }
-#loadWhy { margin-top: 18px; width: min(560px, 86vw); padding: 10px 12px; border: 1px solid var(--lime); border-radius: 3px; background: transparent; color: var(--lime); font: 400 14px/1.45 var(--plain, inherit); resize: vertical; }
-.ready #load { opacity: 0; visibility: hidden; }
+/* ---------- закраска: поверх слова лежит то же слово, внутри его букв видна полоса краски. --f: сколько закрашено, от 0 до 1 */
+.coat { position: relative; display: inline-block; white-space: nowrap; }
+.coat::after { content: attr(data-t); position: absolute; left: -.1em; right: -.1em; top: 50%; height: 1.4em; margin-top: -.7em; padding: 0 .1em; line-height: 1.4em; color: transparent; text-shadow: none; pointer-events: none; -webkit-background-clip: text; background-clip: text; background-image: var(--ohra); background-repeat: no-repeat; background-size: 19.6em 1.4em; background-position: calc((100% + 20.2em) * var(--f) - 19.6em) 0; }
+#ui button.coat, #ui a.coat, dialog .coat, #run .coat { transition: --f .45s ease-out; }
+.coat[aria-current], .coat[aria-pressed=true] { --f: 1; }
+@media (hover: hover) { button.coat:not([aria-pressed]):hover, a.coat:hover { --f: 1; } }
 
-/* ---------- поверх картинки: низ чуть притемнён, чтобы слова читались на траве */
-#ui::before { content: ''; position: fixed; inset: auto 0 0; height: 168px; background: linear-gradient(transparent, rgb(24 16 9 / .62)); pointer-events: none; }
+/* ---------- заставка: год закрашивается, пока грузится деревня. На том же месте он потом висит в небе */
+#load { position: fixed; inset: 0; z-index: 5; background: var(--sky); color: var(--blue); text-align: center; --h: min(100vh * .395, 94vw * .3765); transition: opacity 1.4s ease, visibility 0s 1.4s; }
+#loadYear, #loadLine { position: absolute; left: 0; right: 0; width: max-content; margin: auto; line-height: 1; white-space: nowrap; }
+#loadYear { top: calc(24.5vh - var(--h) * .014); font-size: calc(var(--h) * .781); color: color-mix(in srgb, var(--blue) 18%, var(--sky)); display: block; }
+#loadYear { transition: --f .5s ease-out; } #loadYear::after { background-image: var(--sin); }
+.dark #loadYear::after { background-image: linear-gradient(var(--blue), var(--blue)); }
+#loadLine { --line: .2; top: calc(24.5vh + var(--h) * (.869 - .818 * var(--line))); font-size: calc(var(--h) * var(--line)); -webkit-text-stroke: calc(var(--h) * .0081) currentColor; }
+#loadNote { position: absolute; left: 50%; translate: -50% 0; bottom: calc(60 * var(--u)); width: max-content; max-width: min(88vw, 40em); }
+#loadWhy { position: absolute; left: 50%; translate: -50% 0; bottom: calc(200 * var(--u)); width: min(760px, 88vw); padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-size: 20px; resize: none; }
+.ready #load { opacity: 0; visibility: hidden; pointer-events: none; }
+/* небо заставки сходит мазками (kraska.js, Veil), надписи на нём тем временем уступают место тем же надписям в небе */
+#loadSky { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+#load.strokes { background: transparent; } .ready #load.strokes { opacity: 1; visibility: visible; } .ready #loadNote { visibility: hidden; }
+
+/* ---------- поверх картины: углы и низ чуть притемнены, чтобы слова читались на небе и на траве */
+#ui { text-shadow: var(--soft); }
+#ui::before { content: ''; position: fixed; inset: 0; background: linear-gradient(transparent calc(100% - 130 * var(--u)), rgb(18 13 9 / .55)), radial-gradient(calc(620 * var(--u)) calc(260 * var(--u)) at 0 0, rgb(18 13 9 / .58), transparent), radial-gradient(calc(520 * var(--u)) calc(230 * var(--u)) at 100% 0, rgb(18 13 9 / .58), transparent); }
+#ui::before, #ui > * { transition: opacity .9s; }
+.entry #ui::before, .entry #ui > * { opacity: 0; }
+.entry #ui > * { visibility: hidden; }
+/* год в углу пишут краской, когда большой начал таять: --f ведёт рваный край мазка по буквам, как в .coat. Остальное в углу проступает следом */
+#ui header { transition: none; } #ui header > * { transition: opacity .9s 1.2s; } .entry #ui header > * { opacity: 0; }
+.signing #ui header > :is(#year, #name) { transition: none; animation: pen 1.25s 1s cubic-bezier(.35, .1, .4, 1) both; mask: var(--ohra) calc((100% + 20.6em) * var(--f) - 20em) 50% / 20em 2.4em no-repeat; mask-clip: no-clip; }
+.signing #ui header > #name { animation-duration: .9s; animation-delay: 2s; } .signing #ui header > :not(#year, #name) { transition-delay: 2.4s; }
+@keyframes pen { from { --f: 0; } to { --f: 1; } }
 #ui, #ui > * { pointer-events: none; }
-#ui button, #ui a { pointer-events: auto; }
-#ui header { position: fixed; left: var(--edge); top: calc(var(--edge) * .8); color: var(--log); }
-#ui h1 { margin: 0; font: 400 clamp(26px, 3vw, 38px)/1 var(--book); }
-#ui header p { margin: 5px 0 0; font-size: 15px; }
-#years { display: flex; gap: 16px; margin-top: 9px; font: 400 21px/1 var(--book); font-variant-numeric: lining-nums; }
-#years a { padding: 3px 0 5px; color: inherit; text-decoration: none; border-bottom: 2px solid transparent; }
-#years a:hover { border-color: rgb(42 29 18 / .4); }
-#years a[aria-current] { border-color: var(--azure); }
-#rate { position: fixed; right: var(--edge); top: calc(var(--edge) * .8 + 50px); margin: 0; color: var(--log); text-align: right; font-variant-numeric: tabular-nums; pointer-events: auto; }
-#hint { position: fixed; left: 50%; bottom: 108px; translate: -50% 0; margin: 0; width: max-content; max-width: min(88vw, 60ch); padding: 9px 16px; background: var(--shade); border-radius: 3px; text-align: center; transition: opacity .7s; }
-#hint.gone { opacity: 0; }
+#ui button, #ui a, #ui input { pointer-events: auto; }
+/* год, а справа от него две короткие строки: весь угол не выше самого года */
+#ui header { position: fixed; left: var(--edge); top: calc(26 * var(--u)); display: grid; grid-template: auto auto / auto auto auto; justify-content: start; align-content: center; align-items: baseline; gap: 0 .75em; font-size: var(--tiny); }
+#year { grid-row: span 2; align-self: center; width: max-content; margin-right: -.1em; font-size: max(44px, 78 * var(--u)); line-height: 1; }
+#name { grid-column: 2 / -1; justify-self: start; font-size: 1em; }
+.asking #name { grid-row: span 2; align-self: center; }
+#askOn { grid-column: 2; } #years { display: flex; gap: .7em; }
+#askOn[hidden] + #years { grid-column: 2; }
+#years:empty { display: none; }
+#hint { position: fixed; left: 50%; translate: -50% 0; bottom: calc(90 * var(--u)); width: max-content; max-width: 88vw; text-align: center; text-wrap: balance; }
+#hint.gone { opacity: 0 !important; } body:has(#after button:not([hidden])) #hint { bottom: calc(88 * var(--u) + max(26px, 50 * var(--u)) * 1.7); }
 
-#points { position: fixed; left: var(--edge); right: var(--edge); bottom: calc(var(--edge) * .9); display: flex; flex-wrap: wrap; gap: 0 clamp(16px, 2.4vw, 34px); font: 400 clamp(21px, 2.1vw, 28px)/1.15 var(--book); }
-#points button { white-space: nowrap; padding: 6px 0 8px; border-bottom: 2px solid transparent; transition: border-color .2s; }
-#points button:hover { border-color: rgb(246 238 221 / .5); }
-#points button[aria-current] { border-color: var(--ochre); }
+#points { position: fixed; left: var(--edge); right: var(--edge); bottom: calc(26 * var(--u)); display: flex; flex-wrap: wrap; justify-content: center; gap: .15em 1.5em; font-size: var(--tiny); }
 
-/* режимы и проверка стоят вверху справа: внизу всю ширину занимают места деревни */
-#tools { position: fixed; right: var(--edge); top: calc(var(--edge) * .8); display: flex; align-items: center; gap: 14px; }
-#modes { display: flex; background: var(--shade); border-radius: 3px; overflow: hidden; }
-#modes button { padding: 9px 15px; }
-#modes button:focus-visible { outline-offset: -4px; }
-#modes button[aria-checked='true']:focus-visible { outline-color: var(--log); }
-#modes button[aria-checked='true'] { background: var(--lime); color: var(--log); }
-#test { padding: 9px 16px; background: var(--azure); border-radius: 3px; font-weight: 500; }
-#test:hover, #copy:hover { background: #3a80b3; }
+/* вверху справа две короткие строки: звук (здесь же место для музыки, слева от слова «Звук») и под ней мелочи */
+#tools { position: fixed; right: var(--edge); top: calc(32 * var(--u)); display: flex; flex-flow: column; align-items: flex-end; gap: .15em; font-size: var(--tiny); }
+#sound { display: flex; align-items: center; gap: .9em; }
+#more { display: flex; align-items: baseline; gap: .9em; } #rate { margin-left: -.55em; }
+#volume { width: 5em; height: 1.2em; margin: 0; appearance: none; background: linear-gradient(var(--cream), var(--cream)) center / 100% 3px no-repeat; filter: drop-shadow(0 1px 2px rgb(var(--dark) / .8)); cursor: pointer; }
+#volume::-webkit-slider-thumb { appearance: none; width: .7em; height: .7em; border-radius: 50%; background: #dfa03a; }
+#volume::-moz-range-thumb { width: .7em; height: .7em; border: 0; border-radius: 50%; background: #dfa03a; }
+#rate { pointer-events: auto; }
 
-/* ---------- проверка скорости */
-#run { position: fixed; left: 50%; bottom: calc(var(--edge) * 1.2); translate: -50% 0; width: min(92vw, 470px); padding: 14px 18px 16px; background: var(--shade); border-radius: 3px; }
-#run p { margin: 0 0 10px; font-variant-numeric: tabular-nums; }
-#runBar { height: 3px; background: rgb(246 238 221 / .25); }
-#runBar i { display: block; height: 100%; width: 100%; background: var(--ochre); transform: scaleX(0); transform-origin: left; }
-#run button { margin-top: 12px; text-decoration: underline; text-underline-offset: 4px; }
+/* ---------- вопрос года: одна строка внизу, ответы у своих мест. Тот, что под рукой, крупнее, и пока его держишь, он закрашивается */
+.asking #soundMine, .asking #points, .asking #years, .asking #hint, .asking #more { display: none; }
+/* камера смотрит в небо (nebo.js): надписи уходят, а с ними и подкладка под них, края неба не темнеют. Края самой картины в это же время светлеют в village.js, uEdge */
+#ui header, #tools { transition: opacity .9s; }
+.up #ui header, .up #tools { opacity: 0; }
+/* из года в год (perehod.js): на экране одна картина */
+.up #ui::before { opacity: 0; }
+.leap #ui > *, .leap #ui header > * { opacity: 0; } .leap #ui > * { visibility: hidden; }
+.asking #ui::before { background: linear-gradient(rgb(18 13 9 / .5), transparent calc(220 * var(--u))), linear-gradient(transparent calc(100% - 230 * var(--u)), rgb(18 13 9 / .62)); }
+#foot { position: fixed; left: 4vw; right: 4vw; bottom: calc(18 * var(--u)); text-align: center; text-wrap: balance; }
+#line { font-size: max(30px, 77 * var(--u)); line-height: 1.05; }
+#line.new { animation: come .7s ease both; }
+@keyframes come { from { opacity: 0; } }
+/* фильм года (kino.js): на экране картина, строка и маленькое «Пропустить». Сверху и снизу ничего не темнеет, тень только вокруг самих букв (Андрей, 25 декабря 2026) */
+.film #ui header, .film #tools, .film #after { opacity: 0; visibility: hidden; }
+.film #ui::before { opacity: 0; } .film #line, .film #skip { text-shadow: 0 1px 2px rgb(var(--dark) / .95), 0 0 .11em rgb(var(--dark) / .9), 0 0 .28em rgb(var(--dark) / .75), 0 0 .3em rgb(var(--dark) / .75), 0 0 .8em rgb(var(--dark) / .65), 0 0 1.3em rgb(var(--dark) / .55); }
+#line { transition: opacity .45s; } #line.off { opacity: 0; animation: none; }
+#skip { position: fixed; right: var(--edge); top: calc(32 * var(--u)); font-size: var(--tiny); opacity: 0; visibility: hidden; } .film #skip { opacity: .85; visibility: visible; transition: opacity .9s 1.5s; }
+#begin { position: fixed; left: 50%; translate: -50% 0; bottom: calc(110 * var(--u)); font-size: max(38px, 92 * var(--u)); isolation: isolate; } #begin::before { content: ''; position: absolute; inset: -1em -2.2em; z-index: -1; background: radial-gradient(closest-side, rgb(18 13 9 / .62), transparent); } .entry #ui > #begin { opacity: 1; visibility: visible; }
+/* начало фильма (nachalo.js): чёрный экран, название закрашивается, пока собирается деревня, под ним «Начать» */
+.tma { --sky: #000; --blue: #f8efdb; background: #000; }
+.tma #load { transition: opacity 2.2s ease, visibility 0s 2.2s; } .tma.ready #load { opacity: 1; visibility: visible; } .tma.ready.went #load { opacity: 0; visibility: hidden; }
+.tma #loadYear { top: 34vh; font-size: min(17vw, 21vh); color: rgb(248 239 219 / .13); } .tma #loadYear::after { background-image: linear-gradient(var(--blue), var(--blue)); } .tma #loadNote { color: rgb(248 239 219 / .6); }
+.tma.ready #loadNote { visibility: hidden; }
+.tma #ui::before, .tma #ui > * { opacity: 0; visibility: hidden; } .tma #ui > #begin { opacity: 1; visibility: visible; z-index: 6; bottom: 24vh; font-size: max(30px, 62 * var(--u)); } .tma #begin::before { display: none; }
+/* живая страница (stranica.js): на экране только картина, слова написаны в ней самой. #told читает вслух программа для незрячих */
+.page #ui::before, .page #ui header, .page #tools, .page #after, .page #ask, .page #points, .page #hint { opacity: 0; visibility: hidden; }
+.page #skip { opacity: .6; visibility: visible; transition: opacity .9s 2.5s; }
+#told { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#askHint { min-height: 1.15em; margin-top: .25em; }
+#askBack, #after { position: fixed; left: 50%; translate: -50% 0; }
+#askBack { bottom: calc(150 * var(--u) + var(--small)); }
+#after { bottom: calc(88 * var(--u)); font-size: max(26px, 50 * var(--u)); display: flex; flex-wrap: wrap; justify-content: center; gap: .1em 1.1em; width: max-content; max-width: 94vw; }
+#places button { position: fixed; left: 0; top: 0; width: max-content; max-width: 88vw; pointer-events: none; opacity: 0; transition: opacity .6s; text-align: center; }
+#places button.lit, #places button.near { opacity: 1; }
+#places b { font-weight: inherit; line-height: 1; font-size: max(25px, 58 * var(--u)); transition: font-size .3s ease-out; }
+#places .near b { font-size: min(max(38px, 107 * var(--u)), 8.6vw); }
+#places span { display: block; font-size: max(21px, 42 * var(--u)); line-height: 1.1; max-height: 0; opacity: 0; transition: max-height .3s ease-out, opacity .3s; }
+#places .near span { max-height: 2.3em; opacity: 1; }
+#places span + span { color: #e6d3ae; }
 
-dialog { width: min(94vw, 560px); padding: 26px 28px 24px; border: 0; border-top: 6px solid var(--azure); border-radius: 3px; background: var(--lime); color: var(--log); }
-dialog::backdrop { background: rgb(24 16 9 / .45); }
-dialog h2 { margin: 0 0 16px; font: 400 29px/1.1 var(--book); }
-dialog table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-dialog th { font-weight: 500; text-align: left; padding: 7px 10px 7px 0; }
-dialog td { padding: 7px 10px 7px 0; }
-dialog tbody tr { border-top: 1px solid rgb(42 29 18 / .22); }
-dialog tbody td { font-size: 20px; }
-dialog tbody small { font-size: 15px; }
-#resultNote { margin: 12px 0 16px; }
-dialog textarea { width: 100%; resize: none; padding: 10px 12px; border: 1px solid rgb(42 29 18 / .3); border-radius: 3px; background: #fffaf0; color: inherit; font: 400 14px/1.45 var(--text); }
-#resultActs { display: flex; gap: 20px; align-items: center; margin-top: 14px; }
-#copy { padding: 10px 18px; background: var(--azure); color: var(--lime); border-radius: 3px; font-weight: 500; }
-#close { padding: 10px 0; text-decoration: underline; text-underline-offset: 4px; }
-dialog button:focus-visible, dialog textarea:focus-visible { outline-color: var(--azure); }
+/* ---------- проверка скорости: слова закрашиваются, пока она идёт */
+#run { position: fixed; left: 50%; translate: -50% 0; bottom: calc(44 * var(--u)); display: flex; flex-flow: column; align-items: center; gap: .3em; text-shadow: var(--soft); }
+#runText { font-size: max(28px, 58 * var(--u)); }
 
-@media (max-width: 880px) { #ui::before { height: 230px; } #hint { bottom: 168px; } }
+/* ---------- числа и список звуков: вся картина темнеет, слова поверх неё */
+dialog { outline: none; width: min(92vw, 28em); max-height: 88vh; overflow: auto; padding: .3em; border: 0; background: transparent; color: var(--cream); }
+dialog::backdrop { background: rgb(var(--dark) / .8); }
+:root:has(dialog[open]) #ui { visibility: hidden; }
+dialog h2 { margin-bottom: .5em; font-size: max(28px, 58 * var(--u)); line-height: 1.05; }
+#resultNow { font-size: max(24px, 42 * var(--u)); } #resultNow b { font-size: max(56px, 111 * var(--u)); line-height: 1; }
+#resultNote { margin: .5em 0 .9em; } #resultNote b { font-weight: inherit; }
+dialog textarea { width: 100%; resize: none; padding: 0; border: 0; background: transparent; color: rgb(248 239 219 / .75); font: inherit; font-size: max(18px, 24 * var(--u)); line-height: 1.25; }
+#resultActs { display: flex; gap: 1.4em; margin-top: .8em; font-size: var(--mid); }
+#whoList { margin: .7em 0; } #whoList li { padding: .15em 0; } #whoList a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+#whoClose { font-size: var(--mid); }
+#mine { width: min(92vw, 34em); } #mineList { margin: .8em 0; } #mineList li { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; padding: .2em 0; } #mineList button, #mineList i { flex: none; font-style: normal; } #mineList i { color: rgb(248 239 219 / .6); }
+#mineNote { min-height: 1.15em; margin-bottom: .6em; } #mineActs { display: flex; flex-wrap: wrap; gap: .2em 1.4em; font-size: var(--mid); }
+
+/* телефон: места внизу встают в два ряда, и всё, что над ними, выше */
 @media (max-width: 620px) {
-  body { font-size: 14px; } #points { font-size: 20px; } #hint { bottom: 164px; }
-  #tools { top: calc(var(--edge) * .8 + 98px); left: var(--edge); justify-content: space-between; } #rate { top: calc(var(--edge) * .8 + 6px); }
+  :root { --edge: 18px; } #hint { bottom: calc(26 * var(--u) + 3em); } #after { bottom: calc(26 * var(--u) + 2.3em); }
+  #ui header { grid-template-columns: auto auto; } #years { grid-column: 2; } #volume { width: 2.2em; } #sound { gap: .5em; }
 }
-@media (max-height: 460px) { #hint { bottom: 92px; } }
-@media (prefers-reduced-motion: reduce) { #load, #hint, #load g path { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #load, #ui::before, #ui > *, #places *, .coat, .coat::after { transition: none !important; } #line.new { animation: none; } }
