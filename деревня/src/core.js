@@ -46,7 +46,8 @@ export const U = {
   uGloom: { value: 0 }, uAsk: { value: [0, 1, 2, 3, 4].map(() => new T.Vector4(0, 0, 1, 0)) }, uAskY: { value: new T.Vector4() }, uBeam: { value: 0 }, uRay: { value: V(0, 1, 0) },
   // живой огонь (ogon.js): место и сила, цвет; uFires: сколько их сейчас горит, ноль почти ничего не стоит
   // туман по низинам: на какой высоте лежит, какой толщины, густота. Ноль: его нет
-  uMist: { value: new T.Vector4(0, 1, 0, 0) },
+  // uClear: на сколько метров вокруг глаз тумана нет вовсе, чтобы в метели была видна ветка у самого лица (sad.js)
+  uMist: { value: new T.Vector4(0, 1, 0, 0) }, uClear: { value: 0 },
   // uGate: ворота между огнём и двором, от их столбов на снегу лежат тени: x, z середины, сила
   // uWall: стена избы, за которой горит огонь: середина окна и сила; uWallN: куда смотрит нутро избы (x, z), полширины и полвысоты окна. Наружу свет выходит только через окно
   uWall: { value: new T.Vector4(0, 0, 0, 0) }, uWallN: { value: new T.Vector4(0, 1, 0.4, 0.5) }, uGate: { value: new T.Vector4(0, 0, 0, 0) }, uFires: { value: 0 }, uFireP: { value: [0, 1, 2, 3].map(() => new T.Vector4(0, 0, 0, 0)) }, uFireC: { value: [0, 1, 2, 3].map(() => new T.Vector3(1, 0.42, 0.12)) }
@@ -63,7 +64,7 @@ export const dressed = (g, f) => { const mine = garb(); wear(g); f(); Object.ass
 
 export const HEAD = /* glsl */`
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
-uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uEye, uSun, uSunC, uSkyC, uLowC, uHazeA, uHazeB, uHaze; uniform vec2 uSail; uniform float uTime, uPx, uShade, uClip, uFine, uGloom, uBeam, uEve, uDrift, uSnow, uLamp, uFall, uPetal; uniform vec3 uDrop, uJump, uGust, uEarth, uDawn; uniform vec4 uAsk[5], uAskY, uFireP[4]; uniform vec3 uFireC[4]; uniform int uFires; uniform vec4 uGate, uMist, uWall, uWallN; uniform vec3 uRay; uniform sampler2DShadow uSh; uniform mat4 uShM; uniform vec2 uShR; uniform sampler2D uBrush, uDaub, uFluff, uDome;
+uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uEye, uSun, uSunC, uSkyC, uLowC, uHazeA, uHazeB, uHaze; uniform vec2 uSail; uniform float uTime, uPx, uShade, uClip, uFine, uGloom, uBeam, uEve, uDrift, uSnow, uLamp, uFall, uPetal, uClear; uniform vec3 uDrop, uJump, uGust, uEarth, uDawn; uniform vec4 uAsk[5], uAskY, uFireP[4]; uniform vec3 uFireC[4]; uniform int uFires; uniform vec4 uGate, uMist, uWall, uWallN; uniform vec3 uRay; uniform sampler2DShadow uSh; uniform mat4 uShM; uniform vec2 uShR; uniform sampler2D uBrush, uDaub, uFluff, uDome;
 #define sat(x) clamp(x, 0., 1.)
 vec3 toLin(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(vec3(.04045), c)); }
 vec3 toS(vec3 c) { c = sat(c); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(vec3(.0031308), c)); }
@@ -78,14 +79,16 @@ float sunAt(vec3 p) { vec3 q = (uShM * vec4(p, 1.)).xyz; vec2 e = abs(q.xy - .5)
 float sunSoft(vec3 p, float r) { vec3 q = (uShM * vec4(p, 1.)).xyz; vec2 e = abs(q.xy - .5); if (max(e.x, e.y) > .495 || q.z > 1.) return 1.; float s = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += texture(uSh, vec3(q.xy + vec2(x, y) * uShR * r, q.z)); return s / 9.; }
 vec3 airy(vec3 v) { float s = pow(sat(dot(normalize(v.xz), normalize(uDawn.xz)) * .5 + .5), 2.); return mix(uHazeA, uHazeB, s); }
 // сколько тумана по пути взгляда: он тем реже, чем выше над uMist.x
-float mistTo(vec3 v, float L) { float a = max((uEye.y - uMist.x) / uMist.y, 0.), b = max((uEye.y + v.y * L - uMist.x) / uMist.y, 0.), m = abs(b - a) < .01 ? exp(-a) : (exp(-a) - exp(-b)) / (b - a); return 1. - exp(-uMist.z * L * m); }
+float mistTo(vec3 v, float L) { float a = max((uEye.y - uMist.x) / uMist.y, 0.), b = max((uEye.y + v.y * L - uMist.x) / uMist.y, 0.), m = abs(b - a) < .01 ? exp(-a) : (exp(-a) - exp(-b)) / (b - a); return 1. - exp(-uMist.z * max(L - uClear, 0.) * m); }
+// небо за туманом. В метели и в оттепели (uClear) оно закрывается и открывается вместе с деревней, а не раньше неё
+float skyMist(vec3 d) { return mistTo(d, uClear > 0. ? 60. : 900.); }
 vec3 curve(vec3 c) { return 1.06 * (1. - exp(-c * 1.18)); }
-vec3 dome(vec3 d) { vec3 c = textureLod(uDome, vec2(atan(d.x, -d.z) / 6.283185 + .5, (asin(clamp(d.y, -1., 1.)) + .15) / 1.7208), 0.).rgb; return uMist.z < 1e-5 ? c : mix(c, toS(curve(airy(d))), mistTo(d, 900.)); }
+vec3 dome(vec3 d) { vec3 c = textureLod(uDome, vec2(atan(d.x, -d.z) / 6.283185 + .5, (asin(clamp(d.y, -1., 1.)) + .15) / 1.7208), 0.).rgb; return uMist.z < 1e-5 ? c : mix(c, toS(curve(airy(d))), skyMist(d)); }
 // тени облаков медленно плывут над деревней. Во время выбора туча закрывает всё, кроме освещённых мест: gLit запоминает, насколько светло именно здесь
 float gLit = 0.;
 float cloud(vec2 p) { float n = textureLod(uFluff, p / 540. + vec2(uTime * -.0016, uTime * .0005) + uSail, 0.).r, c = mix(1., uShade, smoothstep(.52, .62, n)); if (uGloom < .001) return c;
   vec2 q = p + (textureLod(uFluff, p / 70., 0.).rg - .5) * 10.; gLit = 0.; for (int i = 0; i < 5; i++) { vec4 a = uAsk[i]; gLit = max(gLit, a.w * (1. - smoothstep(a.z * .70, a.z * 1.12, length(q - a.xy)))); } return mix(mix(c, .07, uGloom), 1.30, sat(gLit * uGloom)); }
-vec3 haze(vec3 c, vec3 P) { vec3 v = P - uEye; float d = length(v), h = (1. - exp(-max(d - uHaze.x, 0.) / uHaze.y)) * uHaze.z; if (uMist.z > 1e-5) h = 1. - (1. - h) * (1. - mistTo(v / d, d) * (.80 + .40 * textureLod(uFluff, P.xz / 46. + uTime * .004, 0.).r)); return mix(c, airy(v), sat(h)); }
+vec3 haze(vec3 c, vec3 P) { vec3 v = P - uEye; float d = length(v), h = (1. - exp(-max(d - uHaze.x, 0.) / uHaze.y)) * uHaze.z; if (uMist.z > 1e-5) h = 1. - (1. - h) * (1. - mistTo(v / d, d) * (uClear > 0. ? 1. : .80 + .40 * textureLod(uFluff, P.xz / 46. + uTime * .004, 0.).r)); return mix(c, airy(v), sat(h)); }
 const vec3 SNOW = vec3(.76, .81, .89);
 // краска: один цвет на мазок, свет солнца, свет неба, лёгкий разнобой тона и тепла от мазка к мазку
 // склоны к солнцу освещаем не сильнее, чем в полтора раза ярче ровной земли: иначе трава и глина на них золотые, как крыши
@@ -110,7 +113,9 @@ float stamp = -1.;
 vec2 cell(float k, vec2 uv) { uv = mix(vec2(.012), vec2(.988), uv); return stamp < 0. ? (vec2(mod(k, 4.), floor(k / 4.)) + uv) * vec2(.25, .0681818) : vec2((mod(k, 4.) + uv.x) * .25, .2727273 + (stamp + uv.y) * .1818182); }
 void put(vec2 corner, vec3 A, vec3 X, vec3 N, float len, float wid, float face, float lift, float rnd, vec3 S) {
   vec3 E = uEye - A; float d = length(E); E /= max(d, .001); wid = max(wid, uPx * d * 1.35); vec3 Y = normalize(cross(N, X)), Yv = normalize(cross(E, X)); Y = normalize(mix(Y, Yv * (dot(Y, Yv) < 0. ? -1. : 1.), face)); vec3 P = A + X * (corner.x * len) + Y * (corner.y * wid) + E * lift + S;
-  gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.); float k = floor(fract(rnd * 91.7) * 16.); vec2 uv = corner * .5 + .5; if (fract(rnd * 37.3) > .5) uv.y = 1. - uv.y; vUv = cell(k, uv); vS = step(0., stamp); vT = corner.x * .5 + .5; }
+  gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.); float k = floor(fract(rnd * 91.7) * 16.); vec2 uv = corner * .5 + .5; if (fract(rnd * 37.3) > .5) uv.y = 1. - uv.y; vUv = cell(k, uv); vS = step(0., stamp); vT = corner.x * .5 + .5;
+  // в метели тон мазка гаснет вместе с самой вещью, иначе в тумане остаётся крапина от каждой кроны
+  if (uClear > 0.) { float fog = mistTo(normalize(P - uEye), distance(P, uEye)); vS *= 1. - fog; vT = mix(vT, .741, fog); } }
 void none() { gl_Position = vec4(2., 2., 2., 1.); vUv = vec2(0.); vC = vec4(0.); vT = vS = 0.; }
 `
 export const DAB_F = /* glsl */`in vec2 vUv; in vec4 vC; in float vT, vS; out vec4 o;

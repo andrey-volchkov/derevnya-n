@@ -190,7 +190,7 @@ vec3 heaven(vec3 d) {
 `
 const SKY_V = SKY + DAB_V + /* glsl */`uniform sampler2D uSet;
 void main() { ${CORNER}int i = dabId(); vec4 iA = texelFetch(uSet, ivec2(i & 255, i >> 8), 0); float az = iA.x + uDrift, el = iA.y; vec3 d = vec3(sin(az) * cos(el), sin(el), -cos(az) * cos(el)), X = vec3(cos(az), 0., sin(az)), Y = cross(X, d); float a = (iA.z - .5) * .7; vec3 r = h13(iA.z * 917.); vec3 u = X * cos(a) + Y * sin(a), v = Y * cos(a) - X * sin(a); vec3 q = d + u * (corner.x * iA.w) + v * (corner.y * iA.w * .27);
-  gl_Position = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(q, 1.); gl_Position.z = gl_Position.w * .99999; vUv = cell(floor(r.x * 16.), corner * .5 + .5); vT = .5; vS = 0.; vec3 c = heaven(normalize(d)); c *= .95 + .10 * r.y; c *= mix(vec3(1.04, 1., .95), vec3(.95, 1., 1.06), r.z); vC = vec4(toS(curve(c)), 0.); }`
+  gl_Position = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(q, 1.); gl_Position.z = gl_Position.w * .99999; vUv = cell(floor(r.x * 16.), corner * .5 + .5); vT = .5; vS = 0.; vec3 c = heaven(normalize(d)); c *= .95 + .10 * r.y; c *= mix(vec3(1.04, 1., .95), vec3(.95, 1., 1.06), r.z); vC = vec4(toS(curve(c)), 0.); if (uClear > 0.) vC.rgb = mix(vC.rgb, toS(curve(airy(d))), skyMist(normalize(d))); }`
 export function sky () {
   const r = rng(7); const a = []; const lay = list => { const from = a.length / 4; for (const [n, e0, e1, w0, w1] of list) for (let i = 0; i < n; i++) a.push(r() * 6.2832, e0 + (e1 - e0) * r(), r(), w0 + (w1 - w0) * r()); return [a.length / 4 - from, from] }
   const smooth = lay([[1400, 0, 1.5, 0.16, 0.26], [5200, -0.05, 0.75, 0.075, 0.12], [7600, -0.05, 0.36, 0.04, 0.07]]); const beauty = lay([[1400, 0, 1.5, 0.16, 0.26], [8000, -0.05, 0.75, 0.05, 0.085], [15000, -0.05, 0.40, 0.024, 0.045]])
@@ -214,7 +214,7 @@ void main() { ${CORNER}float i = float(dabId()); vec3 r = h13(i * .731 + 3.), z 
   // лепесток крупнее, вытянут, кружится и поворачивается к нам то плашмя, то ребром
   float turn = pk * (r.z * 6.283 + uTime * (z.x - .5) * 2.6); X = X * cos(turn) + normalize(cross(E, X)) * sin(turn); float edge = mix(1., .28 + .72 * abs(cos(uTime * (1.1 + 1.6 * z.y) + r.y * 6.283)), pk);
   vec3 G = uGust - E * dot(uGust, E); float g = length(G), blow = (1. - pk) * smoothstep(1.5, 5., g); if (blow > 0.) { X = normalize(mix(X * sign(dot(X, G) + 1e-4), G / g, blow)); s *= 1. + .35 * blow * z.z; }
-  put(corner, A, X, E, s * mix(1.25, 1.45, pk) * (1. + 3.2 * blow), s * edge * (1. - .25 * blow), 1., 0., z.x, vec3(0.)); vC = vec4(paint(mix(SNOW * 1.25, mix(vec3(.95, .55, .58), vec3(1.05, .92, .88), sqrt(r.x)), pk), vec3(0., 1., 0.), cloud(A.xz), 1., vec2(.5), A), 0.); }`
+  put(corner, A, X, E, s * mix(1.25, 1.45, pk) * (1. + 3.2 * blow), s * edge * (1. - .50 * blow), 1., 0., z.x, vec3(0.)); vC = vec4(paint(mix(SNOW * 1.25, mix(vec3(.95, .55, .58), vec3(1.05, .92, .88), sqrt(r.x)), pk), vec3(0., 1., 0.), cloud(A.xz), 1., vec2(.5), A), 0.); }`
 const FLAKE_F = `in vec2 vUv; in vec4 vC; in float vT, vS; out vec4 o; void main() { vec2 q = fract(vUv * vec2(4., 14.6666)) * 2. - 1.; float a = 1. - dot(q, q); if (a < .05) discard; o = vec4(vC.rgb, smoothstep(.05, .6, a)); }`
 export function snowfall () { const m = still(quads(1), mat(FLAKE_V, FLAKE_F, { ...LAY }), 88); return { m, step () { const n = Math.round(FLAKES * U.uFall.value); m.visible = n > 0; span(m.geometry, Math.max(n, 1)) } } }
 
