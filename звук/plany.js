@@ -7,10 +7,10 @@ export const PLANS = {
   'str-vorota': { god: 1812, sec: 66, eye: [95, -20, 2, 20], tiho: [45, 49], plan: [{ t: 0, scene: 'str-vorota', opt: solo }, { t: 1.5, once: 'v-stuk', n: 1 }, { t: 5, bed: 0, sec: 32, id: 'v-kostry' }, { t: 10, once: 'v-golosa' }, { t: 24, once: 'v-stuk', n: 2 }, { t: 33, once: 'v-stuk', n: 3 }, { t: 41, bed: 0.15, sec: 3.5 }, { t: 50, scene: null, opt: { sec: 8 } }] },
   'str-pustit': { god: 1812, sec: 64, eye: [12, 2, 2, 0], tiho: [44, 47], plan: [{ t: 0, scene: 'str-pustit', opt: solo }, { t: 1, once: 'p-dver' }, { t: 10, once: 'p-pesnya' }, { t: 27, once: 'p-kashel', n: 1 }, { t: 32, once: 'p-kashel', n: 2 }, { t: 37.5, once: 'p-kashel', n: 3 }, { t: 40, bed: 0.15, sec: 3.5 }, { t: 48, scene: null, opt: { sec: 8 } }] },
   'str-hleb': { god: 1812, sec: 64, eye: [100, -30, 2, 20], tiho: [44, 47], plan: [{ t: 0, scene: 'str-hleb', opt: solo }, { t: 0.5, once: 'h-golosa' }, { t: 12, once: 'h-idut' }, { t: 26, once: 'h-fonar' }, { t: 32.5, once: 'h-nazad' }, { t: 40, bed: 0.15, sec: 3.5 }, { t: 48, scene: null, opt: { sec: 8 } }] },
-  perehod: { god: 1861, sec: 48, eye: [-62, 6, 30, 0], plan: [{ t: 0, scene: 'perehod' }, { t: 3, once: 'zhuravli' }, { t: 9, once: 'metel' }, { t: 22, once: 'sad' }, { t: 43, scene: null }] },
-  'str-rospis': { god: 1861, sec: 62, eye: [0, 0, 2, 0], tiho: [36, 39], plan: [{ t: 0, scene: 'str-rospis', opt: solo }, { t: 1, once: 'r-molotok' }, { t: 10, once: 'r-kist' }, { t: 24, once: 'r-golosa' }, { t: 33, bed: 0.15, sec: 3.5 }, { t: 40, once: 'r-kolokol' }, { t: 47, scene: null, opt: { sec: 8 } }] },
-  'str-shkola': { god: 1861, sec: 62, eye: [0, 0, 2, 0], tiho: [41, 45], plan: [{ t: 0, scene: 'str-shkola', opt: solo }, { t: 1, once: 'k-pobelka' }, { t: 14, once: 'k-topor' }, { t: 26, once: 'k-deti' }, { t: 35.5, once: 'k-dver' }, { t: 37, bed: 0.15, sec: 3.5 }, { t: 46, scene: null, opt: { sec: 8 } }] },
-  'str-loshadi': { god: 1861, sec: 64, eye: [0, 0, 2, 0], tiho: [46, 49], plan: [{ t: 0, scene: 'str-loshadi', opt: solo }, { t: 0.5, once: 'l-pasutsya' }, { t: 3, once: 'l-monety' }, { t: 14, once: 'l-kopyta' }, { t: 27, once: 'l-shtukaturka' }, { t: 36, once: 'l-venik' }, { t: 41, bed: 0.15, sec: 3.5 }, { t: 50, scene: null, opt: { sec: 8 } }] }
+  perehod: { god: 1861, sec: 48, eye: [-62, 6, 30, 0], plan: [{ t: 0, scene: 'perehod' }, { t: 3, once: 'zhuravli' }, { t: 8, once: 'metel' }, { t: 21.4, once: 'sad' }, { t: 43, scene: null }] },
+  'str-rospis': { god: 1861, sec: 62, eye: [0, 0, 2, 0], tiho: [30, 32], plan: [{ t: 0, scene: 'str-rospis', opt: solo }, { t: 0.4, once: 'r-molotok' }, { t: 8.4, once: 'r-kist' }, { t: 18.2, once: 'r-golosa' }, { t: 25.9, bed: 0.15, sec: 3.5 }, { t: 32.4, once: 'r-kolokol' }, { t: 37, scene: null, opt: { sec: 8 } }] },
+  'str-shkola': { god: 1861, sec: 62, eye: [0, 0, 2, 0], tiho: [33, 36], plan: [{ t: 0, scene: 'str-shkola', opt: solo }, { t: 0.4, once: 'k-pobelka' }, { t: 11.2, once: 'k-topor' }, { t: 18.1, once: 'k-deti' }, { t: 26.3, bed: 0.15, sec: 3.5 }, { t: 26.5, once: 'k-dver' }, { t: 37, scene: null, opt: { sec: 8 } }] },
+  'str-loshadi': { god: 1861, sec: 64, eye: [0, 0, 2, 0], tiho: [35, 37], plan: [{ t: 0, scene: 'str-loshadi', opt: solo }, { t: 0.2, once: 'l-pasutsya' }, { t: 2.6, once: 'l-monety' }, { t: 10.4, once: 'l-kopyta' }, { t: 19, once: 'l-shtukaturka' }, { t: 26.1, once: 'l-venik' }, { t: 26.5, bed: 0.15, sec: 3.5 }, { t: 37, scene: null, opt: { sec: 8 } }] }
 }
 
 // Запасной конец для каждой страницы: какие реплики чем заменить. Остальное то же
@@ -21,8 +21,11 @@ export const ZAPAS = {
   'str-vorota': swap('str-vorota', 33, [{ t: 33, once: 'v-ruka' }]),
   'str-pustit': swap('str-pustit', 37, [{ t: 36.5, once: 'p-hrap' }]),
   'str-hleb': swap('str-hleb', 32, [{ t: 32, once: 'h-lay' }]),
-  'str-rospis': swap('str-rospis', 40, [{ t: 35, once: 'r-lesa' }]),
-  'str-shkola': swap('str-shkola', 35, [{ t: 35.5, once: 'k-odin' }]),
-  'str-loshadi': swap('str-loshadi', 36, [{ t: 36, once: 'l-rzhet' }])
+  'str-rospis': swap('str-rospis', 30, [{ t: 27.5, once: 'r-lesa' }]),
+  'str-shkola': swap('str-shkola', 26.4, [{ t: 26.5, once: 'k-odin' }]),
+  'str-loshadi': swap('str-loshadi', 26, [{ t: 26.1, once: 'l-rzhet' }])
 }
 for (const P of Object.values(ZAPAS)) { const b = P.plan.find(p => 'bed' in p && !p.id); const last = P.plan.filter(p => p.once).at(-1); b.t = Math.max(b.t, last.t + 5) }
+
+// Лавочка у воды, 1898 год: идём к ней, слушаем, уходим. Место здесь пробное, настоящее ставит сцена
+export const LAVKA = { god: 1898, sec: 150, eye: [-38, -14, 2, 180], places: { chitaet: [[-38, -57, 1.2]] }, plan: [{ t: 0, scene: null }, ...Array.from({ length: 41 }, (_, i) => ({ t: 1 + i * 0.25, hear: [-38, -14 - i * 0.75, 2, 180] })), ...Array.from({ length: 41 }, (_, i) => ({ t: 128 + i * 0.25, hear: [-38, -44 + i * 0.75, 2, 0] }))] }

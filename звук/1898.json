@@ -28,6 +28,7 @@
     {"id": "vorony", "name": "Вороны", "kind": "event", "files": ["vorony-1", "vorony-2", "vorony-3"], "gainTo": 0.42, "ref": 24, "far": 260, "at": [[-28, 104, 16], [-50, 124, 8], [-60, 200, 12], [95, -84, 6], [-88, 56, 8]], "wait": [8, 24], "first": 3},
     {"id": "loshad", "name": "Лошади", "kind": "event", "files": ["loshad-1", "loshad-2"], "gainTo": 0.42, "ref": 16, "far": 220, "at": [[22, -9], [90, -70], [96, -57], [123, 26], [118, -24]], "wait": [16, 40], "first": 7},
     {"id": "kolodec", "name": "Колодец", "kind": "event", "files": ["kolodec"], "gainTo": 0.45, "ref": 14, "far": 90, "at": [[-8, -5], [29, 54], [5, -29], [57, 48], [67, -3]], "wait": [14, 34], "first": 10},
-    {"id": "rebenok", "name": "Ребёнок плачет в избе", "kind": "event", "files": ["rebenok"], "gainTo": 0.22, "ref": 14, "far": 80, "at": [[0, 0], [24, 28], [66, -31], [-24, -38]], "wait": [30, 60], "first": 14}
+    {"id": "rebenok", "name": "Ребёнок плачет в избе", "kind": "event", "files": ["rebenok"], "gainTo": 0.22, "ref": 14, "far": 80, "at": [[0, 0], [24, 28], [66, -31], [-24, -38]], "wait": [30, 60], "first": 14},
+    {"id": "chitaet", "name": "На лавочке читают вслух", "kind": "rasskaz", "files": ["chitaet"], "gainTo": 1.5, "ref": 4, "far": 24, "pause": 18, "leave": 8, "hush": 0.4, "at": [], "gde": "лавочка у воды, одна точка [x, y, 1.2]. Пока точки нет, молчит. Монолог Чатского, 1 минута 53 секунды"}
   ]
 }

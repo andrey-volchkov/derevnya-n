@@ -27,8 +27,9 @@
   <div id="line"></div>
   <script type="module">
     import { Zvuk } from './zvuk.js'
-    import { PLANS, ZAPAS } from './plany.js'
+    import { PLANS, ZAPAS, LAVKA } from './plany.js'
     const TEXT = {
+      lavka: ['На лавочке у воды, 1898', 'Август, берег пруда. Подходим к лавочке, там женщина читает вслух монолог Чатского. Чем ближе, тем слышнее, и деревня вокруг стихает.'],
       nachalo: ['Начало, 1800 год', 'Темнота, далёкий петух, дверь, негромкий оклик, человек с вёдрами. Потом рассвет и утро в деревне.'],
       'str-derevnya': ['Колодец посреди деревни', 'Заступ глубоко внизу, землю тянут наверх, камень, вода.', 'Конец: первый глоток'],
       'str-ovrag': ['Колодец в овраге', 'Копают мокрую землю, потом с вёдрами в гору.', 'Конец: поднял вёдра и пошёл дальше'],
@@ -44,14 +45,14 @@
     const stop = async () => { if (!run) return; const r = run; run = null; r.timers.forEach(clearTimeout); r.button.setAttribute('aria-pressed', 'false'); r.button.textContent = r.word; line.style.transition = 'none'; line.style.width = 0; await r.zvuk?.leave(0.6); r.ctx.close() }
     const play = async (plan, button) => {
       const again = run?.button === button; const old = stop(); if (again) return old
-      const ctx = new AudioContext(); const r = run = { button, word: button.textContent, timers: [], ctx }; button.setAttribute('aria-pressed', 'true'); button.textContent = 'Загружаю…'; const z = r.zvuk = new Zvuk('./', { context: ctx }); z.hear(...plan.eye)
+      const ctx = new AudioContext(); const r = run = { button, word: button.textContent, timers: [], ctx }; button.setAttribute('aria-pressed', 'true'); button.textContent = 'Загружаю…'; const z = r.zvuk = new Zvuk('./', { context: ctx, places: plan.places }); z.hear(...plan.eye)
       z.scene(plan.plan[0].scene, plan.plan[0].opt); await z.start(plan.god); if (run !== r) return; button.textContent = 'Остановить'
-      for (const p of plan.plan.slice(1)) r.timers.push(setTimeout(() => p.once ? z.once(p.once, p.n) : 'bed' in p ? z.bed(p.bed, p.sec, p.id) : z.scene(p.scene, p.opt), p.t * 1000))
+      for (const p of plan.plan.slice(1)) r.timers.push(setTimeout(() => p.hear ? z.hear(...p.hear) : p.once ? z.once(p.once, p.n) : 'bed' in p ? z.bed(p.bed, p.sec, p.id) : z.scene(p.scene, p.opt), p.t * 1000))
       r.timers.push(setTimeout(stop, plan.sec * 1000)); line.style.transition = `width ${plan.sec}s linear`; line.style.width = '100%'
     }
     for (const [k, [name, about, end]] of Object.entries(TEXT)) {
       const li = document.createElement('li'); const h = document.createElement('h2'); h.textContent = name; const p = document.createElement('p'); p.textContent = about; li.append(h, p)
-      for (const [word, plan] of [['Слушать', PLANS[k]], [end, ZAPAS[k]]]) if (plan) { const b = document.createElement('button'); b.type = 'button'; b.textContent = word; b.setAttribute('aria-pressed', 'false'); b.onclick = () => play(plan, b); li.append(b) }
+      for (const [word, plan] of [['Слушать', k === 'lavka' ? LAVKA : PLANS[k]], [end, ZAPAS[k]]]) if (plan) { const b = document.createElement('button'); b.type = 'button'; b.textContent = word; b.setAttribute('aria-pressed', 'false'); b.onclick = () => play(plan, b); li.append(b) }
       document.getElementById('list').append(li)
     }
   </script>
