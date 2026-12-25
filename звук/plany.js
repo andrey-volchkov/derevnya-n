@@ -29,3 +29,10 @@ for (const P of Object.values(ZAPAS)) { const b = P.plan.find(p => 'bed' in p &&
 
 // Лавочка у воды, 1898 год: идём к ней, слушаем, уходим. Место здесь пробное, настоящее ставит сцена
 export const LAVKA = { god: 1898, sec: 150, eye: [-38, -14, 2, 180], places: { chitaet: [[-38, -57, 1.2]] }, plan: [{ t: 0, scene: null }, ...Array.from({ length: 41 }, (_, i) => ({ t: 1 + i * 0.25, hear: [-38, -14 - i * 0.75, 2, 180] })), ...Array.from({ length: 41 }, (_, i) => ({ t: 128 + i * 0.25, hear: [-38, -44 + i * 0.75, 2, 0] }))] }
+
+// Песни зрителя на своих местах, song это вызов в muzyka.js. Рассвет начинается на 31-й секунде, солнце показывается на 38-й, с 52-й камера идёт по улице
+export const PESNI = {
+  nachalo: { god: 1800, sec: 94, eye: [12, 20, 2, 0], plan: [...PLANS.nachalo.plan, { t: 31.3, song: 'in' }, { t: 62, song: 'down' }] },
+  snop: { god: 1898, sec: 64, eye: [12, 20, 12, 335], plan: [{ t: 0, scene: null }, { t: 4, song: 'in' }] },
+  plennye: { god: 1812, sec: 32, eye: [104, -27, 2, 300], plan: [{ t: 0, scene: null }, { t: 4, song: 'in' }, { t: 17.6, song: 'down' }] }
+}
