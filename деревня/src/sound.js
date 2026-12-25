@@ -8,6 +8,8 @@ import { PEOPLE } from './people.js'
 const $ = s => document.querySelector(s); const LICENSE = { CC0: 'https://creativecommons.org/publicdomain/zero/1.0/deed.ru', 'CC BY 3.0': 'https://creativecommons.org/licenses/by/3.0/deed.ru', 'CC BY-SA 3.0': 'https://creativecommons.org/licenses/by-sa/3.0/deed.ru' }
 const link = (href, text) => Object.assign(document.createElement('a'), { href, textContent: text, target: '_blank', rel: 'noopener' })
 
+const SONGS = { 1800: 'nachalo', 1812: 'plennye', 1898: 'snop' }      // песня внутри года, ключи PIECES в muzyka.js
+
 export function sound (app) {
   const on = $('#soundOn'); const volume = $('#volume'); const who = $('#soundWho'); const mine = $('#soundMine'); const v = new T.Vector3(); const has = year => __SOUNDS__.includes(year)
   // у каждого года свои звуки. Возы и пахарь звучат там, где едут
@@ -23,10 +25,13 @@ export function sound (app) {
     turn (year) { const old = app.zvuk; const z = app.zvuk = make(year, old?.ctx || null); if (z) { z.volume = +volume.value; z.scene('perehod'); if (old?.on) z.start(year).catch(e => console.error(e)) } old?.leave(old.on ? 5 : 0); $('#sound').hidden = !z; show() }
   }
   // музыка между годами (звук/muzyka.js): записи зрителя, вместе со звуком включается и выключается. Зовёт её переход (perehod.js)
-  const tune = app.tune = new Muzyka(); const next = () => { const y = app.leap?.next; if (y) tune.prepare(`${app.year}-${y}`) }; tune.open().then(next).catch(e => console.warn('Записи зрителя не открылись:', e.message))
+  const tune = app.tune = new Muzyka(); const next = () => { const y = app.leap?.next; if (y) tune.prepare(`${app.year}-${y}`); if (SONGS[app.year]) tune.prepare(SONGS[app.year]) }; tune.open().then(next).catch(e => console.warn('Записи зрителя не открылись:', e.message))
   app.music = (year, step) => { if (step === 'in') { if (app.zvuk?.on) tune.play(`${app.year}-${year}`, app.zvuk.ctx, +volume.value); return } if (step === 'down') tune.down(); if (step === 'out') { tune.out(5); next() } }
+  // песни внутри года (SONGS): 'in' вступает, вернёт false, если записи нет или звук выключен; 'down' отступает; 'out' стихает за more секунд. На 'in' more это дело на случай, когда песня кончилась. Музыку перехода не трогает
+  app.chant = (step, more) => { const key = SONGS[app.year]; if (step === 'in') return !!key && !!app.zvuk?.on && tune.play(key, app.zvuk.ctx, +volume.value, more); if (!tune.now?.p.where || tune.now.trial) return; if (step === 'down') tune.down(); else { tune.out(more ?? 1); next() } }
+  const when = ([key, p]) => +(p.where || key).match(/\d{4}/)[0] + (p.where ? 0 : 0.5)      // по годам: сначала песня года, потом переход из него
   const list = (playing = null) => {
-    $('#mineList').replaceChildren(...Object.entries(PIECES).map(([key, p]) => { const li = document.createElement('li'); const [a, b] = key.split('-'); li.append(`Из ${a} в ${b}: ${p.name}`)
+    $('#mineList').replaceChildren(...Object.entries(PIECES).sort((a, b) => when(a) - when(b)).map(([key, p]) => { const li = document.createElement('li'); const [a, b] = key.split('-'); li.append(`${p.where || `Из ${a} в ${b}`}: ${p.name}`)
       if (!tune.has(key)) li.append(Object.assign(document.createElement('i'), { textContent: 'нет записи' })); else { const go = coat(document.createElement('button'), playing === key ? 'Хватит' : 'Послушать'); go.type = 'button'; go.onclick = () => { if (playing === key) { tune.out(0.4); list(); return } if (tune.play(key, app.zvuk?.ctx, +volume.value, () => { if (!tune.now) list() })) tune.now.trial = true; list(key) }; li.append(go) } return li })); $('#mineClear').hidden = !Object.keys(tune.files).length
   }
   mine.onclick = () => { list(); $('#mineNote').textContent = ''; $('#mine').showModal(); $('#mine').focus() }; $('#minePick').onclick = () => $('#mineFiles').click(); $('#mineClose').onclick = () => $('#mine').close(); $('#mine').onclose = () => { if (tune.now?.trial) tune.out(0.6); next() }
@@ -38,7 +43,7 @@ export function sound (app) {
   on.onclick = async () => {
     const { zvuk } = app; if (zvuk.on) { tune.out(0.4); zvuk.stop(); show(); return }
     const first = !zvuk.ready; if (first) on.disabled = true
-    try { await zvuk.start(app.year, f => { if (first) paint(on, f) }); on.disabled = false; show(); if (zvuk.lost.length) console.warn('Не загрузились:', zvuk.lost.join(', ')) } catch (e) { console.error(e); zvuk.on = false; zvuk.ready = null; on.disabled = false; show(); coat(on, 'Звук не включился, нажми ещё раз') }
+    try { await zvuk.start(app.year, f => { if (first) paint(on, f) }); on.disabled = false; show(); app.story?.heard?.(); if (zvuk.lost.length) console.warn('Не загрузились:', zvuk.lost.join(', ')) } catch (e) { console.error(e); zvuk.on = false; zvuk.ready = null; on.disabled = false; show(); coat(on, 'Звук не включился, нажми ещё раз') }
   }
   volume.oninput = () => { app.zvuk?.setVolume(+volume.value); tune.setVolume(+volume.value) }
   who.onclick = async () => {

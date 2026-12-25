@@ -69,7 +69,7 @@ export class Plennye {
       nebo.evening = 0; this.reset(); choice.wait(AT, 8)
       if (!again && !shown) { choice.say('Двенадцать пленных отстали от своих'); this.fly(NEAR); await this.wait(this.app.calm ? 3.5 : 6.6); choice.say('До темноты час'); this.fly(FIVE_); await this.wait(this.app.calm ? 3 : 5.2) }
     }
-    choice.cloud(1); if (!nebo.on) this.fly(OVER); await this.wait(again ? 1.6 : 4.2)
+    this.app.chant?.('down'); choice.cloud(1); if (!nebo.on) this.fly(OVER); await this.wait(again ? 1.6 : 4.2)
     const { key, own } = await choice.ask({ line: 'Двенадцать пленных замерзают у дороги. Что сделает деревня?', places: PLACES, from: this.up(OVER), glow: true, byDefault: 'пустить', minute: 60, aim: k => this.turnTo(k) }); await this.go(key, own)
   }
 
