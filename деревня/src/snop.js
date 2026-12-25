@@ -68,6 +68,8 @@ export class Snop {
     this.song(1); choice.wait(AT, 7)
     if (!again) { this.mown = 0; choice.say('Последний сноп'); this.fly(NEAR); await this.wait(this.app.calm ? 4 : 8.5) }
     choice.cloud(1); if (!nebo.on) this.fly(OVER); await this.wait(again ? 1.6 : 4.2)
+    // песня зрителя вместо той, что поют в поле: двух сразу не надо. Кончилась раньше ответа: снова поют в поле
+    if (this.app.chant?.('in', () => { if (choice.on && !this.sings) this.song(1) })) this.song(0)
     const { key, own } = await choice.ask({ line: 'Последний сноп. Кому его нести?', places: PLACES, from: OVER, glow: true, byDefault: 'barin', minute: 60, aim: k => this.turnTo(k), hold: (f, k) => { this.first.grip = GRIPS[ANSWERS[k].grip]; this.raise = f } }); await this.go(key, own)
   }
 
@@ -76,7 +78,7 @@ export class Snop {
 
   // ответ дан: сноп подняли, камера уходит в небо, песня приближается к тому месту, куда его несут
   async go (key, own) {
-    const { choice, stage, nebo } = this.app; const a = this.answer = ANSWERS[key]; this.own = false; this.state = 'ответ'; this.first.grip = GRIPS[a.grip]; this.raise = 1; choice.wait(null); choice.say(''); if (!a.song) this.song(0); await this.wait(0.45); choice.close(); this.state = 'небо'
+    const { choice, stage, nebo } = this.app; const a = this.answer = ANSWERS[key]; this.own = false; this.state = 'ответ'; this.first.grip = GRIPS[a.grip]; this.raise = 1; choice.wait(null); choice.say(''); this.song(a.song ? 1 : 0); await this.wait(0.45); choice.close(); this.state = 'небо'
     const way = nebo.go({ to: a.view, ear: a.homes[0], evening: 1, swap: this.settle(key) }); await way.seen; this.state = 'готово'; choice.say(own ? a.line : 'Понесли барину. Так делали всегда'); await way.done; if (a.song) this.fadeSong(); await this.wait(6); stage('after', 'А если иначе?')
   }
 
@@ -89,7 +91,7 @@ export class Snop {
     ]
   }
   /** зритель передумал смотреть: вечер возвращается, люди остаются, где были */
-  end () { this.app.nebo.stop(); this.timers = []; this.app.choice.close(); this.raise = 0; this.state = 'вышли'; if (!this.there) this.app.nebo.evening = 0; this.app.stage('free') }
+  end () { this.app.nebo.stop(); this.timers = []; this.app.choice.close(); this.raise = 0; this.state = 'вышли'; this.song(this.there ? 0.35 : 1); if (!this.there) this.app.nebo.evening = 0; this.app.stage('free') }
 
   // ---------------------------------------------------------------- песня идёт вместе со снопом
   song (k) { this.sings = k; this.tune() }

@@ -14,6 +14,7 @@ import { PAGE } from './village.js'
 const DARK = 8; const HUSH = 3.2                  // сколько секунд темнота до первой строки, со звуком и без него
 const PEN = 0.030                                 // секунд на букву
 const DAWN = 21; const WALK = 29; const ENTER = 1.3      // рассвет издалека, прогулка по улице; с какой скоростью камера уже идёт в минуту склейки, м/с
+const SONG = 31                                   // песня зрителя вступает с рассветом, через столько секунд отступает под звуки улицы и сама кончается уже у сходки
 const NEAR = 5.2                                  // ближе скольких метров к пути камеры прохожих нет: вблизи ни лица, ни шаг показывать нельзя
 // lag: пауза перед строкой, stay: сколько она стоит, пока не началась следующая
 const WORDS = [
@@ -100,15 +101,15 @@ export class Nachalo {
     }
   }
   /** улица: утро понемногу становится днём */
-  walk (t) { const f = PAGE.uFocus.value; const far = smooth(4, WALK - 4, t); f.set(8 + 6 * far, 34 + 40 * far, 0.8 * (1 - far), 1); this.app.nebo.wear(blend(this.moods[3], this.day, smooth(0, 14, t))); this.stand(this.gone(t)) }
+  walk (t) { if (t > SONG - DAWN && !this.low) { this.low = true; this.app.chant?.('down') } const f = PAGE.uFocus.value; const far = smooth(4, WALK - 4, t); f.set(8 + 6 * far, 34 + 40 * far, 0.8 * (1 - far), 1); this.app.nebo.wear(blend(this.moods[3], this.day, smooth(0, 14, t))); this.stand(this.gone(t)) }
   turn (phase) { this.phase = phase; this.t = 0 }
   write () {
     const q = WORDS[this.i]; const f = clamp((this.t - q.lag) / pen(q)); this.app.page.pen(f > 0 && f < 1); if (f > 0 && !q.done) { q.done = true; document.querySelector('#told').textContent = q.say } this.seen = this.i + f; if (this.seen > 0) this.ink.show(this.seen); if (this.t < long(q)) return
-    this.i++; this.t = 0; if (this.i >= WORDS.length) { this.set(); this.turn('заря') }
+    this.i++; this.t = 0; if (this.i >= WORDS.length) { this.set(); this.turn('заря'); this.app.chant?.('in') }
   }
   /** зритель торопит: строка дописывается разом, следующая начинается сразу */
   hurry () { if (this.phase === 'тьма') this.t = 99; if (this.phase !== 'слова') return; const q = WORDS[this.i]; this.t = this.t < q.lag + pen(q) ? q.lag + pen(q) : long(q) }
-  skip () { if (this.phase === 'ждём' || this.phase === 'мимо') return; if (this.phase === 'свет') { this.end(); return } this.app.page.pen(false); this.was = PAGE.uFocus.value.w; this.seen ||= 0; this.turn('мимо') }
+  skip () { if (this.phase === 'ждём' || this.phase === 'мимо') return; this.app.chant?.('out'); if (this.phase === 'свет') { this.end(); return } this.app.page.pen(false); this.was = PAGE.uFocus.value.w; this.seen ||= 0; this.turn('мимо') }
 
   end () {
     const { app } = this; this.on = false; this.phase = 'всё'; this.ink.gone(); PAGE.uFocus.value.set(0, 1, 0, 1); this.noon(); app.nebo.wear(this.day); U.uEve.value = 0; look(app.year).air.eve.forEach((c, i) => U.uSkyE.value[i].set(...c)); app.view.heaven(); app.rig.lock = false; app.lens(40); app.rig.put(app.rig.pos.clone(), this.at.clone())
