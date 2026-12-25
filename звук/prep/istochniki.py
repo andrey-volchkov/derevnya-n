@@ -5,17 +5,18 @@ import re
 from sobrat import HOME, MAKE as YEARS, __file__ as src
 from stranicy import MAKE as PAGES
 from god1861 import MAKE as Y1861
+from god1873 import MAKE as Y1873
 from monolog import MAKE as SAID
-PAGES = {**PAGES, **Y1861, **SAID}
-MAKE = {**YEARS, **PAGES}; here = os.path.dirname(os.path.abspath(src)); code = open(src).read() + '\n\n\n' + open(here + '/stranicy.py').read() + '\n\n\n' + open(here + '/god1861.py').read() + '\n\n\n' + open(here + '/monolog.py').read(); lic = {}
+PAGES = {**PAGES, **Y1861, **Y1873, **SAID}
+MAKE = {**YEARS, **PAGES}; here = os.path.dirname(os.path.abspath(src)); code = open(src).read() + '\n\n\n' + open(here + '/stranicy.py').read() + '\n\n\n' + open(here + '/god1861.py').read() + '\n\n\n' + open(here + '/god1873.py').read() + '\n\n\n' + open(here + '/monolog.py').read(); lic = {}
 for l in open(HOME + '/karolpiczak/esc-50/LICENSE', encoding='utf-8', errors='replace'):
     m = re.match(r'^- \[(.*?)\.ogg\]: clip derived from (.*) \(http\S+?/sounds/(\d+)/\) by (.*) \[(.*)\]', l)
     if m: lic[m[1]] = (m[4], m[3], m[5])
-FN = {n: code[code.index(f'def {n}('):].split('\n\n\n')[0] for n in ('creaks', 'hoofs', 'walk', 'voz', 'brichka', 'kolokol', 'kuznica', 'stuki', 'kolodec', 'lyagushki_hor', 'malyj', 'hoe', 'pahar', 'zastup', 'shodka', 'vedro', 'sneg', 'raskat', 'idut', 'govor', 'plennye', 'sani', 'topor', 'dver', 'stuk', 'pustit', 'hleb', 'vorota') + tuple(re.findall(r'^def (\w+)\(', open(here + '/stranicy.py').read() + '\n' + open(here + '/god1861.py').read(), re.M))}; FN['creaks'] += ''.join(f"'1-51805-{k}'" for k in 'ABE')
+FN = {n: code[code.index(f'def {n}('):].split('\n\n\n')[0] for n in ('creaks', 'hoofs', 'walk', 'voz', 'brichka', 'kolokol', 'kuznica', 'stuki', 'kolodec', 'lyagushki_hor', 'malyj', 'hoe', 'pahar', 'zastup', 'shodka', 'vedro', 'sneg', 'raskat', 'idut', 'govor', 'plennye', 'sani', 'topor', 'dver', 'stuk', 'pustit', 'hleb', 'vorota') + tuple(re.findall(r'^def (\w+)\(', open(here + '/stranicy.py').read() + '\n' + open(here + '/god1861.py').read() + '\n' + open(here + '/god1873.py').read(), re.M))}; FN['creaks'] += ''.join(f"'1-51805-{k}'" for k in 'ABE')
 def text(t, seen=()): return t + ''.join(text(FN[n], seen + (n,)) for n in FN if n not in seen and re.search(rf'\b{n}\b', t))
 made = {'veter', 'listva', 'melnica', 'voz', 'brichka', 'valek-1', 'valek-2', 'pahar', 'kukushka-1', 'kukushka-2', 'kukushka-3', 'veter-zima', 'perehod', 'sani'}
-glued = {'kolokol', 'kuznica-1', 'kuznica-2', 'kolodec', 'kolokol-malyj', 'lyagushki-hor', 'shodka', 'vedro-derevnya', 'vedro-ovrag', 'zastup-1', 'zastup-2', 'zastup-3', 'raskat', 'plennye', 'sneg', 'topor-1', 'topor-2', 'pustit', 'hleb', 'vorota'} | {k for k in PAGES if k not in ('pero', 'chitaet', 'zhuravli', 'pchely', 'metel', 'f-rospis', 'f-shkola', 'f-loshadi', 'f-nachalo', 'f-pustit', 'f-vorota', 'f-hleb', 'p-pesnya')}
-made |= {'metel', 'f-rospis', 'f-shkola', 'f-loshadi', 'f-nachalo', 'f-pustit', 'f-vorota', 'f-hleb'}
+glued = {'kolokol', 'kuznica-1', 'kuznica-2', 'kolodec', 'kolokol-malyj', 'lyagushki-hor', 'shodka', 'vedro-derevnya', 'vedro-ovrag', 'zastup-1', 'zastup-2', 'zastup-3', 'raskat', 'plennye', 'sneg', 'topor-1', 'topor-2', 'pustit', 'hleb', 'vorota'} | {k for k in PAGES if k not in ('pole-zhavoronok', 'ruchey', 'voz-uhodit', 'f-pole', 'f-prutiki', 'f-pechi', 'pero', 'chitaet', 'zhuravli', 'pchely', 'metel', 'f-rospis', 'f-shkola', 'f-loshadi', 'f-nachalo', 'f-pustit', 'f-vorota', 'f-hleb', 'p-pesnya')}
+made |= {'voz-uhodit', 'f-pole', 'f-prutiki', 'f-pechi', 'metel', 'f-rospis', 'f-shkola', 'f-loshadi', 'f-nachalo', 'f-pustit', 'f-vorota', 'f-hleb'}
 rows = []
 for name in MAKE:
     line = re.search(rf"'{re.escape(name)}': \((.*?), (?:None|-?\d+), \d+\)", code)[1]; t = text(line); s = []
@@ -26,6 +27,7 @@ for name in MAKE:
     if 'G.PIERRE' in t: s.append(('голос Piper «upmc» (Pierre, записи UPMC)', 'https://github.com/marytts/upmc-pierre-data', 'CC BY-SA 4.0'))
     if 'G.GILLES' in t: s.append(('голос Piper «gilles»', 'https://www.kaggle.com/datasets/bryanpark/french-single-speaker-speech-dataset', 'CC0'))
     if 'G.DENIS' in t or 'G.DMITRI' in t or 'hor(' in t: s.append(('голоса Piper «denis» и «dmitri» (NabuCasa)', 'https://github.com/NabuCasa/voice-datasets', 'CC0'))
+    if 'OS +' in t: s.append(('eliasheuninck, обработка Wuzzy, собрание OpenSFX', 'https://freesound.org/s/170464/', 'CC BY 3.0'))
     if 'summer-night' in t: s.append(('Lisa Redfern', 'https://soundbible.com/2083-Crickets-Chirping-At-Night.html', 'общественное достояние'))
     if 'birds.ogg' in t: s.append(('kvgarlic', 'https://freesound.org/s/156826/', 'CC0'))
     if 'boat.ogg' in t: s.append(('Falcet', 'https://freesound.org/s/439365/', 'CC0'))

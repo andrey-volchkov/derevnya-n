@@ -76,7 +76,7 @@ export class Zvuk {
       if (s.kind === 'event') { s.reach = Math.max(...s.at.map(p => this.force(s, p, e)[0])) * s.gainTo; if (now >= s.next && now >= s.ends) where = this.event(s, now, e) || where }
       if (s.kind === 'wave') { s.reach = this.force(s, where, e)[0] * s.gainTo; this.wave(s, now) }
       if (!where) { s.level = 0; s.gain.gain.setTargetAtTime(0, now, 0.3); continue }
-      const [f, d] = this.force(s, where, e); s.level = f * s.gainTo; if (s.kind === 'rasskaz') this.tale(s, now, f); const a = Math.atan2(where[0] - e[0], where[1] - e[1]) - e[3]; const back = Math.cos(a) < 0 ? 1 + 0.5 * Math.cos(a) : 1
+      const [f, d] = this.force(s, where, e); s.level = f * s.gainTo * this.lull(s, now); if (s.kind === 'rasskaz') this.tale(s, now, f); const a = Math.atan2(where[0] - e[0], where[1] - e[1]) - e[3]; const back = Math.cos(a) < 0 ? 1 + 0.5 * Math.cos(a) : 1
       // ближний мягкий переход между точками одного звука, чтобы не щёлкало, когда ближайшей становится другая
       const T = s.jump ? 0.01 : 0.14; s.jump = false; s.gain.gain.setTargetAtTime(s.level, now, T); s.send.gain.setTargetAtTime(s.level * clamp(d / 130, 0.04, 1) * 0.8, now, T); s.pan.pan.setTargetAtTime(clamp(Math.sin(a) * Math.min(1, d / 9) * 0.8, -1, 1), now, T); s.lp.frequency.setTargetAtTime(clamp(17000 / (1 + d / 42) * back, 500, 17000), now, T)
       if (!['event', 'wave', 'rasskaz'].includes(s.kind)) this.loop(s, now)
@@ -136,12 +136,14 @@ export class Zvuk {
   // фон страницы до доли k за sec секунд: bed(0.2, 4) это тишина перед последней фразой. Третьим можно назвать один звук: bed(0, 12, 'v-kostry'). Новая сцена возвращает всё как было
   bed (k, sec = 3, id = '') { const t = this.ctx?.currentTime || 0; const was = this.beds[id]; this.beds[id] = { from: was ? this.along(was, t) : 1, to: k, t, sec } }
   along (b, t) { return b.from + (b.to - b.from) * soft((t - b.t) / Math.max(0.01, b.sec)) }
-  share (s, t) { let k = 1; if (s.scene) for (const id of ['', s.id]) if (this.beds[id]) k *= this.along(this.beds[id], t); return k }
+  // tishe у записи, [доля, за сколько секунд, до какой секунды, возврат]: пока она звучит, деревня вокруг смолкает, остаётся ветер. Так после гудка в 1873 году
+  lull (s, t) { const q = this.quiet; if (!q || s.scene || s.id === 'veter') return 1; const [k, down, hold, up] = q.tishe; const x = t - q.t; return 1 - (1 - k) * soft(x / down) * (1 - soft((x - hold) / up)) }
+  share (s, t) { let k = this.lull(s, t); if (s.scene) for (const id of ['', s.id]) if (this.beds[id]) k *= this.along(this.beds[id], t); return k }
 
   // один раз и сейчас. У звука с местом второе число это место [x, y], у звука kind: 'vezde' номер записи с единицы: once('pushka', 2); без него берётся любая
   once (id, what) {
     const s = this.list.find(q => q.id === id); if (!this.on || !s?.buf?.length || (all(s) && s.scene && s.scene !== this.act)) return false; const t = this.ctx.currentTime; const any = all(s)
-    if (!any) { s.spot = what || s.spot || s.at[0]; s.jump = true; s.went = true }
+    if (!any) { s.spot = what || s.spot || s.at[0]; s.jump = true; s.went = true } if (s.tishe) this.quiet = { t, tishe: s.tishe }
     let i = any && what ? Math.min(s.buf.length, what) - 1 : Math.floor(this.rnd() * s.buf.length); if (!(any && what) && s.buf.length > 1 && i === s.last) i = (i + 1) % s.buf.length; s.last = i
     s.busy = t + this.play(s, s.buf[i], t + 0.03, this.between(1 - (s.vary ?? 0.06), 1 + (s.vary ?? 0.06))); return true
   }
