@@ -34,5 +34,5 @@ export const LAVKA = { god: 1898, sec: 150, eye: [-38, -14, 2, 180], places: { c
 export const PESNI = {
   nachalo: { god: 1800, sec: 94, eye: [12, 20, 2, 0], plan: [...PLANS.nachalo.plan, { t: 31.3, song: 'in' }, { t: 62, song: 'down' }] },
   snop: { god: 1898, sec: 64, eye: [12, 20, 12, 335], plan: [{ t: 0, scene: null }, { t: 4, song: 'in' }] },
-  provody: { sec: 33, plan: [{ t: 0, song: 'in' }] }
+  plennye: { god: 1812, sec: 32, eye: [104, -27, 2, 300], plan: [{ t: 0, scene: null }, { t: 4, song: 'in' }, { t: 17.6, song: 'down' }] }
 }

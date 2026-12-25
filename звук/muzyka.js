@@ -20,7 +20,7 @@ export const PIECES = {
   // не переходы, а места внутри года. where: где звучит, этой строкой их и показывать в списке
   nachalo: { where: 'Рассвет в начале, 1800 год', name: '«Ты взойди, ясное солнышко»', from: 1.7, to: 58.4, gain: 0.55, in: 0.3, down: [0.45, 10], far: 0, words: ['взойди'], long: 335.6 },
   snop: { where: 'Вопрос про последний сноп, 1898 год', name: '«Ой, то не вечер»', from: 213.2, to: 265, gain: 0.55, in: 0.8, down: [0.4, 4], far: 0.6, words: ['не вечер'], long: 265.8 },
-  provody: { where: 'Проводы на войну, 1914 год', name: '«Не для меня»', from: 5.9, to: 37.2, gain: 0.5, in: 0.2, down: [0.5, 6], far: 0, words: ['не для меня'], long: 190.1 }
+  plennye: { where: 'Двенадцать отставших у дороги, 1812 год', name: '«Не для меня»', from: 5.9, to: 26.4, gain: 0.42, in: 0.2, down: [0.55, 5], far: 0, words: ['не для меня'], long: 190.1 }
 }
 
 const plain = s => s.normalize('NFC').toLowerCase().replaceAll('ё', 'е').replace(/[_\s]+/g, ' ')
