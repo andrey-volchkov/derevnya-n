@@ -6,7 +6,8 @@ export const COLORS = {
   starik: { top: ['#ffffff', '#efe2c6'], low: ['#b3aa9a', '#8a93a8', '#a08f78'], hat: ['#ffffff'], hair: ['#ffffff', '#dcd6cc', '#c4bcb0'] },
   paren: { top: ['#e8503c', '#7296da', '#ffffff', '#d85a80', '#9dbb74'], low: ['#565c78', '#6b6258', '#4e5262'], hat: ['#565464', '#6e5a4a', '#4a5a72'], hair: ['#b98a50', '#7a5236', '#dcae66'] },
   devochka: { top: ['#ffffff', '#f6e9cc'], low: ['#6a94dc', '#e06450', '#e6aa4c', '#88ac6a', '#b478ac'], hat: ['#ffffff'], hair: ['#e6b870', '#c89050', '#956238', '#f4d694'] },
-  malchik: { top: ['#f4e4bc', '#ffffff', '#ccd8f0', '#e8a88e'], low: ['#8d9bbd', '#aca290', '#747d94'], hat: ['#ffffff'], hair: ['#f2d68e', '#d6a860', '#9a683e'] }
+  malchik: { top: ['#f4e4bc', '#ffffff', '#ccd8f0', '#e8a88e'], low: ['#8d9bbd', '#aca290', '#747d94'], hat: ['#ffffff'], hair: ['#f2d68e', '#d6a860', '#9a683e'] },
+  babushka: { top: ['#9c7a78'], low: ['#6f6a78'], hat: ['#d2cda8'], hair: ['#ffffff'] }
 }
 // 1800 год: всё домотканое, краски растительные. Беленый и суровый холст, марена (красная), дубовая кора и луковая шелуха (рыжеватые), синька у баб на понёве. Ярче всех ливрейный кучер
 export const COLORS_1800 = {

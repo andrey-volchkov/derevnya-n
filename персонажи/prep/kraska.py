@@ -8,13 +8,13 @@ from lepka import F4, V, fewer, mix, pack, scatter, step, unit
 SCALE = (1., .52, .27)      # сколько места в картинке у каждой сетки
 # мазки по вещам: шаг, длина, ширина. Второй слой мельче
 STROKES = {'рубаха': [(.030, .062, .0190), (.020, .042, .0100)], 'порты': [(.022, .050, .0130), (.015, .034, .0075)], 'юбка': [(.030, .070, .0170), (.022, .046, .0095)], 'передник': [(.022, .052, .0130), (.016, .036, .0075)], 'платок': [(.014, .028, .0085), (.010, .020, .0048)], 'онучи': [(.015, .026, .0085)], 'лапти': [(.012, .018, .0060)], 'сапоги': [(.018, .034, .0105), (.013, .022, .0060)], 'кисти': [(.010, .015, .0055)], 'ноги': [(.014, .024, .0080)], 'голова': [(.0085, .0130, .0050), (.0060, .0100, .0032)], 'шапка': [(.0125, .022, .0072)], 'коса': [(.009, .016, .0048)], 'лента': [(.008, .012, .0048)], 'дерево': [(.020, .050, .0080)], 'железо': [(.016, .034, .0080)], 'обвязка': [(.012, .016, .0070)], 'ведро': [(.022, .046, .0110)], 'дужка': [(.012, .020, .0060)], 'лавка': [(.036, .090, .0140), (.026, .060, .0080)], 'мешок': [(.034, .075, .0180), (.024, .050, .0095)], 'палка': [(.014, .040, .0070)], 'пакля': [(.010, .020, .0055)]}
-STROKES['сарафан'] = STROKES['юбка']; STROKES['лезвие'] = STROKES['железо']; STROKES['земля'] = STROKES['мешок']; STROKES['верёвка'] = STROKES['пакля']; STROKES['картуз'] = STROKES['шапка']; STROKES['кивер'] = STROKES['ворот'] = STROKES['шапка']; STROKES['пола'] = STROKES['юбка']; STROKES['хлеб'] = STROKES['ворот']; STROKES['варежки'] = [(.012, .020, .0068)]; STROKES['мех'] = [(.013, .024, .0070), (.010, .017, .0045)]
+STROKES['сарафан'] = STROKES['юбка']; STROKES['кофта'] = [(.020, .040, .0100), (.0125, .034, .0052)]; STROKES['лезвие'] = STROKES['железо']; STROKES['земля'] = STROKES['мешок']; STROKES['верёвка'] = STROKES['пакля']; STROKES['картуз'] = STROKES['шапка']; STROKES['кивер'] = STROKES['ворот'] = STROKES['шапка']; STROKES['пола'] = STROKES['юбка']; STROKES['хлеб'] = STROKES['ворот']; STROKES['варежки'] = [(.012, .020, .0068)]; STROKES['мех'] = [(.013, .024, .0070), (.010, .017, .0045)]
 
 
 def along(name, p, n, g):
     """куда ложится мазок: вдоль ткани, рукава, волос"""
     down = np.tile(V(0, -1, 0), (len(p), 1)); side = np.cross(n, V(0, 1, 0))
-    if name == 'рубаха': return np.where((np.abs(p[:, 0]) > .20 * g.k)[:, None], np.where(p[:, :1] > 0, g.J['hand_l'] - g.J['upperarm_l'], g.J['hand_r'] - g.J['upperarm_r']), down).astype(F4)
+    if name in ('рубаха', 'кофта'): return np.where((np.abs(p[:, 0]) > .20 * g.k)[:, None], np.where(p[:, :1] > 0, g.J['hand_l'] - g.J['upperarm_l'], g.J['hand_r'] - g.J['upperarm_r']), down).astype(F4)
     if name in ('юбка', 'сарафан', 'пола'): return down + V(1, 0, 1) * p * .9
     if name == 'платок': return down + np.stack([p[:, 0] * 4, 0 * p[:, 0], (p[:, 2] - g.hc[2]) * 5], -1)
     if name == 'онучи': return side + V(0, .45, 0)
@@ -57,9 +57,10 @@ def bake(g, wide, lods):
     """отдаёт сетки [точки, нормали, привязка, вещь, место в картинке 0..1, треугольники] и саму картинку wide x wide"""
     V_, N_, W_ = (np.concatenate([q[k] for q in g.parts]) for k in 'vnw'); K_ = np.concatenate([np.full(len(q['v']), i) for i, q in enumerate(g.parts)]); at = np.cumsum([0] + [len(q['v']) for q in g.parts]); mesh = []; area = np.array([np.linalg.norm(np.cross(q['v'][q['t'][:, 1]] - q['v'][q['t'][:, 0]], q['v'][q['t'][:, 2]] - q['v'][q['t'][:, 0]]), axis=1).sum() * q['share'] for q in g.parts]); area /= area.sum()
     for l, count in enumerate(lods): T = np.concatenate([fewer(q['v'], q['n'], q['v'] * 0, q['t'], max(count * s, 8), .012 if l < 2 else .03, 0) + a for q, s, a in zip(g.parts, area, at)]).astype(np.uint32); T, (v, n, w, k) = pack(T, V_, N_, W_, K_); mesh.append((v, n, w, k, T))
+    sharp = np.array([q.get('sharp', 1.) for q in g.parts])[:, None]      # sharp: во сколько раз больше места в картинке этой вещи, чтобы вблизи была чётче
     co, po = xatlas.ChartOptions(), xatlas.PackOptions(); co.max_iterations = 2; co.normal_deviation_weight = 1.2; po.resolution = wide; po.padding = 5; po.bilinear = True; lo, hi, best = 40., 1100., None
     for _ in range(9):      # подобрать самый крупный масштаб, при котором всё помещается в один лист
-        po.texels_per_unit = (lo + hi) / 2; B = xatlas.Atlas(); [B.add_mesh((m[0] * sc).astype(F4), m[4], m[1].astype(F4)) for m, sc in zip(mesh, SCALE)]; B.generate(co, po)
+        po.texels_per_unit = (lo + hi) / 2; B = xatlas.Atlas(); [B.add_mesh((m[0] * sc * sharp[m[3]]).astype(F4), m[4], m[1].astype(F4)) for m, sc in zip(mesh, SCALE)]; B.generate(co, po)
         if B.atlas_count == 1 and max(B.width, B.height) <= wide: lo = po.texels_per_unit; best = B
         else: hi = po.texels_per_unit
     P = np.zeros((wide, wide, 3), F4); N = P.copy(); who = np.full((wide, wide), -1); L = []

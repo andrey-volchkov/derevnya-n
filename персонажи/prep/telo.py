@@ -37,6 +37,7 @@ KINDS = {
     'paren': (both(macro('male', 'young', k=.5), macro('male', 'young', weight='min', k=.38), macro('male', 'child', k=.12)), 1.73),
     'devochka': (macro('female', 'child'), 1.28),
     'malchik': (macro('male', 'child'), 1.20),
+    'babushka': (both(macro('female', 'old', 'min', 'min', k=.65), macro('female', 'old', k=.35)), 1.54),
     'kucher': (both(macro('male', 'young', k=.6), macro('male', 'young', weight='max', k=.4)), 1.75),
     'plennyi': (both(macro('male', 'young', weight='min', k=.75), macro('male', 'old', weight='min', k=.25)), 1.68),
     'plennyi_b': (both(macro('male', 'young', weight='min', k=.5), macro('male', 'old', weight='min', k=.5)), 1.63),

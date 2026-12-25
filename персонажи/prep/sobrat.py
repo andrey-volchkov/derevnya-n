@@ -22,7 +22,8 @@ WHO = {
     'starik': ((0, 1024, 1024), (5800, 1600, 400), dict(idti=dict(pace=.86, nod=.10, tall=-.02, share=.9), sidit=dict(lay=.058, fore=.02), stoit=dict(hands='spina', stoop=.12), zhdet=dict(stoop=.10), govorit=dict(hands='spina', stoop=.10, much=.85), tolpa=dict(share=.7), **stand('krestitsya', 'zaslon', 'kulak'))),
     'paren': ((1024, 1024, 1024), (5800, 1600, 400), dict(idti=dict(share=.35, pace=1.05), kosit={}, bezhit={}, stoit=dict(hands='boki'), zhdet={}, govorit=dict(hands='boki'), tolpa=dict(share=.2), fakel={}, zhdet_fakel=dict(torch=True), meshok={}, **stand('fakel_vverh', 'fakel_vpered', 'krichit', 'kulak', 'zovet'))),
     'devochka': ((0, 2048, 768), (4600, 1300, 380), dict(idti=dict(pace=1.12), bezhit={}, sidit=dict(lay=.02), stoit=dict(hands='vniz'), zhdet={}, **stand('zhmetsya', 'tyanetsya'))),
-    'malchik': ((768, 2048, 768), (4600, 1300, 380), dict(idti=dict(pace=1.12, share=.3), bezhit={}, stoit=dict(sway=1.4, look=.7), zhdet={}, **stand('tyanetsya', 'zhmetsya')))}
+    'malchik': ((768, 2048, 768), (4600, 1300, 380), dict(idti=dict(pace=1.12, share=.3), bezhit={}, stoit=dict(sway=1.4, look=.7), zhdet={}, **stand('tyanetsya', 'zhmetsya'))),
+    'babushka': ((512, 2816, 768), (5800, 1600, 400), dict(chitaet={}, molchit={}))}
 THINGS = {'voda': ((1536, 2048, 512), (1500, 420, 92)), 'lavka': ((1536, 2560, 512), (440, 150, 40)), 'kosa': ((1280, 2816, 256), (760, 240, 44)), 'fakel': ((0, 2816, 256), (300, 130, 36)), 'meshok': ((0, 3072, 512), (900, 300, 64))}
 # походки: вторая, третья и четвёртая, кроме обычной. Раздаёт их страница (Folk.walk в lyudi.js), чтобы соседи не шагали одинаково
 SHAG = {
@@ -33,8 +34,8 @@ SHAG = {
     'devochka': [dict(share=.8, step=.95, hands='vniz', stoop=-.04, nod=.03), dict(share=.2, step=1.08, arms=(1.7, 1.7), spread=.16, twist=1.4, bob=1.8, nod=.12, stoop=-.12)],
     'malchik': [dict(share=.1, step=1.10, arms=(1.7, 1.7), spread=.16, twist=1.5, bob=1.8, nod=.12, stoop=-.12), dict(share=.6, step=.96, toe=.15, arms=(.5, 1.), sway=1.3, stoop=.02, face=.25)]}
 TORCH = {'muzhik': dict(share=.2, step=.86, track=.03, toe=.16, arms=(.6, 1.), spread=.18, sway=1.5, stoop=-.03, nod=.08, torch=True), 'paren': dict(share=.1, step=1.0, arms=(1.5, 1.), spread=.16, twist=1.2, stoop=-.12, nod=.12, bob=.8, torch=True)}
-for n, (_, _, acts) in WHO.items(): acts.update({f'shag_{i + 1}': kw for i, kw in enumerate(SHAG[n])}, **({'fakel_1': TORCH[n]} if n in TORCH else {}))
-HOLD = {'kosit': 'kosa', 'voda': 'voda', 'sidit': 'lavka', 'fakel': 'fakel', 'zhdet_fakel': 'fakel', 'meshok': 'meshok', 'fakel_vverh': 'fakel', 'fakel_vpered': 'fakel', 'fakel_1': 'fakel'}      # при каком занятии какой предмет
+for n, (_, _, acts) in WHO.items(): acts.update({f'shag_{i + 1}': kw for i, kw in enumerate(SHAG.get(n, []))}, **({'fakel_1': TORCH[n]} if n in TORCH else {}))
+HOLD = {'kosit': 'kosa', 'voda': 'voda', 'sidit': 'lavka', 'chitaet': 'lavka', 'molchit': 'lavka', 'fakel': 'fakel', 'zhdet_fakel': 'fakel', 'meshok': 'meshok', 'fakel_vverh': 'fakel', 'fakel_vpered': 'fakel', 'fakel_1': 'fakel'}      # при каком занятии какой предмет
 SAME = {'zhdet': 'stoit', 'zhdet_fakel': 'stoit', 'fakel_1': 'shag', **{f'shag_{i}': 'shag' for i in (1, 2, 3)}, **{n: 'pozy' for n in POZY}, 'lopata': 'shag', 'nesut': 'shag', **{n: 'stoit' for n in ('zhdet_lopata', 'stoit_lopata', 'zhdet_nesut', 'zhdet_voda')}}      # то же движение, другие руки: zhdet с опущенными руками, на остановках в пути
 
 
@@ -99,7 +100,7 @@ def main(src, gltf, out, *again):
         targets, H = KINDS[n]; b = Body(src, targets, H, curl=1.05); b.fat, b.wide = getattr(Y, 'shuba', {}).get(n, (0., 0.)); acts = {}; own = np.unique(np.concatenate([m['B'][m['w'] > 0] for m in r['mesh']])); idle = np.setdiff1d(np.arange(22, 38), own)      # полосы подола нужны только юбкам
         for act, kw in Y.who[n][2].items():
             kw = dict(kw); _, M, T, speed = getattr(moves, kw.pop('dvizh', SAME.get(act, act)))(b, **kw); M = M[:, :len(Y.bones)]; assert np.abs(M).max() < 4, act; M = np.round(np.reshape(M, (len(M), -1, 12)) / 4 * 32767).astype('<i2'); M[:, idle] = 0; thing = Y.hold.get(f'{n}:{act}') or Y.hold.get(act); M[:, 38:41] *= thing is not None; table.append(np.diff(M, axis=0, prepend=M[:1] * 0)); acts[act] = dict(row=row, frames=len(M), time=round(T, 4), speed=round(max(speed, 0), 4), **({'with': thing} if thing else {})); row += len(M)
-        head[n].update(H=H, acts=acts, joints=np.round(r['joints'], 4).tolist(), hc=np.round(r['hc'].astype(float), 4).tolist(), hem=np.round(r['hem'].astype(float), 4).tolist(), skirt=n in ('baba', 'devochka'))
+        head[n].update(H=H, acts=acts, joints=np.round(r['joints'], 4).tolist(), hc=np.round(r['hc'].astype(float), 4).tolist(), hem=np.round(r['hem'].astype(float), 4).tolist(), skirt=n in ('baba', 'devochka', 'babushka'))
     pk.add('dvizh', np.concatenate(table).ravel(), 4); pk.meta('lyudi', dict(**Y.meta, half=2., bones=Y.bones, rows=row, delta=True, reach=4., bench=dict(high=BENCH, long=1.6, deep=.35), who=head)); pk.save(f'{out}/{Y.name}.bin'); Image.fromarray(pic).save(f'{out}/{Y.name}.jpg', quality=86, subsampling=0, optimize=True)
     print(f"кадров движения {row}, картинка {os.path.getsize(f'{out}/{Y.name}.jpg') // 1000} КБ, всего {time.time() - t0:.0f} с")
     for n in Y.who: print(n, head[n]['n'], {a: (q['speed'], q['time']) for a, q in head[n]['acts'].items()})
