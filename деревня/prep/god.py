@@ -83,11 +83,16 @@ LATER = {}
 def later(loc):
     """школа 1862 года: простая изба за церковью, строка «школа-0» в списке"""
     K_ = barskoe.kamen
-    M = loc['at'](*P.SCHOOL, .2) @ K_.place(0, 0, .9); NOW[0] = None; LATER[len(CALLS)] = 'школа/изба'; V.izba(loc['B'], M, L=11.6, W=5.8, rows=13, white=False, win=(-4.5, -2.8, -1.1, .6), door=3.9, roofh=3.3, side_win=True, paint='cream', shut=None, dens=60, seed=220, detail=2, wall2='wood', porch=True)
-    # склон под ней падает на восток: каменный подклет, а к двери ступени
-    NOW[0] = len(CALLS) - 1; B = loc['B']; K_.box(B, M, -6.0, 6.0, -3.1, 3.1, -3.4, .02, '#a89c86'); K_.box(B, M, -6.08, 6.08, -3.18, 3.18, -.16, .06, '#b9ae98')
+    M = loc['at'](*P.SCHOOL, .2) @ K_.place(0, 0, .9); B = loc['B']; NOW[0] = None; LATER[len(CALLS)] = 'школа/изба'
+    # своё крыльцо и лавка у избы рассчитаны на ровную землю: на подклете они висели бы в воздухе. Лавку (y = -.62) пропускаем, крыльцо ниже своё
+    B.box = lambda c, *a, **k: None if abs(c[1] + .62) < 1e-6 else Rec.box(B, c, *a, **k)
+    try: V.izba(B, M, L=11.6, W=5.8, rows=13, white=False, win=(-4.5, -2.8, -1.1, .6), door=3.9, roofh=3.3, side_win=True, paint='cream', shut=None, dens=60, seed=220, detail=2, wall2='wood', porch=False)
+    finally: del B.box
+    # склон под ней падает на восток: каменный подклет, а от двери дощатое крыльцо с лестницей до земли
+    NOW[0] = len(CALLS) - 1; K_.box(B, M, -6.0, 6.0, -3.1, 3.1, -3.4, .02, '#a89c86'); K_.box(B, M, -6.08, 6.08, -3.18, 3.18, -.16, .06, '#b9ae98')
     for i, (x, y, z, w) in enumerate(((-3.2, -3.1, -.7, .9), (-.6, -3.1, -.9, 1.1), (1.9, -3.1, -1.2, .8), (5.2, -3.1, -1.5, 1.0), (4.4, 3.1, -1.4, 1.2), (.8, 3.1, -.8, .9))): K_.box(B, M, x - w / 2, x + w / 2, y - .035, y + .035, z - .16, z + .16, ('#978b76', '#b5a992')[i % 2])
-    K_.steps(B, M @ K_.place(3.9, -4.45), .86, .14, 9, .33, '#8f7a60', -1.78); NOW[0] = None
+    def ground(x, y): p = M @ (x, y, 0, 1); return float(loc['H'](p[0], p[1])) - M[2, 3]
+    K_.porch(B, M, 3.9, -3.0, .36, ground); NOW[0] = None
 
 
 def build(level):

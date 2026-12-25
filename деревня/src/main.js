@@ -2,7 +2,7 @@
 // Следующий год собирается на этой же странице, пока камера в небе: raise его строит, enter ставит на место прежнего, сам переход в perehod.js
 import './style.css'
 import { T, U, bin, image, json, watch } from './core.js'
-import village, { SOLID_F } from './village.js'
+import village, { PAGE, SOLID_F } from './village.js'
 import { POINTS, Rig } from './camera.js'
 import { Meter } from './speed.js'
 import { opening, start, progress, fail } from './ui.js'
@@ -105,7 +105,7 @@ const FALL = new T.Vector3(0.55, -1.25, 0.3)      // куда и как быст
 // шаг времени: камера, вопрос года и то, что за ним следует
 // что сейчас идёт само и ждёт только «дальше» или «Пропустить»: начало или живая страница
 app.playing = () => app.start?.on ? app.start : app.page.busy ? app.page : null
-app.stage = () => {}; app.chose = key => remember(app.year, key); app.tick = dt => { for (const f of breaths.splice(0)) f(); U.uDrop.value.addScaledVector(app.wind || FALL, app.wind ? dt : dt * (1 - 0.62 * U.uPetal.value)); if (app.entry && !app.entry.step(dt)) app.entry = null; if (app.leap.on) { app.leap.move(dt); return } if (app.start?.on) app.start.move(dt); else if (app.kino.on) app.kino.move(dt); else if (app.page.on) app.page.move(dt); else if (app.nebo.on) app.nebo.move(dt); else app.rig.update(dt); app.nebo.step(dt); app.leap.step(dt); app.story?.step(dt); app.choice.step(dt) }
+app.stage = () => {}; app.chose = key => remember(app.year, key); app.tick = dt => { for (const f of breaths.splice(0)) f(); PAGE.uEdge.value += ((app.leap.on || app.nebo.on || app.kino.on ? 0 : 1) - PAGE.uEdge.value) * (1 - Math.exp(-dt * 3)); U.uDrop.value.addScaledVector(app.wind || FALL, app.wind ? dt : dt * (1 - 0.62 * U.uPetal.value)); if (app.entry && !app.entry.step(dt)) app.entry = null; if (app.leap.on) { app.leap.move(dt); return } if (app.start?.on) app.start.move(dt); else if (app.kino.on) app.kino.move(dt); else if (app.page.on) app.page.move(dt); else if (app.nebo.on) app.nebo.move(dt); else app.rig.update(dt); app.nebo.step(dt); app.leap.step(dt); app.story?.step(dt); app.choice.step(dt) }
 const loop = now => {
   const dt = app.meter.tick(now); U.uTime.value += dt;      // часы деревни идут тем же шагом, что и камера: случилась заминка, все постояли, а не прыгнули вперёд
   if (app.fly) app.fly(); else app.tick(dt)

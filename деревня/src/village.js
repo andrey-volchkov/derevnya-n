@@ -8,8 +8,8 @@ import { Sails, Wash, cut } from './veter.js'
 import { freedom } from './melochi.js'
 import { glue, lay } from './veshchi.js'
 
-// Живая страница: чем управляет stranica.js. Одно на все годы, в обычной деревне всё выключено. uNook: темнота в том углу картины, где лежат слова: середина, радиус, сила
-export const PAGE = { uFocus: { value: new T.Vector4(0, 1, 0, 1) }, uWords: { value: null }, uInk: { value: new T.Vector4(0, 0.6, 0, 1) }, uPlace: { value: new T.Vector4(0, 0, 1, 1) }, uNook: { value: new T.Vector4(0, 0, 1, 0) } }
+// Живая страница: чем управляет stranica.js. Одно на все годы, в обычной деревне всё выключено. uEdge: темнеют ли края картины, 1 да, в небе, в переходах и в фильме года 0 (main.js). uNook: темнота в том углу картины, где лежат слова: середина, радиус, сила
+export const PAGE = { uFocus: { value: new T.Vector4(0, 1, 0, 1) }, uWords: { value: null }, uInk: { value: new T.Vector4(0, 0.6, 0, 1) }, uPlace: { value: new T.Vector4(0, 0, 1, 1) }, uNook: { value: new T.Vector4(0, 0, 1, 0) }, uEdge: { value: 1 } }
 
 // Насколько подробно рисуем. leaf и straw: насколько гуще кроны и крыши и предел густоты, near: до какого расстояния подробные фигуры и стволы,
 // oil: крупность размывки краски, glass: чёткость отражения в пруду. Мельчат мазки земли, воды, плетней и неба в strokes.js.
@@ -56,7 +56,7 @@ float coarse(vec2 u) { if (uFocus.z < .01) return 1.; vec4 h = uInv * vec4(vec3(
 const HALF = 'uniform sampler2D uImg; uniform vec2 uStep; void main() { vec3 c = vec3(0.); for (int y = -1; y <= 1; y += 2) for (int x = -1; x <= 1; x += 2) c += textureLod(uImg, vUv + vec2(x, y) * uStep, 0.).rgb; o = vec4(c * .25, 1.); }'
 const BLOCK = COARSE + /* glsl */`uniform sampler2D uImg; uniform vec2 uStep;
 void main() { vec3 m = vec3(0.), q = vec3(0.); float r = coarse(vUv), w = 0.; if (r > 1.2) { for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { vec2 u = vUv + vec2(x, y) * uStep * .86 * r; float f = max(1. - abs(coarse(u) - r) / (r * .22), .002); vec3 c = mix(textureLod(uImg, u, 0.).rgb, textureLod(uLow, u, 0.).rgb, sat(r * .5 - .6) * f); m += c * f; q += c * c * f; w += f; } m /= w; q = abs(q / w - m * m) + max(0., 14. - w) * .02; o = vec4(m, sat(log2(1. + 1400. * (q.r + q.g + q.b)) / 8.)); return; } for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 c = textureLod(uImg, vUv + vec2(x, y) * uStep * 1.72, 0.).rgb; m += c; q += c * c; } m /= 9.; q = abs(q / 9. - m * m); o = vec4(m, sat(log2(1. + 1400. * (q.r + q.g + q.b)) / 8.)); }`
-const POST = COARSE + /* glsl */`uniform sampler2D uImg, uBlk, uNz, uWords; uniform vec2 uRes, uStep; uniform vec4 uInk, uPlace, uNook;
+const POST = COARSE + /* glsl */`uniform sampler2D uImg, uBlk, uNz, uWords; uniform vec2 uRes, uStep; uniform float uEdge; uniform vec4 uInk, uPlace, uNook;
 vec3 px(vec2 u) { return textureLod(uImg, u, 0.).rgb; }
 // второй: из четырёх квадратов вокруг точки берём самый ровный. Внутри мазка гладко, край мазка остаётся
 vec3 oil(vec2 u, float r) { vec3 b = vec3(0.); float w = 0.; for (int s = 0; s < 4; s++) { vec2 g = u + vec2(s % 2 == 0 ? -2. : 2., s < 2 ? -2. : 2.) * uStep * r; vec4 k = textureLod(uBlk, g, 0.); float x = exp2(k.a * 8.) - 1., f = 1. / (1. + x * x * x); if (r > 1.2) f *= max(1. - abs(coarse(g) - r) / (r * .22), .0005); b += k.rgb * f; w += f; } return b / w; }
@@ -79,7 +79,7 @@ void main() { vec2 e = 1. / uRes; float sc = uRes.y / 1200., r = coarse(vUv); ve
   vec3 W = vec3(.3, .59, .11); float a = dot(px(u + vec2(-1.3, 1.3) * sc * e), W), b = dot(px(u + vec2(1.3, -1.3) * sc * e), W); c *= 1. + clamp((b - a) * .55, -.10, .13) / (r * r);
   // холст
   float t = sin(g.x * 1.9 + vn(g * .06) * 5.) * sin(g.y * 1.9 + vn(g * .06 + 9.) * 5.) * .5 + (h21(floor(gl_FragCoord.xy)) - .5) * .5; c *= 1. + .035 * t;
-  vec2 v = vUv - .5; c *= 1. - .42 * smoothstep(.30, .85, length(v * vec2(1.05, 1.))); float l = dot(c, W); c = mix(vec3(l), c, 1.14); c = mix(c, c * c * (3. - 2. * c), .32); c *= 1. - .13 * uGloom; if (uBeam > .001) c = beams(c); c *= uFocus.w; if (uNook.w > .001) { vec2 q = (vUv - uNook.xy) * vec2(uRes.x / uRes.y, 1.) / uNook.z; c *= 1. - uNook.w * smoothstep(1.15, .25, length(q) + (vn(g * .012) - .5) * .25); } if (uInk.z > .001) c = ink(c, g); o = vec4(c, 1.); }`
+  vec2 v = vUv - .5; c *= 1. - .42 * uEdge * smoothstep(.30, .85, length(v * vec2(1.05, 1.))); float l = dot(c, W); c = mix(vec3(l), c, 1.14); c = mix(c, c * c * (3. - 2. * c), .32); c *= 1. - .13 * uGloom; if (uBeam > .001) c = beams(c); c *= uFocus.w; if (uNook.w > .001) { vec2 q = (vUv - uNook.xy) * vec2(uRes.x / uRes.y, 1.) / uNook.z; c *= 1. - uNook.w * smoothstep(1.15, .25, length(q) + (vn(g * .012) - .5) * .25); } if (uInk.z > .001) c = ink(c, g); o = vec4(c, 1.); }`
 
 // небо под мазками считаем один раз и дальше берём с готовой картинки. Пока оно меняется (nebo.js), каждый кадр пишем картинку помельче
 const DOME = 'void main() { o = vec4(dome(normalize(vD)), 1.); }'

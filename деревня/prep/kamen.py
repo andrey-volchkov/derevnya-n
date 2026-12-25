@@ -159,6 +159,49 @@ def steps(mb, M, hw, z, n, run=.36, col=STONE, low=0.):
     for i in range(n): box(mb, M, -hw - i * .06, hw + i * .06, -(i + 1) * run, .1, low - .6, low + (z - low) * (n - i) / n - .012 * (i % 2), col)
 
 
+def beam(mb, M, x, a, b, w, h, mat):
+    """брус в плоскости x от точки a до точки b, обе (y, z) по его середине"""
+    d = np.subtract(b, a); mb.box((0, 0, 0), (w, float(np.hypot(*d)), h), mat, rot=(math.atan2(d[1], d[0]), 0, 0), M=M @ place(x, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+
+
+def porch(mb, M, x, y, z, ground, w=2.4, deep=1.75, stair=1.5, high=2.5):
+    """дощатое крыльцо у высокого подклета, до самой земли: стена в плоскости y, пол на высоте z, лестница прямо от двери.
+    Ступени закрыты с боков косыми досками, под полом и под лестницей всё зашито тёсом: сбоку ни пилы, ни дыр. ground(x, y): земля в осях M"""
+    W, G = mi['wood'], mi['grey']; g = np.random.default_rng(7); y1 = y - deep; L, R_ = x - w / 2, x + w / 2; rise, run = .175, .29
+    n = 1
+    while z - n * rise > min(ground(x - stair / 2, y1 - n * run), ground(x + stair / 2, y1 - n * run)) + .04 and n < 24: n += 1
+    end = y1 - n * run; slope = rise / run; line = lambda q: z - (y1 - q) * slope      # высота носков ступеней над этим местом
+    def fence(px, py, qx, qy, top):      # забирка: доски стоймя от верха до земли, с запасом вниз
+        k = max(1, round(math.hypot(qx - px, qy - py) / .19)); alongx = abs(qx - px) > abs(qy - py)
+        for i in range(k):
+            u = (i + .5) / k; a, b = px + (qx - px) * u, py + (qy - py) * u; t = top(b); lo = ground(a, b) - .35
+            if t > lo + .1: s = math.hypot(qx - px, qy - py) / k - .012; o = .012 * (i % 2); box(mb, M, *((a - s / 2, a + s / 2, b - .02 - o, b + .02 - o) if alongx else (a - .02 - o, a + .02 + o, b - s / 2, b + s / 2)), lo, t, None, G)
+    # помост: пол, обвязка, забирка с трёх сторон, за ней темно
+    k = 11
+    for i in range(k): box(mb, M, L - .05 + (w + .10) * i / k, L - .05 + (w + .10) * (i + 1) / k - .012, y1 - .07, y + .02, z - .055, z, None, G)
+    for s in (L, R_): box(mb, M, s - .05, s + .05, y1, y, z - .24, z - .055, None, W)
+    box(mb, M, L - .05, R_ + .05, y1 - .05, y1 + .05, z - .24, z - .055, None, W)
+    for s in (L, R_): fence(s, y, s, y1, lambda b: z - .10)
+    fence(L, y1, R_, y1, lambda b: z - .10)
+    # лестница: проступи между двумя тетивами, под ними та же забирка
+    for i in range(1, n + 1): h = z - i * rise; q = y1 - (i - 1) * run; box(mb, M, x - stair / 2, x + stair / 2, q - run - .035, q, h - .05, h, None, G); box(mb, M, x - stair / 2, x + stair / 2, q - .03, q, h - .05, h + rise - .03, None, W)
+    for s in (-1, 1):
+        a = x + s * (stair / 2 + .035); beam(mb, M, a, (y1 + .02, line(y1) - .10), (end - .12, line(end - .12) - .10), .07, .36, W); fence(a - s * .03, y1, a - s * .03, end, lambda b: line(b) - .16)
+        # перила: столбик внизу, поручень, под ним ещё одна жердь
+        lo = ground(a, end) - .3; box(mb, M, a - .055, a + .055, end - .06, end + .05, lo, line(end) + 1.02, None, W); box(mb, M, a - .075, a + .075, end - .08, end + .07, line(end) + 1.02, line(end) + 1.07, None, W)
+        for up, t in ((.92, .075), (.48, .055)): beam(mb, M, a, (y1, line(y1) + up), (end, line(end) + up), .06, t, W)
+        # столбы под навес и перила помоста
+        c = (L, R_)[(s + 1) // 2]; box(mb, M, c - .065, c + .065, y1 - .065, y1 + .065, ground(c, y1) - .3, z + high - .42, None, W)
+        for up, t in ((.92, .075), (.48, .055)): box(mb, M, c - .03, c + .03, y1, y + .02, z + up - t / 2, z + up + t / 2, None, W)
+        if abs(c - a) > .15:
+            for up, t in ((.92, .075), (.48, .055)): box(mb, M, min(c, a), max(c, a), y1 - .03, y1 + .03, z + up - t / 2, z + up + t / 2, None, W)
+            box(mb, M, a - .05, a + .05, y1 - .05, y1 + .05, z, z + 1.0, None, W)
+        beam(mb, M, c, (y + .05, z + high - .02), (y1 - .34, z + high - .50), .09, .12, W)
+    box(mb, M, L - .20, R_ + .20, y1 - .05, y1 + .05, z + high - .46, z + high - .34, None, W)
+    a = math.atan2(.48, deep + .39); m = 13
+    for i in range(m): mb.box((0, 0, 0), ((w + .5) / m - .008, deep + .50 + g.uniform(-.03, .03), .035), G, rot=(a, 0, 0), M=M @ place(L - .25 + (w + .5) * (i + .5) / m, y - deep / 2 - .15, z + high - .16 + .012 * (i % 2)))
+
+
 def arcade(mb, M, w, zs, top, half, th, col=WALL):
     """стена с настоящим проёмом под аркой: простенки, верх арки, свод. half половина ширины стены, th толщина"""
     a = np.linspace(math.pi, 0, 11); r = w / 2; arc = np.c_[np.cos(a) * r, zs + np.sin(a) * r]; strip(mb, M, arc, np.c_[arc[:, 0], np.full(len(a), top)], 0, th, col)
