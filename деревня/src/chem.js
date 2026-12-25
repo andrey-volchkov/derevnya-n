@@ -1,6 +1,8 @@
 // «Чем жить», апрель 1873 года: дорогу на Курск забрала чугунка, барской работы больше нет, землю поделили на полоски. Чем деревня будет жить дальше. Задание: ТЗ, раздел про 1873 год, и РЕШЕНИЯ.md.
 // Устроено как tserkov.js: сход на меже, вопрос, камера уходит в небо, живая страница (listy.js), камера отходит к готовому итогу. Метры карты: x на восток, y на север.
 // Кирпич предлагаем, только если в 1800 году колодец рыли в овраге: тогда и нашли глину.
+import { clamp } from './core.js'
+import { Dym, LONG, PACE } from './dym.js'
 import { Led, azimuth } from './led.js'
 import { recall, standing } from './pamyat.js'
 
@@ -31,7 +33,7 @@ const places = () => Object.entries(ANSWERS).filter(([key]) => key !== 'кирп
 
 export class Chem {
   constructor (app) {
-    this.app = app; this.answers = ANSWERS; this.cast = GROUP; const { folk } = app; this.led = folk.led = new Led(folk); const men = this.men = this.led.men; this.group = men.slice(0, GROUP.length); this.later = men.slice(GROUP.length); this.others = folk.men.filter(m => !m.led); this.timers = []; this.state = ''; this.reset()
+    this.app = app; this.answers = ANSWERS; this.cast = GROUP; const { folk } = app; this.led = folk.led = new Led(folk); const men = this.men = this.led.men; this.group = men.slice(0, GROUP.length); this.later = men.slice(GROUP.length); this.others = folk.men.filter(m => !m.led); this.timers = []; this.state = ''; this.dym = new Dym(app.scene); this.train(-PACE * 40); this.reset()
   }
 
   // ---------------------------------------------------------------- время рассказа. Начали заново: всё, что ждало, забыто
@@ -79,5 +81,7 @@ export class Chem {
   /** зритель передумал смотреть: день возвращается, люди остаются, где были */
   end () { this.app.nebo.stop(); this.timers = []; this.app.choice.close(); this.state = 'вышли'; if (!this.answer) this.app.nebo.evening = 0; this.app.stage('free') }
 
-  step (dt) { for (const q of this.timers.slice()) { q.left -= dt; if (q.left <= 0) { this.timers.splice(this.timers.indexOf(q), 1); q.done() } } this.led.step(dt) }
+  step (dt) { for (const q of this.timers.slice()) { q.left -= dt; if (q.left <= 0) { this.timers.splice(this.timers.indexOf(q), 1); q.done() } } this.led.step(dt); this.train(this.way + dt * PACE) }
+  /** чугунка: раз в две с лишним минуты за полями проходит поезд, видно один дым. way: сколько метров прошёл, меньше нуля: ещё не показался */
+  train (way, k = clamp(way / 60)) { if (way >= 0 && this.way < 0 && !this.app.leap?.on) this.app.zvuk?.once('gudok-dalniy'); this.way = way > LONG + 600 ? -PACE * 60 : way; this.dym.set(this.way, k) }
 }
