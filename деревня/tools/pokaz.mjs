@@ -1,6 +1,6 @@
 // Живая страница с ручными часами: так снимают вопрос года и всё, что идёт по времени. Сначала npx vite build.
 //   node деревня/tools/pokaz.mjs '{"w":1600,"h":900,"q":"god=1800&vybor","out":"/tmp/shots/a","acts":[["run",20.6],["shot","вопрос"],["js","a.choice.take(a.choice.list[0],true)"],["till","a.nebo.on",3],["run",3],["shot","небо"],["run",7],["shot","итог"]]}'
-// run: прожить секунды без рисования; till: жить, пока условие не станет верным, не дольше стольких секунд; vremya: дойти до этой секунды перехода через небо; shot: кадр;
+// mind: что зритель выбрал раньше, {"1800":"ovrag"}. run: прожить секунды без рисования; till: жить, пока условие не станет верным, не дольше стольких секунд; vremya: дойти до этой секунды перехода через небо; shot: кадр;
 // js: выполнить над app под именем a и напечатать, что вернёт return; move, down, up, over, key, kdown, kup, click: мышь и клавиши
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -8,6 +8,7 @@ import { open } from '../../сцена/tools/page.mjs'
 const cfg = JSON.parse(process.argv[2]); const out = cfg.out || '/tmp/shots/pokaz'; fs.mkdirSync(out, { recursive: true })
 const { page, close } = await open({ query: '?' + (cfg.q || 'god=1898'), width: cfg.w || 1280, height: cfg.h || 720, root: fileURLToPath(new URL('../dist', import.meta.url)), ...(cfg.open || {}), init: undefined, before: undefined })
 const errs = []; page.on('requestfailed', r => errs.push(`не пришёл файл: ${r.url().split('/').pop()} (${r.failure()?.errorText})`)); page.on('pageerror', e => errs.push('ошибка: ' + e.message)); page.on('console', m => { if (m.type() === 'error') errs.push('консоль: ' + m.text()) })
+if (cfg.mind) { await page.evaluate(m => localStorage.setItem('derevnya-n', JSON.stringify(m)), cfg.mind); await page.reload() }
 await page.waitForFunction(() => window.app, null, { timeout: 25000 })
 // как только собрались, забираем часы себе
 await page.evaluate(() => { const a = window.app; window.__raf = window.requestAnimationFrame.bind(window); window.__q = []; window.requestAnimationFrame = f => { window.__q.push(f); return 1 } })

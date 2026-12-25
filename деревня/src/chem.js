@@ -6,7 +6,7 @@ import { Dym, LONG, PACE } from './dym.js'
 import { Led, azimuth } from './led.js'
 import { recall, standing } from './pamyat.js'
 
-const AT = [88.2, 53.2]; export const NEAR = [[96.6, 58.6, 1.5], [60, 34, 4.4]]; const OVER = [[14, -152, 56], [17, -4, 2]]
+const AT = [88.2, 53.2]; export const NEAR = [[96.6, 58.6, 1.5], [60, 34, 4.4]]; const OVER = [[14, -152, 56], [17, -4, 2]]; const WIDE = [[3, -188, 72], [4, -4, 2]]      // WIDE: когда предлагаем и кирпич, печи стоят далеко на западе
 // бросили пахать и сошлись на меже: шапки, бороды, один опёрся на лопату. at: где стоит от середины
 const GROUP = [
   { who: 'starik', act: 'pokazyvaet', at: [-1.7, 1.5], az: 190, mirror: false, dye: { top: '#e6dcc6' } }, { who: 'muzhik', act: 'govorit', at: [0.4, 1.9], az: 220, dye: { top: '#efe5d2', low: '#5f6680' } },
@@ -29,7 +29,8 @@ export const ANSWERS = {
     words: ['Жечь кирпич', 'Деньги появятся в первое же лето,', 'но печам нужны глина и роща'], at: [-76, -33], r: 16, up: 1, ear: [-66, -32], line: 'Печи дымят с мая по октябрь', view: [[-30, -37, 7], [-70, -28, 1]], men: [null, null, null, null, null, { at: [-67.6, -30.4], az: 280 }, { at: [-66.2, -33.6], az: 300 }]
   }
 }
-const places = () => Object.entries(ANSWERS).filter(([key]) => key !== 'кирпич' || recall(1800, 'posredi') === 'ovrag').map(([key, { words, at, r, up }]) => ({ key, words, at, r, up }))
+const clay = () => recall(1800, 'posredi') === 'ovrag'; const over = () => clay() ? WIDE : OVER
+const places = () => Object.entries(ANSWERS).filter(([key]) => key !== 'кирпич' || clay()).map(([key, { words, at, r, up }]) => ({ key, words, at, r, up }))
 
 export class Chem {
   constructor (app) {
@@ -56,12 +57,12 @@ export class Chem {
   /** shown: подводку уже показал фильм года (filmy.js) */
   async begin (again = false, shown = false) {
     const { choice, stage, nebo, page } = this.app; choice.close(true); choice.say(''); stage('ask'); page.prepare().catch(e => console.error(e))
-    if (this.answer) { again = true; this.own = false; this.state = 'назад'; await nebo.go({ to: this.up(OVER), swap: [() => this.reset()], evening: 0, pace: 1.35 }).seen; choice.wait(AT, 7) } else {
+    if (this.answer) { again = true; this.own = false; this.state = 'назад'; await nebo.go({ to: this.up(over()), swap: [() => this.reset()], evening: 0, pace: 1.35 }).seen; choice.wait(AT, 7) } else {
       nebo.evening = 0; this.reset(); choice.wait(AT, 7)
       if (!again && !shown) { choice.say('Извоз забрала чугунка, а земли на всех не хватает'); this.fly(NEAR); await this.wait(this.app.calm ? 3.5 : 6.4); choice.say('Сошлись на меже решать, чем жить дальше'); await this.wait(this.app.calm ? 3 : 4.4) }
     }
-    choice.cloud(1); if (!nebo.on) this.fly(OVER); await this.wait(again ? 1.6 : 4.6)
-    const { key, own } = await choice.ask({ line: 'Дорога кормить перестала. Чем деревне жить дальше?', places: places(), from: this.up(OVER), glow: true, byDefault: 'пашня', minute: 60, aim: k => this.turnTo(k) }); await this.go(key, own)
+    choice.cloud(1); if (!nebo.on) this.fly(over()); await this.wait(again ? 1.6 : 4.6)
+    const { key, own } = await choice.ask({ line: 'Дорога кормить перестала. Чем деревне жить дальше?', places: places(), from: this.up(over()), glow: true, byDefault: 'пашня', minute: 60, aim: k => this.turnTo(k) }); await this.go(key, own)
   }
 
   // к чему зритель присматривается, туда поворачивается и сход

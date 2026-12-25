@@ -134,7 +134,7 @@ export const PEOPLE = {
   ],
   1873: [
     // мужики с мешками уходят по большой дороге на заработки: косить в степь, строить чугунку
-    { who: 'muzhik', act: 'meshok', way: lane(ROAD, 3.2), late: 0 }, { who: 'paren', act: 'meshok', way: lane(ROAD, 3.2), late: 5 }, { who: 'muzhik', act: 'meshok', way: lane(ROAD, 4.2), late: 9.5 },
+    { who: 'muzhik', act: 'meshok', way: lane(ROAD, 1.4), late: 0 }, { who: 'paren', act: 'meshok', way: lane(ROAD, 1.4), late: 5 }, { who: 'muzhik', act: 'meshok', way: lane(ROAD, 2), late: 9.5 },
     // постоялый двор пустой, хозяин вышел посмотреть на дорогу
     { who: 'muzhik', act: 'stoit', at: [111.4, -20.8], az: 262, late: 3 }, { who: 'starik', act: 'sidit', at: [117.81, -17.59], az: 286, bench: false, late: 2 },
     { who: 'baba', act: 'govorit', at: [29.4, 51.6], az: 72, late: 0 }, { who: 'baba', act: 'govorit', at: [30.6, 52], az: 252, late: 5.83 },
@@ -147,7 +147,7 @@ export const PEOPLE = {
     // барский сад у оврага: сторож у шалаша; на обрыве, где из-под травы лезет глина, двое лепят
     { who: 'starik', act: 'sidit', at: [-63.2, -9.4], az: 40, late: 1 }, { who: 'devochka', act: 'lepit', at: CLAYS[0], az: 200, late: 1 }, { who: 'malchik', act: 'lepit', at: CLAYS[1], az: 120, late: 6 },
     // трое бегут вдоль поля смотреть, где дымит чугунка
-    { who: 'malchik', act: 'bezhit', way: lane(FIELDSIDE, 1.2), late: 0 }, { who: 'devochka', act: 'bezhit', way: lane(FIELDSIDE, 1.2), late: 1.4 }, { who: 'malchik', act: 'bezhit', tall: 1.09, way: lane(FIELDSIDE, 2), late: 2.6 },
+    { who: 'malchik', act: 'bezhit', way: lane(FIELDSIDE, 1.2), late: 0 }, { who: 'devochka', act: 'bezhit', way: lane(FIELDSIDE, 1.2), late: 1.4 }, { who: 'malchik', act: 'bezhit', tall: 1.09, way: lane(FIELDSIDE, 1.3), late: 2.6 },
     // пруд, лавки
     { who: 'baba', act: 'voda', way: lane(TRACK, 0.7), late: 6 }, { who: 'devochka', act: 'idti', way: lane(TRACK, 0.5), late: 64 }, { who: 'starik', act: 'udit', at: [8.6, -120.5], az: 8, late: 0 }, { who: 'starik', act: 'sidit', at: [-14.86, 17.26], az: 180, bench: false, late: 3 }, { who: 'starik', act: 'sidit', at: [-3.4, -3.43], az: 180, bench: false, late: 0 }
   ],

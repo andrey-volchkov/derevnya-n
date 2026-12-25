@@ -61,9 +61,11 @@ app.look = (p, t, fov = 40) => { camera.position.set(p[0], p[2], -p[1]); camera.
 const folkOf = year => ({ 1898: 'lyudi', 1837: 'lyudi-1800', 1861: 'lyudi-1800', 1873: 'lyudi-1800' })[year] || 'lyudi-' + year
 // жители года: свои, гонимый гусем и те, кого ведёт рассказ
 const people = year => { const life = LIFE[year]; return PEOPLE[year] && [...PEOPLE[year], ...(life?.chase ? [{ ...life.chase.who, way: life.chase.way, tale: true }] : []), ...(QUESTIONS[year]?.cast || [])] }
+// список построек. 1873-й собран по новой карте «Деревни», остальные годы по прежней: чужой список прячет в них стога и сараи
+const rowsOf = year => year === 1873 ? 'postroiki-1873.json' : 'postroiki.json'
 // файлы: общие для всех лет загружаем один раз, а год целиком можно попросить заранее
 const kept = {}; const keep = (name, get) => kept[name] ??= get(name); const parcels = {}
-app.load = year => parcels[year] ??= Promise.all([bin(`${year}.bin`), keep('trees.bin', bin), keep('postroiki.json', json), image(`${year}-near.jpg`), image(`${year}-far.jpg`), keep('brush.png', image), keep('daub.png', image), LIFE[year] ? keep('zhivnost.bin', bin) : null, keep('veshchi.bin', bin), ...(PEOPLE[year] ? [bin(folkOf(year) + '.bin'), image(folkOf(year) + '.jpg')] : [null, null]), PEOPLE[year] && ROAD[year] ? keep('obozy.bin', bin) : null]).catch(e => { delete parcels[year]; throw e })
+app.load = year => parcels[year] ??= Promise.all([bin(`${year}.bin`), keep('trees.bin', bin), keep(rowsOf(year), json), image(`${year}-near.jpg`), image(`${year}-far.jpg`), keep('brush.png', image), keep('daub.png', image), LIFE[year] ? keep('zhivnost.bin', bin) : null, keep('veshchi.bin', bin), ...(PEOPLE[year] ? [bin(folkOf(year) + '.bin'), image(folkOf(year) + '.jpg')] : [null, null]), PEOPLE[year] && ROAD[year] ? keep('obozy.bin', bin) : null]).catch(e => { delete parcels[year]; throw e })
 
 /** собрать год. pause: отдать кадр, если на экране в это время что-то показывают. apart: прежний год остаётся в кадре */
 async function raise (year, pause = null, apart = false) {
