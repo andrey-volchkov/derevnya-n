@@ -45,7 +45,7 @@ export class Page {
   open (year, key, story) {
     const make = this.leaf(year, key); if (!make) return null; const { app } = this; this.dress(); const plain = app.nebo.plain(); this.tidy(); this.v = {}; this.dt = 0; this.lit = 1; this.i = 0; this.phase = ''; const o = this.o = make({ app, story, page: this, plain }); this.story = story; this.cut = false; this.plain = plain; this.moods = o.moods; this.mood = o.moods[0]
     this.cam = o.cam.map(q => this.spot(q)); this.look = o.at.map(q => this.spot(q)); const flat = p => [p.x, -p.z, p.y]; this.long = o.words.reduce((s, q) => s + wait(q) + ink(q) + stay(q), 0) + 4
-    return { way: { to: [flat(this.cam[0]), flat(this.look[0])], lens: this.wide(o.lens), free: true, mood: o.moods[0], evening: 1 }, swap: [...o.set || [], () => { this.lights(0); app.led?.(); this.freeze(true) }], sound: o.sound }
+    return { way: { to: [flat(this.cam[0]), flat(this.look[0])], lens: this.wide(o.lens), free: true, high: o.high, down: o.down, mood: o.moods[0], evening: 1 }, swap: [...o.set || [], () => { this.lights(0); app.led?.(); this.freeze(true) }], sound: o.sound }
   }
   /** на узком экране слова ложатся вниз, а кадр чуть шире */
   wide (f) { return innerWidth < innerHeight ? f * 0.82 : f }

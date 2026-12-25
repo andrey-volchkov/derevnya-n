@@ -148,7 +148,7 @@ export const LEAVES = {
     'роспись': ({ app, story, page, plain }) => {
       // закат, леса у южной стены, на переднем плане стол богомаза. Потом леса сняли, и у ограды стоят приезжие, задрав головы
       const up = (x, y) => { const [a, b] = wall(x, y); return { at: [a, b], az: 4, lift: FLOOR61 + 4.34 - app.land.height(a, -b) } }; let lesa, table
-      return {
+      return { high: [30, 25, 2], down: 6.2,
         sound: 'str-rospis', cam: [[-31.4, 88.5, 1.34], [-31.1, 88.8, 1.34]], at: [[-26.4, 96, 19.0, true], [-26.2, 96, 19.1, true]], lens: 54, focus: [3.0, 20, 1.4], box: [0.05, 0.10, 0.36, 0.76], nook: [0.20, 0.66, 0.72, 0.88],
         moods: [GILT(plain)],
         set: [() => { lesa = page.thing('lesa', ...DOOR, -6.9, { z: FLOOR61 }); table = page.thing('kraski', -30.0, 89.75, 52) }, () => { const [a, b, ...rest] = story.later; for (const m of rest) m.gone = true; story.put(a, { act: 'pokazyvaet' }, { ...up(-0.95, 0.95) }); story.put(b, { act: 'stoit' }, { ...up(1.55, 1.15), az: 340 }) }],
@@ -165,7 +165,7 @@ export const LEAVES = {
     'побелка': ({ app, story, page, plain }) => {
       // синий вечер: белёная стена, под мелом ещё видны святые, внизу ушат. Потом новая школа, в окнах свет
       const up = (x, y) => { const [a, b] = wall(x, y); return { at: [a, b], az: 4, lift: FLOOR61 + 4.34 - app.land.height(a, -b) } }; const LIGHT = [-7.66, 121.52]; let lesa, tub
-      return {
+      return { high: [30, 25, 2], down: 6.2,
         sound: 'str-shkola', cam: [[-31.4, 88.5, 1.34], [-31.1, 88.8, 1.34]], at: [[-26.4, 96, 19.0, true], [-26.2, 96, 19.1, true]], lens: 54, focus: [3.0, 20, 1.4], box: [0.05, 0.10, 0.36, 0.76], nook: [0.18, 0.55, 0.62, 0.5],
         moods: [{ ...BLUE(plain), uLamp: 0.12, uHazeB: [0.42, 0.30, 0.36] }, DEEP(plain)], fires: [(t, p) => { const k = p.i < 2 ? 0 : 1; return { at: [...LIGHT, app.land.height(LIGHT[0], -LIGHT[1]) + 0.62], power: 1.5 * k, flame: 0.10 * k, halo: 0.8 * k, glow: 0.5 * k, calm: 0.05, color: [1, 0.58, 0.22] } }],
         set: [() => { lesa = page.thing('lesa', ...DOOR, -6.9, { z: FLOOR61 }); tub = page.thing('mel', -28.7, 91.0, 40); page.thing('bukvari', -7.6, 121.9, 172); page.thing('fonar', ...LIGHT, 20, { up: 0.5, size: 0.9 }) }, () => { const [a, ...rest] = story.later; for (const m of rest) m.gone = true; story.put(a, { act: 'pokazyvaet' }, { ...up(1.35, 0.95), az: 350 }) }],
