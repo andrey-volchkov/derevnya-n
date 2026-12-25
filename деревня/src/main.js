@@ -57,8 +57,8 @@ app.draw = () => {
 // для снимков: камера в координатах карты (x на восток, y на север, z вверх)
 app.look = (p, t, fov = 40) => { camera.position.set(p[0], p[2], -p[1]); camera.fov = fov; camera.up.set(0, 1, 0); camera.lookAt(t[0], t[2], -t[1]); camera.updateProjectionMatrix() }
 
-// одежда у каждого года своя, поэтому и файл жителей свой; 1898-й был первым, у него имя без года. В августе 1837-го и в мае 1861-го ходят в том же, в чём в мае 1800-го
-const folkOf = year => ({ 1898: 'lyudi', 1837: 'lyudi-1800', 1861: 'lyudi-1800' })[year] || 'lyudi-' + year
+// одежда у каждого года своя, поэтому и файл жителей свой; 1898-й был первым, у него имя без года. В августе 1837-го, в мае 1861-го и в апреле 1873-го ходят в том же, в чём в мае 1800-го
+const folkOf = year => ({ 1898: 'lyudi', 1837: 'lyudi-1800', 1861: 'lyudi-1800', 1873: 'lyudi-1800' })[year] || 'lyudi-' + year
 // жители года: свои, гонимый гусем и те, кого ведёт рассказ
 const people = year => { const life = LIFE[year]; return PEOPLE[year] && [...PEOPLE[year], ...(life?.chase ? [{ ...life.chase.who, way: life.chase.way, tale: true }] : []), ...(QUESTIONS[year]?.cast || [])] }
 // файлы: общие для всех лет загружаем один раз, а год целиком можно попросить заранее

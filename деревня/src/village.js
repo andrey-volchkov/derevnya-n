@@ -1,7 +1,7 @@
 // Деревня одного года, собранная из списка построек и карты, в утверждённом виде «ожившая живопись».
 import { T, U, V, Dabs, LAY, Pass, TRI, clamp, col, data, depth, full, lin, links, mat, mirror, programs, rng, shadowMap, still, sunDir, target, tex } from './core.js'
 import { Land, LAND, SOFT } from './land.js'
-import { Crowns, SKY, Wattle, fluff, leafPaint, leafShade, meadow, ripples, roof, setMat, sky, smoke, snowfall } from './strokes.js'
+import { Crowns, SKY, Wattle, fluff, leafPaint, leafShade, meadow, naked, ripples, roof, setMat, sky, smoke, snowfall } from './strokes.js'
 import { look as lookOf } from './years.js'
 import { Zoo } from './zhivnost.js'
 import { Sails, Wash, cut } from './veter.js'
@@ -195,7 +195,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     await rest(); const k = name.replace(/\d/, ''); const I = plants.head.kinds[name]; const K = name + '.'; const place = list.map(([x, y, z, s, rz]) => [x, y, z, rz, s]); const tone = col(look.leaves[k][0]).lerp(col(look.leaves[k][1]), 0.22); const bark = { uBark: { value: col(BARK[k]) }, uBirch: { value: k === 'birch' ? 1 : 0 } }; const ball = [I.oval[1], Math.hypot(I.oval[3], I.oval[4]) * 1.1]
     const g = f => geometry(plants, K + 'w', { aA: K + 'wa' }, Math.ceil(I.wood * f)); const wood = new Herd([[g(1), 55], [g(0.3), 130], [g(0.1), 420]], place, I.oval[1] * 0.6, I.ps, mat(WOOD_V, SOLID_F, { uniforms: bark }), 12); const coreU = { uTone: { value: tone } }
     const core = new Herd([[geometry(plants, K + 'b'), 60], [geometry(plants, K + 'f'), 1e9]], place, ...ball, mat(CORE_V, CORE_F, { uniforms: coreU }), 24); const leaf = new Crowns(plants, name, list, look); crowns.push(leaf); picks.push(wood, core)
-    add(...wood.levels.map(l => l.m), ...part('листва', [...look.bare ? [] : core.levels.map(l => l.m), ...leaf.draws.map(b => b.m)])); shade.add(wood.all(look.bare ? 0 : 1, depth(WOOD_V, { uniforms: bark })), ...leaf.all(0.3, leafShade)); if (!look.bare) shade.add(core.all(1, depth(CORE_V, { uniforms: coreU }))); if (!look.winter) glass.add(core.all(1, mirror(CORE_V, CORE_F, { uniforms: coreU })), ...leaf.all(Math.min(0.1, 260 / I.n), u => leafPaint(mirror, u)))
+    add(...wood.levels.map(l => l.m), ...part('листва', [...naked(look, k) ? [] : core.levels.map(l => l.m), ...leaf.draws.map(b => b.m)])); shade.add(wood.all(naked(look, k) ? 0 : 1, depth(WOOD_V, { uniforms: bark })), ...leaf.all(0.3, leafShade)); if (!naked(look, k)) shade.add(core.all(1, depth(CORE_V, { uniforms: coreU }))); if (!look.winter) glass.add(...naked(look, k) ? [] : [core.all(1, mirror(CORE_V, CORE_F, { uniforms: coreU }))], ...leaf.all(Math.min(0.1, 260 / I.n), u => leafPaint(mirror, u)))
   }
 
   // ---- скотина и птица: живые, если для года есть список мелочей, иначе простыми фигурами; люди фигурами, пока для года нет настоящих (dolls)

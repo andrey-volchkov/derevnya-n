@@ -93,25 +93,30 @@ export function ripples (land, G, water) {
 
 // ---------------------------------------------------------------- листва: мазки вокруг тёмной сердцевины. Вдали их меньше, но они крупнее
 const TREES = 100
-const LEAF_V = DAB_V + /* glsl */`uniform highp usampler2D uLeaves; uniform vec4 uAt[${TREES}], uTurn[${TREES}], uLeaf; uniform vec3 uDark, uMid, uTop; uniform float uTopK, uKind, uBare; uniform int uAll;
+const LEAF_V = DAB_V + /* glsl */`uniform highp usampler2D uLeaves; uniform vec4 uAt[${TREES}], uTurn[${TREES}], uLeaf; uniform vec3 uDark, uMid, uTop; uniform float uTopK, uKind, uBare, uBud; uniform int uAll;
 vec4 sb(uint v) { return vec4(ivec4(int(v << 24), int(v << 16), int(v << 8), int(v)) >> 24) / 127.; }
 void main() {
-  ${CORNER}int t = gl_InstanceID, i = dabId(), k = i % uAll; vec4 at = uAt[t], tn = uTurn[t]; float left = tn.z * float(uAll) - float(i); if (left <= 0. || (uBare > 0. && fract(float(i) * .6180339) > (uKind > 2. ? .20 : .30))) { none(); return; } float g = min(1., left / (tn.z * float(uAll) * .12)); uvec4 L = texelFetch(uLeaves, ivec2(k & 255, k >> 8), 0); vec2 a = unpackSnorm2x16(L.x), b = unpackSnorm2x16(L.y); mat3 M = mat3(tn.x, 0., -tn.y, 0., 1., 0., tn.y, 0., tn.x);
+  ${CORNER}int t = gl_InstanceID, i = dabId(), k = i % uAll; vec4 at = uAt[t], tn = uTurn[t]; float left = tn.z * float(uAll) - float(i); if (left <= 0. || (uBare > 0. && fract(float(i) * .6180339) > (uBud > 0. ? uBud : uKind > 2. ? .20 : .30))) { none(); return; } float g = min(1., left / (tn.z * float(uAll) * .12)); uvec4 L = texelFetch(uLeaves, ivec2(k & 255, k >> 8), 0); vec2 a = unpackSnorm2x16(L.x), b = unpackSnorm2x16(L.y); mat3 M = mat3(tn.x, 0., -tn.y, 0., 1., 0., tn.y, 0., tn.x);
   vec3 C = vec3(a, b.x) * uLeaf.x, r = h13(float(k) * 1.37 + tn.w * 77.); if (i >= uAll) C += (h13(float(i) * .73 + 5.) - .5) * uLeaf.y * vec3(2.2, 1.5, 2.2); vec3 A = M * C * at.w + at.xyz, N = normalize(M * sb(L.w).xyz); vec3 X = normalize(normalize(M * sb(L.z).xyz) + vec3(r.x - .5, -uLeaf.w, r.y - .5)); float big = 1. / sqrt(tn.z), ao = b.y;
   float vis = sunAt(A + N * (.35 + .12 * big)) * cloud(A.xz); A += vec3(.6, .1, .8) * sin(uTime * 1.2 + A.x * .5 + A.z * .4) * .04 * sat((A.y - at.y) * .2); float up = sat(N.y * .5 + .5) * ao; vec3 c = mix(uDark, uMid, smoothstep(.15, .7, up + .3 * (r.z - .5))); c = mix(c, uTop, step(1. - uTopK, r.y) * smoothstep(.0, .5, up) * (.45 + .55 * up)); c *= .86 + .28 * tn.w;
   vec2 z = uLeaf.yz * vec2(.7 + .6 * r.z, .7 + .6 * r.x) * big * g; float near = 72. * (.75 + .5 * r.y); if (uFine > .5 && distance(A, uEye) < near) { stamp = uKind; z = vec2(z.x * 1.05, z.x * (uKind > 2. ? .62 : .85)); }
   // голая крона: ветки расходятся от ствола и к краю тоньше, между ними виден воздух
-  if (uBare > .0) { vec3 h = h13(float(i) * .371 + tn.w * 31.), o = vec3(0., uBare, 0.); C = o + (C - o) * mix(.30, 1.04, sqrt(h.x)); A = M * C * at.w + at.xyz; vec3 q = M * (C - o); X = normalize(normalize(q) + (r - .5) * .8 + vec3(0., uKind > 2. ? .1 : .5, 0.)); bool white = r.y > 1. - uTopK && up > .35; c = white ? SNOW : mix(uDark, uMid, r.z); stamp = -1.; ao = max(ao, .55); z = vec2(uLeaf.y * (1.1 + 1.1 * r.z), (white ? .024 : .0105) * (1.5 - .8 * h.x) * (.7 + .6 * r.x)) * vec2(sqrt(big), big) * g; }
+  if (uBare > .0) { vec3 h = h13(float(i) * .371 + tn.w * 31.), o = vec3(0., uBare, 0.); C = o + (C - o) * mix(.30, 1.04, sqrt(h.x)); A = M * C * at.w + at.xyz; vec3 q = M * (C - o); X = normalize(normalize(q) + (r - .5) * .8 + vec3(0., uKind > 2. ? .1 : .5, 0.)); bool white = r.y > 1. - uTopK && (up > .35 || uBud > 0.); c = white ? (uBud > 0. ? uTop * (.72 + .5 * r.z) : SNOW) : mix(uDark, uMid, r.z); stamp = -1.; ao = max(ao, .55); z = vec2(uLeaf.y * (1.1 + 1.1 * r.z), (white ? .024 : .0105) * (1.5 - .8 * h.x) * (.7 + .6 * r.x)) * vec2(sqrt(big), big) * g;
+  // апрель: на голых ветках почки и первый лист, лёгкая дымка по краю кроны
+  if (uBud > 0. && r.y > 1. - uTopK) { A += (h13(float(i) * 1.13 + tn.w * 9.) - .5) * .34 * at.w; z = vec2(uLeaf.y * (.22 + .26 * r.z), uLeaf.y * (.12 + .11 * r.x)) * big * g; stamp = uFine > .5 ? 1. : -1.; } }
   z *= smoothstep(1.9, 3.2, distance(A, uEye)); if (z.x < .004) { none(); return; }      // листья у самого глаза расступаются: под дубом камера проходит вплотную (oblet.js)
   put(corner, A, X, N, z.x, z.y, .62, .10 * big, fract(r.x + float(i / uAll) * .37), vec3(0.)); vC = vec4(paint(c, normalize(N + vec3(0., .35, 0.) + uSun * .25), vis, .30 + .70 * ao, r.xz, A), 0.); }`
 const SHAPE = { oak: [0.30, 0.112, 0.25], apple: [0.215, 0.097, 0.3], willow: [0.42, 0.105, 1.3], birch: [0.40, 0.12, 0.9] }      // мазок листвы: полдлины, полширины, насколько свисает
 const RICH = 2      // во сколько раз гуще заготовленного может быть крона вблизи: лишние мазки ложатся рядом с заготовленными и мельче
 
+/** голая ли крона: зимой у всех, весной у тех, чья порода ещё не распустилась (years.js, bare) */
+export const naked = (look, kind) => look.bare === true || !!look.bare?.[kind]
+
 export class Crowns {
   constructor (pk, name, list, look) {
     const k = name.replace(/\d/, ''); const I = pk.head.kinds[name]; const n = this.n = I.n; const w = a => { const x = pk.arr(`${name}.${a}`); return new Uint32Array(x.buffer.slice(x.byteOffset, x.byteOffset + x.byteLength)) }; const c = w('lc'); const u = w('lu'); const m = w('ln'); const o = new Uint32Array(n * 4); for (let i = 0; i < n; i++) { o[i * 4] = c[i * 2]; o[i * 4 + 1] = c[i * 2 + 1]; o[i * 4 + 2] = u[i]; o[i * 4 + 3] = m[i] }
     const s = SHAPE[k]; const L = look.leaves[k]; const r = rng(name.length + n)
-    this.u = { uLeaves: { value: table(o) }, uLeaf: { value: new T.Vector4(I.ps, s[0], s[1], s[2]) }, uDark: { value: col(L[0]) }, uMid: { value: col(L[1]) }, uTop: { value: col(L[2]) }, uTopK: { value: L[3] }, uKind: { value: k === 'willow' ? 3 : 1 }, uAll: { value: n }, uBare: { value: look.bare ? I.oval[1] * 0.8 : 0 } }
+    this.u = { uLeaves: { value: table(o) }, uLeaf: { value: new T.Vector4(I.ps, s[0], s[1], s[2]) }, uDark: { value: col(L[0]) }, uMid: { value: col(L[1]) }, uTop: { value: col(L[2]) }, uTopK: { value: L[3] }, uKind: { value: k === 'willow' ? 3 : 1 }, uAll: { value: n }, uBare: { value: naked(look, k) ? I.oval[1] * 0.8 : 0 }, uBud: { value: look.bud?.[k] || 0 } }
     this.list = list.map(([x, y, z, sc, rz]) => ({ p: V(x, z, -y), s: sc, c: Math.cos(rz), n: Math.sin(rz), seed: r(), ball: new T.Sphere(V(x, z + I.oval[1] * sc, -y), Math.hypot(I.oval[3], I.oval[4]) * sc * 1.15) })); this.draws = Array.from({ length: 8 }, (_, j) => this.batch(Math.ceil(n * RICH / 2 ** j), u => mat(LEAF_V, DAB_F, { ...LAY, uniforms: u }), 22))
   }
   batch (per, material, order) { const u = { ...this.u, uAt: { value: Array.from({ length: TREES }, () => new T.Vector4()) }, uTurn: { value: Array.from({ length: TREES }, () => new T.Vector4()) } }; const m = still(quads(per, 0, 0), material(u), order); return { u, m, n: 0 } }
