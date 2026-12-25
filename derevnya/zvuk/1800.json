@@ -2,6 +2,7 @@
   "god": 1800, "kogda": "Май 1800 года",
   "zametka": "Места поставил «Движок» по карте 1800 года. gde это подсказка словами, модуль её не читает.",
   "sounds": [
+    {"id": "pero", "name": "Перо по бумаге", "kind": "vezde", "files": ["pero"], "gainTo": 0.42, "page": true, "vary": 0, "gde": "проступает фраза: pero(true), дописана: pero(false)"},
     {"id": "f-nachalo", "name": "Перед рассветом", "kind": "fon", "files": ["f-nachalo"], "gainTo": 0.9, "scene": "nachalo", "page": true, "whole": true, "base": 1, "spots": [], "gde": "начало, темнота: scene('nachalo', { solo: true }). Рассвет: scene(null, { sec: 12 })"},
     {"id": "n-petuh", "name": "Далёкий петух", "kind": "vezde", "files": ["n-petuh"], "gainTo": 0.65, "scene": "nachalo", "page": true, "vary": 0, "gde": "7 секунд, на 4-й отвечает второй, дальше"},
     {"id": "n-dver", "name": "Скрипнула дверь, шаги", "kind": "vezde", "files": ["n-dver"], "gainTo": 0.61, "scene": "nachalo", "page": true, "vary": 0, "gde": "6 секунд"},
