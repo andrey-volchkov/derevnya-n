@@ -127,6 +127,21 @@ class Moves:
             K = knee[q]; H = p.P[:, ID['thigh_' + q]]; d = unit(K - H); to = K - d * (.085 - fore) * k + np.array([0, .078 * k + .012 + lay, 0]) + np.array([-sg * .005, 0, 0]); p.limb('upperarm_' + q, 'lowerarm_' + q, 'hand_' + q, to - d * .07 * k + np.array([0, .012, 0]), np.tile([sg * .55, -.55, -.6], (p.n, 1))); p.hand(q, d + np.array([-sg * .15, -.18, 0]), np.array([0, -1., 0]))
         p.seat = seat + .02; p.link(); return p, p.out([(np.eye(3), np.zeros(3))]), c[0].time, 0.
 
+    def chitaet(s, body, time=20., fps=9, much=1., stoop=.13, lay=.040):
+        """сидит на лавке, руки сложены на коленях, и читает вслух наизусть, строка за строкой: перед строкой вдох и подбородок вверх, на ударных словах кивок, на двух строках правая рука поднимается с колен. much=0: молчит, только дышит и поглядывает"""
+        q = s.sidit(body, lay=lay)[0]; n = round(time * fps); p = Pose(body, n); k = body.H / 1.72; u = np.arange(n) / n; t = u * time; X, Y, Z = np.eye(3); many = lambda ax, a: np.array([spin(ax, x) for x in a * np.ones(n)]); near = lambda at, wide: np.exp(-(((t - at + time / 2) % time - time / 2) / wide) ** 2); air = np.sin(TAU * round(time / 3.4) * u)
+        for i in range(len(NAMES)): p.R[:, i] = ortho(q.R[:, i].mean(0))
+        p.P[:, 0] = q.P[:, 0].mean(0); lines = np.array([0, 2.3, 4.5, 7.2, 9.3, 11.7, 14.2, 16.3, 18.1]) * time / 20; look = [.05, -.10, .16, .20, 0, -.22, -.16, .06, .12]; side = [.02, -.04, .03, .05, 0, -.05, .02, .04, -.02]; ease = lambda v: wave(np.interp(t, np.r_[np.stack([lines - .05, lines + .45], 1).ravel(), time], np.r_[np.stack([np.roll(v, 1), v], 1).ravel(), v[-1]]), 14); turn, tilt = ease(look), ease(side)
+        beat = sum(a * near(l + d, .17) for l, gap in zip(lines, np.diff(np.r_[lines, time])) for d, a in ((.55, .055), (.55 + gap * .27, .035), (.55 + gap * .52, .075))) * much; up = sum(near(l + .05, .30) for l in lines) * .055 * much; lean = (.030 * near(lines[3] + .8, 1.3) + .045 * near(lines[6] + 1.2, 1.5)) * much + .012 * np.sin(TAU * u + 1)
+        for b, l, tw, b_ in (('spine_01', .5, .05, .2), ('spine_02', .9, .12, .4), ('spine_03', 1.35, .22, .5), ('clavicle_l', 1.35, .22, .5), ('clavicle_r', 1.35, .22, .5), ('neck_01', 1.6, .55, 1.2), ('head', .10, 1., 1.9)): p.turn([b], many(Y, turn * tw) @ many(Z, tilt * tw) @ many(X, stoop * l + lean * min(l, 1.2) + (beat - up) * b_ * .55 + .010 * air * (b in ('spine_02', 'spine_03'))))
+        p.link(); at = lambda b: (p.P[:, ID[b + 'l']] + p.P[:, ID[b + 'r']]) / 2; H, K = at('thigh_'), at('calf_'); lap = H + (K - H) * .50 + np.array([0, .092 * k + .012 + lay, 0]); wake = lambda a, b: step(a, a + .8, t) * step(b, b - 1.1, t); g = np.clip(wake(lines[2] + .1, lines[4] + .2) + wake(lines[6], lines[8] - .1), 0, 1) * much; g = wave(g, 12)[:, None]; chest = p.P[:, ID['spine_03']]
+        for a, sg in (('l', 1), ('r', -1)):
+            h = lap + np.array([sg * .022, 0 if sg > 0 else .027, 0 if sg > 0 else .012]) * k; al = np.tile([-sg * .92, -.10, .38], (n, 1)); pa = np.tile([0, -1., -.12], (n, 1)); pole = np.tile([sg * .75, -.60, -.45], (n, 1))
+            if sg < 0: rise = np.stack([0 * t - .135, .125 + .30 * (up - beat) + .012 * np.sin(TAU * 7 * u), 0 * t + .060], -1) * k; h = h + rise * g; al = unit(al * (1 - g) + np.array([.18, .42, .95]) * g); pa = unit(pa * (1 - g) + np.array([.80, .55, -.25]) * g)
+            p.limb('upperarm_' + a, 'lowerarm_' + a, 'hand_' + a, h - al * .065 * k - pa * .022 * k, pole); p.hand(a, al, pa)
+        p.seat = BENCH + .02; p.link(); return p, p.out([(np.eye(3), np.zeros(3))]), time, 0.
+    def molchit(s, body, time=20., fps=3, **kw): return s.chitaet(body, time, fps, 0., **kw)
+
     def voda(s, body, pace=.94, nod=.06, tall=.05):
         """вода на коромысле: коромысло на плечах за шеей, руки держат его спереди, вёдра висят отвесно и чуть качаются"""
         c = [s.clip('Walk_Formal_Loop')]; p = carry(body, c, 0, 0., nod, tall); k = body.H / 1.72; n = p.n

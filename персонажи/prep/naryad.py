@@ -112,9 +112,9 @@ class Figure:
             return smax(smax(d, p[:, 1] - .092 * k + .30 * (p[:, 2] - .02 * k).clip(0, .12), .010), -.006 - p[:, 1], .004)
         def tone(p, n): a = p[:, 0] * 95; b = p[:, 2] * 95; w = np.sin(a + b) * np.sin(a - b); return mix(BAST, BAST * .52, .8 * step(.05, .5, w) + .4 * step(.02, -.004, p[:, 1]))
         s.add('лапти', f, V(-.30, -.02, -.12) * k, V(.30, .12, .28) * k, .0055, tone, s.feetw, soft=6)
-    def sapogi(s):
-        """сапоги гармошкой"""
-        J, k = s.J, s.k; top = J['calf_l'][1] - .075 * k
+    def sapogi(s, top=None):
+        """сапоги гармошкой; top: докуда голенище, с низким получаются башмаки"""
+        J, k = s.J, s.k; top = top or J['calf_l'][1] - .075 * k
         def f(p):
             y = p[:, 1]; d = s.d1(p) - (.012 + .0035 * np.sin(y / k * 95 + 1.2 * np.sin(p[:, 0] * 30)) * step(.26, .20, y / k) * step(.07, .11, y / k) + .006 * step(.24, .34, y / k)) * k
             for q in 'lr': t = J['ball_' + q]; d = smin(d, ell(p, V(t[0] / k, .036, t[2] / k + .006) * k, V(.046, .036, .078) * k), .03 * k)
@@ -140,7 +140,29 @@ class Figure:
             if front: d = smax(d, -(d + grow), .002); d = smax(d, np.abs(p[:, 0]) - front * (1 + .25 * np.clip((y0 - y) / (y0 - y2), 0, 1)), .008); d = smax(d, .02 - p[:, 2], .01)
             return smax(smax(d, y - top, .008), bot - y + (rag * k * tatters(np.arctan2(p[:, 0], p[:, 2])) if rag else 0), .005)
         def w(p): z = s.weights(p); g = step(J['thigh_l'][1] + .10 * k, J['thigh_l'][1], p[:, 1])[:, None]; pel = np.zeros_like(z); pel[:, 0] = 1; z = z * (1 - g) + pel * g; m = step(y0 + .08 * k, y0 - .08 * k, p[:, 1])[:, None]; return z * (1 - m) + s.strips(p) * m
+        if not front: s.bell = f
         s.add(name, f, (-.40 * k, bot - .02, -.36 * k), (.40 * k, top + .03, .40 * k), (.0060 if front else .0085) * k ** .5, tone, w, dye, share, soft=5, drop=(lambda v: shell(v) < grow * .55) if front else under and (lambda v: (v[:, 2] > 0) & (np.abs(v[:, 0]) < (under[0] - .022 * k) * (1 + .25 * np.clip((y0 - v[:, 1]) / (y0 - y2), 0, 1))) & (v[:, 1] > y2 + under[1] + .03 * k)))
+
+    # ------------------------------------------------------------ вязаная кофта на пуговицах: поверх рубахи и юбки, держится за них же, поэтому не отстаёт
+    def kofta(s, low=.485, vee=.150, thick=.011, dye=TOP):
+        """low: низ в долях роста; vee: глубина выреза, в нём видна рубаха"""
+        k = s.k; J = s.J; n = J['neck_01'][1]; shirt, bell, waist = s.cloth, s.bell, s.belt; low = low * s.H; yv = n - vee * k; under = [q for q in s.parts if q['name'] in ('рубаха', 'юбка')]; open_ = lambda y: .40 * (y - yv).clip(0, 1) + .006 * k * (y > yv)
+        far = lambda p, q: (p - J['hand_' + q]) @ unit(J['hand_' + q] - J['lowerarm_' + q])
+        def f(p):
+            x, y, z = p.T; d = smin(shirt(p), bell(p), .04 * k) - (thick + .010 * bump(p[:, 1:2], (waist,), (.075 * k,)) + .0025 * folds(p / k, .8)) * k; d = d - .003 * k * (step(.020 * k, .014 * k, np.abs(x)) * (z > 0)) + .004 * k * step(low + .045 * k, low + .035 * k, y)
+            d = smax(d, np.where(z > 0, open_(y) - np.abs(x), -9.), .006 * k); d = smax(d, low + .004 * k * np.sin(x / k * 21) - y, .006 * k)
+            for q, sg in (('l', 1), ('r', -1)): d = np.where(x * sg > .25 * k, smax(d, far(p, q) + .026 * k, .006 * k), d)
+            return smax(d, y - n - .010 * k - .15 * (.02 * k - z).clip(-.05, .05), .008 * k)
+        def tone(p, m):
+            x, y = p[:, 0] / k, p[:, 1] / k; arm = np.abs(x) > .235; cuff = np.where(x > 0, far(p, 'l'), far(p, 'r')) / k; a = np.where(arm, p[:, 2] / k * 1.3, x + .4 * p[:, 2] / k); b = np.where(arm, cuff, y); c = mix(LINEN * .98, FOLD * .72, .72 * step(.0, .9, np.sin(b * 200 + 2.6 * np.abs(np.sin(a * 80)))) + .30 * step(.75, 1., np.abs(np.cos(a * 80)))); band = np.where(arm, cuff > -.085, y < low / k + .042) | ((np.abs(x) < .019) & (p[:, 2] > 0) & ~arm); return mix(mix(c, mix(LINEN * .86, FOLD * .60, .8 * step(-.2, .8, np.sin(a * 230))), band.astype(F4)), FOLD * .5, .35 * step(.0, -.8, m[:, 1]))
+        v0, w0 = (np.concatenate([q[c] for q in under]) for c in 'vw'); tree = cKDTree(v0)
+        def w(p): d, i = tree.query(p, 6); c = 1 / (d + .003) ** 2; return (w0[i] * (c / c.sum(1, keepdims=True))[..., None]).sum(1)
+        s.add('кофта', f, (-.62 * k, low - .03, -.28 * k), (.62 * k, n + .05 * k, .36 * k), .0066 * k ** .5, tone, w, dye, 1.15, soft=6)
+        for q in under:      # спрятанного под кофтой не держим: оно только просвечивает на сгибах
+            x, y, z = q['v'].T; keep = y < low + .05 * k if q['name'] == 'юбка' else (y > n - .012 * k) | ((z > 0) & (np.abs(x) < open_(y) + .025 * k) & (y > yv - .02 * k)) | (np.where(x > 0, far(q['v'], 'l'), far(q['v'], 'r')) > -.055 * k) & (np.abs(x) > .25 * k); q['t'], (q['v'], q['n'], q['w']) = pack(q['t'][keep[q['t']].all(1)], q['v'], q['n'], q['w'])
+        s.line('кофта', np.array([(-.017, y, .3) for y in np.linspace(low / k + .01, yv / k, 12)]) * k, .0034, FOLD * .42, .022)
+        for y in np.linspace(low + .055 * k, yv - .012 * k, 5): s.line('кофта', np.array([(.001, y / k + d, .3) for d in (-.004, .004)]) * k, .0085, hexc('#2e2320'), .013)
+        for sg in (1, -1): s.line('кофта', np.array([(sg * x, low / k + .098, .3) for x in np.linspace(.055, .125, 6)]) * k, .0050, FOLD * .45, .018)
 
     # ------------------------------------------------------------ голое тело: кисти, босые ноги
     def bare(s, name, keep, share, tone=None):
@@ -152,8 +174,8 @@ class Figure:
     def feet(s, top): s.bare('ноги', lambda v: (v[:, 1] < top) & (np.abs(v[:, 0]) < .32 * s.k), 1.5, lambda p, n: mix(SKIN * V(.92, .90, .88), SKIN * V(.60, .50, .44), (.75 * step(.06, .0, p[:, 1]) + .25 * step(.2, .9, np.sin(p[:, 1] * 60)))))
 
     # ------------------------------------------------------------ голова: гладкое лицо без глаз и губ, волосы, борода
-    def head(s, beard=0., hair=1., bald=False, plait=False, hatted=True, brow=1., long=0.):
-        """beard: 0 нет, 1 короткая, 2 до груди; long: насколько волосы ниже; hatted: под шапкой, макушку не делаем"""
+    def head(s, beard=0., hair=1., bald=False, plait=False, hatted=True, brow=1., long=0., old=0.):
+        """beard: 0 нет, 1 короткая, 2 до груди; long: насколько волосы ниже; hatted: под шапкой, макушку не делаем; old: старое лицо, щёки запали, у лба седая прядь"""
         e, c, hc, S, C = s.eye, s.chin, s.hc, s.S, s.C; base = s.J['neck_01'][1] - .035 * s.k
         def skin(p): nose = smax(s.hd(p) - .0005, ell(p, (0, e[1] - .030 * S, e[2] + .012 * S), V(.022, .040, .040) * S), .008 * S); return smin(smin(s.hs(p), s.hb(p) - .003, .008), nose, .010 * S)
         def chinhair(p):
@@ -175,6 +197,7 @@ class Figure:
             x = np.abs(p[:, 0]) / S; y = (p[:, 1] - e[1]) / S; front = step(.02, .05, p[:, 2] - hc[2]); m = lambda cx, cy, rx, ry: np.exp(-.5 * (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2)) * front; q = np.tile(SKIN, (len(p), 1)); q = mix(q, SKIN * V(1.14, 1.12, 1.08), .8 * m(0, -.018, .007, .024) + .35 * m(.030, -.030, .012, .010)); q = mix(q, hexc('#bd6a4c'), .55 * m(.042, -.040, .014, .013) + .40 * m(0, -.046, .010, .008))
             q = mix(q, SKIN * V(.50, .36, .31), (.80 * m(.031, .004, .017, .0115) + .35 * m(.0, .012, .040, .010)).clip(0, .85) * brow); q = mix(q, SKIN * V(.62, .46, .40), .45 * m(.014, -.020, .005, .018) + .4 * m(.0, -.056, .013, .005))
             if not beard: q = mix(q, SKIN * V(.70, .44, .38), .55 * m(0, -.071, .015, .0042)); q = mix(q, SKIN * .78, .5 * m(0, -.086, .012, .005))
+            if old: q = mix(q, SKIN * V(.60, .47, .42), old * (.60 * m(.036, -.056, .010, .016) + .55 * m(.021, -.054, .0035, .015) + .30 * m(.0, .030, .030, .0025) + .30 * m(.0, .021, .026, .0025)).clip(0, .8)); q = mix(q, mix(LINEN * 1.10, FOLD, .6 * step(.0, .9, np.sin(p[:, 0] * 300))), old * step(.038, .046, y + .10 * x))
             q = mix(q, SKIN * .66, .6 * step(c[1] + .006, c[1] - .024, p[:, 1]) + (.6 * step(.020, .040, y) if hatted else 0)); g = mix(FOLD * 1.05, FOLD * .62, .65 * step(.0, .9, np.sin(p[:, 0] * 260 + np.sin(p[:, 1] * 70) * 2))); return np.where((kind(p) > 0)[:, None], g, q)
         s.kind = kind; s.add('голова', f, (-.14, min(base, c[1] - .17 * S * (beard > 1)) - .02, hc[2] - .16), (.14, s.H + .03, hc[2] + .21), .0042, tone, lambda p: np.where((kind(p) == 1)[:, None], s.only('head')(p), s.mixw(p)), HAIR, 3.2, (lambda v: v[:, 1] > e[1] + .062 * C) if hatted else None)
     def mixw(s, p): z = np.zeros((len(p), len(ALL))); k = step(s.J['neck_01'][1] + .015 * s.k, s.chin[1] + .005, p[:, 1]); z[:, ID['head']] = k; z[:, ID['neck_01']] = 1 - k; return z
@@ -193,14 +216,14 @@ class Figure:
             y = tilt(p); band = smax(s.hb(p) - .018 * C, np.abs(y - .018 * C) - .024 * C, .006); q = p - V(.010 * C, y0 + .062 * C, hc[2] - .004); top = ell(q, (0, 0, 0), V(.116, .034, .130) * C) + .003 * folds(p, 1.4); z = p[:, 2] - hc[2]; peak = smax(np.hypot(p[:, 0] / (.074 * C), (z - .070 * C) / (.076 * C)) * .07 * C - .07 * C, np.abs(p[:, 1] - (y0 + .004 * C - .42 * (z - .085 * C).clip(0, .2) - 2.6 * p[:, 0] ** 2)) - .0042, .004); peak = smax(peak, .070 * C - z, .004); return smin(smin(band, top, .022 * C), peak, .004)
         def tone(p, n): y = tilt(p); z = p[:, 2] - hc[2]; vis = (z > .096 * C) & (y < .016 * C); c = mix(LINEN * .82, FOLD * .72, .6 * step(.0, .9, -folds(p, 1.4)) + .3 * step(.2, -.6, n[:, 1])); c = mix(c, FOLD * .62, step(.046 * C, .040 * C, y)); return np.where(vis[:, None], BOOT * 1.1, c)
         s.furry = lambda p: tilt(p) < .044 * C; s.add('картуз', f, (-.18, y0 - .09, hc[2] - .20), (.18, y0 + .14, hc[2] + .23), .0050, tone, s.only('head'), HAT, 1.8, lambda v: s.hb(v) < .004)
-    def platok(s, back=.15, dye=HAT):
-        """платок: завязан под подбородком, сзади угол на спину"""
+    def platok(s, back=.15, dye=HAT, over=0.):
+        """платок: завязан под подбородком, сзади угол на спину; over: насколько толще то, поверх чего он лежит"""
         e, c, hc, S, C, k = s.eye, s.chin, s.hc, s.S, s.C, s.k; nk = s.J['neck_01']
-        ky = c[1] - .040 * S; z0 = np.linspace(c[2] + .06, hc[2] - .02, 90); wrap_ = lambda p: np.minimum(cap(p, (0, c[1] - .002, hc[2] - .012), (0, nk[1] + .012 * k, nk[2] + .004), .070 * S, .070 * k), s.d2(p) - .024 * k); on = lambda x, y: V(x, y, z0[np.argmax(wrap_(np.stack([0 * z0 + x, 0 * z0 + y, z0], -1).astype(F4)) < 0)] + .006 * S); kn = on(0, ky); ends = {q: on(q * .034 * S, ky - .062 * S) + V(0, 0, .004 * S) for q in (1, -1)}
+        ky = c[1] - .040 * S; z0 = np.linspace(c[2] + .06, hc[2] - .02, 90); wrap_ = lambda p: np.minimum(cap(p, (0, c[1] - .002, hc[2] - .012), (0, nk[1] + .012 * k, nk[2] + .004), .070 * S, .070 * k), s.d2(p) - (.024 + over) * k); on = lambda x, y: V(x, y, z0[np.argmax(wrap_(np.stack([0 * z0 + x, 0 * z0 + y, z0], -1).astype(F4)) < 0)] + .006 * S); kn = on(0, ky); ends = {q: on(q * .034 * S, ky - .062 * S) + V(0, 0, .004 * S) for q in (1, -1)}
         def f(p):
             y, z = p[:, 1], p[:, 2] - hc[2]; d = s.hb(p) - (.014 + .0020 * np.sin(np.arctan2(p[:, 0], z) * 13 + y * 60)) * C; wrap = cap(p, (0, c[1] - .002, hc[2] - .012), (0, nk[1] + .012 * k, nk[2] + .004), .070 * S, .070 * k); d = smin(d, wrap, .035 * S)
             face = np.hypot(p[:, 0] / (.056 * S), (y - (e[1] - .030 * S)) / (.086 * S)) - 1; d = smax(d, -smax(face * .06 * S, .030 * S - z, .012), .008); d = smax(d, nk[1] - .006 * k - y, .010)
-            u = np.clip((nk[1] + .05 * k - y) / (back * k + .05 * k), 0, 1); tri = smax(np.abs(p[:, 0]) - .125 * k * (1 - u) ** .8, s.d2(p) - .034 * k, .008); tri = smax(tri, -(s.d2(p) - .018 * k), .004); tri = smax(smax(tri, y - nk[1] - .05 * k, .02), p[:, 2] - nk[2] + .012 * k, .01); tri = smax(tri, nk[1] - back * k - y, .006); d = smin(d, tri, .012)
+            u = np.clip((nk[1] + .05 * k - y) / (back * k + .05 * k), 0, 1); tri = smax(np.abs(p[:, 0]) - .125 * k * (1 - u) ** .8, s.d2(p) - (.034 + over) * k, .008); tri = smax(tri, -(s.d2(p) - (.018 + over) * k), .004); tri = smax(smax(tri, y - nk[1] - .05 * k, .02), p[:, 2] - nk[2] + .012 * k, .01); tri = smax(tri, nk[1] - back * k - y, .006); d = smin(d, tri, .012)
             d = smin(d, ell(p, kn, V(.020, .016, .015) * S), .008)
             for sg in (1, -1): d = smin(d, cap(p, kn, ends[sg], .008 * S, .013 * S), .006)
             return d
@@ -234,3 +257,9 @@ class Figure:
         [s.line('сарафан', round_((0, 0, .01), .31 * k, y2 + .05 * k + dy, 90), .0060, c, .026) for dy, c in ((.022, RED), (.044, hexc('#c08a3a')))]; s.line('сарафан', round_((0, 0, .02), .17 * k, top - .014, 60), .0055, RED, .026)
         for sg in (1, -1): s.line('рубаха', np.array([(sg * .085, top / k - .01, .17), (sg * .092, J['neck_01'][1] / k - .02, .10), (sg * .088, J['neck_01'][1] / k + .01, .0), (sg * .080, top / k, -.12)]) * k, .0110 * k ** .5, RED, .024)
         s.feet(J['foot_l'][1] + .55 * (J['calf_l'][1] - J['foot_l'][1])); s.hands(); s.head(hatted=False, plait=True); s.kosa()
+    def babushka(s):
+        """сухая старушка: белый платок, вязаная шерстяная кофта, под ней светлая рубаха, тёмная юбка, шерстяные чулки и башмаки. Очков нет"""
+        k = s.k; J = s.J; s.rubaha(belt=False, puff=1.0, full_=.8, collar=.030, tail=False, trim=False, tuck=J['spine_01'][1] + .020 * k, dye=NONE); cloth = lambda p, n: mix(LINEN * .95, FOLD * .72, .65 * step(.0, .9, np.sin(np.arctan2(p[:, 0], p[:, 2]) * 11 + 2.2)) + .2 * step(.0, .9, -folds(p, 1.4)))
+        s.skirt('юбка', s.belt + .010 * k, cloth); y2 = s.b.hem['y'][2]; s.line('юбка', round_((0, 0, .01), .33 * k, y2 + .045 * k, 110), .0060, FOLD * .45, .030); s.kofta()
+        s.bare('ноги', lambda v: (v[:, 1] < J['calf_l'][1] - .06 * k) & (v[:, 1] > .05 * k) & (np.abs(v[:, 0]) < .32 * k), 1., lambda p, n: mix(FOLD * 1.05, FOLD * .60, .6 * step(-.2, .9, np.sin(p[:, 1] / k * 170)))); s.sapogi(.105 * k)
+        s.hands(); s.head(hair=0, hatted=False, old=1.); s.platok(back=.19, over=.012)
