@@ -68,7 +68,7 @@ export class Sad {
     const { app } = this; const { camera } = app; const k = clamp((t - OPEN) / (STAY - OPEN)); const slow = 1 - smooth(BUD, STAY, t)
     if (t < OPEN) { camera.position.copy(this.start).lerp(this.eye, slide(0, 0.22, 1, 0, 1, clamp((t - WHITE) / (BUD - WHITE)))); camera.position.x += 0.014 * Math.sin(this.age * 0.5) * smooth(BUD - 1, BUD + 1, t); camera.position.y += 0.010 * Math.sin(this.age * 0.66) * smooth(BUD - 1, BUD + 1, t); this.last = camera.position.clone() } else this.path.getPoint(slide(0, 0, 1, 0, 1, k), camera.position).addScaledVector(v.copy(this.last).sub(this.eye), 1 - smooth(0, 0.2, k))
     const u = ease(k); const drop = (HIGH * RAD - TILT) * (1 - ease(clamp((t - WHITE) / (BUD - WHITE)))); app.lens(TELE + 5 * (1 - smooth(WHITE, BUD, t)) + (40 - TELE) * smooth(0, 0.62, k)); this.see(LOOK + (this.az2 - LOOK) * u + 0.004 * Math.sin(this.age * 0.6) * slow, drop + TILT * (1 - u) + this.el2 * u + 0.003 * Math.sin(this.age * 0.8) * slow)
-    PAGE.uFocus.value.set(FAR + 0.7, FAR + 4.5, 1.3 * smooth(WHITE + 1, BUD, t) * (1 - smooth(0.02, 0.42, k)), 1); this.branch.set({ sway: 1 + 2.2 * (1 - smooth(WHITE, 25, t)), veil: 1 - smooth(WHITE + 0.5, WHITE + 3, t) }); if (k > 0.5 && this.branch.mesh.visible) this.branch.show(false); this.write(t)
+    PAGE.uFocus.value.set(FAR + 0.7, FAR + 4.5, 1.3 * smooth(WHITE + 1, BUD, t) * (1 - smooth(0.02, 0.42, k)), 1); this.branch.set({ sway: 1 + 2.2 * (1 - smooth(WHITE, 25, t)), veil: 1 - smooth(WHITE + 0.5, WHITE + 3, t), deep: 4.6 * smooth(0.03, 0.24, k) }); if (k > 0.26 && this.branch.mesh.visible) this.branch.show(false); this.write(t)
   }
 
   // ---------------------------------------------------------------- воздух: краски, снег, лепестки, ветер
@@ -91,10 +91,12 @@ export class Sad {
 
   // год встаёт в чистом небе над деревней и тает
   write (t) {
+    if (t > OPEN && !this.down) { this.down = true; this.app.music?.(this.year, 'down') }      // романс разворачивается, когда раскрылся сад, и отсюда стихает
     if (t < 28.6) return
-    if (!this.sign) { const { camera } = this.app; const p = camera.position.clone(); const q = camera.quaternion.clone(); const f = this.app.angle; camera.position.copy(this.end); camera.lookAt(this.at); this.app.lens(40); this.sign = new Sign(this.app, this.year, this.face.line || 'Деревня N', this.face.cream); this.app.lens(f); camera.position.copy(p); camera.quaternion.copy(q) }
+    if (!this.sign) { const { camera } = this.app; const p = camera.position.clone(); const q = camera.quaternion.clone(); const f = this.app.angle; camera.position.copy(this.end); camera.lookAt(this.at); this.app.lens(40); this.sign = new Sign(this.app, this.year, this.face.line || 'Деревня N', this.face.cream); this.app.lens(f); camera.position.copy(p); camera.quaternion.copy(q)
+      // выше и правее обычного: там чистое небо, а посередине год закрыли бы деревья и крыши
+      const all = 2000 * Math.tan(20 * RAD); const h = this.sign.mesh.geometry.attributes.position; for (let i = 0; i < 4; i++) h.setXYZ(i, h.getX(i) + Math.cos(this.az2) * all * 0.16, h.getY(i) + all * 0.205, h.getZ(i) + Math.sin(this.az2) * all * 0.16); h.needsUpdate = true }
     const { u } = this.sign; const go = clamp((t - 35.4) / (END - 35.4)); u.uLit.value = smooth(29.2, 32.6, t); u.uGo.value = Math.max(0.3 * (1 - smooth(29.4, 33, t)), go)
-    if (!this.down) { this.down = true; this.app.music?.(this.year, 'down') }
   }
   finish () { const { app } = this; app.both = null; app.wind = null; U.uGust.value.set(0, 0, 0); PAGE.uFocus.value.set(0, 1, 0, 1); this.sign?.gone(); this.branch?.gone(); U.uMist.value.set(0, 1, 0); U.uPetal.value = this.face.petal || 0; U.uSkyE.value.forEach((q, i) => q.set(...this.face.air.eve[i])); app.view.heaven(); app.lens(40); app.rig.put(this.end, this.at); document.body.classList.remove('up', 'leap') }
 }

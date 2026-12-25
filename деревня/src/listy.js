@@ -28,6 +28,15 @@ const DUSK = plain => ({ ...plain, uSunC: [0.045, 0.060, 0.105], uSkyC: [0.075, 
 const SUNSET = plain => ({ ...plain, uSunC: [3.4, 1.12, 0.26], uSkyC: [0.066, 0.074, 0.145], uLowC: [0.046, 0.038, 0.046], uHazeA: [0.080, 0.060, 0.085], uHazeB: [0.95, 0.33, 0.085], uHaze: [6, 70, 0.94], uShade: 1, sky: tint(plain.sky, [0.52, 0.48, 0.55], { shine: 1 }) })
 const MORNING = (plain, z) => ({ ...plain, uSunC: [2.3, 1.32, 0.72], uSkyC: [0.20, 0.27, 0.46], uLowC: [0.080, 0.085, 0.11], uHazeA: [0.40, 0.42, 0.55], uHazeB: [1.0, 0.72, 0.52], uHaze: [14, 120, 0.92], uShade: 1, uMist: [z, 1.7, 0.045], sky: tint(plain.sky, [0.52, 1.08, 1.95], { shine: 0.9, even: 0.4 }) })
 
+// ---------------------------------------------------------------- свет 1861 года: золотой закат, синий майский вечер, туман на рассвете и полутьма внутри церкви
+const GILT = plain => ({ ...SUNSET(plain), uSunC: [3.5, 1.42, 0.42], uSkyC: [0.080, 0.088, 0.170], uHazeB: [0.85, 0.36, 0.13], uHaze: [10, 90, 0.92], uFall: 0.02 })
+const BLUE = plain => ({ ...plain, uSunC: [0.13, 0.12, 0.19], uSkyC: [0.125, 0.175, 0.350], uLowC: [0.060, 0.074, 0.130], uHazeA: [0.115, 0.160, 0.300], uHazeB: [0.330, 0.250, 0.330], uHaze: [30, 260, 0.84], uLamp: 1, uFall: 0.02, uShade: 1, sky: tint(plain.sky, [0.16, 0.34, 0.74], { shine: 0, even: 0.6 }) })
+const DEEP = plain => ({ ...BLUE(plain), uSunC: [0.075, 0.085, 0.16], uSkyC: [0.085, 0.130, 0.290], uLowC: [0.040, 0.055, 0.105], uHazeA: [0.070, 0.110, 0.240], uHazeB: [0.200, 0.180, 0.300], sky: tint(plain.sky, [0.095, 0.24, 0.60], { shine: 0, even: 0.6 }) })
+const MILK = (plain, z) => ({ ...MORNING(plain, z), uSunC: [1.9, 1.22, 0.78], uSkyC: [0.22, 0.28, 0.44], uHaze: [12, 130, 0.86], uMist: [z, 3.2, 0.032], uFall: 0.015 })
+const VAULT = plain => ({ ...plain, uSunC: [0, 0, 0], uSkyC: [0.050, 0.066, 0.115], uLowC: [0.030, 0.027, 0.030], uHazeA: [0.012, 0.010, 0.014], uHazeB: [0.012, 0.010, 0.014], uHaze: [3.5, 16, 0.86], uLamp: 0, uFall: 0, uShade: 1, uMist: [0, 1, 0], sky: tint(plain.sky, [0.01, 0.01, 0.015], { shine: 0, even: 1 }) })
+// южная стена церкви: пол, середина стены на полу и поворот. Леса стоят вдоль неё, wall(вправо, от стены) точка на настиле
+const FLOOR61 = 15.9; const DOOR = [-24.6, 96.1]; const wall = (x, y) => [DOOR[0] + x * 0.9928 - y * 0.1197, DOOR[1] - x * 0.1197 - y * 0.9928]
+
 // needs: чьи программы для видеокарты готовить заранее
 export const LEAVES = {
   1800: {
@@ -132,6 +141,61 @@ export const LEAVES = {
           { lag: 2.7, stay: 3.2, on: () => { lamp.mesh.visible = true }, say: 'Фонарь повесили обратно на гвоздь.' }
         ],
         out: { sec: 9, cam: [[85, -8, 3.6], [96, -2.6, 3.6]], at: [[97.6, -16, 0.8], [98.0, -18, 0.7]] }
+      }
+    }
+  },
+  1861: {
+    'роспись': ({ app, story, page, plain }) => {
+      // закат, леса у южной стены, на переднем плане стол богомаза. Потом леса сняли, и у ограды стоят приезжие, задрав головы
+      const up = (x, y) => { const [a, b] = wall(x, y); return { at: [a, b], az: 4, lift: FLOOR61 + 4.34 - app.land.height(a, -b) } }; let lesa, table
+      return {
+        sound: 'str-rospis', cam: [[-31.4, 88.5, 1.34], [-31.1, 88.8, 1.34]], at: [[-26.4, 96, 19.0, true], [-26.2, 96, 19.1, true]], lens: 54, focus: [3.0, 20, 1.4], box: [0.05, 0.10, 0.36, 0.76], nook: [0.18, 0.60, 0.62, 0.78],
+        moods: [GILT(plain)],
+        set: [() => { lesa = page.thing('lesa', ...DOOR, -6.9, { z: FLOOR61 }); table = page.thing('kraski', -30.0, 89.75, 52) }, () => { const [a, b, ...rest] = story.later; for (const m of rest) m.gone = true; story.put(a, { act: 'pokazyvaet' }, { ...up(-0.95, 0.95) }); story.put(b, { act: 'stoit' }, { ...up(1.55, 1.15), az: 340 }) }],
+        words: [
+          { cues: [[0.4, 'r-molotok']], lag: 2.4, say: 'Богомазов наняли в Курске, троих. Всё лето они жили в сторожке и ели за шестерых.' },
+          { cues: [[1.4, 'r-kist']], lag: 1.3, say: 'Райский сад писали с наших яблонь: других они не видали.' },
+          { lag: 1.8, say: 'А лица брали, какие под рукой. У крайнего ангела нос кузнеца, и кузнец стал чаще ходить к обедне.' },
+          { leaf: true, cues: [[-0.6, 'r-golosa']], lag: 2.6, on: () => { lesa.hide(); table.hide(); story.crowd() }, shot: { cam: [[-28.0, 88.7, 1.5], [-27.7, 88.9, 1.5]], at: [[-24.8, 96, 20.0, true], [-24.7, 96, 20.3, true]], lens: 50, focus: [6, 26, 1.2] }, say: 'Из соседних сёл приезжали смотреть. Стояли, задрав головы, и шапки у них падали.' },
+          { cues: [[6.4, 'r-kolokol']], lag: 2.6, stay: 6, say: 'Теперь её видно с большой дороги. Тогда все думали, что это к добру.' }
+        ],
+        out: { sec: 8 }
+      }
+    },
+    'побелка': ({ app, story, page, plain }) => {
+      // синий вечер: белёная стена, под мелом ещё видны святые, внизу ушат. Потом новая школа, в окнах свет
+      const up = (x, y) => { const [a, b] = wall(x, y); return { at: [a, b], az: 4, lift: FLOOR61 + 4.34 - app.land.height(a, -b) } }; const LIGHT = [-7.66, 121.52]; let lesa, tub
+      return {
+        sound: 'str-shkola', cam: [[-31.4, 88.5, 1.34], [-31.1, 88.8, 1.34]], at: [[-26.4, 96, 19.0, true], [-26.2, 96, 19.1, true]], lens: 54, focus: [3.0, 20, 1.4], box: [0.05, 0.10, 0.36, 0.76], nook: [0.18, 0.55, 0.62, 0.5],
+        moods: [{ ...BLUE(plain), uLamp: 0.12, uHazeB: [0.42, 0.30, 0.36] }, DEEP(plain)], fires: [(t, p) => { const k = p.i < 2 ? 0 : 1; return { at: [...LIGHT, app.land.height(LIGHT[0], -LIGHT[1]) + 0.62], power: 1.5 * k, flame: 0.10 * k, halo: 0.8 * k, glow: 0.5 * k, calm: 0.05, color: [1, 0.58, 0.22] } }],
+        set: [() => { lesa = page.thing('lesa', ...DOOR, -6.9, { z: FLOOR61 }); tub = page.thing('mel', -28.7, 91.0, 40); page.thing('bukvari', -7.6, 121.9, 172); page.thing('fonar', ...LIGHT, 20, { up: 0.5, size: 0.9 }) }, () => { const [a, ...rest] = story.later; for (const m of rest) m.gone = true; story.put(a, { act: 'pokazyvaet' }, { ...up(1.35, 0.95), az: 350 }) }],
+        words: [
+          { cues: [[0.4, 'k-pobelka']], lag: 2.2, say: 'Мелу ушло сорок вёдер. Белили всем миром, за три дня.' },
+          { lag: 1.5, say: 'Святые проступали. Закрасят, а наутро опять глядят сквозь белое. Пришлось пройти второй раз.' },
+          { leaf: true, cues: [[-0.8, 'k-topor']], lag: 2.8, mood: 1, sec: 0, on: () => { lesa.hide(); tub.hide(); story.crowd() }, shot: { cam: [[-5.4, 121.4, 1.15], [-5.8, 121.5, 1.15]], at: [[-24, 125.4, 16.0, true], [-24, 125.6, 16.0, true]], lens: 48, focus: [5, 30, 1.3] }, say: 'На то, что осталось, купили сруб, печь и двенадцать букварей. На двадцать шесть человек.' },
+          { cues: [[-1.6, 'k-deti']], lag: 1.8, say: 'Первую зиму учил отставной солдат. Читал он сам по складам и потому никого не торопил.' },
+          { cues: [[0.2, 'k-dver']], lag: 3.0, stay: 5, say: 'А про тех, кто остался под мелом, забыли.' }
+        ],
+        out: { sec: 8 }
+      }
+    },
+    'раздать': ({ app, story, page, plain }) => {
+      // рассвет, туман по улице, на жерди новая сбруя, за ней лошади. Потом церковь внутри: на полу кусок неба, у алтаря свечи
+      const low = app.land.height(12, -34); const CENTRE = [-25.19, 101.14]; const Z = FLOOR61 + 1.12; const inside = (x, y, h) => [CENTRE[0] + x * 0.9928 + y * 0.1197, CENTRE[1] - x * 0.1197 + y * 0.9928, Z + h, true]
+      const candle = (y, seed) => (t, p) => { const k = p.i < 3 ? 0 : 1; const [a, b, z] = inside(3.55, y, 1.2); return { at: [a, b, z], power: 3.4 * k, flame: 0.20 * k, halo: 1.5 * k, glow: 0.34 * k, calm: 0.06 + seed * 0.01, color: [1, 0.56, 0.20] } }
+      let fence, floor
+      return {
+        sound: 'str-loshadi', cam: [[15.6, 23.4, 1.5], [15.4, 23.9, 1.5]], at: [[-8.6, 62, 11.6, true], [-8.6, 62, 11.8, true]], lens: 42, focus: [3.4, 20, 1.6], box: [0.05, 0.08, 0.38, 0.74], nook: [0.18, 0.62, 0.62, 0.55],
+        moods: [MILK(plain, low), VAULT(plain)], fires: [candle(-1.25, 0), candle(1.35, 1), (t, p) => { const [a, b, z] = inside(-0.9, 0.5, 2.6); return { at: [a, b, z], power: p.i < 3 ? 0 : 5.2, flame: 0, halo: 0, glow: 0, calm: 0, color: [0.62, 0.80, 1] } }],
+        set: [() => { fence = page.thing('homut', 14.5, 25.5, 122); floor = page.thing('nebo_upalo', ...CENTRE, -6.9, { z: Z }); floor.mesh.visible = false }],
+        words: [
+          { cues: [[0.2, 'l-pasutsya'], [2.6, 'l-monety']], lag: 2.4, say: 'Делили два вечера, чуть не подрались. Вышло по четырнадцать рублей на двор.' },
+          { lag: 1.4, say: 'Кто складывался с соседом, кто продавал корову, но к осени на каждом дворе стояла лошадь.' },
+          { cues: [[-2.6, 'l-kopyta']], lag: 1.6, say: 'Девять привели за один день. Дети бегали встречать и каждой дали имя.' },
+          { leaf: true, cues: [[0.3, 'l-shtukaturka']], lag: 3.4, mood: 1, sec: 0, on: () => { fence.hide(); floor.mesh.visible = true }, shot: { cam: [inside(-1.95, -0.62, 0.92), inside(-1.86, -0.58, 0.90)], at: [inside(0.9, 0.18, 0.42), inside(0.9, 0.18, 0.42)], lens: 44, focus: [2.6, 6.5, 2.2] }, say: 'А в августе, за обедней, с потолка упал кусок неба. Синий, с золотой звездой.' },
+          { leaf: true, cues: [[-0.4, 'l-venik']], lag: 3.0, stay: 5, mood: 0, sec: 0, on: () => { floor.hide(); story.crowd() }, shot: { cam: [[15.8, 22.4, 2.7], [15.6, 22.9, 2.7]], at: [[-7.6, 64, 12.2, true], [-7.6, 64, 12.5, true]], lens: 40, focus: [9, 40, 1.2] }, say: 'Его вымели, и служба пошла дальше.' }
+        ],
+        out: { sec: 8 }
       }
     }
   }

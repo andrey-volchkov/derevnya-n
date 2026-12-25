@@ -4,6 +4,7 @@
 // Проверить, что никто не идёт сквозь стену, плетень и людей: node tools/lyudi.mjs 1898
 
 import { PORTRAIT } from './people.js'
+import { HERD } from './tserkov.js'
 
 const WHITE = '#ddd6c8'; const RED = '#b7372c'; const BLUE = '#35507f'; const LINEN = '#d8cbb0'
 const COACH = ['#5a3626', '#1c1512']; const team = [[3.75, 0.56], [3.75, -0.56], [6.45, 0.56], [6.45, -0.56]]; const FROM = [92.42, -57.5]; const WAY = [-0.3486, -0.9373]      // четвёрка в карете: где стоит карета и куда смотрит
@@ -58,7 +59,7 @@ export const LIFE = {
   1861: {
     grazing: ['horse4', 'horse5'],
     marches: [{ from: [3.4, -8.4], near: 6, way: [[5.5, -12.5], [12, -17.5], [14, -25], [13.6, -32], [11, -38], [7.5, -44], [2.5, -51], [-1, -57], [-2.5, -60.5]], home: 34, swim: 45 }],
-    stand: [{ kind: 'horse', act: 'zhdet', at: [114.4, -17.4], az: 58, dye: ['#8a5434', '#231812'] }],
+    stand: [{ kind: 'horse', act: 'zhdet', at: [114.4, -17.4], az: 58, dye: ['#8a5434', '#231812'] }, ...HERD],
     dogs: [{ act: 'spit', at: [22.6, -14.7], az: 60, dye: ['#4a3a2e', '#e2d6c0'], tall: 1.12 }, { act: 'cep', at: [8, -1], az: 113, dye: ['#a5673a', '#e2d2b6'], tall: 1.1 }, { act: 'cep', at: [127.6, -26.4], az: 250, dye: ['#5a4a3c', '#cdbfa6'], tall: 1.15 }],
     // грачи за сохой и у церкви: колокольню давно не чинили, им там хорошо
     rooks: [{ n: 9, at: [88, -14], r: 17, h: 13, land: [89.2, -10.6], spread: 2, fly: 38, sit: 80 }, { n: 20, at: [-37, 100], r: 17, h: 27, land: [-54, 72], spread: 7, fly: 85, sit: 30 }],

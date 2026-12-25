@@ -82,7 +82,12 @@ LATER = {}
 
 def later(loc):
     """школа 1862 года: простая изба за церковью, строка «школа-0» в списке"""
-    M = loc['at'](*P.SCHOOL, .2); NOW[0] = None; LATER[len(CALLS)] = 'школа/изба'; V.izba(loc['B'], M, L=11.6, W=5.8, rows=13, white=False, win=(-4.5, -2.8, -1.1, .6), door=3.9, roofh=3.3, side_win=True, paint='cream', shut=None, dens=60, seed=220, detail=2, wall2='wood', porch=True)
+    K_ = barskoe.kamen
+    M = loc['at'](*P.SCHOOL, .2) @ K_.place(0, 0, .9); NOW[0] = None; LATER[len(CALLS)] = 'школа/изба'; V.izba(loc['B'], M, L=11.6, W=5.8, rows=13, white=False, win=(-4.5, -2.8, -1.1, .6), door=3.9, roofh=3.3, side_win=True, paint='cream', shut=None, dens=60, seed=220, detail=2, wall2='wood', porch=True)
+    # склон под ней падает на восток: каменный подклет, а к двери ступени
+    NOW[0] = len(CALLS) - 1; B = loc['B']; K_.box(B, M, -6.0, 6.0, -3.1, 3.1, -3.4, .02, '#a89c86'); K_.box(B, M, -6.08, 6.08, -3.18, 3.18, -.16, .06, '#b9ae98')
+    for i, (x, y, z, w) in enumerate(((-3.2, -3.1, -.7, .9), (-.6, -3.1, -.9, 1.1), (1.9, -3.1, -1.2, .8), (5.2, -3.1, -1.5, 1.0), (4.4, 3.1, -1.4, 1.2), (.8, 3.1, -.8, .9))): K_.box(B, M, x - w / 2, x + w / 2, y - .035, y + .035, z - .16, z + .16, ('#978b76', '#b5a992')[i % 2])
+    K_.steps(B, M @ K_.place(3.9, -4.45), .86, .14, 9, .33, '#8f7a60', -1.78); NOW[0] = None
 
 
 def build(level):

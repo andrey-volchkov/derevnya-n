@@ -241,7 +241,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     heaven () { stale = 'fast' },
     /** камера смотрит вверх, мазков там нужно больше */
     nebo (on) { vault.high(on); stale = 'fast' },
-    land, look, here, crowns, bodies, sh, shine, strips, zoo, sails, figures: pk.head.figures,
+    land, look, here, crowns, bodies, sh, shine, strips, zoo, sails, figures: pk.head.figures, later: pk.head.later,
     detail (mode) { D = DETAIL[mode]; U.uFine.value = D.fine; for (const q of [...grass, ...waves, fence, vault]) q.detail(mode); if (w) this.size(w, h) },
     size (w_, h_) { w = w_; h = h_; if (!rt || rt.width !== w || rt.height !== h) { if (rt) { rt.depthTexture.dispose(); rt.dispose(); half.dispose() } rt = target(w, h); half = target(w, h, 0, false); post.u.uBlk.value = half.texture; post.u.uRes.value.set(w, h) } const s = Math.max(h / 1000 * D.oil, D.fine ? 0.55 : 0.75); step.value.set(s / w, s / h); shine.setSize(Math.round(w * D.glass), Math.round(h * D.glass)) },
     // настоящие люди: рисуются вместе со сценой, места и шаг считаются каждый кадр

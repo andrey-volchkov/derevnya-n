@@ -63,8 +63,9 @@ export class Page {
 
   /** следующая фраза */
   next () {
-    this.i++; this.t = 0; this.fired = this.ahead; this.ahead = 0; this.old = this.shown || 0; const q = this.o.words[this.i]; if (!q) { this.phase = 'пауза'; return } if (q.mood !== undefined) this.shift = { from: this.mood, to: this.moods[q.mood], sec: q.sec ?? 6, t: 0 }
-    if (q.shot) { const { cam, at, lens = this.o.lens, focus = this.o.focus } = q.shot; this.cam = cam.map(c => this.spot(c)); this.look = at.map(c => this.spot(c)); this.o = { ...this.o, lens, focus }; this.T0 = this.T }
+    this.i++; this.t = 0; this.fired = this.ahead; this.ahead = 0; this.old = this.shown || 0; const q = this.o.words[this.i]; if (!q) { this.phase = 'пауза'; return } if (q.mood !== undefined) { const to = this.moods[q.mood]; if (q.sec === 0) { this.shift = null; this.mood = to; this.app.nebo.wear(to) } else this.shift = { from: this.mood, to, sec: q.sec ?? 6, t: 0 } }      // sec: 0 вместе со сменой плана, в тот же кадр
+    
+    if (q.shot) { const { cam, at, lens = this.o.lens, focus = this.o.focus } = q.shot; this.cam = cam.map(c => this.spot(c)); this.look = at.map(c => this.spot(c)); this.o = { ...this.o, lens, focus }; this.T0 = this.T; this.stand(this.cam[0], this.look[0], this.wide(lens)) }
     q.on?.(this); if (this.i === this.o.words.length - 1) this.app.zvuk?.bed?.(0.15, 3.5)
   }
   /** слышно, как пишут: скрип пера, пока фраза проступает */

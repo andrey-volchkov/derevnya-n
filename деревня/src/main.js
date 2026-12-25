@@ -82,7 +82,7 @@ async function raise (year, pause = null, apart = false) {
 /** поставить собранный год на место прежнего */
 function enter (w) {
   const { ground, ...rest } = w; Object.assign(app, rest); if (app.rig) app.rig.settle(w.land, ground); else app.rig = new Rig(camera, w.land, ground); if (w.folk) app.rig.folk = [...w.folk.men, ...(w.teams ? w.teams.teams.flatMap(q => [q.horse, q.tail]) : [])]
-  if (app.choice) { app.choice.renew(); app.nebo.renew() } else { app.choice = new Choice(app); app.nebo = new Nebo(app) } const had = app.veil?.meshes.length; app.story = QUESTIONS[w.year]?.make(app) || null; if (app.veil) app.scene.add(...app.veil.meshes.slice(had))
+  if (app.choice) { app.choice.renew(); app.nebo.renew() } else { app.choice = new Choice(app); app.nebo = new Nebo(app) } const had = app.veil?.meshes.length; app.story = QUESTIONS[w.year]?.make(app) || null; for (const q of app.veil?.meshes.slice(had) || []) app.scene.add(q)
   app.answered = false; document.title = `Деревня N: ${look(w.year).title}`
 }
 // кадр, который отдаёт сборка

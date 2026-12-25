@@ -197,7 +197,7 @@ def church_(mb, part, M, vid, low):
             for x in (-3.02, 3.02): window(mb, A, x, 2.5, 1.12, 3.1, key=True, kind='boards' if old and k == 0 and x > 0 else 'glass'); window(mb, A, x, 6.35, .72, .72, True, .12, .1, (2, 1))
             door(mb, A, 0, z0, 1.5, 3.5); q = low[0 if k == 2 else 1]; steps(mb, A, 1.5, z0, 5 + round(-q / .21), low=q)
             if vid == 'белёная' or k == 2: window(mb, A, 0, 5.35, 1.0, 1.55, True, key=True, bars=(2, 2))
-            else: rospis.panel(mb, A, rospis.rai() if bright else rospis.svyatye(), -1.22, 4.79, .034, .02, pale=.86 if fresh else 0.)      # над южной дверью, её видно с улицы
+            else: rospis.panel(mb, A, rospis.rai() if bright else rospis.svyatye(), -1.22, 4.79, .034, .02, pale=.62 if fresh else 0.)      # над южной дверью, её видно с улицы
             if bright:
                 for x in (-3.02, 3.02): rospis.panel(mb, A, rospis.loza(2.27, 6.45, 3 if x < 0 else 4), x - 1.135, z0 + .15, .05 if k == 0 else .09, holes=[(x, 2.5, 1.46, 3.27), (x, 6.35, .96, .84)])
         elif east:

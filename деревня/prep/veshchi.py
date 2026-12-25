@@ -1340,6 +1340,150 @@ def golovni():
     return k
 
 
+# ---------------------------------------------------------------- 1861 год: церковь
+PLASTER = ('#e9e1d0', '#ddd3bf', '#d2c7b2'); SKYBLUE = ('#2f5c9e', '#28508f', '#386aac'); GOLD = ('#e3b04a', '#f0c561', '#d69d38')
+
+
+def pot(k, x, y, z, r, h, col, clay=None):
+    """горшочек с краской: видно саму краску и подтёк через край"""
+    clay = clay or k.one(('#a5673f', '#8f5736', '#b5794c')); M = at(x, y, z, 0, 0, k.g.uniform(0, TAU)); k.turn([(0, 0), (r * .72, 0), (r, h * .45), (r * .82, h * .86), (r * .92, h), (r * .80, h), (r * .74, h * .84), (0, h * .84)], 16, clay, M)
+    k.turn([(r * .735, h * .85), (0, h * .86)], 14, col, M); a = k.g.uniform(-.3, .3); k.tube([(r * .80 * math.cos(a), r * .80 * math.sin(a), h * .98), (r * .95 * math.cos(a), r * .95 * math.sin(a), h * .97), (r * .98 * math.cos(a), r * .98 * math.sin(a), h * .62)], [r * .16, r * .15, r * .10], 6, FLAT, col=col, M=M)
+
+
+def brush(k, a, b, r, hair, tip):
+    """кисть: черенок, обмотка, волос в краске"""
+    a, b = np.asarray(a, float), np.asarray(b, float); d = nrm(b - a); k.log(a, b, r * .7, r, NEW, n=7); k.log(b, b + d * r * 4, r * 1.35, r * 1.5, '#6a4a34', n=8); q = b + d * r * 4; k.tube([q, q + d * r * 6, q + d * r * 13], [r * 1.7, r * 2.1, r * .35], 9, FLAT, col=hair); k.tube([q + d * r * 7, q + d * r * 13.4], [r * 2.02, r * .30], 9, FLAT, col=tip)
+
+
+@thing
+def lesa():
+    """леса у южной двери церкви. Ноль на полу церкви у самой стены, стена за спиной (плюс y): стойки, настил под росписью, раскосы, лестница"""
+    k = Kit(140); H = 4.32; g = k.g; X = (-2.25, 2.25); Y = (-.42, -1.95)
+    for x in X:
+        for y in Y: k.log((x, y, -2.4), (x + g.uniform(-.05, .05), y + g.uniform(-.04, .04), 7.5 + g.uniform(-.4, .5)), .085, .060, BARK, bend=.03, n=9)
+        k.log((x, -.15, H - .10), (x, -2.25, H - .10), .065, col=OLD, n=8); k.log((x, -.15, 7.0), (x, -2.2, 6.95), .050, col=OLD, n=8); k.log((x, -.45, -1.6), (x, -1.92, 3.7), .045, col=NEW, n=7)
+    for y in Y: k.log((-2.7, y, H - .20), (2.75, y, H - .22), .062, col=OLD, n=8); k.log((-2.6, y - .08, 5.35 if y < -1 else 7.05), (2.65, y - .08, 5.30 if y < -1 else 7.0), .042, .036, BARK, n=7)
+    for i in range(6): L = 5.3 + g.uniform(-.3, .3); k.board((g.uniform(-.12, .12), -.52 - i * .275, H + g.uniform(-.008, .008)), (L, .262, .045), (*OLD, NEW[0]))
+    k.log((-2.2, -2.02, 3.9), (2.2, -2.02, .2), .045, col=NEW, n=7)
+    for s in (-.21, .21): k.log((3.35 + s, -3.1, -1.75), (2.55 + s, -1.72, 5.35), .038, .034, NEW, n=7)      # лестница на настил
+    for i in range(17): t = (i + .7) / 17.6; k.log((3.35 - .80 * t - .24, -3.1 + 1.38 * t, -1.75 + 7.1 * t), (3.35 - .80 * t + .24, -3.1 + 1.38 * t, -1.75 + 7.1 * t), .020, col=NEW, n=6)
+    for x, y, c in ((-1.9, -.75, '#2f5c9e'), (-1.55, -1.02, '#b7372c'), (1.75, -.80, '#d9a441'), (1.42, -1.1, '#3f7a48')): pot(k, x, y, H + .02, .10, .19, c)
+    k.cloth([[(x, -2.03 - .04 * math.sin(6 * x) - .02 * j, 5.30 - .16 * j) for x in np.linspace(.7, 1.5, 7)] for j in range(5)], '#c9bda6'); return k
+
+
+@thing
+def kraski():
+    """стол богомаза на козлах: горшочки с красками, кисти, яичная скорлупа, доска с пробой. Вперёд (x) от зрителя"""
+    k = Kit(141); H = .80; g = k.g
+    for y in (-.62, .62):
+        for s in (-1, 1): k.log((s * .34, y * 1.05, 0), (s * .10, y, H - .05), .035, col=OLD)
+        k.log((-.36, y, H - .06), (.36, y, H - .06), .040, col=OLD)
+    for i in range(3): k.board(((i - 1) * .27, 0, H - .02), (.262, 1.95, .042), (*OLD, NEW[1]))
+    for x, y, r, h, c in ((.10, .66, .085, .15, '#2b57a0'), (-.08, .44, .070, .12, '#c23a28'), (.20, .36, .078, .14, '#dca53a'), (.02, .14, .062, .11, '#efe7d6'), (.24, .08, .075, .13, '#2f7a4c'), (.06, -.62, .080, .14, '#8a4a2c'), (-.10, -.44, .060, .10, '#e58a2e')): pot(k, x, y, H, r, h, c)
+    k.turn([(0, 0), (.075, 0), (.095, .06), (.082, .17), (.090, .19), (.074, .19), (.066, .16), (0, .16)], 16, '#6d6a62', at(.26, -.34, H))      # кринка с кистями
+    for i, (a, b, t) in enumerate(((.5, .10, '#2b57a0'), (2.0, .13, '#c23a28'), (3.3, .11, '#dca53a'), (4.6, .15, '#efe7d6'), (5.6, .09, '#2f7a4c'))): brush(k, (.26 - .03 * math.cos(a), -.34 - .03 * math.sin(a), H + .05), (.26 + b * .55 * math.cos(a), -.34 + b * .75 * math.sin(a), H + .30 + .03 * (i % 3)), .0075 + .0015 * (i % 2), '#3a2a20', t)
+    brush(k, (-.26, -.05, H + .012), (-.12, .22, H + .055), .009, '#4a3426', '#c23a28'); brush(k, (-.30, -.72, H + .012), (-.24, -.46, H + .012), .010, '#3a2a20', '#2b57a0')
+    for x, y, r in ((-.22, .60, .9), (-.17, .70, 2.6), (-.27, .73, 4.4), (-.25, -.20, 1.2)):      # скорлупа: краску растирали на желтке
+        M = at(x, y, H + .012, .5 * math.cos(r), .5 * math.sin(r), r); q = np.linspace(0, 1.35, 6); k.grid(np.array([[(.030 * math.sin(p) * math.cos(t), .030 * math.sin(p) * math.sin(t), .034 - .036 * math.cos(p) + .004 * math.sin(5 * t) * (p > 1.2)) for t in np.linspace(0, TAU, 13)] for p in q]), FLAT, col='#f3e6d2', smooth=True, M=M)
+    M = at(.12, -.86, H + .02, 0, -.10, .25); k.board((0, 0, .012), (.34, .26, .022), NEW, M=M)      # проба: яблоко и лист на дощечке
+    k.plain((0, 0, .026), (.30, .22, .006), '#e9e1d0', M=M); k.blob((.0, .02, .030), (.055, .055, .006), '#c23a28', (5, 15), M=M); k.blob((.055, -.03, .030), (.050, .022, .005), '#2f7a4c', (5, 11), M=M)
+    for i in range(26): x, y = g.uniform(-.38, .34), g.uniform(-.9, .9); r = g.uniform(.006, .017); k.blob((x, y, H + .002), (r, r * g.uniform(.7, 1.4), .002), k.one(('#2b57a0', '#c23a28', '#dca53a', '#efe7d6', '#2f7a4c')), (4, 8))
+    k.cloth([[(x + .02 * math.sin(9 * y), -.05 + y, H + .012 + .014 * math.sin(14 * x + 6 * y)) for x in np.linspace(-.40, -.30, 4)] for y in np.linspace(-.12, .22, 8)], '#b9ab92'); return k
+
+
+def book(k, M, wide=.0, col='#5a3326', page='#e8dcc0'):
+    """книга; wide > 0: раскрыта посередине, со строчками и красной буквицей"""
+    if not wide: k.plain((0, 0, .020), (.205, .150, .034), page, M=M); [k.plain((0, 0, z), (.216, .160, .006), col, M=M) for z in (.002, .040)]; k.plain((0, .078, .021), (.216, .008, .044), col, M=M); return
+    k.plain((0, 0, .003), (.225, .325, .006), col, M=M); u = np.linspace(0, 1, 7)
+    for s in (-1, 1):
+        f = lambda q: (s * .155 * q, .012 + .020 * math.sin(math.pi * min(1, q * 1.15)) * (1 - q * .45)); k.cloth([[(x, *f(q)) for q in u] for x in (-.105, .105)], page, M=M)
+        for i in range(9):
+            x = .080 - i * .019; w = .93 if i % 4 != 3 else .55
+            if i == 0: w = .60
+            k.cloth([[(x + d, f(q)[0], f(q)[1] + .0016) for q in (np.linspace(.12, w, 6) if s < 0 else np.linspace(w, .12, 6))] for d in (-.0036, .0036)], '#3a2c26' if i else '#b7372c', M=M)
+
+
+@thing
+def bukvari():
+    """лавка у новой школы: стопка букварей, один раскрыт, указка, забытое яблоко. Вперёд (x) от зрителя"""
+    k = Kit(142); H = .50; g = k.g
+    for i in range(2): k.board(((i - .5) * .185, 0, H - .025), (.178, 1.75, .05), NEW)
+    for y in (-.66, .66): k.board((0, y, .235), (.30, .06, .42), NEW)
+    for i, (dx, r, c) in enumerate(((0, .10, '#5a3326'), (.006, -.06, '#33455f'), (-.008, .16, '#6b3a2a'), (.004, .02, '#4a4a34'))): book(k, at(.02 + dx, .52, H + .047 * i, 0, 0, 1.57 + r), col=c)
+    book(k, at(-.01, .10, H, 0, 0, -.18), 1); k.log((-.10, -.12, H + .010), (.10, -.44, H + .010), .0065, .0045, NEW, n=6); k.blob((.03, -.58, H + .035), (.038, .040, .036), '#c0392b', (8, 12)); k.log((.03, -.58, H + .065), (.036, -.575, H + .095), .003, col='#5d4a3a', n=5)
+    return k
+
+
+@thing
+def mel():
+    """ушат с мелом на чурбаке, мочальная кисть на длинной ручке, рядом ведро и белые брызги на траве. Вперёд (x) от зрителя"""
+    k = Kit(145); g = k.g; Z = .46; T_ = at(0, 0, Z); k.log((0, 0, 0), (0, 0, Z), .33, .31, BARK, n=14); tub(k, 0, 0, .30, .26, .46, OLD, None, (.18, .8), 18, M=T_); k.turn([(.272, .37), (.12, .375), (0, .37)], 20, '#f6f3ea', T_); k.turn([(.300, .465), (.315, .43), (.308, .34), (.292, .27)], 18, '#efeadd', T_)
+    a, b = np.array([-.06, .10, .40 + Z]), np.array([-.26, .58, 1.36 + Z]); d = nrm(b - a); k.log(a, b, .018, .016, NEW, n=7)      # черенок стоит в ушате
+    a, b = np.array([.30, .70, .60 + Z]), np.array([.06, -.50, .50 + Z]); d = nrm(b - a); k.log(a, b, .017, .015, NEW, n=7); q = b + d * .02; k.log(q - d * .10, q + d * .06, .036, .046, ROPE, n=9)      # вторая лежит поперёк ушата, мочало свисает
+    for i in range(46): t = g.uniform(0, TAU); e = nrm(np.cross(d, [0, 0, 1.])); u = np.cross(e, d); p = q + d * .05 + (e * math.cos(t) + u * math.sin(t)) * .035 * g.uniform(.2, 1); w = nrm(d + e * math.cos(t) * .35 + u * math.sin(t) * .3 + np.array([0, 0, -.35])); k.tube([p, p + w * .10, p + w * .20 + [0, 0, -.045]], [.007, .007, .004], 4, FLAT, col=k.one(('#efeadd', '#f6f3ea', '#d9d2c0')))
+    k.merge(bucket(66, None), at(.10, -1.02)); k.turn([(.115, .15), (0, .155)], 14, '#f4f1e8', at(.10, -1.02))
+    for i in range(34): x, y = g.uniform(-.6, .7), g.uniform(-1.4, .8); r = g.uniform(.02, .075); k.blob((x, y, .010), (r, r * g.uniform(.7, 1.3), .010), k.one(('#ece7da', '#f4f1e8')), (4, 9))
+    return k
+
+
+def shard(k, pts, th, M, top, seed=0, cut='#efe8da'):
+    """кусок штукатурки: лицо расписано, излом белый"""
+    P = np.asarray(pts, float); n = len(P); c = P.mean(0); up = np.c_[P, np.full(n, th)]; dn = np.c_[P * .94 + c * .06, np.zeros(n)]
+    k.add([(*c, th), *up], [[0, 1 + i, 1 + (i + 1) % n] for i in range(n)], FLAT, col=lin(top), smooth=False, M=M); k.add([(*c, 0), *dn], [[0, 1 + (i + 1) % n, 1 + i] for i in range(n)], FLAT, col=lin(cut), smooth=False, M=M)
+    for i in range(n): j = (i + 1) % n; k.add([up[i], dn[i], dn[j], up[j]], [[0, 1, 2, 3]], FLAT, col=lin(cut) * k.g.uniform(.80, 1.1), smooth=False, M=M)
+
+
+def star(k, M, r, z, col=GOLD):
+    """золотая звезда о восьми лучах, грани у лучей разные, чтобы блестела"""
+    for i in range(8): a = i * TAU / 8; R = r if i % 2 == 0 else r * .66; w = TAU / 16; tip = (R * math.cos(a), R * math.sin(a), z); q = r * .27; k.add([(0, 0, z + .006), (q * math.cos(a - w), q * math.sin(a - w), z), tip], [[0, 1, 2]], FLAT, col=lin(col[0]), smooth=False, M=M); k.add([(0, 0, z + .006), tip, (q * math.cos(a + w), q * math.sin(a + w), z)], [[0, 1, 2]], FLAT, col=lin(col[1]) * 1.08, smooth=False, M=M)
+
+
+@thing
+def nebo_upalo():
+    """пол церкви, на нём упавший кусок росписи: синее небо с золотой звездой; позади подсвечники и иконостас. Ноль на полу у куска, вперёд (x) к алтарю"""
+    k = Kit(143); g = k.g; x = -2.2; row = 0
+    while x < 5.0:
+        d = .62; y = -3.6 + (row % 2) * -.45
+        while y < 3.6: w = g.uniform(.78, 1.0); k.plain((x + d / 2, y + w / 2, -.05 + g.uniform(-.004, .004)), (d - .014, w - .014, .10), k.one(('#8c8073', '#7d7267', '#988b7c', '#857a70', '#766c63'))); y += w
+        x += d; row += 1
+    a = np.linspace(0, TAU, 14)[:-1]; big = [(r * math.cos(t) * 1.18, r * math.sin(t)) for t, r in zip(a, (.36, .33, .37, .30, .35, .38, .31, .34, .29, .36, .33, .30, .35))]; M = at(0, 0, .055, .05, -.17, .35); shard(k, big, .042, M, SKYBLUE[0])
+    star(k, M @ at(-.02, .01, 0, 0, 0, .2), .205, .046); star(k, M @ at(.27, .20, 0, 0, 0, .5), .060, .045, (GOLD[2], GOLD[0])); k.tube([M[:3, :3] @ np.array(q) + M[:3, 3] for q in ((-.34, -.10, .0435), (-.15, -.17, .0435), (.02, -.16, .0435), (.16, -.24, .0435), (.24, -.23, .0435))], .0035, 4, FLAT, col='#e9e1d0')
+    k.plain((.24, .05, .025), (.13, .16, .05), '#d8cfbc', (0, 0, .6))      # на нём лежит край
+    for i in range(30):      # осколки помельче: часть небом вверх, часть белым
+        t = g.uniform(0, TAU); r = .40 + .85 * g.uniform(0, 1) ** 1.6; s = g.uniform(.025, .10) * (1.25 - r * .45); n = int(g.integers(4, 7)); b = np.sort(g.uniform(0, TAU, n)); shard(k, [(s * math.cos(q), s * math.sin(q) * .8) for q in b], .018 + s * .12, at(r * math.cos(t) * .9, r * math.sin(t) * 1.25, .004, g.uniform(-.2, .2), g.uniform(-.2, .2), g.uniform(0, TAU)), k.one((*SKYBLUE, *PLASTER)))
+    for i in range(60): t = g.uniform(0, TAU); r = 1.25 * g.uniform(0, 1) ** .7; q = g.uniform(.006, .018); k.blob((r * math.cos(t), r * math.sin(t) * 1.2, q * .5), (q, q, q * .7), k.one(PLASTER), (4, 7))
+    for i in range(16): t = g.uniform(0, TAU); r = .75 * g.uniform(0, 1) ** .6; q = g.uniform(.08, .22); k.blob((r * math.cos(t), r * math.sin(t) * 1.15, .002), (q, q * .7, .005), k.one(('#b3a998', '#a79c8b')), (4, 11))
+    k.plain((4.25, 0, .07), (.55, 7.2, .16), '#6f655b'); k.plain((4.95, 0, .15), (1.1, 7.2, .32), '#7a6f64')
+    for y in (-1.25, 1.35):      # подсвечники
+        M = at(3.55, y); k.turn([(0, 0), (.19, 0), (.17, .05), (.05, .10), (.035, .18), (.055, .30), (.030, .36), (.028, .80), (.055, .86), (.030, .92), (.05, .98), (.22, 1.02), (.23, 1.05), (.20, 1.06), (0, 1.05)], 18, '#b98a3a', M)
+        for i in range(9): t = i * TAU / 8; r = .165 if i < 8 else 0; h = g.uniform(.05, .17); k.log((3.55 + r * math.cos(t), y + r * math.sin(t), 1.05), (3.55 + r * math.cos(t), y + r * math.sin(t), 1.05 + h), .009, col='#efe0b8', n=6)
+    k.plain((5.6, 0, 2.2), (.16, 7.4, 4.4), '#3b2a22')      # иконостас: издали видно только золото рам и пятна одежд
+    for r_, (z, h) in enumerate(((1.45, 1.75), (3.20, 1.10))):
+        for i in range(7):
+            y = (i - 3) * .98; door = r_ == 0 and i == 3; w = .74
+            k.plain((5.50, y, z), (.07, w + .14, h + .14), '#a87c30'); k.plain((5.46, y, z), (.05, w, h), '#7c2f26' if door else k.one(('#4a3a2c', '#54402c', '#3f3a34')))
+            if door: k.plain((5.43, y, z), (.03, w * .8, h * .85), '#b98a3a'); continue
+            k.blob((5.44, y, z - h * .10), (.02, w * .27, h * .34), k.one(('#7c2f26', '#2f4a6e', '#5a6a3a', '#8a5a2c')), (7, 11)); k.blob((5.42, y, z + h * .30), (.02, .125, .125), '#dcae47', (7, 13)); k.blob((5.40, y, z + h * .29), (.02, .062, .078), '#7a5138', (6, 9))
+    return k
+
+
+@thing
+def homut():
+    """хомут с дугой на жерди, ремни, колокольчик: сбрую завели раньше, чем лошадь. Вперёд (x) от зрителя"""
+    k = Kit(144); L = 2.6
+    for y in (-1.15, 1.2): k.log((0, y, 0), (0, y, 1.38), .070, .055, BARK, bend=.01, n=10)
+    for z, b in ((1.18, .02), (.62, .03)): k.log((.06, -L / 2, z), (.06, L / 2, z + .03), .040, .034, OLD, bend=b, n=8)
+    a = np.linspace(0, TAU, 25); C = np.array([-.10, .18, .86]); P = np.stack([-.03 * np.cos(2 * a), .205 * np.sin(a) * (1 - .22 * np.cos(a)), .36 * np.cos(a)], 1) + C; k.tube(P, [.062 + .012 * math.cos(t) for t in a], 12, FLAT, col='#6b3d28'); k.tube(P + [-.045, 0, 0], [.026] * 25, 8, FLAT, col='#b7372c')
+    for s in (-1, 1): q = [C + [-.075, s * (.235 - .05 * abs(t) ** 2 * 1.2) * (1 if t < .8 else .8), .46 * t] for t in np.linspace(-.92, 1.0, 9)]; k.tube(q, [.020, .026, .030, .032, .032, .030, .028, .024, .018], 8, WOOD, col='#a5703c')      # клещи
+    for z in (-.10, .16): k.tube([C + [-.125, s, z] for s in (-.245, -.215)], .016, 6, FLAT, col='#c9a24a'); k.tube([C + [-.125, s, z] for s in (.215, .245)], .016, 6, FLAT, col='#c9a24a')
+    k.rope([C + [-.06, -.02, -.40], C + [-.07, -.05, -.62], C + [-.05, .02, -.74]], .012, '#4a3428')
+    t = np.linspace(0, math.pi, 21); D = np.stack([np.full(21, -.06), -.66 + .36 * np.cos(t), .52 + .80 * np.sin(t) ** .85], 1); R = [.026 + .012 * math.sin(q) for q in t]; k.tube(D, R, 10, FLAT, col='#2f5a72')      # дуга висит на жерди
+    for i in range(3, 18, 2): u = D[i + 1] - D[i - 1]; k.tube([D[i] - u * .10, D[i] + u * .10], R[i] + .004, 10, FLAT, col='#e3b04a' if i % 4 == 3 else '#c2452f')
+    k.rope([(-.06, -.66, 1.29), (-.06, -.66, 1.18)], .007, '#4a3428'); k.turn([(0, .115), (.018, .110), (.026, .07), (.034, .03), (.050, .0), (.044, .002), (0, .03)], 14, '#d6a544', at(-.06, -.66, 1.07)); k.blob((-.06, -.66, 1.075), .012, '#5a4a30', (6, 8))
+    for i, y in enumerate((.72, .80, .90)): k.rope([(.02, y, 1.24), (-.03, y, 1.23), (-.05, y + .015 * i, .95 - .10 * i), (-.03, y + .06, .66 - .06 * i), (-.02, y + .10, .95 - .05 * i), (.0, y + .09, 1.22)], .011, ('#5a3a28', '#6b4630', '#4a3024')[i], 6)
+    k.tube([(-.05, .93 + .03 * math.cos(q), .70 + .03 * math.sin(q)) for q in np.linspace(0, TAU, 11)], .006, 5, FLAT, col='#8a857c'); return k
+
+
 def finish(k):
     """нормали наружу: где с изнанки неба видно больше, там грань вывернута; мягкая тень по обе стороны"""
     m = arrays(k, KINDS); p, n, tri = m['p'], m['n'], m['i']; ao, f1 = occlusion(p, n, p, tri, 48); back, f2 = occlusion(p, -n, p, tri, 48); bad = f2 > f1 + .10; n = np.where(bad[:, None], -n, n); ao = np.where(bad, back, ao); wood = m['mat'] == WOOD

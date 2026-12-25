@@ -86,9 +86,9 @@ function * grow () {
     for (const [u, dx, dy, dz, big] of bunches) { const p = c.getPoint(u); const d = V(dx, dy, dz).normalize(); const q = p.clone().addScaledVector(d, 0.022); stalk(p, q, 0.0034); bunch(q, d, big); yield }
     return c
   }
-  const main = yield * twig([V(1.15, 0.30, 1.5), V(0.98, 0.17, 0.7), V(0.66, 0.05, 0.16), V(0.28, 0.02, 0.0), V(-0.08, -0.01, -0.03), V(-0.36, -0.07, 0.0)], 0.0155, 0.0042, [[0.40, 0.1, 0.8, -0.5, 1], [0.50, -0.2, -0.5, -0.6, 0.95], [0.58, -0.1, 0.9, -0.3, 1.1], [0.67, 0.1, -0.4, -0.8, 1], [0.74, -0.2, 0.9, -0.4, 1.15], [0.82, -0.1, -0.6, -0.5, 1], [0.89, 0, 0.8, -0.5, 1.1], [0.95, -0.4, -0.3, -0.7, 1], [1, -0.8, 0.2, -0.4, 1.15], [0.45, 0.2, -0.7, -0.6, 0.9], [0.63, -0.3, 0.3, -0.9, 0.95], [0.78, 0.3, -0.8, -0.6, 0.9], [0.86, 0.2, 0.2, -0.95, 1.05]])
-  const a = main.getPoint(0.55); yield * twig([a, a.clone().add(V(-0.06, 0.08, -0.03)), a.clone().add(V(-0.15, 0.19, -0.04)), a.clone().add(V(-0.20, 0.30, -0.02))], 0.0062, 0.0028, [[0.45, 0.6, 0.4, -0.6, 0.95], [0.72, -0.8, 0.2, -0.5, 1], [1, -0.2, 0.9, -0.4, 1.1]])
-  const b = main.getPoint(0.70); yield * twig([b, b.clone().add(V(-0.05, -0.07, 0.02)), b.clone().add(V(-0.13, -0.15, 0.03)), b.clone().add(V(-0.22, -0.19, 0.05))], 0.0052, 0.0026, [[0.5, 0.4, -0.5, -0.7, 0.9], [0.8, -0.5, 0.5, -0.7, 0.95], [1, -0.7, -0.4, -0.5, 1.05]])
+  const main = yield * twig([V(1.75, -0.1, 2.3), V(1.35, 0.10, 1.35), V(0.98, 0.13, 0.62), V(0.66, 0.05, 0.16), V(0.28, 0.02, 0.0), V(-0.08, -0.01, -0.03), V(-0.36, -0.07, 0.0)], 0.0175, 0.0042, [[0.500, 0.1, 0.8, -0.5, 1], [0.583, -0.2, -0.5, -0.6, 0.95], [0.650, -0.1, 0.9, -0.3, 1.1], [0.725, 0.1, -0.4, -0.8, 1], [0.783, -0.2, 0.9, -0.4, 1.15], [0.850, -0.1, -0.6, -0.5, 1], [0.908, 0, 0.8, -0.5, 1.1], [0.958, -0.4, -0.3, -0.7, 1], [1.000, -0.8, 0.2, -0.4, 1.15], [0.542, 0.2, -0.7, -0.6, 0.9], [0.692, -0.3, 0.3, -0.9, 0.95], [0.817, 0.3, -0.8, -0.6, 0.9], [0.883, 0.2, 0.2, -0.95, 1.05]])
+  const a = main.getPoint(0.625); yield * twig([a, a.clone().add(V(-0.06, 0.08, -0.03)), a.clone().add(V(-0.15, 0.19, -0.04)), a.clone().add(V(-0.20, 0.30, -0.02))], 0.0062, 0.0028, [[0.45, 0.6, 0.4, -0.6, 0.95], [0.72, -0.8, 0.2, -0.5, 1], [1, -0.2, 0.9, -0.4, 1.1]])
+  const b = main.getPoint(0.75); yield * twig([b, b.clone().add(V(-0.05, -0.07, 0.02)), b.clone().add(V(-0.13, -0.15, 0.03)), b.clone().add(V(-0.22, -0.19, 0.05))], 0.0052, 0.0026, [[0.5, 0.4, -0.5, -0.7, 0.9], [0.8, -0.5, 0.5, -0.7, 0.95], [1, -0.7, -0.4, -0.5, 1.05]])
   return k.geometry()
 }
 const VETKA_V = /* glsl */`in vec3 position, aN, aC; in vec2 aM; uniform mat4 uPut; uniform float uSway; out vec3 vP, vN, vC; out vec2 vU; out float vK;
@@ -100,10 +100,11 @@ export class Vetka {
   /** eye, az, el: откуда и куда смотрим, радианы; far: сколько до ветки метров; size: во сколько раз крупнее настоящей. Лепится частями, по пучку за раз, чтобы картинка не замирала */
   static async make (...a) { const g = grow(); for (;;) { const q = g.next(); if (q.done) return new Vetka(q.value, ...a); await new Promise(done => setTimeout(done)) } }
   constructor (shape, eye, az, el, far, size = 1) {
-    const f = V(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)); const x = V(Math.cos(az), 0, Math.sin(az)); const y = x.clone().cross(f); const o = eye.clone().addScaledVector(f, far); this.at = o; const m = new T.Matrix4().makeBasis(x, y, f).scale(V(size, size, size)).setPosition(o)
+    const f = V(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)); const x = V(Math.cos(az), 0, Math.sin(az)); const y = x.clone().cross(f); const o = eye.clone().addScaledVector(f, far); this.at = o; this.f = f; const m = new T.Matrix4().makeBasis(x, y, f).scale(V(size, size, size)).setPosition(o)
     this.u = { uPut: { value: m }, uSway: { value: 1 }, uVeil: { value: 1 } }; this.mesh = still(shape, mat(VETKA_V, VETKA_F, { uniforms: this.u }), 16)
   }
-  set ({ sway = 1, veil = 0 }) { this.u.uSway.value = sway; this.u.uVeil.value = veil }
+  /** sway: как качает; veil: сколько в тумане; deep: на сколько метров отступила в крону, чтобы вблизи не осталась висеть одна */
+  set ({ sway = 1, veil = 0, deep = 0 }) { this.u.uSway.value = sway; this.u.uVeil.value = veil; this.u.uPut.value.setPosition(this.at.x + this.f.x * deep, this.at.y + this.f.y * deep, this.at.z + this.f.z * deep) }
   show (on) { this.mesh.visible = on }
   gone () { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose() }
 }
