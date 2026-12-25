@@ -136,9 +136,17 @@ export class Zvuk {
     s.busy = t + this.play(s, s.buf[i], t + 0.03, this.between(1 - (s.vary ?? 0.06), 1 + (s.vary ?? 0.06))); return true
   }
 
+  // перо по бумаге, пока проступает фраза: pero(true), когда она дописана, pero(false). Каждый раз с нового места записи
+  pero (on) {
+    const c = this.ctx; if (this.pen) { const { src, gain } = this.pen; const t = c.currentTime; this.pen = null; gain.gain.cancelScheduledValues(t); gain.gain.setTargetAtTime(0, t, 0.05); src.stop(t + 0.4) }
+    const s = on && this.on && this.list.find(q => q.id === 'pero'); if (!s?.buf?.length) return false
+    const b = s.buf[0]; const src = new AudioBufferSourceNode(c, { buffer: b, loop: true, playbackRate: this.between(0.96, 1.04) }); const gain = new GainNode(c, { gain: 0 }); gain.gain.setTargetAtTime(1, c.currentTime, 0.05)
+    src.connect(gain).connect(s.mute); src.onended = () => gain.disconnect(); src.start(0, this.between(0, b.duration)); this.pen = { src, gain }; return true
+  }
+
   // смена года на том же AudioContext: этот год стихает за sec секунд и освобождается, контекст остаётся жить для нового
   leave (sec = 4) {
-    this.on = false; if (!this.out) return Promise.resolve(); this.fade(0, sec); document.removeEventListener('visibilitychange', this.sleep)
+    this.on = false; if (!this.out) return Promise.resolve(); if (this.pen) this.pero(false); this.fade(0, sec); document.removeEventListener('visibilitychange', this.sleep)
     return new Promise(resolve => setTimeout(() => { clearInterval(this.timer); this.out.disconnect(); for (const s of this.list) { s.mute.disconnect(); s.gain.disconnect() } this.list = []; resolve() }, sec * 1000 + 100))
   }
 
