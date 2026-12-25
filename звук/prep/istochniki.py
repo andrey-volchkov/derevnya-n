@@ -4,15 +4,17 @@ import os
 import re
 from sobrat import HOME, MAKE as YEARS, __file__ as src
 from stranicy import MAKE as PAGES
-MAKE = {**YEARS, **PAGES}; here = os.path.dirname(os.path.abspath(src)); code = open(src).read() + '\n\n\n' + open(here + '/stranicy.py').read(); lic = {}
+from god1861 import MAKE as Y1861
+PAGES = {**PAGES, **Y1861}
+MAKE = {**YEARS, **PAGES}; here = os.path.dirname(os.path.abspath(src)); code = open(src).read() + '\n\n\n' + open(here + '/stranicy.py').read() + '\n\n\n' + open(here + '/god1861.py').read(); lic = {}
 for l in open(HOME + '/karolpiczak/esc-50/LICENSE', encoding='utf-8', errors='replace'):
     m = re.match(r'^- \[(.*?)\.ogg\]: clip derived from (.*) \(http\S+?/sounds/(\d+)/\) by (.*) \[(.*)\]', l)
     if m: lic[m[1]] = (m[4], m[3], m[5])
-FN = {n: code[code.index(f'def {n}('):].split('\n\n\n')[0] for n in ('creaks', 'hoofs', 'walk', 'voz', 'brichka', 'kolokol', 'kuznica', 'stuki', 'kolodec', 'lyagushki_hor', 'malyj', 'hoe', 'pahar', 'zastup', 'shodka', 'vedro', 'sneg', 'raskat', 'idut', 'govor', 'plennye', 'sani', 'topor', 'dver', 'stuk', 'pustit', 'hleb', 'vorota') + tuple(re.findall(r'^def (\w+)\(', open(here + '/stranicy.py').read(), re.M))}; FN['creaks'] += ''.join(f"'1-51805-{k}'" for k in 'ABE')
+FN = {n: code[code.index(f'def {n}('):].split('\n\n\n')[0] for n in ('creaks', 'hoofs', 'walk', 'voz', 'brichka', 'kolokol', 'kuznica', 'stuki', 'kolodec', 'lyagushki_hor', 'malyj', 'hoe', 'pahar', 'zastup', 'shodka', 'vedro', 'sneg', 'raskat', 'idut', 'govor', 'plennye', 'sani', 'topor', 'dver', 'stuk', 'pustit', 'hleb', 'vorota') + tuple(re.findall(r'^def (\w+)\(', open(here + '/stranicy.py').read() + '\n' + open(here + '/god1861.py').read(), re.M))}; FN['creaks'] += ''.join(f"'1-51805-{k}'" for k in 'ABE')
 def text(t, seen=()): return t + ''.join(text(FN[n], seen + (n,)) for n in FN if n not in seen and re.search(rf'\b{n}\b', t))
 made = {'veter', 'listva', 'melnica', 'voz', 'brichka', 'valek-1', 'valek-2', 'pahar', 'kukushka-1', 'kukushka-2', 'kukushka-3', 'veter-zima', 'perehod', 'sani'}
-glued = {'kolokol', 'kuznica-1', 'kuznica-2', 'kolodec', 'kolokol-malyj', 'lyagushki-hor', 'shodka', 'vedro-derevnya', 'vedro-ovrag', 'zastup-1', 'zastup-2', 'zastup-3', 'raskat', 'plennye', 'sneg', 'topor-1', 'topor-2', 'pustit', 'hleb', 'vorota'} | {k for k in PAGES if k not in ('pero', 'f-nachalo', 'f-pustit', 'f-vorota', 'f-hleb', 'p-pesnya')}
-made |= {'f-nachalo', 'f-pustit', 'f-vorota', 'f-hleb'}
+glued = {'kolokol', 'kuznica-1', 'kuznica-2', 'kolodec', 'kolokol-malyj', 'lyagushki-hor', 'shodka', 'vedro-derevnya', 'vedro-ovrag', 'zastup-1', 'zastup-2', 'zastup-3', 'raskat', 'plennye', 'sneg', 'topor-1', 'topor-2', 'pustit', 'hleb', 'vorota'} | {k for k in PAGES if k not in ('pero', 'zhuravli', 'pchely', 'metel', 'f-rospis', 'f-shkola', 'f-loshadi', 'f-nachalo', 'f-pustit', 'f-vorota', 'f-hleb', 'p-pesnya')}
+made |= {'metel', 'f-rospis', 'f-shkola', 'f-loshadi', 'f-nachalo', 'f-pustit', 'f-vorota', 'f-hleb'}
 rows = []
 for name in MAKE:
     line = re.search(rf"'{re.escape(name)}': \((.*?), (?:None|-?\d+), \d+\)", code)[1]; t = text(line); s = []
@@ -22,14 +24,16 @@ for name in MAKE:
     if 'AD +' in t: s.append(('Wildfire Games, игра 0 A.D.', 'https://www.wildfiregames.com/', 'CC BY-SA 3.0'))
     if 'G.PIERRE' in t: s.append(('голос Piper «upmc» (Pierre, записи UPMC)', 'https://github.com/marytts/upmc-pierre-data', 'CC BY-SA 4.0'))
     if 'G.GILLES' in t: s.append(('голос Piper «gilles»', 'https://www.kaggle.com/datasets/bryanpark/french-single-speaker-speech-dataset', 'CC0'))
-    if 'G.DENIS' in t or 'G.DMITRI' in t: s.append(('голоса Piper «denis» и «dmitri» (NabuCasa)', 'https://github.com/NabuCasa/voice-datasets', 'CC0'))
+    if 'G.DENIS' in t or 'G.DMITRI' in t or 'hor(' in t: s.append(('голоса Piper «denis» и «dmitri» (NabuCasa)', 'https://github.com/NabuCasa/voice-datasets', 'CC0'))
     if 'summer-night' in t: s.append(('Lisa Redfern', 'https://soundbible.com/2083-Crickets-Chirping-At-Night.html', 'общественное достояние'))
     if 'birds.ogg' in t: s.append(('kvgarlic', 'https://freesound.org/s/156826/', 'CC0'))
     if 'boat.ogg' in t: s.append(('Falcet', 'https://freesound.org/s/439365/', 'CC0'))
     if 'gusi(' in t: s.append(('david m', 'https://archive.org/details/aporee_34333_39465', 'CC BY 3.0'))
     if 'pesnya(' in t: s.append(('Народный хор Травкина, «Уродилась», Петербург, 1907', 'https://archive.org/details/TravkinFolkChorus-TwoRussianFolkSongs', 'общественное достояние по давности'))
     if 'solovey(' in t: s.append(('Peter Cusack', 'https://archive.org/details/aporee_13422_15670', 'общественное достояние'))
-    if 'WeisigerFile07' in t: s.append(('emily.weisiger', 'https://archive.org/details/aporee_16612_19563', 'общественное достояние'))
+    if 'WeisigerFile07' in t or 'shtrih(' in t: s.append(('emily.weisiger', 'https://archive.org/details/aporee_16612_19563', 'общественное достояние'))
+    if 'craneswatcher' in t: s.append(('Peter Cusack', 'https://archive.org/details/aporee_25271_29307', 'общественное достояние'))
+    if 'LnenAlter' in t: s.append(('Frank Schulte', 'https://archive.org/details/aporee_6574_8131', 'CC BY-SA 3.0'))
     if '2312295339' in t: s.append(('david m', 'https://archive.org/details/aporee_61664_72008', 'CC BY 3.0'))
     if 'trezvon' in t: s.append(('Albert Vedeneev', 'https://archive.org/details/aporee_74230_86868', 'общественное достояние'))
     rows.append({'file': name, 'made': name in made, 'from': s})

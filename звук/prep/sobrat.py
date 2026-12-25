@@ -322,6 +322,7 @@ MAKE = {
 
 if __name__ == '__main__':
     from stranicy import MAKE as MORE  # начало и живые страницы
-    ALL = {**MAKE, **MORE}
+    from god1861 import MAKE as Y1861  # май 1861 года
+    ALL = {**MAKE, **MORE, **Y1861}
     for name in sys.argv[1:] or ALL:
         make, db, kb = ALL[name]; x = make(); x = x if db is None else loud(x, db); save(x, f'{OUT}/{name}.mp3', kb); print(f'{name:12s} {len(x) / SR:5.1f} с')
