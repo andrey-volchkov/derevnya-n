@@ -11,6 +11,7 @@ import { ease, slide, way, mist } from './nebo.js'
 import { air } from './village.js'
 import { look } from './years.js'
 import { Oblet } from './oblet.js'
+import { Sad } from './sad.js'
 
 const RAD = Math.PI / 180
 
@@ -26,9 +27,10 @@ const PAIRS = {
     // секунда, куда от взгляда (радианы), высота над горизонтом, сила, ширина, через сколько долетит звук, который из четырёх ударов
     guns: [[5.3, -0.42, 0.10, 1.0, 0.05, 1.5, 4], [6.7, 0.36, 0.12, 1.3, 0.06, 1.2, 3], [7.15, 0.24, 0.10, 0.9, 0.04, 1.3, 4], [8.3, -0.14, 0.16, 1.9, 0.12, 0.8, 2], [9.2, 0.10, 0.22, 2.6, 0.22, 0.55, 1], [10.5, -0.5, 0.08, 0.9, 0.05, 1.6, 4], [11.6, 0.44, 0.08, 1.1, 0.06, 1.4, 3], [12.7, -0.25, 0.06, 0.7, 0.05, 1.7, 4]], roll: 7.4
   },
-  '1812-1837': { by: 'dub' }
+  '1812-1837': { by: 'dub' },
+  '1837-1861': { by: 'sad' }
 }
-const WAYS = { nebo: (...a) => new Sky(...a), dub: (...a) => new Oblet(...a) }
+const WAYS = { nebo: (...a) => new Sky(...a), dub: (...a) => new Oblet(...a), sad: (...a) => new Sad(...a) }
 
 const mix = (a, b, k) => a + (b - a) * k; const each = (out, a, b, k) => out.map((q, i) => mix(a[i], b[i], k))
 // вспышка: сразу ярко, дрожит и гаснет

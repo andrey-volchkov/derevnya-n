@@ -17,7 +17,7 @@ export function sound (app) {
   app.hear = () => { const { zvuk } = app; if (!zvuk?.on) return; if (app.nebo.ear) return zvuk.hear(...app.nebo.ear); const p = app.camera.position; app.camera.getWorldDirection(v); zvuk.hear(p.x, -p.z, p.y - Math.max(app.land.height(p.x, p.z), app.land.water), Math.atan2(v.x, -v.z) * 180 / Math.PI) }
   app.sound = {
     /** записи следующего года везём заранее, если звук включён */
-    async fetch (year) { if (!app.zvuk?.on || !has(year)) return; try { const { sounds } = await (await fetch(`zvuk/${year}.json`)).json(); const first = s => ['perehod', 'pushka', 'raskat'].includes(s.id) ? 0 : 1; for (const f of new Set(sounds.sort((a, b) => first(a) - first(b)).flatMap(s => s.files))) await (await fetch(`zvuk/sounds/${f}.mp3`)).arrayBuffer() } catch {} },
+    async fetch (year) { if (!app.zvuk?.on || !has(year)) return; try { const { sounds } = await (await fetch(`zvuk/${year}.json`)).json(); const first = s => ['perehod', 'pushka', 'raskat', 'zhuravli', 'metel', 'sad'].includes(s.id) ? 0 : 1; for (const f of new Set(sounds.sort((a, b) => first(a) - first(b)).flatMap(s => s.files))) await (await fetch(`zvuk/sounds/${f}.mp3`)).arrayBuffer() } catch {} },
     /** уходим в другой год (perehod.js): старый стихает, новый начинается ещё в небе, с ветра */
     turn (year) { const old = app.zvuk; const z = app.zvuk = make(year, old?.ctx || null); if (z) { z.volume = +volume.value; z.scene('perehod'); if (old?.on) z.start(year).catch(e => console.error(e)) } old?.leave(old.on ? 5 : 0); $('#sound').hidden = !z; show() }
   }

@@ -1,12 +1,13 @@
 """Каменные постройки: церковь и барская усадьба. Встают на те же места, что заготовки исходника.
 Всё собрано из частей, а вид задаётся набором примет, чтобы потом без переделки получить другие исходы решений:
-    церковь   VID: 'белёная' (1886: побелка). Дальше сюда же: 'роспись', 'подпорки', 'без креста', 'стены'
+    церковь   VID: 'белёная' (1819 и после побелки, уже пожившая); 1861 год: 'ветхая', 'роспись', 'побелка' (свежая). Дальше сюда же: 'подпорки', 'без креста', 'стены'
     усадьба   VID: 'новая' (до 1885), 'ветхая' (с 1886). Дальше: 'обгорелая', 'пустая'
 Оси постройки: x вдоль, y вглубь, z вверх. Стена в своей плоскости всегда смотрит в сторону минус y."""
 import math
 import numpy as np
 from lib import lin, nrm, place
 from assets import mi
+import rospis
 
 TAU = math.tau; WALL, TRIM, STONE, GREEN, GLASSY = '#ebe8df', '#faf8f2', '#a39a8b', '#3f7d62', '#e6e1d4'
 P = mi['painted']
@@ -165,29 +166,51 @@ def arcade(mb, M, w, zs, top, half, th, col=WALL):
 
 
 # ---------------------------------------------------------------- церковь
+def tilt(a, z):
+    """покосилось на угол a вокруг точки на высоте z"""
+    K = np.eye(4); c, s = math.cos(a), math.sin(a); K[0, 0], K[0, 2], K[2, 0], K[2, 2] = c, s, -s, c; K[:3, 3] = (-s * z, 0, z - c * z); return K
+
+
+# во что перекрашены стены, наличники и кровля: порядок WALL, TRIM, GREEN и забелённая ниша
+DYE = {'ветхая': ('#cfc5ae', '#dad1bc', '#64796a', '#c4bba6'), 'роспись': ('#f0ebdf', '#fbf8ee', '#3f7d62', '#6ea2c2'), 'побелка': ('#f5f2ea', '#fffdf7', '#3c8263', '#f1eee6')}
+
+
 def church(mb, part, M, vid='белёная', low=(0., 0.)):
+    """церковь нужного вида. Форма у всех одна, меняются краска, роспись и то, что отвалилось"""
+    if vid not in DYE: return church_(mb, part, M, vid, low)
+    new = dict(zip((WALL, TRIM, GREEN, '#e2e0d8'), DYE[vid])); add = mb.add; pick = lambda c: new.get(c, c) if isinstance(c, str) else c
+    mb.add = lambda *a, **k: add(*map(pick, a), **{n: pick(v) for n, v in k.items()})
+    try: church_(mb, part, M, vid, low)
+    finally: mb.add = add
+
+
+def church_(mb, part, M, vid, low):
     """Каменная, 1819 год. Четверик с куполом, трапезная, звонница; алтарь в сторону плюс x. part(вид, матрица) начинает новую часть для границ камеры.
     low: насколько земля у северной и южной двери ниже, чем у входа под звонницей"""
-    M = np.asarray(M, float); z0 = 1.05; W2 = 4.9
+    M = np.asarray(M, float); z0 = 1.05; W2 = 4.9; old, bright, fresh = (vid == q for q in ('ветхая', 'роспись', 'побелка')); rust = 7 if old else 0; g61 = np.random.default_rng(61)
     # ---- четверик: четыре пилястры на стене, фронтон, портик у южной и северной двери
     part('church', M); box(mb, M, -W2 - .16, W2 + .16, -W2 - .16, W2 + .16, -3.2, z0 - .1, STONE); box(mb, M, -W2 - .1, W2 + .1, -W2 - .1, W2 + .1, z0 - .1, z0 + .1, TRIM); box(mb, M, -W2, W2, -W2, W2, z0, 8.6, WALL)
     for k in range(4):
         A = side(M, k, W2, W2); east = k == 1; west = k == 3
         for x in (-4.5, -1.55, 1.55, 4.5): pilaster(mb, A, x, z0 + .1, 7.75, .66)
         if not (east or west):
-            for x in (-3.02, 3.02): window(mb, A, x, 2.5, 1.12, 3.1, key=True); window(mb, A, x, 6.35, .72, .72, True, .12, .1, (2, 1))
-            door(mb, A, 0, z0, 1.5, 3.5); q = low[0 if k == 2 else 1]; steps(mb, A, 1.5, z0, 5 + round(-q / .21), low=q); window(mb, A, 0, 5.35, 1.0, 1.55, True, key=True, bars=(2, 2))
+            for x in (-3.02, 3.02): window(mb, A, x, 2.5, 1.12, 3.1, key=True, kind='boards' if old and k == 0 and x > 0 else 'glass'); window(mb, A, x, 6.35, .72, .72, True, .12, .1, (2, 1))
+            door(mb, A, 0, z0, 1.5, 3.5); q = low[0 if k == 2 else 1]; steps(mb, A, 1.5, z0, 5 + round(-q / .21), low=q)
+            if vid == 'белёная' or k == 2: window(mb, A, 0, 5.35, 1.0, 1.55, True, key=True, bars=(2, 2))
+            else: rospis.panel(mb, A, rospis.rai() if bright else rospis.svyatye(), -1.22, 4.79, .034, .02, pale=.86 if fresh else 0.)      # над южной дверью, её видно с улицы
+            if bright:
+                for x in (-3.02, 3.02): rospis.panel(mb, A, rospis.loza(2.27, 6.45, 3 if x < 0 else 4), x - 1.135, z0 + .15, .05 if k == 0 else .09, holes=[(x, 2.5, 1.46, 3.27), (x, 6.35, .96, .84)])
         elif east:
             for x in (-3.9, 3.9): window(mb, A, x, 2.9, .62, 2.4, bars=(2, 3))
-        pediment(mb, A, 3.75, 9.05, 1.75, .28, oval=.95 if not west else None)
-    belt(mb, M, W2, W2, 7.75, ((.10, .26), (.05, .40), (.20, .14), (.42, .20), (.52, .10)), dent=(.33, 8.24, .46)); hip(mb, M, W2, W2, 8.85, 1.75, .01, GREEN, .45)
+        pediment(mb, A, 3.75, 9.05, 1.75, .28, oval=.95 if not west else None, **(dict(field='#6ea2c2') if bright else {}))
+    belt(mb, M, W2, W2, 7.75, ((.10, .26), (.05, .40), (.20, .14), (.42, .20), (.52, .10)), dent=(.33, 8.24, .46)); hip(mb, M, W2, W2, 8.85, 1.75, .01, GREEN, .45, rust=rust)
     # ---- барабан и купол
     r = 3.25; mb.lathe([(r + .35, 9.0), (r + .35, 10.0), (r + .12, 10.15), (r, 10.2), (r, 12.7), (r + .14, 12.75), (r + .14, 12.95), (r + .34, 13.05), (r + .44, 13.2), (r + .44, 13.3), (r - .1, 13.32)], 32, P, col=WALL, M=M)
     for k in range(8):
         A = M @ place(0, 0, 0, k * TAU / 8 + TAU / 16) @ place(0, -r + .03); window(mb, A, 0, 10.55, .86, 1.8, bars=(2, 2), t=.13, out=.1); B = M @ place(0, 0, 0, k * TAU / 8) @ place(0, -r + .02); pilaster(mb, B, 0, 10.2, 12.72, .42, .13)
-    p, z = dome(mb, M, r + .22, 13.3, 3.25); mb.lathe([(p + .3, z - .12), (p + .22, z + .02), (.62, z + .1), (.62, z + 1.05), (.80, z + 1.12), (.80, z + 1.24), (.3, z + 1.26)], 16, P, col=TRIM, M=M)
+    p, z = dome(mb, M, r + .22, 13.3, 3.25, '#3f70a8' if bright else GREEN); bright and rospis.stars(mb, M, r + .22, 13.3, 3.25); mb.lathe([(p + .3, z - .12), (p + .22, z + .02), (.62, z + .1), (.62, z + 1.05), (.80, z + 1.12), (.80, z + 1.24), (.3, z + 1.26)], 16, P, col=TRIM, M=M)
     for k in range(4): A = M @ place(0, 0, 0, k * TAU / 4 + TAU / 8) @ place(0, -.60); window(mb, A, 0, z + .28, .28, .6, t=.05, out=.03, bars=(1, 0))
-    g = z + 1.24; mb.lathe([(.60, g), (.90, g + .38), (.96, g + .66), (.80, g + 1.05), (.42, g + 1.45), (.16, g + 1.85), (.06, g + 2.3)], 20, mi['gold'], M=M); cross(mb, M, g + 2.35, 1.9)
+    g = z + 1.24; mb.lathe([(.60, g), (.90, g + .38), (.96, g + .66), (.80, g + 1.05), (.42, g + 1.45), (.16, g + 1.85), (.06, g + 2.3)], 20, mi['gold'], M=M); cross(mb, M @ tilt(.13, g + 2.35) if old else M, g + 2.35, 1.9)
     # ---- алтарь: полукруг с тремя окнами
     part('church', M @ place(W2 + 1.2, 0)); q = np.linspace(-math.pi / 2, math.pi / 2, 15); ring = lambda r_, z_: np.stack([4.75 + r_ * .92 * np.cos(q), r_ * np.sin(q), np.full(len(q), z_)], 1)
     for prof, c in (((3.45, -3.2), (3.45, z0 - .1)), STONE), (((3.45, z0 - .1), (3.38, z0 + .1), (3.28, z0 + .1)), TRIM), (((3.28, z0 + .1), (3.28, 5.7)), WALL), (((3.28, 5.7), (3.40, 5.72), (3.40, 5.95), (3.34, 5.96), (3.34, 6.2), (3.55, 6.22), (3.72, 6.4), (3.78, 6.5), (3.2, 6.52)), TRIM): mb.grid(np.stack([ring(*p_) for p_ in prof], 1), P, col=c, M=M, smooth=len(prof) == 2)
@@ -199,6 +222,8 @@ def church(mb, part, M, vid='белёная', low=(0., 0.)):
         A = side(T, k, hx, hy)
         for x in (-2.15, 0, 2.15): window(mb, A, x, 2.3, 1.0, 2.2, key=True)
         for x in (-3.25, -1.08, 1.08, 3.25): pilaster(mb, A, x, z0 + .1, 4.95, .42, .14)
+        if bright:
+            for i, x in enumerate((-2.165, 0, 2.165)): rospis.panel(mb, A, rospis.loza(1.74, 3.72, 8 + i, birds=1), x - .87, z0 + .15, .05 if k == 0 else .09, holes=[(round(x / 2.165) * 2.15, 2.3, 1.34, 2.37)])
         for out, a, b in ((.10, 4.95, 5.2), (.06, 5.2, 5.45), (.24, 5.45, 5.6), (.40, 5.6, 5.8)): box(mb, A, -hx, hx, -out, .05, a, b, TRIM)
     gable(mb, T, hx - .28, hy, 5.8, 1.75, GREEN, .5)
     # ---- звонница: внизу вход, выше настоящие сквозные арки с колоколами, потом восьмерик и шпиль
@@ -213,6 +238,7 @@ def church(mb, part, M, vid='белёная', low=(0., 0.)):
             box(mb, A, -1.95, 1.95, -1.85, .1, 4.35, 4.75, TRIM); mb.poly([(-2.1, 4.75), (2.1, 4.75), (0, 5.75)], 1.95, P, col=WALL, M=A @ place(0, -.92))
             for s in (-1, 1): L = np.array([(s * 2.25, 4.72), (0, 5.8)]); strip(mb, A, L, L + [0, .13], -2.05, .1, GREEN)
             frame(mb, A @ place(0, 0, 5.85), 1.15, 1.05, True, .14, .1); mb.poly([tuple(q_) for q_ in outline(1.15, 1.05, True) + [0, 5.85]], .04, P, col='#e2e0d8', M=A)
+            if bright: rospis.panel(mb, A, rospis.yablonya(), -.575, 5.85, .034, .03); continue
             for i, (x, z, w, h, c) in enumerate(((-.22, 6.25, .24, .3, '#d3d6d2'), (.24, 6.3, .2, .34, '#ddd2c2'), (0, 6.62, .2, .14, '#d9cfae'))): blot(mb, A, x, z, w, h, c, 40 + i, .026)
         else: window(mb, A, 0, 2.6, 1.05, 2.5, key=True); window(mb, A, 0, 5.75, .8, .8, True, .12, .1, (2, 1))
     belt(mb, B, b, b, 7.0, ((.10, .22), (.05, .32), (.22, .14), (.42, .18), (.50, .08)), dent=(.32, 7.36, .44))
@@ -227,12 +253,20 @@ def church(mb, part, M, vid='белёная', low=(0., 0.)):
     box(mb, B, -c, c, -c, c, top - .12, top, WALL); mb.box((0, 0, 12.25), (.22, 4.2, .22), mi['wood'], M=B); mb.box((0, 0, 12.25), (4.2, .18, .18), mi['wood'], M=B); bell(mb, B, 12.0, .92)
     for x, y, r_ in ((1.45, .1, .36), (-1.45, -.1, .28)):      # шесть новых повесят только в 1908 году
         bell(mb, B @ place(x, y), 12.0, r_)
-    belt(mb, B, c, c, 12.5, ((.08, .2), (.05, .3), (.2, .14), (.38, .18), (.46, .08)), dent=(.30, 12.84, .42)); hip(mb, B, c, c, 13.4, .5, .01, GREEN, .36, 1.2)
+    belt(mb, B, c, c, 12.5, ((.08, .2), (.05, .3), (.2, .14), (.38, .18), (.46, .08)), dent=(.30, 12.84, .42)); hip(mb, B, c, c, 13.4, .5, .01, GREEN, .36, 1.2, rust=rust // 3)
     r = 1.75; mb.lathe([(r + .16, 13.4), (r + .16, 14.0), (r, 14.05), (r, 16.3), (r + .12, 16.35), (r + .12, 16.5), (r + .34, 16.65), (r + .34, 16.75), (.2, 16.78)], 8, P, col=WALL, M=B @ place(0, 0, 0, TAU / 16), smooth=False)
     for k in range(4): A = B @ place(0, 0, 0, k * TAU / 4) @ place(0, -r * math.cos(TAU / 16) + .02); window(mb, A, 0, 14.35, .72, 1.6, kind='dark', t=.13, out=.1)
     a = np.linspace(0, 1, 9); mb.lathe([((r + .28) * (1 - q) ** .55 * (1 + .25 * math.sin(q * math.pi)) + .42 * q, 16.75 + 1.95 * q) for q in a] + [(.46, 18.72), (.46, 19.2), (.58, 19.25), (.58, 19.35), (.34, 19.4), (.22, 21.8), (.07, 25.2)], 16, P, col=GREEN, M=B); mb.lathe([(.04, 25.1), (.24, 25.4), (.04, 25.7)], 10, mi['gold'], M=B); cross(mb, B, 25.75, 1.7)
     # ---- двенадцать лет после побелки: снизу сыро, местами отстало
     part('church', M); g = np.random.default_rng(5)
+    if bright or fresh: return
+    if old:      # сорок лет не чинили: потёки из-под карниза и подоконников, штукатурка до кирпича, мох у земли
+        for K, hx, hy, ks, top in ((M, W2, W2, (0, 2), 7.7), (T, 3.4, 3.9, (0, 2), 4.9), (B, b, b, (0, 2, 3), 7.0)):
+            for k in ks:
+                A = side(K, k, hx, hy)
+                for _ in range(9): x, h, w = g61.uniform(-hx + .3, hx - .3), g61.uniform(.6, 2.2), g61.uniform(.10, .26); blot(mb, A, x, top - h * .8, w, h, ['#b5ad98', '#a9a48f', '#beb49c'][g61.integers(3)], int(g61.integers(1e6)), .009)
+                for _ in range(6): blot(mb, A, g61.uniform(-hx + .4, hx - .4), z0 + g61.uniform(.1, .5), g61.uniform(.5, 1.2), g61.uniform(.25, .6), ['#97a083', '#a3a58c', '#8d957c'][g61.integers(3)], int(g61.integers(1e6)), .010)
+        for K, hx, hy, k, x, z, a_, b_ in ((M, W2, W2, 0, -3.1, 1.75, .75, .42), (M, W2, W2, 0, 3.55, 5.95, .52, .32), (M, W2, W2, 0, -2.2, 5.9, .30, .55), (T, 3.4, 3.9, 0, -1.1, 1.7, .62, .46), (T, 3.4, 3.9, 0, 2.7, 3.9, .34, .62), (B, b, b, 0, .9, 4.9, .62, .50), (B, b, b, 3, -1.9, 3.3, .34, .75), (B, b, b, 3, 1.5, 6.4, .50, .30), (M, W2, W2, 2, 2.4, 2.1, .55, .8), (T, 3.4, 3.9, 2, 1.1, 2.2, .5, .7)): bare(mb, side(K, k, hx, hy), x, z, a_, b_, int(abs(x) * 100) + 7)
     for K, hx, hy, ks in ((M, W2, W2, (0, 2)), (T, 3.4, 3.9, (0, 2)), (B, b, b, (0, 2, 3))):
         for k in ks:
             A = side(K, k, hx, hy)

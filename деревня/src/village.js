@@ -142,7 +142,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
   // apart: прежний год всё это время в кадре и останется там до конца перехода (oblet.js), поэтому небо и погода у нового сразу свои
   const rest = async () => { if (pause) await pause() }
   const look = lookOf(year); const L = look.light; const v = a => V(...a); U.uSun.value.copy(sunDir(...look.sun)); U.uSunC.value = v(L.sun); U.uSkyC.value = v(L.sky); U.uLowC.value = v(L.low); U.uHazeA.value = v(L.hazeFar); U.uHazeB.value = v(L.hazeSun); U.uHaze.value = v(L.haze); U.uShade.value = L.shade; U.uSail.value.set(...L.clouds)
-  U.uSnow.value = look.winter ? 1 : 0; U.uEarth.value.set(...look.earth); U.uLamp.value = 0; if (!pause || apart) { U.uEve.value = 0; U.uFall.value = look.fall || 0; U.uDawn.value.copy(U.uSun.value); air(look.air) }
+  U.uSnow.value = look.winter ? 1 : 0; U.uEarth.value.set(...look.earth); U.uLamp.value = 0; if (!pause || apart) { U.uEve.value = 0; U.uFall.value = look.fall || 0; U.uPetal.value = look.petal || 0; U.uDawn.value.copy(U.uSun.value); air(look.air) }
   U.uBrush.value ??= tex(maps.brush, { wrap: T.ClampToEdgeWrapping, aniso: 4 }); U.uDaub.value ??= tex(maps.daub); U.uFluff.value ??= fluff()      // одни на все годы
   const land = new Land(pk); if (look.winter) land.freeze(); await rest(); land.mow(mown); const laid = things.length ? lay(goods, land, things) : null; if (laid) pk.head.boxes.push(...laid.boxes); for (const [x, y, u, v, a] of trails) land.trample(x, y, u * 0.8, v * 0.8, a, 0); const G = land.uniforms(laid || trails.length ? land.soil(maps.near, [...(laid ? laid.spots : []), ...trails]) : maps.near, maps.far, look.rich, look.green); const bare = [...(laid ? laid.spots : []), ...trails]; const wear = spots => { const old = G.uGn.value; G.uGn.value = tex(land.soil(maps.near, [...bare, ...spots]), { wrap: T.ClampToEdgeWrapping }); old.dispose(); land.crops.needsUpdate = true }; const shade = new T.Scene(); const glass = new T.Scene(); const picks = []; const add = (...m) => scene.add(...m); await rest()
 
@@ -157,14 +157,17 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
   const alive = (g, o) => {
     const mill = life.mills?.find(q => q.id === o.id); if (mill) sails.push(new Sails(g, o, mill, land, SOLID_F)); const { half, mid } = o.solid
     for (const { bare, from: [x0, y0], to: [x1, y1] } of life.wash?.lines || []) { if (!bare || Math.hypot((x0 + x1) / 2 - mid[0] - o.at[0], (y0 + y1) / 2 + mid[2] + o.at[2]) > half * 1.5) continue; const L = Math.hypot(x1 - x0, y1 - y0); const c = (x1 - x0) / L; const s = (y1 - y0) / L; const g0 = land.height(x0, -y0); cut(g, o, (x, y, z) => { const u = (x - x0) * c + (-z - y0) * s; const v = -(x - x0) * s + (-z - y0) * c; return Math.abs(v) < 0.3 && u > 0.09 && u < L - 0.09 && y > g0 + 0.35 && y < g0 + 2.6 }) } }
-  const stand = (g, o) => {
-    const body = new Body(g, o, o.solid); bodies.push(body); for (const [s, m, step] of [[scene, solid, 0], [glass, solidM, 2], [shade, solidS, 0]]) { const q = still(step || s === shade ? body.part(step) : g, m, 10); q.frustumCulled = true; q.matrix.makeScale(o.solid.half, o.solid.half, o.solid.half).setPosition(...o.solid.mid.map((c, i) => c + o.at[i])); q.matrixWorldNeedsUpdate = true; if (s === scene) { part('дома', [q]); homes.push({ body, mesh: q }) } s.add(q) }
+  const stand = (g, o, dark = true) => {
+    const all = []; const body = new Body(g, o, o.solid); bodies.push(body); for (const [s, m, step] of [[scene, solid, 0], [glass, solidM, 2], ...(dark ? [[shade, solidS, 0]] : [])]) { const q = still(step || s === shade ? body.part(step) : g, m, 10); q.frustumCulled = true; q.matrix.makeScale(o.solid.half, o.solid.half, o.solid.half).setPosition(...o.solid.mid.map((c, i) => c + o.at[i])); q.matrixWorldNeedsUpdate = true; if (s === scene) { part('дома', [q]); homes.push({ body, mesh: q }) } if (s !== shade) all.push(q); s.add(q) } return all
   }
-  let turn = 0; for (const o of [...here.map(r => model.get(r.id)).filter(Boolean), ...pk.head.objects.filter(o => o.id.startsWith('общее'))]) {
+  // тела с чертой в имени меняет рассказ: «церковь/ветхая», «церковь/роспись»; пока зритель не ответил, стоит первое тело церкви, а «школы» ещё нет
+  const looks = new Map(); const show = id => { const [what] = id.split('/'); for (const [k, l] of looks) if (k.split('/')[0] === what) for (const m of l) m.visible = k === id }
+  let turn = 0; for (const o of [...here.map(r => model.get(r.id)).filter(Boolean), ...pk.head.objects.filter(o => o.id.includes('/') || o.id.startsWith('общее'))]) {
     if (++turn % 6 === 0) await rest()
-    const key = o.id; if (o.solid) { const g = geometry(pk, key + '.', { aC: key + '.c', aU: key + '.u' }); g.boundingSphere = new T.Sphere(V(0, 0, 0), 1.74); if (life) alive(g, o); stand(g, o) }
-    if (o.straw) { const r = roof(pk, key, o); roofs.push(r); add(...part('дома', [r.m])) }
+    const key = o.id; if (o.solid) { const g = geometry(pk, key + '.', { aC: key + '.c', aU: key + '.u' }); g.boundingSphere = new T.Sphere(V(0, 0, 0), 1.74); if (life) alive(g, o); const l = stand(g, o, !key.includes('/') || key === 'церковь/ветхая'); if (key.includes('/')) looks.set(key, l) }
+    if (o.straw) { const r = roof(pk, key, o); roofs.push(r); add(...part('дома', [r.m])); looks.get(key)?.push(r.m) }
   }
+  if (looks.size) { show('церковь/ветхая'); show('школа/') }
   await rest(); if (laid) for (const o of glue(goods, laid.all, land)) { stand(o.g, o); if (++turn % 3 === 0) await rest() }
 
   // бельё, половики и крылья мельниц: их шевелит ветер, поэтому они отдельно от построек
@@ -276,6 +279,8 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     },
     // спрятать одну часть картинки на время замера; без имени всё возвращается
     without (name = null) { off = name; camera.layers.enableAll(); if (PART[name]) camera.layers.disable(PART[name]) },
+    /** поставить другое тело: «церковь/роспись», «школа/изба»; «школа/» убрать все школы */
+    show,
     /** вытоптать землю на глазах: spots как в land.soil, [] вернуть как было */
     wear,
     /** прорезать одно окно насквозь, чтобы через него было видно комнату (listy.js): середина стекла, куда внутрь, полширины и полвысоты, метры браузера. Возвращает, как вставить обратно */

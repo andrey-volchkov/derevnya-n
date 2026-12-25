@@ -14,7 +14,7 @@ const SOUND = new URL('../звук/', import.meta.url); const lists = existsSync
 const sound = { name: 'zvuk', apply: 'build', generateBundle () { for (const f of [...lists, 'istochniki.json', ...readdirSync(new URL('sounds/', SOUND)).map(f => 'sounds/' + f)]) this.emitFile({ type: 'asset', fileName: 'zvuk/' + f, source: readFileSync(new URL(f, SOUND)) }) } }
 
 // Возы, звери и птицы одни на все годы, жители у каждого года свои, и нужны они не каждому: их вес считаем отдельно
-const folk = () => Object.fromEntries(Object.keys(sizes()).map(y => [y, apart(new RegExp(`^(obozy|lyudi${{ 1898: '', 1837: '-1800' }[y] ?? '-' + y}\\.)`))]))
+const folk = () => Object.fromEntries(Object.keys(sizes()).map(y => [y, apart(new RegExp(`^(obozy|lyudi${{ 1898: '', 1837: '-1800', 1861: '-1800' }[y] ?? '-' + y}\\.)`))]))
 const apart = what => existsSync(DATA) ? readdirSync(DATA).filter(f => what.test(f)).reduce((a, f) => a + statSync(new URL(f, DATA)).size, 0) : 0
 
 // Страница лежит в подпапке GitHub Pages, поэтому все пути относительные.

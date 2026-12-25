@@ -9,7 +9,7 @@ TURN = lambda x, y, a: (x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y *
 
 class Stone:
     def __init__(s, V, year):
-        s.V, s.P, s.year = V, V.P, year; s.church = 1819 <= year < 1930; s.manor = year <= 1905; s.ids = [i for i, on in (('церковь-2', s.church), ('усадьба-1', s.manor)) if on]; s.weeds = []; s.vid = 'ветхая' if year >= 1886 else 'новая'
+        s.V, s.P, s.year = V, V.P, year; s.church = 1819 <= year < 1930; s.manor = year <= 1905; s.looks = [('церковь/' + q, q) for q in ('ветхая', 'роспись', 'побелка')] if year == 1861 else [('церковь-2', 'белёная')]; s.ids = [i for i, on in (*((i, s.church) for i, _ in s.looks), ('усадьба-1', s.manor)) if on]; s.weeds = []; s.vid = 'ветхая' if year >= 1886 else 'новая'
         s.C = (-24., 101., -.12); s.M = (-62., 196., .35); s.S = (-33., 211.5, -.5); s.G = (-14., 200.2, 1.74); s.FLOOR = 15.9; first = V.Big.__init__
         # церковь стоит на склоне. Землю под ней ровняем тремя уступами: у звонницы вровень с порогом, у алтаря на два метра ниже
         flat = ([(-42., 103., 9., 17., 15.9), (-31., 102., 8., 15., 15.3), (-21., 100.5, 5.5, 13., 14.0)] if s.church else []) + ([(-62., 194., 25., 37., 18.25), (-33., 211.5, 10.5, 17., 17.3)] if s.manor else [])
@@ -35,7 +35,7 @@ class Stone:
     def build(s, B, part, W):
         H = lambda x, y: float(W.height(np.array([float(x)]), np.array([float(y)]))[0]); on = lambda o, dz=0., z=None: place(o[0], o[1], (H(o[0], o[1]) if z is None else z) + dz, o[2])
         if s.church:
-            low = [H(*s.at(s.C, 0, k * 8.5)) - s.FLOOR for k in (1, -1)]; kamen.church(B, part('церковь-2'), on(s.C, 0, s.FLOOR), 'белёная', low); kamen.railing(B, part('церковь-2'), s.ring, H, gates=(0,))
+            low = [H(*s.at(s.C, 0, k * 8.5)) - s.FLOOR for k in (1, -1)]; [kamen.church(B, part(id_), on(s.C, 0, s.FLOOR), vid, low) for id_, vid in s.looks]; kamen.railing(B, part('церковь-2'), s.ring, H, gates=(0,))
         if s.manor:
             kamen.manor(B, part('усадьба-1'), on(s.M, 0, 18.25), s.vid); kamen.stable(B, part('усадьба-1'), on(s.S, 0, 17.35), s.vid); kamen.pylons(B, part('усадьба-1'), on(s.G), s.vid)
             if s.vid == 'ветхая': s.weeds += [('weeds', *s.at(s.M, x, y), q) for x, y, q in ((-13, -5.5, 4), (-17.5, -4.5, 3.5), (12, -5.5, 3), (-6.5, -9.5, 3), (7.5, -10, 2.6), (-20.5, 2, 4), (0, -24, 4.5), (-9, 11, 3.5), (16, 6.5, 4))]

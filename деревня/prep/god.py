@@ -20,7 +20,7 @@ K.OUT = DEST; P, L = V.P, V.LST; STONE = barskoe.Stone(V, YEAR)      # каме�
 # ---------------------------------------------------------------- краски месяца: чем заменить цвета исходника
 # Правило для всех лет, пока крыши соломенные: трава и склоны не жёлтые, иначе с высоты крыши в них теряются.
 # grass: трава двух тонов, низина, глина в овраге. turf: какую долю оврага затянуло травой. Поля: рожь, залежь или жнивьё, конопля, гречиха, пар, овёс, картошка, клевер
-MONTH = {1800: 'май', 1812: 'декабрь'}.get(YEAR, 'август'); WINTER = MONTH == 'декабрь'
+MONTH = {1800: 'май', 1812: 'декабрь', 1861: 'май'}.get(YEAR, 'август'); WINTER = MONTH == 'декабрь'
 PAINT = {
     # май: озимая рожь зелёная, овёс взошёл, конопля и гречиха только посеяны
     'май': dict(grass=('#547d33', '#76984b', '#478038', '#6a5142'), turf=.85, crops=dict(rye='#4f8549', stub='#749052', hemp='#66593d', buck='#725a42', fallow='#46362b', oat='#7c8c56', potato='#669660', clover='#6b9750')),
@@ -75,6 +75,16 @@ def labelled(kind, f, **fix):
     return g
 
 
+# Чего в этом году ещё нет, но после ответа появится: страница прячет эти тела, пока не понадобятся (village.js, show).
+# Имя через черту: что/какое. У «церкви» всегда стоит одно из трёх, «школы» сначала нет
+LATER = {}
+
+
+def later(loc):
+    """школа 1862 года: простая изба за церковью, строка «школа-0» в списке"""
+    M = loc['at'](*P.SCHOOL, .2); NOW[0] = None; LATER[len(CALLS)] = 'школа/изба'; V.izba(loc['B'], M, L=11.6, W=5.8, rows=13, white=False, win=(-4.5, -2.8, -1.1, .6), door=3.9, roofh=3.3, side_win=True, paint='cream', shut=None, dens=60, seed=220, detail=2, wall2='wood', porch=True)
+
+
 def build(level):
     """вся сборка исходника; останавливаем её перед травой, дальше браузер рисует сам"""
     lib.R = A.R = V.R = np.random.default_rng(11); CALLS.clear(); STRAW.clear(); FIG.clear(); FENCE.clear(); NOW[0] = None
@@ -114,6 +124,7 @@ def build(level):
     except Stop as e:
         t = e.__traceback__
         while t.tb_frame.f_code.co_name != 'build' or 'TR' not in t.tb_frame.f_locals: t = t.tb_next
+        if YEAR == 1861: later(t.tb_frame.f_locals)
         return dict(t.tb_frame.f_locals), list(CALLS), list(STRAW), list(FIG), list(FENCE)
     finally:
         for k, f in keep.items(): setattr(V, k, f)
@@ -124,16 +135,16 @@ def build(level):
 # ---------------------------------------------------------------- чья это постройка
 ROWS = json.load(open(LIST, encoding='utf-8')); assert ROWS == json.loads(json.dumps(L.rows())), 'список построек в main и на карте разошлись'
 NOWROWS = [r for r in ROWS if r['обычно'] and (r['с'] or 0) <= YEAR and (r['по'] is None or YEAR <= r['по']) and r['место'] != 'забор']      # пока выбора в сцене нет, стоит обычный путь. Забора между братьями больше нет: общую историю Андрей убрал 24 декабря 2026
-MOVING = {1800, 1812, 1837, 1898}      # годы, где по дороге едут настоящие возы
+MOVING = {1800, 1812, 1837, 1861, 1898}      # годы, где по дороге едут настоящие возы
 SMALL = {'двор': 34, 'усадьба': 44, 'церковь': 22, 'кладбище': 20, 'мост': 13, 'роща': 0}
 
 
 def needed(kind, M):
     """колодцы у пустых мест не ставим: на лужайке он по списку, остальные только рядом с дворами этого года"""
     if kind != 'well': return True
-    if YEAR < 1813: return False      # где копать первый колодец, решает зритель в 1800 году (РЕШЕНИЯ-1800.md): в 1812-м и 1837-м его ставит страница, src/pamyat.js
+    if YEAR < 1813: return False      # где копать первый колодец, решает зритель в 1800 году (РЕШЕНИЯ-1800.md): в 1812-м, 1837-м и 1861-м его ставит страница, src/pamyat.js
     x, y = M[0, 3], M[1, 3]
-    if math.hypot(x - P.MIDWELL[0], y - P.MIDWELL[1]) < 3: return YEAR > 1850 and any(r['место'] == 'колодец' for r in NOWROWS)
+    if math.hypot(x - P.MIDWELL[0], y - P.MIDWELL[1]) < 3: return YEAR > 1861 and any(r['место'] == 'колодец' for r in NOWROWS)
     return any(r['вид'] != 'общая' and math.hypot(r['x'] - x, r['y'] - y) < 38 for r in NOWROWS)
 
 
@@ -209,12 +220,12 @@ def pack_solid(pk, name, m, base, rays, stone=False):
     pk.add(name + '.i', np.concatenate(steps).astype('<u4' if len(p) > 65535 else '<u2').ravel(), 1); return dict(mid=[round(float(v), 4) for v in to_three(mid)], half=round(float(half), 5), n=[len(t) for t in steps])
 
 
-def boxes(B, calls, own):
+def boxes(B, calls, own, only=None):
     """объёмы построек для камеры: прямоугольник в осях самой постройки"""
     out = []; by = {}
     for i, t in enumerate(B.tag): by.setdefault(t, []).append(i)
     for t, idx in by.items():
-        if t is None or own[t] == 'нет' or calls[t][0] in ('poles', 'cart'): continue
+        if t is None or own[t] == 'нет' or calls[t][0] in ('poles', 'cart') or ('/' in own[t] and own[t] != only and own[t] != 'церковь/ветхая') or (only and own[t] != only): continue
         M = calls[t][1]; Q = np.concatenate([B.V[i] for i in idx]); s = np.linalg.norm(M[:3, 0]); q = (Q - M[:3, 3]) @ (M[:3, :3] / s); lo, hi = q.min(0), q.max(0); c = M[:3, :3] / s @ ((lo + hi) / 2) + M[:3, 3]
         out.append([calls[t][0], *[round(float(v), 2) for v in (c[0], c[1], M[2, 3] + lo[2], M[2, 3] + hi[2], (hi[0] - lo[0]) / 2, (hi[1] - lo[1]) / 2, math.atan2(M[1, 0], M[0, 0]))]])
     return out
@@ -284,10 +295,10 @@ def main():
     def part(owner_): return lambda kind, M: (NOW.__setitem__(0, len(calls)), known.__setitem__(len(calls), owner_), calls.append((kind, np.asarray(M, float))))
     STONE.build(B, part, W); NOW[0] = None; STONE.trees(loc['TR'], loc['H']); WEEDS.extend(STONE.weeds); WEEDS.extend(q for q in loc['STUFF'] if q[0] == 'weeds'); pk = Pack()
     if any(r['id'] == 'церковь-1' for r in NOWROWS): logs(B, loc['at'])
-    base = {r['id']: np.array([r['x'], r['y'], loc['H'](r['x'], r['y'])], float) for r in NOWROWS}
+    base = {r['id']: np.array([r['x'], r['y'], loc['H'](r['x'], r['y'])], float) for r in NOWROWS}; looks = [i for i in dict.fromkeys([*known.values(), *LATER.values()]) if '/' in i]; base.update({i: base['церковь-2'] if i[0] == 'ц' else np.array([*P.SCHOOL, loc['H'](*P.SCHOOL)], float) for i in looks})
     # ---- постройки: каждая кучка граней получает хозяина из списка
     who = []; own = {}
-    for t, (kind, M) in enumerate(calls): own[t] = known.get(t) or (owner(kind, M[0, 3], M[1, 3]) if needed(kind, M) else 'нет')
+    for t, (kind, M) in enumerate(calls): own[t] = known.get(t) or LATER.get(t) or (owner(kind, M[0, 3], M[1, 3]) if needed(kind, M) else 'нет')
     for i, t in enumerate(B.tag): q = B.V[i].mean(0); who.append(own[t] if t is not None else owner('misc', q[0], q[1]))
     SHOW = parad.Parad(P, B, calls, own) if YEAR == 1837 else None      # 1837: побелено только то, что видно с дороги
     if SHOW: pk.meta('parad', SHOW.meta())
@@ -296,7 +307,7 @@ def main():
     square = lambda x, y: f'общее {math.floor(x / 45)} {math.floor(y / 45)}'; own = {t: v or square(calls[t][1][0, 3], calls[t][1][1, 3]) for t, v in own.items()}
     who = [w or (own[t] if t is not None else square(*B.V[i][:, :2].mean(0))) for i, (w, t) in enumerate(zip(who, B.tag))]; rest = sorted({w for w in who if w.startswith('общее')} | {own[s[0]] for s in straw if s[0] is not None and own[s[0]].startswith('общее')}); base.update({k: np.zeros(3) for k in rest})
     objs = []
-    for id_ in [r['id'] for r in NOWROWS] + rest:
+    for id_ in [r['id'] for r in NOWROWS] + looks + rest:
         idx = [i for i, w in enumerate(who) if w == id_]; o = dict(id=id_, at=[round(float(v), 3) for v in to_three(base[id_])]); key = id_; objs.append(o)
         if idx:
             m = arrays(take(B, idx))
@@ -325,8 +336,14 @@ def main():
     fp, fr, fs = fence[0] if fence else (np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 3))); pk.meta('fence', np.round(np.c_[fp, fr[:, 2], fr[:, 1], fs[:, 0] * 1.98], 3).tolist())
     trees = {}
     for (k, s), T in loc['TR'].items(): trees.setdefault(f'{k}{5 if k == "birch" else s}', []).extend([round(float(v), 2) for v in t] for t in T if np.hypot(t[0] - CX, t[1] - CY) < 330)
+    # к 1861-му дички у оврага разрослись: на карте это молодые прутики, а здесь кроны почти сходятся
+    if YEAR == 1861:
+        g = np.random.default_rng(1861)
+        for T in (T for k, T in trees.items() if k[:5] == 'apple'):
+            for t in T:
+                if t[3] < 1: t[0], t[1], t[3] = round(t[0] + g.uniform(-.35, .35), 2), round(t[1] + g.uniform(-.35, .35), 2), round(g.uniform(.95, 1.28), 2)
     pk.meta('trees', trees)
-    pk.meta('smoke', [[round(float(v), 2) for v in s] for s in loc['SMOKE']]); pk.meta('objects', objs); pk.meta('figures', kinds); pk.meta('boxes', boxes(B, calls, own)); pk.meta('beds', [[round(float(v), 2) for v in b[:5]] + [b[5]] for b in loc['BEDS']]); pk.meta('year', YEAR); pk.meta('camera', json.load(open(os.path.join(MAP, 'camera.json')))); pk.meta('water', P.WATER); pk.meta('oak', list(P.OAK)); pk.meta('road', [[round(float(v), 2) for v in q] for q in P.dense(P.BIG)])
+    pk.meta('smoke', [[round(float(v), 2) for v in s] for s in loc['SMOKE']]); pk.meta('objects', objs); pk.meta('figures', kinds); pk.meta('boxes', boxes(B, calls, own)); pk.meta('later', {i: boxes(B, calls, own, i)[0] for i in LATER.values()}); pk.meta('beds', [[round(float(v), 2) for v in b[:5]] + [b[5]] for b in loc['BEDS']]); pk.meta('year', YEAR); pk.meta('camera', json.load(open(os.path.join(MAP, 'camera.json')))); pk.meta('water', P.WATER); pk.meta('oak', list(P.OAK)); pk.meta('road', [[round(float(v), 2) for v in q] for q in P.dense(P.BIG)])
     gy = np.arange(-150, -30, 2.) + 1; gx = np.arange(-172, 100, 1.); X, Y = np.meshgrid(gx, gy); bs = V.pd(X, Y, P.BIG, 300)[1]; side = np.sign(V.pd(np.array([0.]), np.array([-86.]), P.BIG, 300)[1][0]); ok = (np.sign(bs) == side) & (W.height(X, Y) < P.WATER + .3); pk.meta('pond', [[float(y - 1), float(y + 1), float(gx[a].min() - 1), float(gx[a].max() + 1)] for y, a in zip(gy, ok) if a.any()])
     # ---- рельеф и карты
     g = np.arange(513.) - 256; X, Y = np.meshgrid(CX + g, CY + g); g2 = np.linspace(-FAR / 2, FAR / 2, 257); X2, Y2 = np.meshgrid(CX + g2, CY + g2)

@@ -55,6 +55,24 @@ export const LIFE = {
     },
     mills: [{ id: 'мельница1-1', at: [-66, 84], face: 0.95, size: 1.05, turns: 7 }]
   },
+  1861: {
+    grazing: ['horse4', 'horse5'],
+    marches: [{ from: [3.4, -8.4], near: 6, way: [[5.5, -12.5], [12, -17.5], [14, -25], [13.6, -32], [11, -38], [7.5, -44], [2.5, -51], [-1, -57], [-2.5, -60.5]], home: 34, swim: 45 }],
+    stand: [{ kind: 'horse', act: 'zhdet', at: [114.4, -17.4], az: 58, dye: ['#8a5434', '#231812'] }],
+    dogs: [{ act: 'spit', at: [22.6, -14.7], az: 60, dye: ['#4a3a2e', '#e2d6c0'], tall: 1.12 }, { act: 'cep', at: [8, -1], az: 113, dye: ['#a5673a', '#e2d2b6'], tall: 1.1 }, { act: 'cep', at: [127.6, -26.4], az: 250, dye: ['#5a4a3c', '#cdbfa6'], tall: 1.15 }],
+    // грачи за сохой и у церкви: колокольню давно не чинили, им там хорошо
+    rooks: [{ n: 9, at: [88, -14], r: 17, h: 13, land: [89.2, -10.6], spread: 2, fly: 38, sit: 80 }, { n: 20, at: [-37, 100], r: 17, h: 27, land: [-54, 72], spread: 7, fly: 85, sit: 30 }],
+    swallows: [{ n: 5, at: [6, 2], r: 14, h: 8.5 }, { n: 4, at: [-2, -64], r: 17, h: 3.4 }, { n: 4, at: [50, 40], r: 14, h: 9 }],
+    wash: {
+      lines: [
+        { from: [-25.8, 50], to: [-25.8, 55.6], items: [['prostynya', LINEN], ['rubaha', '#c98a78'], ['porty', LINEN], ['rushnik', WHITE]] },
+        { from: [72.7, 8.1], to: [77.6, 5.3], items: [['rubaha', WHITE], ['yubka', '#4f5f8c'], ['prostynya', LINEN]] },
+        { from: [-6.6, -40.6], to: [-0.6, -41.2], items: [['rubaha', LINEN], ['rushnik', WHITE], ['porty', LINEN], ['rubaha', WHITE, 0.62]] }
+      ],
+      rugs: [{ at: [-10.9, 2.4], tones: ['#a8332a', '#e0cda2', '#a8332a', '#4f5f8c'] }]
+    },
+    mills: [{ id: 'мельница1-1', at: [-66, 84], face: 0.95, size: 1.05, turns: 7 }]
+  },
   1898: {
     // какие лошади с карты пасутся, опустив голову
     grazing: ['horse4', 'horse5'],

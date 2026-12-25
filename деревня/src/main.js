@@ -57,8 +57,8 @@ app.draw = () => {
 // для снимков: камера в координатах карты (x на восток, y на север, z вверх)
 app.look = (p, t, fov = 40) => { camera.position.set(p[0], p[2], -p[1]); camera.fov = fov; camera.up.set(0, 1, 0); camera.lookAt(t[0], t[2], -t[1]); camera.updateProjectionMatrix() }
 
-// одежда у каждого года своя, поэтому и файл жителей свой; 1898-й был первым, у него имя без года. В августе 1837-го ходят в том же, в чём в мае 1800-го
-const folkOf = year => ({ 1898: 'lyudi', 1837: 'lyudi-1800' })[year] || 'lyudi-' + year
+// одежда у каждого года своя, поэтому и файл жителей свой; 1898-й был первым, у него имя без года. В августе 1837-го и в мае 1861-го ходят в том же, в чём в мае 1800-го
+const folkOf = year => ({ 1898: 'lyudi', 1837: 'lyudi-1800', 1861: 'lyudi-1800' })[year] || 'lyudi-' + year
 // жители года: свои, гонимый гусем и те, кого ведёт рассказ
 const people = year => { const life = LIFE[year]; return PEOPLE[year] && [...PEOPLE[year], ...(life?.chase ? [{ ...life.chase.who, way: life.chase.way, tale: true }] : []), ...(QUESTIONS[year]?.cast || [])] }
 // файлы: общие для всех лет загружаем один раз, а год целиком можно попросить заранее
@@ -101,11 +101,11 @@ async function boot () {
   app.view.warm(); app.draw(); if (broken) throw new Error(broken)
 }
 
-const FALL = new T.Vector3(0.55, -1.25, 0.3)      // куда и как быстро несёт снег, метров в секунду
+const FALL = new T.Vector3(0.55, -1.25, 0.3)      // куда и как быстро несёт снег, метров в секунду; лепестки медленнее. app.wind: свой ветер у перехода (sad.js)
 // шаг времени: камера, вопрос года и то, что за ним следует
 // что сейчас идёт само и ждёт только «дальше» или «Пропустить»: начало или живая страница
 app.playing = () => app.start?.on ? app.start : app.page.busy ? app.page : null
-app.stage = () => {}; app.chose = key => remember(app.year, key); app.tick = dt => { for (const f of breaths.splice(0)) f(); U.uDrop.value.addScaledVector(FALL, dt); if (app.entry && !app.entry.step(dt)) app.entry = null; if (app.leap.on) { app.leap.move(dt); return } if (app.start?.on) app.start.move(dt); else if (app.kino.on) app.kino.move(dt); else if (app.page.on) app.page.move(dt); else if (app.nebo.on) app.nebo.move(dt); else app.rig.update(dt); app.nebo.step(dt); app.leap.step(dt); app.story?.step(dt); app.choice.step(dt) }
+app.stage = () => {}; app.chose = key => remember(app.year, key); app.tick = dt => { for (const f of breaths.splice(0)) f(); U.uDrop.value.addScaledVector(app.wind || FALL, app.wind ? dt : dt * (1 - 0.62 * U.uPetal.value)); if (app.entry && !app.entry.step(dt)) app.entry = null; if (app.leap.on) { app.leap.move(dt); return } if (app.start?.on) app.start.move(dt); else if (app.kino.on) app.kino.move(dt); else if (app.page.on) app.page.move(dt); else if (app.nebo.on) app.nebo.move(dt); else app.rig.update(dt); app.nebo.step(dt); app.leap.step(dt); app.story?.step(dt); app.choice.step(dt) }
 const loop = now => {
   const dt = app.meter.tick(now); U.uTime.value += dt;      // часы деревни идут тем же шагом, что и камера: случилась заминка, все постояли, а не прыгнули вперёд
   if (app.fly) app.fly(); else app.tick(dt)

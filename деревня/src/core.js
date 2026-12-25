@@ -40,8 +40,8 @@ export const U = {
   uEve: { value: 0 }, uDrift: { value: 0 },      // закат на небе от 0 до 1 и на сколько радиан уплыли облака (nebo.js)
   uSkyD: { value: Array.from({ length: 14 }, () => new T.Vector3()) }, uSkyE: { value: Array.from({ length: 14 }, () => new T.Vector3()) }, uCover: { value: new T.Vector2() },      // краски неба днём и вечером, сколько туч прибавить у горизонта и над головой (years.js)
   uFlash: { value: new T.Vector4() }, uDawn: { value: V(0, 1, 0) },      // вспышка за тучами: азимут, высота, сила, ширина; где солнце на небе: обычно там же, где uSun, но между годами идёт своим ходом (perehod.js)
-  // зима: 1 снег лежит, uLamp свет в окнах, uFall густота снегопада, uDrop насколько снег уже снесло и насколько он упал
-  uSnow: { value: 0 }, uLamp: { value: 0 }, uFall: { value: 0 }, uDrop: { value: new T.Vector3() }, uEarth: { value: new T.Vector3(1.36, 1.10, 1.14) },
+  // зима: 1 снег лежит, uLamp свет в окнах, uFall густота снегопада, uDrop насколько снег уже снесло и насколько он упал. uPetal: 1, это уже не снег, а лепестки; uJump: на сколько метров переставили камеру, чтобы летящее не дёрнулось; uGust: ветер метели, на нём хлопья вытягиваются в штрихи (sad.js)
+  uSnow: { value: 0 }, uLamp: { value: 0 }, uFall: { value: 0 }, uDrop: { value: new T.Vector3() }, uPetal: { value: 0 }, uJump: { value: new T.Vector3() }, uGust: { value: new T.Vector3() }, uEarth: { value: new T.Vector3(1.36, 1.10, 1.14) },
   // выбор: деревня в тени тучи (uGloom от 0 до 1), а на нескольких местах солнце (choice.js). uAsk: x, z, радиус, сила, пятое без лучей; uAskY: высота земли там; uBeam: насколько видны лучи, uRay: откуда они падают
   uGloom: { value: 0 }, uAsk: { value: [0, 1, 2, 3, 4].map(() => new T.Vector4(0, 0, 1, 0)) }, uAskY: { value: new T.Vector4() }, uBeam: { value: 0 }, uRay: { value: V(0, 1, 0) },
   // живой огонь (ogon.js): место и сила, цвет; uFires: сколько их сейчас горит, ноль почти ничего не стоит
@@ -54,7 +54,7 @@ export const U = {
 // Два года в одном кадре (oblet.js): свет, тень, небо и погода у каждого свои, остальное общее.
 //   const winter = garb(); wear(twin(winter))      // дальше пишут уже в копию, зима не тронута
 //   dressed(winter, () => old.draw())              // надеть, нарисовать, вернуть как было
-const OWN = ['uSun', 'uSunC', 'uSkyC', 'uLowC', 'uHazeA', 'uHazeB', 'uHaze', 'uShade', 'uSail', 'uSh', 'uShM', 'uShR', 'uClip', 'uDome', 'uEve', 'uDrift', 'uSkyD', 'uSkyE', 'uCover', 'uDawn', 'uSnow', 'uLamp', 'uFall', 'uEarth']
+const OWN = ['uSun', 'uSunC', 'uSkyC', 'uLowC', 'uHazeA', 'uHazeB', 'uHaze', 'uShade', 'uSail', 'uSh', 'uShM', 'uShR', 'uClip', 'uDome', 'uEve', 'uDrift', 'uSkyD', 'uSkyE', 'uCover', 'uDawn', 'uSnow', 'uLamp', 'uFall', 'uPetal', 'uEarth']
 const copy = v => Array.isArray(v) ? v.map(copy) : v?.clone && !v.isTexture ? v.clone() : v
 export const garb = () => Object.fromEntries(OWN.map(k => [k, U[k].value]))
 export const twin = g => Object.fromEntries(Object.entries(g).map(([k, v]) => [k, copy(v)]))
@@ -63,7 +63,7 @@ export const dressed = (g, f) => { const mine = garb(); wear(g); f(); Object.ass
 
 export const HEAD = /* glsl */`
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
-uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uEye, uSun, uSunC, uSkyC, uLowC, uHazeA, uHazeB, uHaze; uniform vec2 uSail; uniform float uTime, uPx, uShade, uClip, uFine, uGloom, uBeam, uEve, uDrift, uSnow, uLamp, uFall; uniform vec3 uDrop, uEarth, uDawn; uniform vec4 uAsk[5], uAskY, uFireP[4]; uniform vec3 uFireC[4]; uniform int uFires; uniform vec4 uGate, uMist, uWall, uWallN; uniform vec3 uRay; uniform sampler2DShadow uSh; uniform mat4 uShM; uniform vec2 uShR; uniform sampler2D uBrush, uDaub, uFluff, uDome;
+uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uEye, uSun, uSunC, uSkyC, uLowC, uHazeA, uHazeB, uHaze; uniform vec2 uSail; uniform float uTime, uPx, uShade, uClip, uFine, uGloom, uBeam, uEve, uDrift, uSnow, uLamp, uFall, uPetal; uniform vec3 uDrop, uJump, uGust, uEarth, uDawn; uniform vec4 uAsk[5], uAskY, uFireP[4]; uniform vec3 uFireC[4]; uniform int uFires; uniform vec4 uGate, uMist, uWall, uWallN; uniform vec3 uRay; uniform sampler2DShadow uSh; uniform mat4 uShM; uniform vec2 uShR; uniform sampler2D uBrush, uDaub, uFluff, uDome;
 #define sat(x) clamp(x, 0., 1.)
 vec3 toLin(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(vec3(.04045), c)); }
 vec3 toS(vec3 c) { c = sat(c); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(vec3(.0031308), c)); }
