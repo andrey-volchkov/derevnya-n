@@ -3,9 +3,9 @@ import glob
 import numpy as np
 import golos as G
 import sdelat as S
-from lib import SR, band, bed, fade, gate, level, loud, modes, noise, pitch, put, read, rng, slow
+from lib import SR, band, bed, clean, fade, gate, level, loud, modes, noise, pitch, put, read, rng, slow
 from scipy.signal import fftconvolve
-from sobrat import AD, BL, creaks, dver, esc, govor, hoe, idut, kashel, one, shodka, sneg, solovey, stereo, stuki, voice, zima
+from sobrat import AD, BL, IA, creaks, dver, esc, govor, hoe, idut, kashel, one, shodka, sneg, solovey, stereo, stuki, voice, zima
 
 EAR = int(0.00035 * SR)  # звук сбоку приходит в дальнее ухо чуть позже
 
@@ -349,8 +349,18 @@ def h_lay():
     out = lay(11.0); [add(out, far(side(voice(k, k=q), p), 1900, 0.8), t, g) for k, q, p, t, g in (('3-180977-A', 0.86, 0.6, 0.05, 1), ('4-191687-A', 0.88, 0.8, 1.6, 0.6), ('3-180977-A', 0.88, 0.6, 3.6, 0.8), ('3-144028-A', 0.9, 0.4, 6.2, 0.45), ('3-180977-A', 0.85, 0.65, 8.9, 0.3))]; return even(out, -27)
 
 
+def pero(dur=11.5):
+    """Перо по бумаге, настоящая запись. Гул стола и комнаты под ним срезан, долгие остановки вырезаны: фраза проступает за полторы секунды, и в них должен быть скрип."""
+    x = clean(band(read(IA + 'WeisigerFile07.mp3', 203, 60), 1100, 9500), 0.12, 1.6)[SR:]; e = level(x, 350); x = x / (e + np.percentile(e, 60) * 0.5) ** 0.6; e = level(x, 350); on = np.flatnonzero(np.diff(np.concatenate([[0], (e > np.percentile(e, 55)).astype(int), [0]])))
+    runs = sorted(((b - a, a, b) for a, b in zip(on[::2], on[1::2]) if b - a > 0.7 * SR), reverse=True); out = np.zeros(int(dur * SR)); t = 0.0
+    for _, a, b in runs:
+        if t < dur: put(out, fade(x[a:b], 0.05, 0.05), t); t += (b - a) / SR - 0.05
+    assert t >= dur; return loud(fade(out, 0.03, 0.03), -24)
+
+
 # имя: (как собрать, громкость фона или None если уже выровнено, кбит/с)
 MAKE = {
+    'pero': (pero, None, 72),
     # начало, май 1800 года
     'f-nachalo': (f_nachalo, -30, 88), 'n-petuh': (n_petuh, None, 80), 'n-dver': (n_dver, None, 80), 'n-zov': (n_zov, None, 80), 'n-vedra': (n_vedra, None, 96),
     # страницы 1800 года
