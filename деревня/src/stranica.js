@@ -76,8 +76,9 @@ export class Page {
     for (const q of this.owed.splice(0)) if ((q.wait -= dt) > 0) this.owed.push(q); else this.voice(q.cue, q.left)
     const q = this.o.words[this.i]; if (!q) { if ((this.t += dt) > 1.6) this.live(); return } this.t += dt; const cues = q.cues || []; while (this.fired < cues.length && this.t >= cues[this.fired][0]) this.voice(cues[this.fired++])
     const left = wait(q) + ink(q) + stay(q) - this.t; const soon = this.o.words[this.i + 1]?.cues || []; while (this.ahead < soon.length && soon[this.ahead][0] < 0 && left <= -soon[this.ahead][0]) this.voice(soon[this.ahead++])
-    const fresh = this.ink.fresh(this.i); const a = wait(q); if (fresh && this.t < a) { this.ink.show(this.i, 1 - smooth(a - 0.9, a - 0.1, this.t)); return }
-    const f = clamp((this.t - a) / ink(q)); this.pen(f > 0 && f < 1); if (f > 0 && !q.told) { q.told = true; document.querySelector('#told').textContent = q.say } if (this.i || f > 0) this.ink.show(this.i + f); if (this.t > a + ink(q) + stay(q)) this.next()
+    const fresh = this.ink.fresh(this.i); const a = wait(q); // новый план: прежние слова ушли ещё до склейки, на чужой картине их быть не должно
+    if (fresh && this.t < a) { this.ink.show(this.i, q.shot ? 0 : 1 - smooth(a - 0.9, a - 0.1, this.t)); return }
+    const f = clamp((this.t - a) / ink(q)); this.pen(f > 0 && f < 1); if (f > 0 && !q.told) { q.told = true; document.querySelector('#told').textContent = q.say } if (this.i || f > 0) this.ink.show(this.i + f, this.o.words[this.i + 1]?.shot ? smooth(0, 0.8, left) : 1); if (this.t > a + ink(q) + stay(q)) this.next()
   }
   /** проступает: дописать разом; уже видно: дальше */
   hurry () { if (!this.on) { this.app.nebo.hurry(); return } if (this.phase === 'уход') return; const q = this.o.words[this.i]; if (!q) { this.t = 9; return } const a = wait(q); if (this.t < a + ink(q)) this.t = Math.max(this.t, this.t < a - 0.4 ? a - 0.4 : a + ink(q)); else this.next() }
