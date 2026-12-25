@@ -9,7 +9,7 @@ export class Way {
   static of (points) { const key = JSON.stringify(points); if (!known.has(key)) known.set(key, new Way(points)); return known.get(key) }
   constructor (points) { const curve = new T.CatmullRomCurve3(points.map(([x, y]) => V(x, 0, -y)), true, 'centripetal'); this.n = 480; this.pts = curve.getSpacedPoints(this.n); this.long = curve.getLength() }
   at (d, out) { const k = ((d / this.long) % 1 + 1) % 1 * this.n; const i = Math.floor(k); return out.lerpVectors(this.pts[i], this.pts[(i + 1) % (this.n + 1)], k - i) }
-  yaw (d) { this.at(d - 0.3, a1); this.at(d + 0.3, a2); return Math.atan2(a2.x - a1.x, a2.z - a1.z) }
+  yaw (d, e = 0.3) { this.at(d - e, a1); this.at(d + e, a2); return Math.atan2(a2.x - a1.x, a2.z - a1.z) }
   /** какое место тропы ближе всего к точке карты, метры от начала */
   near ([x, y]) { let best = 1e9; let at = 0; this.pts.forEach((p, i) => { const d = Math.hypot(p.x - x, p.z + y); if (d < best) { best = d; at = i } }); return at / this.n * this.long }
   /** сколько проходит тот, кто идёт на off метров левее: на повороте внутренний шагает короче */

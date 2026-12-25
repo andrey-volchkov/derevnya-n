@@ -6,7 +6,7 @@ import { V } from './core.js'
 const SOUTH = { to: 1 }; const a1 = V(0, 0, 0); const a2 = V(0, 0, 0)
 const SEE = 4.4; const NOW = 2.4; const STEP = 0.42; const MOST = 0.6 // с какого расстояния замечают друг друга, с какого уже не передумывают, насколько отступают вдвоём и самое большее, метры
 export class Crowd extends Folk {
-  constructor (pk, picture, land, list, teams = null, field = null) { const carts = [teams, field].filter(Boolean); super(pk, picture, land, [...list, ...carts.flatMap(q => q.crew())]); this.teams = teams; this.carts = carts; for (const q of carts) { q.shadow(this); this.meshes.push(...q.meshes) } this.met = new Map(); this.clock = null; this.free = this.men.filter(m => m.way && m.act.speed > 0.5 && !m.ride && !m.flock && !m.led && !m.tale && !m.party); for (const m of this.men) { m.side = 0; m.slip = 0; m.push = 0 } }
+  constructor (pk, picture, land, list, teams = null, field = null) { const carts = [teams, field].filter(Boolean); super(pk, picture, land, [...list, ...carts.flatMap(q => q.crew())]); this.teams = teams; this.carts = carts; for (const q of carts) { q.shadow(this); this.meshes.push(...q.meshes) } this.met = new Map(); this.clock = null; this.free = this.men.filter(m => m.way && m.act.speed > 0.5 && !m.ride && !m.flock && !m.led && !m.tale && !m.party); for (const m of this.men) { m.side = 0; m.aim = 0; m.slip = 0; m.push = 0 } }
   // при возе: сидит на передке или идёт рядом с лошадью. Место берёт у воза, шаг считает от пройденного возом пути
   aboard (m) { const { team: o, spot, sits, lies } = m.ride; const a = m.act; this.teams.point(o, ...spot, m.at); m.yaw = Math.atan2(o.cos, -o.sin); if (lies) { m.lean ??= [0, 0]; m.lean[0] = o.tilt; m.lean[1] = o.roll } else if (sits) m.at.y -= m.act === m.head.acts.sneg ? 0 : 0.45; else { m.at.y = this.land.height(m.at.x, m.at.z) + 0.045; m.ph = ((o.way / (a.speed * m.tall) / a.time + m.late) % 1 + 1) % 1 * a.frames } return m }
   // в партии пленных: место на большой дороге у каждого своё, сколько метров позади головы и сколько правее середины. У края куска, где дорога уже в дымке, человека не видно
@@ -34,7 +34,7 @@ export class Crowd extends Folk {
       }
       const k = Math.min(1, (SEE - d) / (SEE - 1.5)); const p = k * k * (3 - 2 * k) * STEP; if (j < L.length) { a.push += p * q.a; b.push += p * q.b } else a.push += 1.6 * p * q.a
     }
-    for (const m of L) { const to = Math.max(-MOST, Math.min(MOST, m.push)); if (jump) { m.side = to; m.slip = 0; continue } for (let left = dt * m.go; left > 1e-6; left -= 0.02) { const h = Math.min(left, 0.02); m.slip += (16 * (to - m.side) - 8 * m.slip) * h; m.side += m.slip * h } }
+    for (const m of L) { const to = Math.max(-MOST, Math.min(MOST, m.push)); if (jump) { m.side = m.aim = to; m.slip = 0; continue } for (let left = dt * m.go; left > 1e-6; left -= 0.02) { const h = Math.min(left, 0.02); m.aim += (to - m.aim) * 6 * h; m.slip += (16 * (m.aim - m.side) - 8 * m.slip) * h; m.side += m.slip * h } }      // aim: решил отступить, но не рывком, иначе тело за один кадр дёргается вбок
   }
   update (t, ...a) {
     for (const q of this.carts) q.update(t, ...a); this.tale?.step?.(t); this.part(t); super.update(t, ...a)
