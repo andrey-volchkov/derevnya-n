@@ -19,21 +19,22 @@ const CART = [96, -51]; const LEAVES = 11.2               // где бричка
 const DUSK = { uSunC: [3.95, 1.82, 0.504], uSkyC: [0.368, 0.385, 0.846], uLowC: [0.33, 0.27, 0.18], uHazeA: [0.598, 0.396, 0.446], uHazeB: [1.299, 0.576, 0.234], uHaze: [90, 760, 0.94] }; const NAMES = Object.keys(DUSK)
 
 // Прежний год A снят, новый год B живой. uAt: на каком расстоянии от нас сейчас тень, метры. Новое видно там, где и прежняя, и новая вещь дальше неё: ближнее дерево стоит целиком, пока тень до него не дойдёт
-const FRONT = /* glsl */`uniform sampler2D uA, uAd, uB, uBd; uniform mat4 uInv; uniform float uAt;
+const FRONT = /* glsl */`uniform sampler2D uA, uAd, uB, uBd; uniform mat4 uInv; uniform float uAt, uGone;
 vec3 spot(float z) { vec4 h = uInv * vec4(vec3(vUv, z) * 2. - 1., 1.); return h.xyz / h.w; }
+// uGone: у самых ног тень растаяла, иначе ближнее дерево посветлело бы рывком
 // на сколько тень прошла эту точку: логарифм, потому что вдали метры сжаты. Край рваный, крупными мазками
 float past(vec3 P, float z) { if (z >= 1.) return 9.; vec2 d = P.xz - uEye.xz; return log(max(length(d), 1.) / uAt) + (textureLod(uFluff, P.xz / 210., 0.).r - .5) * .34 + (vn(P.xz * .16 + P.y * .22) - .5) * .13; }
 void main() { float za = textureLod(uAd, vUv, 0.).r, zb = textureLod(uBd, vUv, 0.).r, a = past(spot(za), za), b = past(spot(zb), zb), m = smoothstep(-.012, .012, min(a, b)); vec3 c = mix(textureLod(uA, vUv, 0.).rgb, textureLod(uB, vUv, 0.).rgb, m);
   // сама тень: гуще всего на стыке, впереди сходит на нет быстро, позади тает долго
-  float x = mix(a, b, m), dark = x > 8. ? 0. : smoothstep(-.85, -.06, x) * (1. - smoothstep(.10, 1.25, x)); c *= mix(vec3(1.), vec3(.50, .54, .68), dark);
+  float x = mix(a, b, m), dark = x > 8. ? 0. : smoothstep(-.85, -.06, x) * (1. - smoothstep(.10, 1.25, x)); c *= mix(vec3(1.), vec3(.50, .54, .68), dark * (1. - uGone));
   o = vec4(c, 1.); gl_FragDepth = m > .5 ? zb : za; }`
 
 class Front {
-  constructor () { this.pass = new Pass(FRONT, { uA: { value: null }, uAd: { value: null }, uB: { value: null }, uBd: { value: null }, uInv: { value: new T.Matrix4() }, uAt: { value: 0 } }); Object.assign(this.pass.m, { depthTest: true, depthWrite: true, depthFunc: T.AlwaysDepth }); this.rt = null }
+  constructor () { this.pass = new Pass(FRONT, { uA: { value: null }, uAd: { value: null }, uB: { value: null }, uBd: { value: null }, uInv: { value: new T.Matrix4() }, uAt: { value: 0 }, uGone: { value: 0 } }); Object.assign(this.pass.m, { depthTest: true, depthWrite: true, depthFunc: T.AlwaysDepth }); this.rt = null }
   size (w, h) { this.free(); this.rt = target(w, h, 0) }
   free () { this.rt?.depthTexture.dispose(); this.rt?.dispose(); this.rt = null }
   gone () { this.free(); this.pass.m.dispose() }
-  run (renderer, camera, a, b, at) { const u = this.pass.u; u.uA.value = a.texture; u.uAd.value = a.depthTexture; u.uB.value = b.texture; u.uBd.value = b.depthTexture; u.uAt.value = at; u.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); this.pass.run(renderer, this.rt); return this.rt }
+  run (renderer, camera, a, b, at, gone) { const u = this.pass.u; u.uA.value = a.texture; u.uAd.value = a.depthTexture; u.uB.value = b.texture; u.uBd.value = b.depthTexture; u.uAt.value = at; u.uGone.value = gone; u.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); this.pass.run(renderer, this.rt); return this.rt }
 }
 
 export class Chugunka {
@@ -93,7 +94,7 @@ export class Chugunka {
     const { app, old } = this; const { camera, renderer } = app; if (!this.w) this.size(renderer.domElement.width, renderer.domElement.height); if (!old) return app.view.draw(); if (!this.new) return dressed(old.garb, () => old.view.draw())
     if (!this.shot) dressed(old.garb, () => { this.shot = old.view.shoot() })
     // по экрану тень идёт почти ровно: считаем угол вниз от горизонта, метры из него
-    const u = clamp((this.t - WAVE) / (OVER - WAVE)); const down = (0.35 + 41 * u ** 1.7) * RAD; app.view.oil(this.front.run(renderer, camera, this.shot, app.view.shoot(), 17 / Math.tan(down)))
+    const u = clamp((this.t - WAVE) / (OVER - WAVE)); const down = (0.35 + 41 * u ** 1.7) * RAD; app.view.oil(this.front.run(renderer, camera, this.shot, app.view.shoot(), 17 / Math.tan(down), smooth(OVER - 1.7, OVER - 0.1, this.t)))
   }
 
   // год встаёт в небе над горизонтом и тает
