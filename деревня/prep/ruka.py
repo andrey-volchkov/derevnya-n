@@ -49,8 +49,12 @@ class Hand:
         s.hands(); g = s.g; P = np.asarray(P, float)
         if along: P = P.transpose(1, 0, 2); N = None if N is None else N.transpose(1, 0, 2); out = -out if N is None else out
         a, b = P.shape[:2]; e0 = P[1:, :-1] - P[:-1, :-1]; e1 = P[:-1, 1:] - P[:-1, :-1]; e2 = P[1:, 1:] - P[1:, :-1]; e3 = P[1:, 1:] - P[:-1, 1:]; A = (np.linalg.norm(np.cross(e0, e1), axis=-1) + np.linalg.norm(np.cross(e2, e3), axis=-1)).ravel() / 2
-        n = max(3, int(round(A.sum() * cover / (4 * L * W * .62)))); c = np.cumsum(A) / A.sum(); q = np.searchsorted(c, (np.arange(n) + g.uniform(0, 1, n)) / n).clip(0, len(A) - 1); i, j = np.divmod(q, b - 1); u, v = i + g.uniform(0, 1, n), j + g.uniform(0, 1, n)
-        rows = np.r_[np.zeros((1, b)), np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=-1), 0)]; m = v.astype(int); f = v - m; far = lambda t: mix(rows[..., None], t, v)[:, 0]; whole = far(np.full(n, a - 1.)); half = np.minimum(L * g.uniform(.72, 1.22, n), whole * .48)
+        closed = np.allclose(P[:, 0], P[:, -1], atol=1e-6); n = max(3, int(round(A.sum() * cover / (4 * L * W * .62)))); c = np.cumsum(A) / A.sum(); q = np.searchsorted(c, (np.arange(n) + g.uniform(0, 1, n)) / n).clip(0, len(A) - 1); i, j = np.divmod(q, b - 1); u, v = i + g.uniform(0, 1, n), j + g.uniform(0, 1, n); wide = W * g.uniform(.88, 1.14, n)
+        # и вбок тоже: у края вещи мазок отступает на свою ширину, а на ребре становится тоньше. Поэтому цвет не заходит на соседнюю вещь и край у вещи чистый
+        side = np.c_[np.zeros(a), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=-1), 1)][np.round(u).astype(int)]; span = side[:, -1]; to = lambda x: np.array([np.interp(x[k], side[k], np.arange(b)) for k in range(n)]); s_ = np.array([np.interp(v[k], np.arange(b), side[k]) for k in range(n)])
+        if not closed: wide = np.minimum(wide, span * .5); s_ = np.clip(s_, np.minimum(wide * .92, span / 2), np.maximum(span - wide * .92, span / 2)); v = np.minimum(to(s_), b - 1.001)
+        for _ in range(4): l_, r_ = s_ - wide, s_ + wide; l_, r_ = (l_ % np.maximum(span, 1e-9), r_ % np.maximum(span, 1e-9)) if closed else (np.maximum(l_, 0), np.minimum(r_, span)); sag = np.linalg.norm((mix(P, u, to(l_)) + mix(P, u, to(r_))) / 2 - mix(P, u, v), axis=-1); wide = np.where(sag > .22 * wide, wide * .68, wide)
+        rows = np.r_[np.zeros((1, b)), np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=-1), 0)]; m = v.astype(int); f = v - m; far = lambda t: mix(rows[..., None], t, v)[:, 0]; whole = far(np.full(n, a - 1.)); half = np.minimum(L * g.uniform(.84, 1.14, n), whole * .48)
         # мазок не вылезает за край и не торчит на сгибе: концы ищем на самой поверхности, а где она круто гнётся, мазок короче
         d = far(u); d = d if loop else np.clip(d, half, np.maximum(whole - half, half)); tab = np.linspace(0, a - 1, 65); R = np.stack([mix(rows[..., None], np.full(n, t), v)[:, 0] for t in tab]); find = lambda x: np.array([np.interp(x[k], R[:, k], tab) for k in range(n)])
         def ends(h):
@@ -61,18 +65,19 @@ class Hand:
         for _ in range(3):
             A_, B_ = ends(half); sag = np.linalg.norm((A_ + B_) / 2 - p, axis=-1); half = np.where(sag > .16 * half, half * .66, half)
         A_, B_ = ends(half); x = B_ - A_; half = np.maximum(np.linalg.norm(x, axis=-1) / 2, W * .8); x = nrm(x); m = field(P) if N is None else np.asarray(N, float); m = nrm(mix(m, u, v)) * out; flat = nrm(mix(field(P), u, v)); y = np.cross(flat, x); t = g.normal(0, turn, n)[:, None]; x = nrm(x * np.cos(t) + y * np.sin(t)); m = nrm(m - x * (m * x).sum(-1, keepdims=True)); U, V = u / (a - 1), v / (b - 1); U, V = (V, U) if along else (U, V)
-        T = s.tone(cols); w = np.clip((noise(p, int(g.integers(1 << 30)), clump) * .55 + g.uniform(-.45, .45, n)) * .5 + .5, 0, .999); C = T[(w * len(T)).astype(int)] * g.uniform(.96, 1.04, n)[:, None]
+        T = s.tone(cols); w = np.clip((noise(p, int(g.integers(1 << 30)), clump) * .80 + g.uniform(-.22, .22, n)) * .5 + .5, 0, .999); C = T[(w * len(T)).astype(int)] * g.uniform(.975, 1.025, n)[:, None]      # тон меняется пятнами, а не от мазка к мазку, иначе вещь рябит
         if paint is not None: C = paint(U, V, C)
-        ok = np.ones(n, bool) if keep is None else keep(U, V); k = int(ok.sum()); s.dabs.append(np.c_[p[ok] + m[ok] * seat, g.uniform(0, 1, k), x[ok], half[ok], m[ok], (np.minimum(W * g.uniform(.78, 1.25, n), half * .8))[ok], C[ok], np.full((k, 3), (1., shine, face))])
+        ok = np.ones(n, bool) if keep is None else keep(U, V); k = int(ok.sum()); s.dabs.append(np.c_[p[ok] + m[ok] * seat, g.uniform(0, 1, k), x[ok], half[ok], m[ok], np.minimum(wide, half * .8)[ok], C[ok], np.full((k, 3), (1., shine, face))])
     def stroke(s, p, d, n, col, L=.05, W=.012, shine=0., face=.2):
         """один мазок своей рукой: блик, корешок, полоска"""
         s.hands(); s.dabs.append(np.r_[p, s.g.uniform(0, 1), nrm(np.asarray(d, float)), L, nrm(np.asarray(n, float)), W, s.tone(col)[0], 1., shine, face][None])
     def trail(s, P, N, cols, L=.05, W=.010, gap=.15, shine=0., face=.05, lay=.006):
-        """мазки друг за другом вдоль линии: полоса на ткани, ободок. gap: сколько мазков кисть пропустила"""
+        """мазки друг за другом вдоль линии: полоса на ткани, ободок. gap: сколько мазков кисть пропустила. При gap=0 линия сплошная и ровная: так обводят край, чтобы вещь читалась"""
         P = np.asarray(P, float); N = nrm(np.asarray(N, float)); r = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; q = 0.
         while q < r[-1]:
-            if s.g.random() > gap: at = lambda t: np.array([np.interp(t, r, P[:, k]) for k in range(3)]); a, b = at(max(q - L * .7, 0)), at(min(q + L * .7, r[-1])); n = np.array([np.interp(q, r, N[:, k]) for k in range(3)]); s.stroke(at(q) + nrm(n) * lay, b - a, n, s.one(cols), L * s.g.uniform(.8, 1.15), W * s.g.uniform(.75, 1.25), shine, face)
-            q += L * s.g.uniform(1.0, 1.5)
+            if s.g.random() > gap: at = lambda t: np.array([np.interp(t, r, P[:, k]) for k in range(3)]); l = next((l for l in (L, L * .7, L * .5, L * .36) if np.linalg.norm((at(max(q - l * .7, 0)) + at(min(q + l * .7, r[-1]))) / 2 - at(q)) < .12 * l), L * .36); a, b = at(max(q - l * .7, 0)), at(min(q + l * .7, r[-1])); n = np.array([np.interp(q, r, N[:, k]) for k in range(3)]); s.stroke(at(q) + nrm(n) * lay, b - a, n, s.one(cols), l * s.g.uniform(.9, 1.1), W * (s.g.uniform(.92, 1.08) if gap == 0 else s.g.uniform(.82, 1.18)), shine, face)
+            else: l = L
+            q += l * (s.g.uniform(.9, 1.1) if gap == 0 else s.g.uniform(1.0, 1.4))
     def ring(s, M, r, z, k=(1, 1), n=25): t = np.linspace(0, TAU, n); q = np.stack([r * k[0] * np.cos(t), r * k[1] * np.sin(t), np.full(n, float(z))], -1); return put(q, M)
     def hoop(s, M, r, z, cols, L=.03, W=.009, gap=.1, shine=0., face=.2, k=(1, 1)):
         """ободок вокруг посуды"""
@@ -89,23 +94,24 @@ class Hand:
     def gleam(s, seed=0, k=.34):
         """металл: по кругу идут светлые и тёмные столбы, как отражения"""
         f = np.random.default_rng(seed).uniform(0, TAU, 2); return lambda u, v, c: c * (1 + k * np.clip(np.sin(v * TAU * 3 + f[0] + .5 * np.sin(u * 7)) + .7 * np.sin(v * TAU * 5 + f[1]), -1.2, 1.5))[:, None]
-    def pot(s, prof, cols, M=None, n=20, wob=.022, lean=.012, L=.05, W=.016, cover=2.4, shine=0., along=1, paint=None, kind=0, dark=.74, face=.22, bare=False):
+    def pot(s, prof, cols, M=None, n=20, wob=.022, lean=.012, L=.05, W=.016, cover=2.4, shine=0., along=1, paint=None, kind=0, dark=.90, face=.10, bare=False):
         """посуда: контур чуть дышит, ось чуть гуляет"""
         g = s.g; prof = np.asarray(prof, float); f = g.uniform(0, TAU, 5); t = np.linspace(0, TAU, n + 1); z = prof[:, 1]; h = np.ptp(z) + 1e-6; w = (z - z.min()) / h; r = prof[:, :1] * (1 + wob * (np.sin(2 * t + f[0] + 2 * w[:, None]) + .6 * np.sin(3 * t + f[1] - 3 * w[:, None]) + .5 * np.sin(5 * w[:, None] + f[2])))
         P = put(np.stack([r * np.cos(t) + (lean * h * np.sin(2.2 * w + f[3]))[:, None], r * np.sin(t) + (lean * h * np.sin(2.6 * w + f[4]))[:, None], np.repeat(z[:, None], n + 1, 1) + wob * .25 * prof[:, :1] * np.sin(t + f[1])], -1), M); s.grid(P, kind, col=s.under(cols, dark), smooth=True)
         if not bare: s.brush(P, cols, min(L, max(prof[:, 0].max() * .75, .012)), W, cover, along, shine=shine, face=face, paint=paint, out=-1, loop=along == 1)
         return P
-    def lump(s, c, r, cols, M=None, wob=.05, n=(9, 14), L=.05, W=.018, cover=2.4, shine=0., paint=None, along=1, flat=0., dark=.74, face=.25):
+    def lump(s, c, r, cols, M=None, wob=.05, n=(9, 14), L=.05, W=.018, cover=2.4, shine=0., paint=None, along=1, flat=0., dark=.90, face=.10):
         """хлеб, яблоко, камень. flat: насколько осела снизу"""
         r = np.broadcast_to(np.asarray(r, float), 3); p, t = np.meshgrid(np.linspace(-math.pi / 2, math.pi / 2, n[0]), np.linspace(0, TAU, n[1]), indexing='ij'); Q = np.stack([np.cos(t) * np.cos(p), np.sin(t) * np.cos(p), np.sin(p)], -1); Q *= (1 + wob * noise(Q, int(s.g.integers(1 << 30)), .8))[..., None]; Q[..., 2] = np.where(Q[..., 2] < 0, Q[..., 2] * (1 - flat), Q[..., 2])
         P = put(Q * r + c, M); s.grid(P, 0, col=s.under(cols, dark), smooth=True); s.brush(P, cols, min(L, r.max() * .7), W, cover, along, shine=shine, face=face, paint=paint, out=-1, loop=along == 1); return P
-    def bar(s, c, size, cols, M=None, wob=.006, p=5., n=16, m=None, L=.09, W=.018, cover=1.6, kind=0, dark=.80, shine=0., taper=1., face=.06, turn=.06, paint=None, bend=0., keep=None):
+    def bar(s, c, size, cols, M=None, wob=.006, p=5., n=16, m=None, L=.09, W=.018, cover=1.6, kind=0, dark=.90, shine=0., taper=1., face=.06, turn=.06, paint=None, bend=0., keep=None):
         """брусок с мятыми скруглёнными рёбрами: доска, ножка, книга. Длинная сторона любая, мазки вдоль неё"""
         g = s.g; size = np.asarray(size, float); ax = int(np.argmax(size)); o = [i for i in range(3) if i != ax]; len_ = size[ax]; m = m or max(3, min(14, int(len_ / .16) + 2)); t = np.linspace(0, TAU, n + 1); e = 2 / p; cr = np.stack([np.sign(np.cos(t)) * np.abs(np.cos(t)) ** e, np.sign(np.sin(t)) * np.abs(np.sin(t)) ** e], -1); w = np.linspace(-.5, .5, m); w = np.r_[-.5, w, .5]; k = np.r_[0, np.full(m, 1.), 0]; k[1] = k[-2] = .93; q = noise(np.c_[w * len_ * 3, 0 * w], int(g.integers(1 << 30))) ; b = np.sin(math.pi * (w + .5)) * bend
         P = np.zeros((m + 2, n + 1, 3)); P[..., ax] = (w * len_)[:, None]
         for i, a in enumerate(o): P[..., a] = cr[:, i] * size[a] / 2 * (k * np.linspace(1, taper, m + 2))[:, None] + (q * wob)[:, None] * (1 if i else -.7) + (b[:, None] if a == 2 else 0)
         P += noise(P, int(g.integers(1 << 30)), 6.)[..., None] * wob * .5 * np.where(np.arange(3) == ax, 1.5, 1.); P = put(P + c, M); a0 = np.linspace(0, float(np.sum(size[o]) * 2), n + 1); uv = np.stack(np.broadcast_arrays((w * len_)[:, None] + g.uniform(0, 40), a0[None] + g.uniform(0, 40)), -1); out = 1 if np.linalg.det(np.eye(3)[[o[0], o[1], ax]]) > 0 else -1
-        s.grid(P, kind, uv=uv, col=s.under(cols, dark), smooth=True, flip=out > 0); s.brush(P, cols, min(L, len_ * .42), W, cover, 0, turn, shine, face, paint, keep, -out); return P
+        s.grid(P, kind, uv=uv, col=s.under(cols, dark), smooth=True, flip=out > 0); cap = (.5 - 1.02 / (m + 1)) if size[o].min() < 2.5 * W else 1.
+        s.brush(P, cols, min(L, len_ * .42), W, cover, 0, turn, shine, face, paint, lambda u, v: (np.abs(u - .5) < cap) & (True if keep is None else keep(u, v)), -out); return P      # у тонкой доски торец мазками не трогаем: мазок шире него и лёг бы на соседнюю вещь
     def slab(s, c, d, r, cols, M=None, wob=.03, n=16, rings=4, L=.045, W=.017, cover=2.2, paint=None, dark=.85, shine=0., side=(1., 0, 0), keep=None):
         """плоский срез: круг с неровным краем. Мазки поперёк, а не по кругу"""
         d = nrm(np.asarray(d, float)); u = nrm(np.cross(np.cross(d, side), d)); w = np.cross(d, u); t = np.linspace(0, TAU, n + 1); f = s.g.uniform(0, TAU, 2); q = np.linspace(0, 1, rings + 1)[:, None]; R = r * q * (1 + wob * (np.sin(2 * t + f[0]) + .6 * np.sin(5 * t + f[1])) * q); P = np.asarray(c, float) + (R * np.cos(t))[..., None] * u + (R * np.sin(t))[..., None] * w; P = put(P, M); s.grid(P, 0, col=s.under(cols, dark), smooth=True); s.brush(P, cols, min(L, r * .6), W, cover, 1, .20, shine, .05, paint, keep, 1, loop=True); return P
