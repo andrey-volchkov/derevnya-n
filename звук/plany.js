@@ -26,3 +26,6 @@ export const ZAPAS = {
   'str-loshadi': swap('str-loshadi', 26, [{ t: 26.1, once: 'l-rzhet' }])
 }
 for (const P of Object.values(ZAPAS)) { const b = P.plan.find(p => 'bed' in p && !p.id); const last = P.plan.filter(p => p.once).at(-1); b.t = Math.max(b.t, last.t + 5) }
+
+// Лавочка у воды, 1898 год: идём к ней, слушаем, уходим. Место здесь пробное, настоящее ставит сцена
+export const LAVKA = { god: 1898, sec: 150, eye: [-38, -14, 2, 180], places: { chitaet: [[-38, -57, 1.2]] }, plan: [{ t: 0, scene: null }, ...Array.from({ length: 41 }, (_, i) => ({ t: 1 + i * 0.25, hear: [-38, -14 - i * 0.75, 2, 180] })), ...Array.from({ length: 41 }, (_, i) => ({ t: 128 + i * 0.25, hear: [-38, -44 + i * 0.75, 2, 0] }))] }
