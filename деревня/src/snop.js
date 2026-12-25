@@ -68,8 +68,7 @@ export class Snop {
     this.song(1); choice.wait(AT, 7)
     if (!again) { this.mown = 0; choice.say('Последний сноп'); this.fly(NEAR); await this.wait(this.app.calm ? 4 : 8.5) }
     choice.cloud(1); if (!nebo.on) this.fly(OVER); await this.wait(again ? 1.6 : 4.2)
-    // песня зрителя вместо той, что поют в поле: двух сразу не надо. Кончилась раньше ответа: снова поют в поле
-    if (this.app.chant?.('in', () => { if (choice.on && !this.sings) this.song(1) })) this.song(0)
+    this.chant()
     const { key, own } = await choice.ask({ line: 'Последний сноп. Кому его нести?', places: PLACES, from: OVER, glow: true, byDefault: 'barin', minute: 60, aim: k => this.turnTo(k), hold: (f, k) => { this.first.grip = GRIPS[ANSWERS[k].grip]; this.raise = f } }); await this.go(key, own)
   }
 
@@ -94,6 +93,10 @@ export class Snop {
   end () { this.app.nebo.stop(); this.timers = []; this.app.choice.close(); this.raise = 0; this.state = 'вышли'; this.song(this.there ? 0.35 : 1); if (!this.there) this.app.nebo.evening = 0; this.app.stage('free') }
 
   // ---------------------------------------------------------------- песня идёт вместе со снопом
+  // на вопросе песня зрителя вместо той, что поют в поле: двух сразу не надо. Кончилась раньше ответа: снова поют в поле
+  chant () { if (this.app.chant?.('in', () => { if (this.app.choice.on && !this.sings) this.song(1) })) this.song(0) }
+  /** звук включили, когда вопрос уже задан */
+  heard () { if (this.app.choice.on && this.state === 'сноп') this.chant() }
   song (k) { this.sings = k; this.tune() }
   fadeSong () { this.sings = 0.35; this.tune() }
   tune () { const s = this.app.zvuk?.list.find(q => q.id === 'pesnya'); if (!s) return; if (!this.score) { this.score = s; this.loud = s.gainTo; s.at = [[...AT]]; s.spot = null; s.next = Math.min(s.next, this.app.zvuk.ctx.currentTime + 0.5); s.went = true; s.wait = [3, 7] } s.gainTo = this.loud * this.sings; const { nebo } = this.app; const k = nebo.on && this.state === 'небо' ? smooth(0.8, 7, nebo.t) : this.there ? 1 : 0; const to = this.answer?.homes[0] || AT; for (const i of [0, 1]) s.at[0][i] = AT[i] + (to[i] - AT[i]) * k }
