@@ -17,13 +17,14 @@ if YR:
         A = np.array(path, float); l = np.r_[0, np.cumsum(np.hypot(*np.diff(A, axis=0).T))]; full = l[len(P.RAVINE) - 1]; t = min(full * k, l[-1]); n = np.searchsorted(l, t); f = (t - l[n - 1]) / (l[n] - l[n - 1]); return [tuple(a) for a in A[:n]] + [tuple(A[n - 1] + (A[n] - A[n - 1]) * f)]
     RAV = _cut(P.RAVINE + P.RAV1950[1:], LST.RAVLEN[YR])
     PH = {i: LST.phase(rows, YR) for i, rows in LST.Y.items()}; CO = {c[0]: LST.phase(c[4], YR) for c in LST.C}; PIC = {i for i, p in PH.items() if p and p[2] == "pic"}; OV = LST.stoves(YR); BASE = {h["id"]: h for h in P.yards()}; OLDXY = {(x, y): f"к{i + 1}" for i, (x, y, _) in enumerate(P.OLD)}
-    LIFE = {1800: .6, 1812: .6, 1825: .7, 1837: .7, 1849: .7, 1861: .8, 1873: .9, 1933: .12, 1938: .6, 1942: .3, 1943: .2, 1944: 0., 1950: .4}.get(YR, 1.)
+    LIFE = {1800: .6, 1812: .6, 1837: .7, 1861: .8, 1873: .9, 1933: .12, 1938: .6, 1942: .3, 1943: .2, 1944: 0., 1950: .4}.get(YR, 1.)
     WAR_ = YR == 1944; FRONT = YR in (1943, 1944)      # 1943: начало остановки, полдеревни стоит; 1944: её конец, одни печи
     TRENCH = [[(-13, 9), (-9, 13.5), (-11, 18), (-6, 22), (-8, 27), (-2, 31), (-4, 37)], [(20, -20), (26, -17), (31, -21), (38, -18), (45, -23), (52, -20)], [(-20, 74), (-14, 78), (-9, 73), (-2, 77), (4, 72)], [(98, 20), (94, 27), (99, 33), (94, 40), (98, 47)]] if FRONT else []
-    if YR == 1943: TRENCH = [TRENCH[0][:3], TRENCH[1], TRENCH[3]]      # пока избы у дуба стоят, окоп идёт только до забора
+    if YR == 1943: TRENCH = [TRENCH[0][:3], TRENCH[1], TRENCH[3]]      # пока избы у дуба стоят, окоп только у самого ствола
     _c = np.random.default_rng(43); CRAT = [(float(_c.uniform(-110, 130)), float(_c.uniform(-45, 150)), float(_c.uniform(1.4, 3.4))) for _ in range(75)] + [(q["x"], q["y"], 4.5) for q in LST.rows() if q["место"] == "воронка" and q["обычно"]] if WAR_ else []
 else: PH = {}; CO = {}; PIC = {f"к{i}" for i in range(1, 10)}; OV = []; LIFE = 1.; WAR_ = FRONT = False; TRENCH = []; CRAT = []
 has = lambda k: not YR or CO.get(k) is not None
+mid_ = lambda: P.MIDDLE73 if YR >= 1873 else P.MIDDLE
 
 
 def era_yards():
@@ -78,15 +79,15 @@ class Big(World):
         X, Y = np.meshgrid(np.arange(-180., 100, 2), np.arange(-86., -36, 2)); m = s.raw(X, Y) < P.WATER + .75; lines.append((np.c_[X[m], Y[m]], US.SHORE))
         s.mid = [m_ for m_ in P.MIDDLE0 if m_[-1] >= YR]; lines.append((d(P.SHORE), .8))
         spots = circle(*P.OAK, 6.5) + circle(-20, -1, 9) + circle(*P.CHURCH, 15) + circle(*P.CEM[:2], 17) + circle(*P.INN, 18) + circle(66, -4, 2.2) + circle(6, -30, 2.2) + circle(56, 47, 2.2)
-        spots += circle(*P.MIDWELL, 4)      # лужайка посередине: колодец встанет сюда в 1801-м
-        spots += [(q["x"], q["y"], 9. if q["вид"] != "общая" else 4.) for q in LST.V if (q["с"] or 0) <= YR <= (q["по"] or 1950) and (q["вид"] != "общая" and q["место"] != "к8" or q["место"] in ("колодец", "крест", "печи", "кузница2", "кузница3", "двор2"))]      # здесь встанут постройки других решений
+        spots += circle(30, 53, 4)      # лужайка посередине, на ней колодец
+        if YR >= 1873: spots += circle(*P.MIDWELL, 3.5) + circle(101, 8, 4) + circle(133, -2, 4) + circle(140, 128, 4)      # место у колодца и пустыри у большой дороги: с ними участки как в готовой сцене 1898 года
+        spots += [(q["x"], q["y"], 9. if q["вид"] != "общая" else 4.) for q in LST.V if (q["с"] or 0) <= YR <= (q["по"] or 1950) and (q["вид"] != "общая" and q["место"] != "к8" or q["место"] in ("печи",))]      # здесь встанут постройки других решений
         if has("кузница"): spots += circle(*P.SMITHY, 9)
         if has("баня"): spots += circle(16, -52, 4)
         if has("школа"): spots += circle(*P.SCHOOL, 12)
         if has("коровник"): spots += circle(75, 66, 22)
         if has("сад"): spots += circle(*P.GARDEN[:2], 14)
-        if has("забор"): lines.append((d(P.FENCE), .8))
-        if 1861 <= YR <= 1942 or YR == 1950: spots += [(x, y, max(hu, hv) + 1.5) for kd, x, y, _, hu, hv, _ in P.MIDDLE if YR != 1950 or kd != "orchard"]
+        if 1861 <= YR <= 1942 or YR == 1950: spots += [(x, y, max(hu, hv) + 1.5) for kd, x, y, _, hu, hv, _ in mid_() if YR != 1950 or kd != "orchard"]
         kin = lambda h: dict(h, kind="srub") if h["id"] in fresh else h
         s.plot = US.plots([kin(h) for h in s.Y], lines, spots) if home else {}; big = {"к2", "к5", "к9", "в3", "в6", "н5", "ц3", "з7", "о4", "о5", "п1"}
         for h in home:
@@ -462,7 +463,7 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
             p = loc(r.choice([-1, 1]) * (L / 2 + r.uniform(2, 5)), r.uniform(-5, -2))
             if clear(*p, 1, own, 2.5): T("willow" if r.random() < .6 else "birch", 3 if i % 2 else 4 if r.random() < .5 else 5, *p, r.uniform(.8, 1.25)) if False else TR.setdefault(("willow", 3 + i % 2) if i % 3 else ("birch", 5), []).append((*p, H(*p) - .05, r.uniform(.8, 1.2) if i % 3 else r.uniform(.6, .8), r.random() * TAU))
     r = r_main if not YR else np.random.default_rng(1899)
-    # сад Бровиных у оврага и забор Жердевых к дубу
+    # сад у оврага; забор к дубу был только на картинке 1898 года
     gx_, gy_, ga, gb = P.GARDEN
     for i in range(6):
         for j in range(6):
@@ -470,15 +471,14 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
             if YR: g_ = CO["сад"][0] if CO["сад"] else None; sc = 0 if g_ is None else (.8 if (i, j) in ((1, 1), (2, 3), (3, 1), (1, 4), (4, 4)) else 0) if g_ == 1837 else (.55 if YR == 1861 else sc) if g_ == 1861 else (1. if (i, j) == (2, 2) else 0) if g_ == 1943 else (1.3 if (i, j) == (2, 2) else .5 if (i + j) % 2 else 0)
             if sc and P.near(x, y, rav)[0] > 9: T("apple", 1 + (i + j) % 3, x, y, sc)
     if not YR or 1861 <= YR <= 1941 or YR == 1950: FEN.append([(gx_ + ga, gy_ - gb - 1.5), (gx_ - ga, gy_ - gb - 1.5), (gx_ - ga, gy_ + gb + 1), (gx_ + ga, gy_ + gb + 1)])
-    if YR and CO["забор"] and YR < 1873: POL.append((P.FENCE, .05))
-    for (ax, ay), (bx, by) in (zip(P.FENCE[:-1], P.FENCE[1:]) if not YR or (CO["забор"] and YR >= 1873) else ()):
+    for (ax, ay), (bx, by) in (zip(P.FENCE[:-1], P.FENCE[1:]) if not YR else ()):
         l = math.hypot(bx - ax, by - ay); a = math.atan2(by - ay, bx - ax); n = int(l / .21)
         for i in range(n):
             t = (i + .5) / n; x, y = ax + (bx - ax) * t, ay + (by - ay) * t; h_ = 1.75 + r.normal(0, .05)
             if not (-10.6 < x < -10.1): B.box((x, y, H(x, y) + h_ / 2), (.19, .035, h_), mi["grey"], rot=(0, r.normal(0, .015), a))
         for q in (.45, 1.4): B.box(((ax + bx) / 2, (ay + by) / 2 + .05, (H(ax, ay) + H(bx, by)) / 2 + q), (l, .06, .10), mi["grey"], rot=(0, -math.atan2(H(bx, by) - H(ax, ay), l), a))
     for y in (P.OAK[1] - 2.2, P.OAK[1] + 2.2): x = P.OAK[0] + 1.; B.box((x, y, H(x, y) + .46), (2., .36, .07), mi["wood"]); [B.box((x + q, y, H(x, y) + .2), (.1, .3, .45), mi["wood"]) for q in (-.7, .7)]
-    for kd, x, y, a, hu, hv, n in (P.MIDDLE if not YR or 1861 <= YR <= 1942 else [m_ for m_ in P.MIDDLE if m_[0] != "orchard"] if YR == 1950 else []):
+    for kd, x, y, a, hu, hv, n in (mid_() if not YR or 1861 <= YR <= 1942 else [m_ for m_ in mid_() if m_[0] != "orchard"] if YR == 1950 else []):
         cq, sq = math.cos(a), math.sin(a)
         if kd == "orchard":
             for j in range(n): u, v = r.uniform(-hu, hu), r.uniform(-hv, hv); T("apple", 1 + j % 3, x + u * cq - v * sq, y + u * sq + v * cq, r.uniform(1.2, 1.9))
@@ -541,7 +541,7 @@ def build(cam, az, fov, dq=1., grid=None, far=190., near=20.):
     for i in range(6):
         for j in range(4 if not YR or mg_ is not None else 0): u, w = -14 + i * 6.5, 14 + j * 6; (YR and mg_ == 1873 and i > 2) or T("apple", 1 + (i + j) % 3, x + u * math.cos(rz) - w * math.sin(rz), y + u * math.sin(rz) + w * math.cos(rz), r.uniform(1.3, 1.7) * (.35 if YR == 1800 else .8 if YR == 1812 else 1))
     kx, ky, ka, kb = P.CEM; FEN.append([(kx - ka, ky - kb), (kx + ka, ky - kb), (kx + ka, ky + kb), (kx - ka, ky + kb), (kx - ka, ky - kb)])
-    for i in range({1800: 14, 1812: 18, 1825: 24, 1837: 30, 1849: 46, 1861: 50, 1873: 54, 1886: 58, 1898: 64, 1905: 68, 1914: 72, 1919: 80, 1926: 84, 1930: 86, 1933: 118, 1938: 122, 1942: 124, 1943: 142, 1944: 150, 1950: 156}.get(YR, 64)):
+    for i in range({1800: 14, 1812: 18, 1837: 30, 1861: 50, 1873: 54, 1886: 58, 1898: 64, 1905: 68, 1914: 72, 1919: 80, 1926: 84, 1930: 86, 1933: 118, 1938: 122, 1942: 124, 1943: 142, 1944: 150, 1950: 156}.get(YR, 64)):
         x, y = kx + r.uniform(-ka + 1.5, ka - 1.5), ky + r.uniform(-kb + 1.5, kb - 1.5); K = at(x, y, r.normal(0, .15)); h_ = r.uniform(1.0, 1.7); K = K @ np.array(Matrix.Rotation(r.normal(0, .07), 4, "Y")); B.box((0, 0, h_ / 2), (.10, .08, h_), mi["grey"], M=K); B.box((0, 0, h_ * .72), (.6, .07, .09), mi["grey"], M=K)
         if i % 2: B.box((-.2, 0, h_ + .08), (.5, .22, .03), mi["grey"], rot=(0, -.6, 0), M=K); B.box((.2, 0, h_ + .08), (.5, .22, .03), mi["grey"], rot=(0, .6, 0), M=K)
     for a in (.3, 1.6, 2.9, 4.4): T("birch", 5, kx + 11 * math.cos(a), ky + 7 * math.sin(a), .8)

@@ -38,17 +38,17 @@ bad += [f"{i}: в воде" for (i, _), z in zip(low, Z) if z.min() < P.WATER + 
 for m in W.mid:
     if any(U.hit(m[1:6], q) for v in B.values() for q in v): bad.append(f"дальний огород {m[1:3]} под постройкой")
     if ln(rect(*m[1:4], m[4] + .9, m[5] + .9)) < 1.9: bad.append(f"дальний огород {m[1:3]} на улице")
-# от дуба видно хату у оврага, место купца и лужайку
-for name, t in (("хата о2", (-79, -45)), ("овраг, купец", (-61, -44)), ("лужайка", (-20, -1))):
+# от дуба видно хату у оврага, обвал и лужайку
+for name, t in (("хата о2", (-79, -45)), ("обвал в овраге", (-61, -44)), ("лужайка", (-20, -1))):
     for k in np.linspace(.08, .93, 90):
         c = (P.OAK[0] + (t[0] - P.OAK[0]) * k, P.OAK[1] + (t[1] - P.OAK[1]) * k)
         hit = [i for i, v in B.items() if i not in ("о2", "дуб") and any(U.hit((*c, 0, .3, .3), q) for q in v)]
         if hit: bad.append(f"вид от дуба на «{name}» закрывает {hit[0]}"); break
 # места, которые занимают варианты решений: участки не должны их съедать
 for r in V.LST.V:
-    if (r["с"] or 0) > V.YR or (r["по"] or 1950) < V.YR or r["место"] in ("к8", "посадки", "ракиты", "бугорки") or r["место"][:4] in ("сады", "цер", "роща") or r["место"] in ("церковь", "усадьба", "колокол"): continue
+    if (r["с"] or 0) > V.YR or (r["по"] or 1950) < V.YR or r["место"] in ("к8", "посадки") or r["место"][:4] in ("сады", "цер", "роща") or r["место"] in ("церковь", "усадьба", "колокол"): continue
     for i, F in W.farm.items():
-        if float(U.inside(F["poly"], r["x"], r["y"])) > (-4 if r["вид"] != "общая" else 0): bad.append(f"вариант {r['id']} на участке {i}")
+        if max(float(U.inside(F["poly"], *q)) for q in [(r["x"], r["y"])] + list(r.get("линия") or [])) > (-4 if r["вид"] != "общая" else 0): bad.append(f"вариант {r['id']} на участке {i}")
 near = sorted((min(math.dist((a["x"], a["y"]), (b["x"], b["y"])) for b in W.Y if b is not a)) for a in W.Y) if len(W.Y) > 1 else [0]
 gap = [min([float(-U.inside(F["poly"], *c)) for c in (G["poly"] + [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(G["poly"], G["poly"][1:] + G["poly"][:1])]) for j, F in W.farm.items() if j != i] or [99]) for i, G in W.farm.items()]
 print(V.YR, f"дворов {len(W.Y)}, участков {len(W.farm)}, до соседа в среднем {np.mean(near):.0f} м, участки ближе 4 м к соседнему: {sum(g < 4 for g in gap)},", "замечаний нет" if not bad else "ЗАМЕЧАНИЯ: " + "; ".join(sorted(set(bad))))
