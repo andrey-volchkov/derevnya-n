@@ -15,6 +15,7 @@
     h2 { font-weight: 500; font-size: 1.35rem; margin: 0 } li p { margin: .1rem 0 .6rem }
     button { font: inherit; color: inherit; background: none; border: 1px solid #f3ead680; border-radius: .3rem; padding: .35rem .9rem; margin: 0 .5rem .3rem 0; cursor: pointer }
     button:hover, button[aria-pressed=true] { background: #c98f3c; border-color: #c98f3c; color: #1d2126 } button:focus-visible { outline: 2px solid #c98f3c; outline-offset: 2px }
+    section { border-top: 1px solid #f3ead633; padding-top: 1rem } #note { margin: .4rem 0 } button:disabled { opacity: .45; cursor: default; background: none; border-color: #f3ead680; color: inherit }
     #line { position: fixed; left: 0; bottom: 0; height: 4px; width: 0; background: #c98f3c }
   </style>
 </head>
@@ -22,12 +23,19 @@
   <main>
     <h1>Звук начала и страниц</h1>
     <p>Без картинки и текста: паузы между звуками оставлены под фразы. Лучше в наушниках.</p>
+    <section>
+      <h2>Песни на своих местах</h2>
+      <p>Самих песен на сайте нет: выбери файлы на своём компьютере, они останутся только в этом браузере.</p>
+      <button type="button" id="pick">Выбрать песни</button><input type="file" id="files" accept="audio/*,.m4a,.mp3" multiple hidden><p id="note" role="status"></p>
+      <ul id="songs"></ul>
+    </section>
     <ul id="list"></ul>
   </main>
   <div id="line"></div>
   <script type="module">
     import { Zvuk } from './zvuk.js'
-    import { PLANS, ZAPAS, LAVKA } from './plany.js'
+    import { Muzyka, PIECES } from './muzyka.js'
+    import { PLANS, ZAPAS, LAVKA, PESNI } from './plany.js'
     const TEXT = {
       lavka: ['На лавочке у воды, 1898', 'Август, берег пруда. Подходим к лавочке, там женщина читает вслух монолог Чатского. Чем ближе, тем слышнее, и деревня вокруг стихает.'],
       nachalo: ['Начало, 1800 год', 'Темнота, далёкий петух, дверь, негромкий оклик, человек с вёдрами. Потом рассвет и утро в деревне.'],
@@ -41,15 +49,24 @@
       'str-shkola': ['Побелить и открыть школу', 'Щётка с мелом, топор, за стеной дети читают по складам.', 'Конец: один дочитывает сам'],
       'str-loshadi': ['Раздать деньги на лошадей', 'Лошади в тумане, монеты, копыта, в пустой церкви падает штукатурка.', 'Конец: лошадь ржёт в тумане']
     }
-    let run = null; const line = document.getElementById('line')
-    const stop = async () => { if (!run) return; const r = run; run = null; r.timers.forEach(clearTimeout); r.button.setAttribute('aria-pressed', 'false'); r.button.textContent = r.word; line.style.transition = 'none'; line.style.width = 0; await r.zvuk?.leave(0.6); r.ctx.close() }
-    const play = async (plan, button) => {
+    const tune = new Muzyka(); let run = null; const line = document.getElementById('line')
+    const stop = async () => { if (!run) return; const r = run; run = null; r.timers.forEach(clearTimeout); r.button.setAttribute('aria-pressed', 'false'); r.button.textContent = r.word; line.style.transition = 'none'; line.style.width = 0; tune.out(0.5); await Promise.all([r.zvuk?.leave(0.6), new Promise(yes => setTimeout(yes, 600))]); r.ctx.close() }
+    const play = async (plan, button, song) => {
       const again = run?.button === button; const old = stop(); if (again) return old
-      const ctx = new AudioContext(); const r = run = { button, word: button.textContent, timers: [], ctx }; button.setAttribute('aria-pressed', 'true'); button.textContent = 'Загружаю…'; const z = r.zvuk = new Zvuk('./', { context: ctx, places: plan.places }); z.hear(...plan.eye)
-      z.scene(plan.plan[0].scene, plan.plan[0].opt); await z.start(plan.god); if (run !== r) return; button.textContent = 'Остановить'
-      for (const p of plan.plan.slice(1)) r.timers.push(setTimeout(() => p.hear ? z.hear(...p.hear) : p.once ? z.once(p.once, p.n) : 'bed' in p ? z.bed(p.bed, p.sec, p.id) : z.scene(p.scene, p.opt), p.t * 1000))
+      const ctx = new AudioContext(); const r = run = { button, word: button.textContent, timers: [], ctx }; button.setAttribute('aria-pressed', 'true'); button.textContent = 'Загружаю…'; const z = plan.god && (r.zvuk = new Zvuk('./', { context: ctx, places: plan.places })); if (z) { z.hear(...plan.eye); z.scene(plan.plan[0].scene, plan.plan[0].opt); await z.start(plan.god) } if (run !== r) return; button.textContent = 'Остановить'
+      for (const p of plan.plan.slice(z ? 1 : 0)) r.timers.push(setTimeout(() => p.song ? p.song === 'in' ? tune.play(song, ctx) : tune[p.song]() : p.hear ? z.hear(...p.hear) : p.once ? z.once(p.once, p.n) : 'bed' in p ? z.bed(p.bed, p.sec, p.id) : z.scene(p.scene, p.opt), p.t * 1000))
       r.timers.push(setTimeout(stop, plan.sec * 1000)); line.style.transition = `width ${plan.sec}s linear`; line.style.width = '100%'
     }
+    // песни зрителя: те же записи, что по кнопке «Моя музыка» в деревне, хранилище у них общее
+    const ABOUT = {
+      nachalo: 'Темнота и петух, потом над деревней встаёт солнце, и вступает хор. Когда камера идёт по улице, песня отступает.',
+      snop: 'Последний куплет, тихий, издалека, как будто поют в поле. Звучит, пока выбираешь, кому нести сноп.',
+      provody: 'Первый куплет. Год ещё не собран, поэтому здесь только песня.'
+    }
+    const note = document.getElementById('note'); const songs = () => document.getElementById('songs').replaceChildren(...Object.keys(PESNI).map(k => { const li = document.createElement('li'); const h = document.createElement('h2'); h.textContent = PIECES[k].where; const p = document.createElement('p'); p.textContent = `${PIECES[k].name}. ${ABOUT[k]}`; const b = document.createElement('button'); b.type = 'button'; b.textContent = tune.has(k) ? 'Слушать' : 'Нет записи'; b.disabled = !tune.has(k); b.setAttribute('aria-pressed', 'false'); b.onclick = () => play(PESNI[k], b, k); li.append(h, p, b); return li }))
+    songs(); tune.open().then(songs).catch(e => { console.error(e); note.textContent = 'Браузер не открыл хранилище: ' + e.message })
+    const files = document.getElementById('files'); document.getElementById('pick').onclick = () => files.click()
+    files.onchange = async () => { const list = [...files.files]; files.value = ''; if (!list.length) return; await stop(); note.textContent = 'Запоминаю записи'; try { const { took, unknown } = await tune.add(list); note.textContent = [took.length && `Записей узнал: ${took.length}.`, unknown.length && `Не узнал: ${unknown.join(', ')}.`].filter(Boolean).join(' ') } catch (e) { console.error(e); note.textContent = 'Браузер не сохранил записи: ' + e.message } songs() }
     for (const [k, [name, about, end]] of Object.entries(TEXT)) {
       const li = document.createElement('li'); const h = document.createElement('h2'); h.textContent = name; const p = document.createElement('p'); p.textContent = about; li.append(h, p)
       for (const [word, plan] of [['Слушать', k === 'lavka' ? LAVKA : PLANS[k]], [end, ZAPAS[k]]]) if (plan) { const b = document.createElement('button'); b.type = 'button'; b.textContent = word; b.setAttribute('aria-pressed', 'false'); b.onclick = () => play(plan, b); li.append(b) }
