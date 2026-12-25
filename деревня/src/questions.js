@@ -1,0 +1,13 @@
+// Какой вопрос задаёт год. Жест общий (choice.js), а что было до вопроса и что будет после ответа, у каждого года своё.
+// name: что написано на кнопке под годами; ask: то же большой строкой внизу, если фильм года пропустили; cast: люди, которых ведёт рассказ (те же строки, что в people.js, с пометкой led); make: сам рассказ с begin() и step(dt); things: нужны вещи, которые двигаются (podvizh.js)
+import { CAST as WELL, Kolodec } from './kolodec.js'
+import { CAST as TWELVE, Plennye } from './plennye.js'
+import { CAST, Snop } from './snop.js'
+import { CAST as MEETING, Tserkov } from './tserkov.js'
+
+export const QUESTIONS = {
+  1800: { name: 'Колодец', ask: 'Где копать колодец?', things: true, cast: WELL, make: app => new Kolodec(app) },
+  1812: { name: 'Пленные', ask: 'Что делать с пленными?', things: true, cast: TWELVE, make: app => new Plennye(app) },
+  1861: { name: 'Церковь', ask: 'На что пустить общие деньги?', things: true, cast: MEETING, make: app => new Tserkov(app) },
+  1898: { name: 'Последний сноп', cast: CAST, make: app => new Snop(app) }
+}
