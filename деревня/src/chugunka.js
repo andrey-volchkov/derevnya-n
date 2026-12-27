@@ -65,15 +65,17 @@ export class Chugunka {
     if (this.s < 0) {
       const song = this.song(); const was = this.t; const t = this.t = was + dt * this.rate * (1 + clamp(((song?.at ?? was) - was) * 0.2, 0, 0.25)); if (was < NEAR && t >= NEAR) this.build()
       // гудок в записи поезда обязан попасть ровно на обрыв песни, поэтому пускаем её по часам песни. Торопят или не готов новый год: песня нас не ждёт
-      if (t >= STAND + 0.3 && this.here && this.painted && (song && this.rate === 1 ? song.left <= BLOW + 0.06 : t >= CUE)) { this.s = 0; this.last = performance.now(); this.app.zvuk?.once('poezd-mimo') }
+      if (t >= STAND + 0.3 && this.here && this.painted && (song && this.rate === 1 ? song.left <= BLOW + 0.06 : t >= CUE) && (this.play('poezd-mimo') || t > CUE + 4)) { this.s = 0; this.last = performance.now() }
     } else {
       // запись поезда идёт одним куском, и картинка идёт по тем же настоящим часам
       const now = performance.now(); const s = this.s = Math.min(END, this.s + Math.min((now - this.last) / 1000, 0.5)); this.last = now; if (!this.blown && s >= BLOW) { this.blown = true; this.app.music?.(this.year, 'snap') }
       if (!this.new && s >= SWAP) this.swap(); if (this.old && s >= SIGN + 0.6) { this.old.view.gone(); this.old = null; this.app.tidy?.() }
     }
-    const { t, s } = this; this.look(t, s); this.cart(t); this.air(t, s); this.write(s); if (!this.said && t >= 0.6) { this.said = true; this.app.zvuk?.once('voz') }
+    const { t, s } = this; this.look(t, s); this.cart(t); this.air(t, s); this.write(s); if (!this.said && t >= 0.6) this.said = this.play('voz') || t > 3
     if (s < END) return true; this.finish(); return false
   }
+  /** true: зазвучало или звук выключен; false: запись ещё в пути */
+  play (id) { const { zvuk } = this.app; return !zvuk?.on || zvuk.once(id) }
   /** песня ямщика, если она звучит: сколько уже спела и сколько до обрыва */
   song () { const n = this.app.tune?.now; return n?.key === SONG && n.ends === Infinity ? { at: n.el.currentTime - n.p.from, left: n.p.to - n.el.currentTime } : null }
 
