@@ -34,19 +34,8 @@ def svistok(hold, k=0.94):
 def za_poley(x, cut=1700, wet=0.75): return room(np.pad(band(x, 260, cut), ((0, int(3.2 * SR)), (0, 0))), tail(3.0, 260, 1500, ((0.29, 0.4), (0.61, 0.3), (1.05, 0.2), (1.6, 0.12)), 0.45), wet)
 
 
-def gudok():
-    """Два гудка из-за горизонта, второй длиннее. Первый вступает сразу: под ним обрывается песня."""
-    out = lay(10.0); add(out, za_poley(side(svistok(1.0), 0.25)), 0.0, 1); add(out, za_poley(side(svistok(2.7), 0.3)), 1.75, 1); return loud(fade(out, 0.002, 2.5), -20)
-
-
 def gudok_dalniy():
     out = lay(6.0); add(out, za_poley(side(svistok(0.8, 0.9), 0.55), 950, 1.1), 0.05, 1); return loud(fade(out, 0.02, 2.5), -24)
-
-
-def sostav(dur=14.0):
-    """Состав далеко за полем: пыхтение и стык рельсов еле доходят, нарастают и уходят."""
-    n = int(dur * SR); y = band(bed([band(esc('1-119125-A'), 380, 3600)], dur, 1.5), 380, 3600); y = y / (level(y, 900) + 1e-6); out = room(side(y, 0.45), tail(1.4, 200, 900, ((0.23, 0.3), (0.5, 0.2)), 0.5), 0.3)
-    return fade(out * swell(n, (0, 0.05), (3.5, 0.8), (6, 1), (9, 0.7), (dur, 0)), 1.2, 3)
 
 
 def mimo(x, x0=0.0, t0=0.0, v=12.0, d=7.0):
@@ -239,7 +228,7 @@ def pech_stena():
 
 MAKE = {
     # переход и апрель в деревне
-    'voz-uhodit': (voz_uhodit, -25, 88), 'gudok': (gudok, None, 80), 'sostav': (sostav, -28, 72), 'poezd-mimo': (poezd_mimo, None, 112), 'gudok-dalniy': (gudok_dalniy, None, 64), 'grachi': (grachi, -23, 88), 'ruchey': (ruchey, -26, 80),
+    'voz-uhodit': (voz_uhodit, -25, 88), 'poezd-mimo': (poezd_mimo, None, 112), 'gudok-dalniy': (gudok_dalniy, None, 64), 'grachi': (grachi, -23, 88), 'ruchey': (ruchey, -26, 80),
     # три страницы
     'f-pole': (f_pole, -31, 88), 'pole-soha': (pole_soha, None, 88), 'pole-grachi': (pole_grachi, None, 88), 'pole-zhavoronok': (pole_zhavoronok, None, 88),
     'f-prutiki': (f_prutiki, -31, 88), 'sad-topor': (sad_topor, None, 80), 'sad-kozy': (sad_kozy, None, 88), 'sad-pchela': (sad_pchela, None, 80),
