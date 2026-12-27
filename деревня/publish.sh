@@ -12,6 +12,8 @@ git -C "$SITE" checkout -q --detach origin/gh-pages
 [ -s public/data/1898.bin ] || { mkdir -p public/data; cp "$SITE/$NAME"/data/* public/data/; }
 npx vite build
 rm -rf "${SITE:?}/$NAME"; mkdir -p "$SITE/$NAME"; cp -r dist/. "$SITE/$NAME/"
+# Из чего собрана выкладка: видно, какая git-ветка последней обновила сайт. С новой датой можно выложить ту же сборку ещё раз, если GitHub застрял
+echo "$(git -C "$ROOT" branch --show-current) $(git -C "$ROOT" rev-parse --short HEAD) $(date -u +%FT%TZ)" > "$SITE/$NAME/sborka.txt"
 git -C "$SITE" add -A "$NAME"
 if git -C "$SITE" diff --cached --quiet; then echo "Изменений нет, выкладывать нечего"; exit 0; fi
 git -C "$SITE" commit -q -m "${1:-Черновик деревни: новая сборка}" -m "$(printf 'Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01Hitdsw7zwEBa9NNQJtfVx8')"
