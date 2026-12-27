@@ -1,5 +1,6 @@
 # Звук 1873 года, апрель: переход с паровозными гудками, грачи, ручей, три живые страницы. Собирает его sobrat.py, как и всё остальное.
 import numpy as np
+from scipy.signal import find_peaks
 import sdelat as S
 from lib import SR, band, bed, fade, gate, level, loud, modes, noise, pitch, put, read, rng, slow
 from sobrat import AD, BL, HOME, IA, creaks, esc, gusi, hoe, lyagushki_hor, one, pahar, stereo, stuki, voice, walk
@@ -7,6 +8,7 @@ from stranicy import add, even, far, flat, kusok, lay, plesk, room, side, slope,
 from god1861 import fyrk, shtrih, swell
 
 OS = HOME + '/openttd/opensfx/src/wav/'  # OpenSFX, звуки открытой игры OpenTTD
+BRANIK = IA + '0011321steamtrainBranikStationedit.flac'  # паровоз на станции Браник под Прагой, Peter Cusack
 
 
 def two(x): return x if x.ndim == 2 else np.stack([x, x], 1)
@@ -45,6 +47,58 @@ def sostav(dur=14.0):
     """Состав далеко за полем: пыхтение и стык рельсов еле доходят, нарастают и уходят."""
     n = int(dur * SR); y = band(bed([band(esc('1-119125-A'), 380, 3600)], dur, 1.5), 380, 3600); y = y / (level(y, 900) + 1e-6); out = room(side(y, 0.45), tail(1.4, 200, 900, ((0.23, 0.3), (0.5, 0.2)), 0.5), 0.3)
     return fade(out * swell(n, (0, 0.05), (3.5, 0.8), (6, 1), (9, 0.7), (dur, 0)), 1.2, 3)
+
+
+def mimo(x, x0=0.0, t0=0.0, v=12.0, d=7.0):
+    """Источник едет слева направо мимо нас. x0 его место в метрах на секунде t0, d расстояние до пути. Издалека тише, глуше и сбоку."""
+    m = len(x); w = (x0 + v * (np.arange(m) / SR - t0)); r = np.hypot(w, d); near = d / r; p = np.clip(w / r, -1, 1) * 0.8; soft_ = band(x, None, 1600); y = x * near[:] + (soft_ - x) * near * (1 - near) * 0.8
+    a = (p + 1) * np.pi / 4; return np.stack([y * np.cos(a), y * np.sin(a)], 1) * 1.2
+
+
+def pyhi():
+    """Отдельные удары пара: паровоз трогается со станции Браник, каждый выхлоп слышен врозь."""
+    x = band(read(BRANIK, 99.5, 9), 70, 9000); e = level(band(x, 250, 5000), 30); top = [i for i in find_peaks(e, distance=int(0.17 * SR), prominence=e.max() * 0.15)[0] if 0.07 * SR < i < len(x) - 0.24 * SR]
+    return [one(fade(x[i - int(0.07 * SR): i + int(0.24 * SR)], 0.03, 0.14)) for i in top]
+
+
+def styki():
+    """Удары колёс о стык рельсов: самые чистые из записи поезда, пройденной вплотную."""
+    x = band(esc('3-136451-A'), 160, 9000); e = level(band(x, 700, 8000), 8); out = []; e = e.copy(); e[: int(0.05 * SR)] = 0; e[-int(0.25 * SR):] = 0
+    for _ in range(7): i = int(e.argmax()); out.append(one(fade(x[i - int(0.012 * SR): i + int(0.15 * SR)], 0.004, 0.10))); e[max(0, i - int(0.16 * SR)): i + int(0.16 * SR)] = 0
+    return out
+
+
+def poezd_mimo(dur=14.0):
+    """Поезд вплотную, семь метров, слева направо, 12 м/с. За те секунды, что он идёт мимо, вечер становится утром."""
+    n = int(dur * SR); out = lay(dur); v = 12.0; loco = 3.4; first = 4.35; last = 9.85; t = np.arange(n) / SR
+    # вечер: сверчки, почти пусто
+    add(out, flat(stereo(BL + 'summer-night.ogg', 6, 4, 1500, 9000)) * swell(4 * SR, (0, 0.5), (0.5, 1), (1.5, 0.8), (3.2, 0)), 0, 0.022)
+    # гудок слева и отзвук по полю
+    g = fade(band(read(BRANIK, 80.96, 1.62), 380, 9000), 0.02, 0.16); g = g / np.abs(g).max(); add(out, room(np.pad(side(g, -0.62), ((0, int(1.6 * SR)), (0, 0))), tail(1.5, 400, 3000, ((0.19, 0.25), (0.43, 0.15)), 0.4), 0.35), 1.4, 0.27)
+    # рельс поёт раньше, чем придёт поезд
+    ring = sum(flat(band(noise(n, 0.1), f * 0.985, f * 1.015)) * a for f, a in ((1870, 1), (2790, 0.7), (4130, 0.45))); add(out, side(ring * swell(n, (0, 0), (1.2, 0), (2.6, 0.5), (3.2, 1), (3.7, 0.25), (9.5, 0.15), (10.4, 0), (dur, 0))[:, 0], -0.1), 0, 0.006)
+    # паровоз: выхлопы, четвёртый сильнее, шипит пар, звякают дышла
+    P = pyhi(); S_ = styki(); x = np.zeros(n); i = 0
+    for q in np.arange(0.9, 7.5, 0.215): put(x, P[i % len(P)], q + rng.normal(0, 0.004), (1.0, 0.72, 0.85, 0.72)[i % 4] * rng.uniform(0.9, 1.05)); put(x, pitch(S_[i % 7], 1.5), q + 0.1, 0.10); i += 1
+    par = np.zeros(n); h = flat(band(read(BRANIK, 87.0, 6.0), 300, 13000)); put(par, h * swell(len(h), (0, 0), (1.0, 0.35), (1.5, 1), (2.1, 0.9), (3.2, 0.25), (6.0, 0))[:, 0], 1.9, 0.085)
+    x *= swell(n, (0, 0), (0.7, 0), (2.4, 0.8), (3.0, 1), (dur, 1))[:, 0]; add(out, mimo(x * 0.8 + par * 1.25, 0, loco + 0.15, v), 0, 1)
+    # тяжёлый гул: растёт под гудком, держится под вагонами, уходит вправо
+    low = flat(bed([band(esc('1-54065-A'), 45, 420), band(esc('3-136451-A'), 45, 420)], dur, 1.5)); mid = flat(bed([band(esc('3-136451-A'), 420, 3800), band(esc('1-54065-A'), 420, 3800)], dur, 1.5))
+    mid = flat(mid / (level(mid, 40) + 1e-6))  # свои удары записи сгладить, иначе спорят с нашим ритмом
+    gap = 1 - 0.45 * np.exp(-((((t - first + 0.275) % 0.55) - 0.275) / 0.06) ** 2) * ((t > first - 0.2) & (t < last + 0.2)); hull = swell(n, (0, 0), (1.3, 0.02), (2.6, 0.25), (3.3, 0.95), (4.2, 1), (9.7, 1), (10.2, 0.5), (10.7, 0.22), (11.3, 0.06), (11.8, 0.012), (12.4, 0), (dur, 0))[:, 0]
+    pan = np.interp(t, (0, 2.6, 3.6, 9.4, 10.4, dur), (-0.7, -0.6, 0, 0, 0.7, 0.8)); a = (pan + 1) * np.pi / 4; body = low * 0.072 * (0.6 + 0.4 * gap) + mid * 0.040 * gap * hull; out += (body * hull)[:, None] * np.stack([np.cos(a), np.sin(a)], 1) * 1.3
+    # колёса: у сцепки два удара рядом. Стыки рельсов через 10,7 м: один перед нами, остальные по сторонам
+    for j, w in enumerate((0.6, -10.1, 11.3, 22.0, 32.7, 43.4)):
+        d = np.hypot(w, 7); k = (7 / d) ** (1 if j == 0 else 1.25) * (1 if j == 0 else 0.32)
+        for c in range(11):
+            for dt, s in ((-0.1, 0.85), (0.1, 1.0)):
+                b = S_[int(rng.integers(7))]; b = pitch(b, rng.uniform(0.78, 0.9)); b = b if j == 0 else band(b, 200, 2600 if j < 3 else 1500); add(out, b, first + 0.55 * c + dt + w / v + rng.normal(0, 0.005), 0.36 * s * k * rng.uniform(0.85, 1.1), w / d * 0.8)
+    C = creaks()
+    for q, p, k in ((5.1, -0.3, 0.07), (7.35, 0.3, 0.05), (8.8, 0.1, 0.06)): add(out, C[int(q) % 3], q, k, p)
+    # утро: жаворонок, дальний петух
+    z = side(one(band(read(IA + '2312295339.mp3', 17, 3.9), 1900, 9500)), 0.25); add(out, room(z, tail(0.8, 1500, 6000, ((0.2, 0.15),), 0.2), 0.2) * swell(len(z), (0, 0), (0.7, 0.8), (1.4, 1), (len(z) / SR, 1)), 10.1, 0.11)
+    add(out, far(side(voice('5-233160-A'), -0.55), 2600, 0.8), 11.45, 0.095); add(out, flat(two(S.wind(4.5))) * swell(int(4.5 * SR), (0, 0), (1.2, 1), (4.5, 1)), 9.5, 0.004)
+    out = out / np.abs(out).max() * 1.7; return fade(np.tanh(out) * 0.92, 0.25, 1.1)
 
 
 # ---------------------------------------------------------------- апрель в деревне
@@ -185,7 +239,7 @@ def pech_stena():
 
 MAKE = {
     # переход и апрель в деревне
-    'voz-uhodit': (voz_uhodit, -25, 88), 'gudok': (gudok, None, 80), 'sostav': (sostav, -28, 72), 'gudok-dalniy': (gudok_dalniy, None, 64), 'grachi': (grachi, -23, 88), 'ruchey': (ruchey, -26, 80),
+    'voz-uhodit': (voz_uhodit, -25, 88), 'gudok': (gudok, None, 80), 'sostav': (sostav, -28, 72), 'poezd-mimo': (poezd_mimo, None, 112), 'gudok-dalniy': (gudok_dalniy, None, 64), 'grachi': (grachi, -23, 88), 'ruchey': (ruchey, -26, 80),
     # три страницы
     'f-pole': (f_pole, -31, 88), 'pole-soha': (pole_soha, None, 88), 'pole-grachi': (pole_grachi, None, 88), 'pole-zhavoronok': (pole_zhavoronok, None, 88),
     'f-prutiki': (f_prutiki, -31, 88), 'sad-topor': (sad_topor, None, 80), 'sad-kozy': (sad_kozy, None, 88), 'sad-pchela': (sad_pchela, None, 80),

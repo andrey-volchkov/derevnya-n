@@ -38,6 +38,7 @@ for name in MAKE:
     if 'craneswatcher' in t: s.append(('Peter Cusack', 'https://archive.org/details/aporee_25271_29307', 'общественное достояние'))
     if 'LnenAlter' in t: s.append(('Frank Schulte', 'https://archive.org/details/aporee_6574_8131', 'CC BY-SA 3.0'))
     if name == 'chitaet': s.append(('домашняя запись, прислал Андрей и разрешил выложить', 'https://ru.wikisource.org/wiki/Горе_от_ума_%28Грибоедов%29', 'только для этого проекта'))
+    if 'BRANIK' in t: s.append(('Peter Cusack', 'https://archive.org/details/aporee_58159_66684', 'общественное достояние'))
     if '2312295339' in t: s.append(('david m', 'https://archive.org/details/aporee_61664_72008', 'CC BY 3.0'))
     if 'trezvon' in t: s.append(('Albert Vedeneev', 'https://archive.org/details/aporee_74230_86868', 'общественное достояние'))
     rows.append({'file': name, 'made': name in made, 'from': s})
