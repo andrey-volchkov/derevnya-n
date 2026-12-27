@@ -11,7 +11,7 @@ const sizes = () => { const o = {}; if (!existsSync(DATA)) return o; const all =
 
 // Звук делает своя сфера в соседней папке «звук». Здесь только кладём его рядом со страницей: список звуков года, записи и откуда они.
 const SOUND = new URL('../звук/', import.meta.url); const lists = existsSync(SOUND) ? readdirSync(SOUND).filter(f => /^\d+\.json$/.test(f)) : []
-const sound = { name: 'zvuk', apply: 'build', generateBundle () { for (const f of [...lists, 'istochniki.json', ...readdirSync(new URL('sounds/', SOUND)).map(f => 'sounds/' + f)]) this.emitFile({ type: 'asset', fileName: 'zvuk/' + f, source: readFileSync(new URL(f, SOUND)) }) } }
+const sound = { name: 'zvuk', apply: 'build', generateBundle () { for (const f of [...lists, ...['poezd.json'].filter(f => existsSync(new URL(f, SOUND))), 'istochniki.json', ...readdirSync(new URL('sounds/', SOUND)).map(f => 'sounds/' + f)]) this.emitFile({ type: 'asset', fileName: 'zvuk/' + f, source: readFileSync(new URL(f, SOUND)) }) } }
 
 // Возы, звери и птицы одни на все годы, жители у каждого года свои, и нужны они не каждому: их вес считаем отдельно
 const folk = () => Object.fromEntries(Object.keys(sizes()).map(y => [y, apart(new RegExp(`^(obozy|lyudi${{ 1898: '', 1837: '-1800', 1861: '-1800', 1873: '-1800' }[y] ?? '-' + y}\\.)`))]))
