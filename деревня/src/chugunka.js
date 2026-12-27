@@ -1,6 +1,6 @@
 // Чугунка: из мая 1861 года в апрель 1873-го. Мимо нас проходит поезд, и пока он идёт, вечер становится утром через двенадцать лет.
-// Солнце садится. Бричка уходит по большой дороге, песня ямщика едет с ней, а мы отъезжаем от деревни через низину и садимся в траву. Снизу в кадр входят рельсы. Гудок, песня оборвалась, земля дрожит, и в семи метрах от нас
-// идёт поезд. Деревня видна в просветах между вагонами, и с каждым просветом там светлее. Последний вагон прошёл: тихо, утро, в небе год. Отсюда же начинается фильм года (filmy.js): камера поднимается над рельсами и летит к деревне.
+// Солнце садится. Бричка уходит по большой дороге, песня ямщика едет с ней, а мы отъезжаем от деревни через низину и садимся в траву. Снизу в кадр входят рельсы. В паузу песни гудок, земля дрожит, и в семи метрах от нас
+// идёт поезд. Деревня видна в просветах между вагонами, и с каждым просветом там светлее. Песня идёт поверх поезда до самого конца. Последний вагон прошёл: утро, в небе год. Отсюда же начинается фильм года (filmy.js): камера поднимается над рельсами и летит к деревне.
 // Прежний год сменяется новым, пока весь кадр закрыт тремя глухими вагонами, поэтому рисуется всегда одна деревня. Поезд и насыпь рисует poezd.js поверх готовой картины. В самой деревне их нет: оттуда видно один дым за полями (dym.js).
 //   PAIRS['1861-1873'] = { by: 'poezd' } в perehod.js
 import { T, U, V, clamp, dressed, garb, programs, smooth, sunDir, twin, wear } from './core.js'
@@ -64,11 +64,13 @@ export class Chugunka {
     dt = Math.min(dt, 0.05); this.age += dt
     if (this.s < 0) {
       const song = this.song(); const was = this.t; const t = this.t = was + dt * this.rate * (1 + clamp(((song?.at ?? was) - was) * 0.2, 0, 0.25)); if (was < NEAR && t >= NEAR) this.build()
-      // гудок в записи поезда обязан попасть ровно на обрыв песни, поэтому пускаем её по часам песни. Торопят или не готов новый год: песня нас не ждёт
-      if (t >= STAND + 0.3 && this.here && this.painted && (song && this.rate === 1 ? song.left <= BLOW + 0.06 : t >= CUE) && (this.play('poezd-mimo') || t > CUE + 4)) { this.s = 0; this.last = performance.now() }
+      // первый кадр нового года тяжёлый: видеокарта получает десятки картинок и предметов. Рисуем его заранее и под прежним, пока сидим в траве, иначе он дёрнет поезд на полпути
+      if (!this.primed && this.here && t >= STAND) { this.primed = true; this.app.view.draw() }
+      // гудок в записи поезда обязан попасть ровно в паузу песни, поэтому пускаем её по часам песни. Торопят или не готов новый год: песня нас не ждёт
+      if (t >= STAND + 0.3 && this.here && this.painted && (song && this.rate === 1 ? song.left <= BLOW + 0.06 : t >= CUE) && (this.play('poezd-mimo') || t > CUE + 4)) { this.s = 0; this.last = this.app.meter.last }
     } else {
-      // запись поезда идёт одним куском, и картинка идёт по тем же настоящим часам
-      const now = performance.now(); const s = this.s = Math.min(END, this.s + Math.min((now - this.last) / 1000, 0.5)); this.last = now; if (!this.blown && s >= BLOW) { this.blown = true; this.app.music?.(this.year, 'snap') }
+      // запись поезда идёт одним куском, и картинка идёт по тем же настоящим часам: по времени самого кадра, а не по минуте, когда до него дошли руки, иначе шаг поезда дрожит
+      const now = this.app.meter.last; const s = this.s = Math.min(END, this.s + clamp((now - this.last) / 1000, 0, 0.5)); this.last = now
       if (!this.new && s >= SWAP) this.swap(); if (this.old && s >= SIGN + 0.6) { this.old.view.gone(); this.old = null; this.app.tidy?.() }
     }
     const { t, s } = this; this.look(t, s); this.cart(t); this.air(t, s); this.write(s); if (!this.said && t >= 0.6) this.said = this.play('voz') || t > 3
@@ -76,8 +78,8 @@ export class Chugunka {
   }
   /** true: зазвучало или звук выключен; false: запись ещё в пути */
   play (id) { const { zvuk } = this.app; return !zvuk?.on || zvuk.once(id) }
-  /** песня ямщика, если она звучит: сколько уже спела и сколько до обрыва */
-  song () { const n = this.app.tune?.now; return n?.key === SONG && n.ends === Infinity ? { at: n.el.currentTime - n.p.from, left: n.p.to - n.el.currentTime } : null }
+  /** песня ямщика, если она звучит: сколько уже прошло и сколько до паузы под гудок */
+  song () { const n = this.app.tune?.now; return n?.key === SONG && n.ends === Infinity ? { at: n.el.currentTime - n.p.from, left: n.p.mark - n.el.currentTime } : null }
 
   // ---------------------------------------------------------------- взгляд
   /** путь отъезда: k = 1 над большой дорогой, 0 у насыпи. Вниз сходим под самый конец, тогда рельсы сами входят в кадр снизу */
@@ -112,7 +114,7 @@ export class Chugunka {
       const d = smooth(...DAY, s); const { day } = this; const { air } = this.face; for (const n of NAMES) U[n].value.copy(tone(n, w)).lerp(day[n], d); for (const u of [U.uSkyD, U.uSkyE]) u.value.forEach((q, i) => q.copy(sky(i, w)).lerp(v.set(...air.day[i]), d))
       U.uDawn.value.copy(sun()).lerp(U.uSun.value, d).normalize(); U.uLamp.value = (1 - smooth(0.25, 0.7, k)) * (1 - d) + day.uLamp * d; U.uMist.value.set(this.floor - 1, 3.2, 0.0009 * smooth(0.2, 0.8, k) * (1 - d), 0); app.view.heaven()
     }
-    this.k0 = k; const { u } = this.train; for (const [n, [a, b]] of Object.entries(TINT)) u[n].value.set(...a).lerp(v.set(...b), k); u.uFront.value = s < 0 ? -400 : (s - HERE) * PACE; u.uDust.value = 0.19; u.uWind.value = 0.25 * smooth(HERE - 1, HERE - 0.1, s) + 0.75 * smooth(HERE - 0.15, HERE + 0.25, s) * (1 - smooth(GONE - 0.1, GONE + 1.4, s)); u.uGlow.value.set(6.8, 0.55 * (0.8 + 0.2 * Math.sin(this.age * 23)) * (1 - 0.5 * k), 1 - 0.6 * k, 0)
+    this.k0 = k; const { u } = this.train; for (const [n, [a, b]] of Object.entries(TINT)) u[n].value.set(...a).lerp(v.set(...b), k); u.uFront.value = s < 0 ? -400 : (s - HERE) * PACE; u.uShut.value = clamp(this.app.meter.ms * 0.0008, 1 / 68, 1 / 22); u.uDust.value = 0.19; u.uWind.value = 0.25 * smooth(HERE - 1, HERE - 0.1, s) + 0.75 * smooth(HERE - 0.15, HERE + 0.25, s) * (1 - smooth(GONE - 0.1, GONE + 1.4, s)); u.uGlow.value.set(6.8, 0.55 * (0.8 + 0.2 * Math.sin(this.age * 23)) * (1 - 0.5 * k), 1 - 0.6 * k, 0)
   }
 
   // ---------------------------------------------------------------- новый год
