@@ -123,4 +123,3 @@ export class Train {
   gone () { this.free(); this.pass.m.dispose(); this.tex.dispose() }
   run (renderer, camera, src) { const { u } = this; u.uA.value = src.texture; u.uAd.value = src.depthTexture; u.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); this.pass.run(renderer, this.rt); return this.rt }
 }
-export { smooth }

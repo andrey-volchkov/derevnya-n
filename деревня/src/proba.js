@@ -1,7 +1,7 @@
 // Проба перехода 1861 → 1873, четырнадцать секунд, отдельной ссылкой: ?god=1861&proba=poezd. Сам 1873 год и его переход (chugunka.js) она не трогает.
 // Вечер, мы стоим у насыпи, за полем деревня. Гудок, земля дрожит, мимо идёт поезд. Деревня видна в просветах между вагонами, и с каждым просветом там светлее. Прошёл последний вагон: утро 1873 года.
 // Прежний год сменяется новым, пока весь кадр закрыт тремя глухими вагонами, поэтому рисуется всегда одна деревня.
-import { T, U, V, clamp, dressed, garb, smooth, sunDir, twin, wear } from './core.js'
+import { U, V, clamp, dressed, garb, smooth, sunDir, twin, wear } from './core.js'
 import { coat, paint, Sign } from './kraska.js'
 import { BLIND, LONG, Train } from './poezd.js'
 import { look } from './years.js'
@@ -40,14 +40,15 @@ export class Proba {
   async build () {
     const { app } = this; this.old = { view: app.view, garb: garb(), folk: app.folk, teams: app.teams }; wear(twin(this.old.garb)); this.old.garb = twin(this.old.garb); await app.load(NEXT); let done = false; const work = app.turn(NEXT, () => true, true).finally(() => { done = true }); while (!done) { app.breathe(); await new Promise(f => setTimeout(f, 0)) } await work
     this.now = { view: app.view, garb: twin(garb()) }; for (const n of ['uSail', 'uDrift']) this.now.garb[n] = this.old.garb[n]; for (const y of [this.old, this.now]) { y.view.size(app.renderer.domElement.width, app.renderer.domElement.height) }
-    this.sign = new Sign(app, NEXT, this.face.line, this.face.cream); this.sign.u.uLit.value = 0; const h = this.sign.mesh.geometry.attributes.position; const F = V(0, 0, 0).copy(this.dir).setY(0).normalize(); const all = 2000 * Math.tan(app.camera.fov * RAD / 2); for (let i = 0; i < 4; i++) h.setXYZ(i, h.getX(i) - F.z * all * SKY[0], h.getY(i) + all * SKY[1], h.getZ(i) + F.x * all * SKY[0]); h.needsUpdate = true; this.air(0)
+    this.sign = new Sign(app, NEXT, this.face.line, this.face.cream); this.sign.u.uLit.value = 0; const h = this.sign.mesh.geometry.attributes.position; const F = V(0, 0, 0).copy(this.dir).setY(0).normalize(); const all = 2000 * Math.tan(app.camera.fov * RAD / 2); for (let i = 0; i < 4; i++) h.setXYZ(i, h.getX(i) - F.z * all * SKY[0], h.getY(i) + all * SKY[1], h.getZ(i) + F.x * all * SKY[0]); h.needsUpdate = true
+    this.air(SWAP + 0.1); this.draw(); this.air(0); this.draw()      // оба года и поезд рисуем по разу под заставкой: первая встреча видеокарты с ними не должна прийтись на самый поезд
   }
   size (w, h) { this.w = w; this.h = h; this.train.size(w, h); this.old?.view.size(w, h) }
   hurry () {}
-  go () { this.t = 0; this.play = true; this.cues = [[0, 'poezd-mimo']]; this.sign.u.uLit.value = 0; this.sign.u.uGo.value = 0 }
+  go () { this.t = 0; this.last = performance.now(); this.play = true; this.cues = [[0, 'poezd-mimo']]; this.sign.u.uLit.value = 0; this.sign.u.uGo.value = 0 }
 
   move (dt) {
-    dt = Math.min(dt, 0.05); this.age += dt; if (this.play) { this.t = Math.min(END, this.t + dt); while (this.cues.length && this.t >= this.cues[0][0]) this.app.zvuk?.once(this.cues.shift()[1]); if (this.t >= END) { this.play = false; this.ended?.() } }
+    dt = Math.min(dt, 0.05); this.age += dt; if (this.play) { const now = performance.now(); this.t = Math.min(END, this.t + Math.min((now - this.last) / 1000, 0.5)); this.last = now /* по настоящим часам: запись поезда идёт одним куском, картинка не должна от неё отстать */; while (this.cues.length && this.t >= this.cues[0][0]) this.app.zvuk?.once(this.cues.shift()[1]); if (this.t >= END) { this.play = false; this.ended?.() } }
     const { t } = this; this.look(t); this.air(t); const { u } = this.sign; u.uLit.value = smooth(SIGN, SIGN + 1.5, t); u.uGo.value = 0.3 * (1 - smooth(SIGN, SIGN + 1.8, t)); return true
   }
   /** камера на месте, но от поезда её трясёт: сначала чуть, под паровозом сильнее всего */
@@ -71,5 +72,5 @@ export function stage (app) {
   let sound = null      // у пробы свой список звуков, в нём одна запись (звук/poezd.json)
   const b = document.createElement('button'); b.type = 'button'; b.id = 'probaGo'; coat(b, 'Смотреть'); document.body.append(b); const p = app.proba
   // слово закрашивается, пока грузится звук
-  b.onclick = async () => { b.disabled = true; if (!sound) { sound = app.zvuk = new Zvuk('zvuk/'); await sound.start('poezd', f => paint(b, f)).catch(e => { console.warn('Звука поезда нет:', e.message); app.zvuk = null }) } paint(b, null); b.disabled = false; b.hidden = true; p.go() }; p.ended = () => { coat(b, 'Ещё раз'); b.hidden = false }
+  b.onclick = async () => { b.disabled = true; if (!sound) { sound = app.zvuk = new Zvuk('zvuk/'); await sound.start('poezd', f => paint(b, f)).catch(e => { console.warn('Звука поезда нет:', e.message); app.zvuk = null }) } paint(b, null); b.disabled = false; b.hidden = true; p.go() }; p.ended = () => { coat(b, 'Ещё раз'); b.classList.add('again'); b.hidden = false }
 }

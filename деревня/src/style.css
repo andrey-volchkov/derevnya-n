@@ -147,3 +147,4 @@ dialog textarea { width: 100%; resize: none; padding: 0; border: 0; background: 
   #ui header { grid-template-columns: auto auto; } #years { grid-column: 2; } #volume { width: 2.2em; } #sound { gap: .5em; }
 }
 @media (prefers-reduced-motion: reduce) { #load, #ui::before, #ui > *, #places *, .coat, .coat::after { transition: none !important; } #line.new { animation: none; } }
+#probaGo.again { top: auto; bottom: 7vh; font-size: clamp(26px, 3.4vw, 60px) }  /* в небе уже стоит год */
