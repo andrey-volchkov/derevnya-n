@@ -30,9 +30,9 @@ const PAIRS = {
   },
   '1812-1837': { by: 'dub' },
   '1837-1861': { by: 'sad' },
-  '1861-1873': { by: 'dym' }
+  '1861-1873': { by: 'poezd' }
 }
-const WAYS = { nebo: (...a) => new Sky(...a), dub: (...a) => new Oblet(...a), sad: (...a) => new Sad(...a), dym: (...a) => new Chugunka(...a) }
+const WAYS = { nebo: (...a) => new Sky(...a), dub: (...a) => new Oblet(...a), sad: (...a) => new Sad(...a), poezd: (...a) => new Chugunka(...a) }
 
 const mix = (a, b, k) => a + (b - a) * k; const each = (out, a, b, k) => out.map((q, i) => mix(a[i], b[i], k))
 // вспышка: сразу ярко, дрожит и гаснет

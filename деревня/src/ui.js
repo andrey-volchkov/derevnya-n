@@ -37,7 +37,7 @@ export function start (app, rig, first) {
   const hint = $('#hint'); const touched = () => { if (app.kino.on || app.playing() || app.entry?.wait) return; hint.classList.add('gone'); mark(null); app.entry?.leave(true); app.story?.touched(); app.leap.hurry() }; if (matchMedia('(pointer: coarse)').matches) hint.textContent = 'Веди пальцем, чтобы осмотреться. Двумя пальцами приближай и двигай.'; rig.listen($('#view'), touched)
   question(app, touched)
   // пришли в новый год своим ходом: адрес, угол с годом и список лет уже его
-  app.arrived = (place, film) => { $('#year').textContent = app.year; const at = new URLSearchParams(location.search); at.set('god', app.year); at.delete('t'); at.delete('vybor'); history.replaceState(null, '', '?' + at); list(); app.renew(); mark(place); if (!film) app.signed() }
+  app.arrived = (place, film) => { $('#year').textContent = app.year; const at = new URLSearchParams(location.search); at.set('god', app.year); at.delete('t'); at.delete('vybor'); at.delete('dalshe'); at.delete('proba'); history.replaceState(null, '', '?' + at); list(); app.renew(); mark(place); if (!film) app.signed() }
   // год и название в углу пишутся краской
   app.signed = () => { const { classList } = document.body; if (!app.calm) { classList.add('signing'); $('#name').addEventListener('animationend', () => classList.remove('signing'), { once: true }) } }
   // подсказка ждёт конца входа

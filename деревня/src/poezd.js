@@ -112,14 +112,25 @@ void main() {
   // ---- два фонаря спереди и красный сзади
   for (int i = 0; i < 3; i++) { vec3 L = vec3(uFront + (i < 2 ? -.3 : -LONG + .5), i < 2 ? 1.33 : 1.9, i == 0 ? -.8 : i == 1 ? .8 : -.9) - E; float a = dot(L, d); if (a < 0.) continue; float r = length(L - d * a), see = i < 2 ? smoothstep(-.12, .30, dot(normalize(L), vec3(-1., 0., 0.))) : 1.; vec3 q = i < 2 ? vec3(1., .66, .26) : vec3(1., .13, .06); c += q * uGlow.z * see * (exp(-r * r * 160.) * 1.6 + .050 / (r * r * 9. + .10) * exp(-r * 1.2)); }
   // ---- бурьян у самых глаз: одни очертания, поезд треплет его ветром
-  { float t = (uWeed.x - E.z) / d.z, y = E.y + d.y * t - uWeed.y, x = E.x + d.x * t; if (y > 0. && y < ${WEED[1].toFixed(2)}) { float g = y * y; x += g * (.035 * sin(uTime * 1.3 + x * 2.) + uWind * (.16 + .07 * sin(uTime * 19. + x * 5.) + .04 * sin(uTime * 31. + x * 11.))); vec2 u = vec2(fract(x / ${WEED[0].toFixed(1)} + .5), 1. - y / ${WEED[1].toFixed(2)}); vec4 q = textureLod(uTrain, (vec2(1., 3.) + clamp(u, .003, .997)) / vec2(${COLS}., ${ROWS}.), 0.); float a = smoothstep(.25, .6, q.a); c = mix(c, pow(q.rgb, vec3(1.2)) * uWeedC, a); near = max(near, a); } }
+  { float t = (uWeed.x - E.z) / d.z, y = E.y + d.y * t - uWeed.y, x = E.x + d.x * t; if (t > 0. && y > 0. && y < ${WEED[1].toFixed(2)}) { float g = y * y; x += g * (.035 * sin(uTime * 1.3 + x * 2.) + uWind * (.16 + .07 * sin(uTime * 19. + x * 5.) + .04 * sin(uTime * 31. + x * 11.))); vec2 u = vec2(fract(x / ${WEED[0].toFixed(1)} + .5), 1. - y / ${WEED[1].toFixed(2)}); vec4 q = textureLod(uTrain, (vec2(1., 3.) + clamp(u, .003, .997)) / vec2(${COLS}., ${ROWS}.), 0.); float a = smoothstep(.25, .6, q.a); c = mix(c, pow(q.rgb, vec3(1.2)) * uWeedC, a); near = max(near, a); } }
   o = vec4(c, 1.); gl_FragDepth = near > .4 ? min(zb, .955) : zb; }`
 
 /** рисует поезд, насыпь и дым поверх снятого кадра. place: точка на рельсах напротив глаз, along: куда едет, over: поперёк пути от нас */
 export class Train {
   constructor () { this.tex = paintTrain(); const n = v => ({ value: v }); this.pass = new Pass(TRAIN, { uA: n(null), uAd: n(null), uTrain: n(this.tex), uInv: n(new T.Matrix4()), uO: n(V(0, 0, 0)), uAlong: n(V(1, 0, 0)), uOver: n(V(0, 0, 1)), uLit: n(V(1, 1, 1)), uRim: n(V(1, 1, 1)), uBed: n(V(0.3, 0.3, 0.3)), uSmoke: n(V(0.5, 0.5, 0.5)), uSteam: n(V(0.9, 0.9, 0.9)), uFront: n(-100), uPace: n(15), uShut: n(1 / 68), uDust: n(0.3), uWind: n(0), uWeed: n(new T.Vector2(-5, 0)), uWeedC: n(V(0.4, 0.4, 0.4)), uGlow: n(new T.Vector4(6.6, 1, 1, 0)) }); Object.assign(this.pass.m, { depthTest: true, depthWrite: true, depthFunc: T.AlwaysDepth }); this.u = this.pass.u; this.rt = null }
+  get mesh () { return this.pass.s.children[0] }
   size (w, h) { this.free(); this.rt = target(w, h, 0) }
   free () { this.rt?.depthTexture.dispose(); this.rt?.dispose(); this.rt = null }
   gone () { this.free(); this.pass.m.dispose(); this.tex.dispose() }
   run (renderer, camera, src) { const { u } = this; u.uA.value = src.texture; u.uAd.value = src.depthTexture; u.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); this.pass.run(renderer, this.rt); return this.rt }
+}
+
+/** Насыпь без поезда: лежит под камерой, пока та стоит у рельсов и поднимается над ними в начале фильма года. Перелетели или ушли в другое место: насыпи нет, в самой деревне её не бывает */
+export class Nasyp {
+  constructor (app, train) { this.app = app; this.train = train; train.u.uFront.value = -400; train.u.uGlow.value.set(0, 0, 0, 0); const { domElement: c } = app.renderer; train.size(c.width, c.height) }
+  size (w, h) { this.train.size(w, h) }
+  draw () {
+    const { app, train } = this; const { camera, renderer } = app; const d = V(0, 0, 0).copy(camera.position).sub(train.u.uO.value); if (d.length() < 60 && d.dot(train.u.uOver.value) < 2.4) return app.view.oil(train.run(renderer, camera, app.view.shoot()))
+    app.both = null; train.gone(); app.view.draw()
+  }
 }

@@ -1,109 +1,139 @@
-// Чугунка: из мая 1861 года в апрель 1873-го. Приём из карты переходов Андрея: вечер, по горизонту тянется дым паровоза, издалека гудок; поезда не видно. Песня ямщика обрывается на полуслове.
-// Камера встаёт над большой дорогой. По ней уходит к горизонту бричка, а за полями появляется нитка дыма. Гудок, песня оборвалась, и всё замерло. После тишины от горизонта к нам идёт тень, как от тучи:
-// за ней уже другой год. Он приходит с той же стороны, что и чугунка, забирает с дороги бричку и последним доходит до крайних изб у самой камеры.
-// Прежний год к этой минуте снят один раз и стоит, рисуется только новый, поэтому тяжелее обычного кадр не становится. Стык идёт по самой земле: у каждой точки кадра известно, сколько до неё метров. Поверх экрана ничего не лежит.
-//   PAIRS['1861-1873'] = { by: 'dym' } в perehod.js
-import { Pass, T, U, V, clamp, dressed, garb, smooth, target, twin, wear } from './core.js'
-import { Dym, PACE } from './dym.js'
+// Чугунка: из мая 1861 года в апрель 1873-го. Мимо нас проходит поезд, и пока он идёт, вечер становится утром через двенадцать лет.
+// Солнце садится. Бричка уходит по большой дороге, песня ямщика едет с ней, а мы отъезжаем от деревни через низину и садимся в траву. Снизу в кадр входят рельсы. Гудок, песня оборвалась, земля дрожит, и в семи метрах от нас
+// идёт поезд. Деревня видна в просветах между вагонами, и с каждым просветом там светлее. Последний вагон прошёл: тихо, утро, в небе год. Отсюда же начинается фильм года (filmy.js): камера поднимается над рельсами и летит к деревне.
+// Прежний год сменяется новым, пока весь кадр закрыт тремя глухими вагонами, поэтому рисуется всегда одна деревня. Поезд и насыпь рисует poezd.js поверх готовой картины. В самой деревне их нет: оттуда видно один дым за полями (dym.js).
+//   PAIRS['1861-1873'] = { by: 'poezd' } в perehod.js
+import { T, U, V, clamp, dressed, garb, programs, smooth, sunDir, twin, wear } from './core.js'
 import { Sign } from './kraska.js'
-import { ease, slide } from './nebo.js'
+import { ease, slide, way } from './nebo.js'
+import { BLIND, LONG, Nasyp, Train } from './poezd.js'
 import { look } from './years.js'
 
 const RAD = Math.PI / 180; const SONG = '1861-1873'
-// Секунды. NEAR: встали над дорогой, пора собирать новый год; SMOKE: паровоз тронулся, слева из-за края кадра дым покажется секунд через пять; BLOW: гудок, на нём обрывается песня (звук/muzyka.js); WAVE: пошла тень, а не готов новый год, ждём; OVER: дошла до нас; DAY: вечер сменился днём; END: год растаял
-const NEAR = 6; const SMOKE = 3; const BLOW = 25.2; const WAVE = 27.4; const OVER = 36.2; const DAY = 41.5; const END = 43
-const FROM = [[51.5, -76, 20.5, true], [134, 60, 9, true]]; export const DOROGA = [[60, -62, 16, true], [140, 60, 11, true]]      // откуда едем и где встаём: внизу крайние избы и постоялый двор, большая дорога уходит на северо-восток. Отсюда же начинается фильм года (filmy.js)
-const CART = [96, -51]; const LEAVES = 11.2               // где бричка в эту секунду: под нижним краем кадра, едет от нас на север
+// Где встаём (карта, метры) и куда смотрим: на север от запада, чуть вверх. TURN: насколько рельсы повёрнуты к взгляду, OFF: сколько до середины пути, RISE: рельсы над землёй, EYE: глаза над рельсами
+const SPOT = [186, -130]; const AZ = 310.5; const PITCH = 3.2; const TURN = 13; const OFF = 7.1; const RISE = 1.15; const EYE = 1.55; const LENS = 40
+/** откуда смотрит камера в конце перехода и в начале фильма года */
+export const NASYP = [[...SPOT, 3.18, true], [186 - 75.92, -130 + 64.84, 8.76, true]]
+// Отъезд: сколько метров от насыпи до большой дороги, на сколько он выгибается влево, чтобы не задеть деревьев, и на сколько выше глаз начинается
+const BACK = 98; const BEND = 9; const LIFT = 7.5
+// Секунды перехода. NEAR: встали над дорогой, пора собирать новый год; RAILS: насыпь уже рисуется, хотя ещё не видна; STAND: сели в траву; CUE: пошла запись поезда, дальше всё по его часам
+const NEAR = 6; const RAILS = 14; const STAND = 21.6; const CUE = 23.8
+// Секунды поезда, от начала записи (звук/1873.json, poezd-mimo): гудок; паровоз прямо перед нами; год в небе; утро стало днём; конец. PACE: метров в секунду. SWAP: в кадре одни глухие вагоны, меняем год. GONE: прошёл последний
+const BLOW = 1.4; const HERE = 3.4; const PACE = 15; const SIGN = 10.4; const DAY = [11.6, 16.8]; const MELT = 14.8; const END = 17.2
+const SWAP = HERE + BLIND / PACE; const GONE = HERE + LONG / PACE
+const CART = [96, -51]; const LEAVES = 9.4               // где бричка в эту секунду: перед камерой, едет по дороге слева направо
 
-// вечер один на оба года, иначе стык был бы виден по цвету
-const DUSK = { uSunC: [3.95, 1.82, 0.504], uSkyC: [0.368, 0.385, 0.846], uLowC: [0.33, 0.27, 0.18], uHazeA: [0.598, 0.396, 0.446], uHazeB: [1.299, 0.576, 0.234], uHaze: [90, 760, 0.94] }; const NAMES = Object.keys(DUSK)
-
-// Прежний год A снят, новый год B живой. uAt: на каком расстоянии от нас сейчас тень, метры. Новое видно там, где и прежняя, и новая вещь дальше неё: ближнее дерево стоит целиком, пока тень до него не дойдёт
-const FRONT = /* glsl */`uniform sampler2D uA, uAd, uB, uBd; uniform mat4 uInv; uniform float uAt, uGone;
-vec3 spot(float z) { vec4 h = uInv * vec4(vec3(vUv, z) * 2. - 1., 1.); return h.xyz / h.w; }
-// uGone: у самых ног тень растаяла, иначе ближнее дерево посветлело бы рывком
-// на сколько тень прошла эту точку: логарифм, потому что вдали метры сжаты. Край рваный, крупными мазками
-float past(vec3 P, float z) { if (z >= 1.) return 9.; vec2 d = P.xz - uEye.xz; return log(max(length(d), 1.) / uAt) + (textureLod(uFluff, P.xz / 210., 0.).r - .5) * .34 + (vn(P.xz * .16 + P.y * .22) - .5) * .13; }
-void main() { float za = textureLod(uAd, vUv, 0.).r, zb = textureLod(uBd, vUv, 0.).r, a = past(spot(za), za), b = past(spot(zb), zb), m = smoothstep(-.012, .012, min(a, b)); vec3 c = mix(textureLod(uA, vUv, 0.).rgb, textureLod(uB, vUv, 0.).rgb, m);
-  // сама тень: гуще всего на стыке, впереди сходит на нет быстро, позади тает долго
-  float x = mix(a, b, m), dark = x > 8. ? 0. : smoothstep(-.85, -.06, x) * (1. - smoothstep(.10, 1.25, x)); c *= mix(vec3(1.), vec3(.50, .54, .68), dark * (1. - uGone));
-  o = vec4(c, 1.); gl_FragDepth = m > .5 ? zb : za; }`
-
-class Front {
-  constructor () { this.pass = new Pass(FRONT, { uA: { value: null }, uAd: { value: null }, uB: { value: null }, uBd: { value: null }, uInv: { value: new T.Matrix4() }, uAt: { value: 0 }, uGone: { value: 0 } }); Object.assign(this.pass.m, { depthTest: true, depthWrite: true, depthFunc: T.AlwaysDepth }); this.rt = null }
-  size (w, h) { this.free(); this.rt = target(w, h, 0) }
-  free () { this.rt?.depthTexture.dispose(); this.rt?.dispose(); this.rt = null }
-  gone () { this.free(); this.pass.m.dispose() }
-  run (renderer, camera, a, b, at, gone) { const u = this.pass.u; u.uA.value = a.texture; u.uAd.value = a.depthTexture; u.uB.value = b.texture; u.uBd.value = b.depthTexture; u.uAt.value = at; u.uGone.value = gone; u.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); this.pass.run(renderer, this.rt); return this.rt }
+// поздний вечер: солнце село за деревней, в окнах огни
+const EVE = {
+  uSunC: [0.30, 0.13, 0.10], uSkyC: [0.150, 0.170, 0.42], uLowC: [0.075, 0.062, 0.085], uHazeA: [0.135, 0.110, 0.215], uHazeB: [0.74, 0.26, 0.15], uHaze: [60, 520, 0.90],
+  sky: [[0.221, 0.115, 0.172], [0.943, 0.295, 0.107], [0.061, 0.07, 0.164], [0.344, 0.139, 0.148], [0.011, 0.022, 0.074], [0.656, 0.246, 0.098], [0.041, 0.041, 0.102], [0.164, 0.107, 0.18], [0.697, 0.23, 0.123], [0.107, 0.082, 0.156], [0.426, 0.164, 0.139], [0.03, 0.031, 0.082], [0.139, 0.09, 0.156], [0.508, 0.189, 0.123]]
 }
+// раннее утро: низкий розовый свет, холодная синева сверху
+const MORN = {
+  uSunC: [3.55, 2.30, 1.22], uSkyC: [0.42, 0.50, 0.92], uLowC: [0.31, 0.25, 0.20], uHazeA: [0.66, 0.60, 0.74], uHazeB: [1.42, 0.98, 0.66], uHaze: [90, 800, 0.88],
+  sky: [[0.98, 0.76, 0.66], [1.55, 1.02, 0.56], [0.40, 0.58, 0.76], [0.92, 0.80, 0.68], [0.12, 0.31, 0.56], [1, 0.66, 0.34], [0.46, 0.42, 0.62], [1.32, 1.00, 0.86], [1.60, 1.12, 0.70], [1.02, 0.84, 0.78], [1.16, 0.88, 0.72], [0.48, 0.54, 0.76], [1.30, 1.04, 0.92], [1.42, 1.08, 0.86]]
+}
+const NAMES = Object.keys(EVE).filter(n => n !== 'sky')
+// чем светлеет сам поезд и насыпь: от вечера к утру, краски экрана
+const TINT = { uLit: [[0.62, 0.50, 0.62], [1.25, 1.05, 0.92]], uRim: [[0.62, 0.36, 0.34], [0.98, 0.86, 0.76]], uBed: [[0.155, 0.125, 0.155], [0.50, 0.43, 0.36]], uSmoke: [[0.23, 0.18, 0.24], [0.74, 0.68, 0.70]], uSteam: [[0.46, 0.36, 0.42], [0.93, 0.88, 0.85]], uWeedC: [[0.34, 0.27, 0.36], [0.92, 0.84, 0.70]] }
+const SKY = 0.19         // год выше обычного места, в долях полукадра: под ним церковь
+
+/** поезд и насыпь на своём месте, в утренних красках */
+function rails (app) {
+  const train = new Train(); const { u } = train; const over = sunDir(AZ + TURN, 0); u.uAlong.value.copy(sunDir(AZ + TURN + 90, 0)); u.uOver.value.copy(over); u.uO.value.copy(app.kino.spot(NASYP[0])).addScaledVector(over, OFF); u.uO.value.y -= EYE; u.uPace.value = PACE; u.uWeed.value.set(-OFF + 1.75, 0.26); for (const [n, [, b]] of Object.entries(TINT)) u[n].value.set(...b)
+  train.ready = programs(app.renderer, [train.mesh], app.scene, app.camera).catch(() => {}); return train
+}
+let kept = null
+/** насыпь для первого плана фильма, если перехода не было и страницу открыли сразу на этом годе. early: только собрать, пока камера ещё в небе */
+export const lay = (app, early) => { if (app.both) return; kept ??= rails(app); if (!early) { app.both = new Nasyp(app, kept); kept = null } }
 
 export class Chugunka {
   constructor (app, year) {
-    const { rig, camera } = app; this.app = app; this.year = year; this.face = look(year); this.t = 0; this.age = 0; this.rate = 1; this.place = null
+    const { rig, camera } = app; this.app = app; this.year = year; this.face = look(year); this.t = 0; this.s = -1; this.age = 0; this.rate = 1; this.place = null
     // прежний год с этой минуты рисуется в своём свете, новый собирается рядом
-    this.old = { view: app.view, scene: app.scene, garb: garb(), teams: app.teams }; const { air } = look(app.year); this.eve = air.eve; this.sky0 = air.day.map((c, i) => c.map((x, j) => x + (air.eve[i][j] - x) * app.nebo.k)); wear(twin(this.old.garb)); this.base = twin(this.old.garb)
-    this.from = FROM.map(p => app.kino.spot(p)); this.to = DOROGA.map(p => app.kino.spot(p)); const [p, at] = this.from; this.aim0 = camera.position.clone().addScaledVector(camera.getWorldDirection(V(0, 0, 0)), 60); this.lens0 = app.angle || 40
-    rig.glide = null; rig.ride(p, at, false); this.ride = rig.glide.at; rig.glide = null; app.kino.back()
-    this.dym = new Dym(app.scene); app.both = this; document.body.classList.add('up', 'leap'); app.music?.(year, 'in'); app.sound?.turn(year)
+    this.old = { view: app.view, garb: garb(), teams: app.teams }; const { air } = look(app.year); this.eve = air.eve; this.sky0 = air.day.map((c, i) => c.map((x, j) => x + (air.eve[i][j] - x) * app.nebo.k)); wear(twin(this.old.garb)); this.base = twin(this.old.garb)
+    this.eye = app.kino.spot(NASYP[0]); this.dir = sunDir(AZ, PITCH); this.floor = this.eye.y - RISE - EYE
+    const p = this.path(1); const to = this.sight(1).multiplyScalar(60).add(p); this.turn0 = angles(camera.getWorldDirection(V(0, 0, 0))); this.turn1 = angles(this.sight(1)); this.lens0 = app.angle || LENS; rig.glide = null; rig.ride(p, to, false); this.ride = rig.glide.at; rig.glide = null; app.kino.back()
+    this.train = rails(app); this.train.ready.then(() => { this.painted = true })
+    app.both = this; document.body.classList.add('up', 'leap'); app.music?.(year, 'in'); app.sound?.turn(year)
   }
   hurry () { this.rate = 1.6 }
 
   move (dt) {
-    // тяжёлый кадр не должен превращаться в рывок: камера идёт ровно, пусть и медленнее
-    dt = Math.min(dt, 0.05) * this.rate; const was = this.t; let t = was + dt; this.age += dt; if (was < NEAR && t >= NEAR) this.build(); if (t > WAVE && !this.here) t = Math.max(was, WAVE)
-    if (!this.blown) { t = Math.min(t, BLOW); if (t >= BLOW || this.hushed(t)) { this.blown = true; t = BLOW; this.app.music?.(this.year, 'snap'); this.app.zvuk?.once('gudok') } }
-    if (!this.new && this.here && t >= WAVE) this.swap(); this.t = t = Math.min(t, END); if (!this.passed && t >= OVER) this.pass()
-    this.look(t); this.cart(t); this.smoke(dt); this.air(t); this.write(t); this.voice(t); const { camera, rig } = this.app; rig.pos.copy(camera.position); camera.updateMatrixWorld()
-    if (t < END) return true; this.finish(); return false
+    // тяжёлый кадр не должен превращаться в рывок: до поезда камера идёт ровно, пусть и медленнее, и понемногу догоняет песню
+    dt = Math.min(dt, 0.05); this.age += dt
+    if (this.s < 0) {
+      const song = this.song(); const was = this.t; const t = this.t = was + dt * this.rate * (1 + clamp(((song?.at ?? was) - was) * 0.2, 0, 0.25)); if (was < NEAR && t >= NEAR) this.build()
+      // гудок в записи поезда обязан попасть ровно на обрыв песни, поэтому пускаем её по часам песни. Торопят или не готов новый год: песня нас не ждёт
+      if (t >= STAND + 0.3 && this.here && this.painted && (song && this.rate === 1 ? song.left <= BLOW + 0.06 : t >= CUE)) { this.s = 0; this.last = performance.now(); this.app.zvuk?.once('poezd-mimo') }
+    } else {
+      // запись поезда идёт одним куском, и картинка идёт по тем же настоящим часам
+      const now = performance.now(); const s = this.s = Math.min(END, this.s + Math.min((now - this.last) / 1000, 0.5)); this.last = now; if (!this.blown && s >= BLOW) { this.blown = true; this.app.music?.(this.year, 'snap') }
+      if (!this.new && s >= SWAP) this.swap(); if (this.old && s >= SIGN + 0.6) { this.old.view.gone(); this.old = null; this.app.tidy?.() }
+    }
+    const { t, s } = this; this.look(t, s); this.cart(t); this.air(t, s); this.write(s); if (!this.said && t >= 0.6) { this.said = true; this.app.zvuk?.once('voz') }
+    if (s < END) return true; this.finish(); return false
   }
-  /** песня идёт по своим часам, и гудок обязан попасть ровно на её обрыв, даже если картинка от неё отстала */
-  hushed (t) { const n = this.app.tune?.now; const sings = n?.key === SONG && n.ends === Infinity; if (sings) this.sang = true; return !!this.sang && t > BLOW - 4 && (!sings || n.el.currentTime > n.p.to - 0.14) }
+  /** песня ямщика, если она звучит: сколько уже спела и сколько до обрыва */
+  song () { const n = this.app.tune?.now; return n?.key === SONG && n.ends === Infinity ? { at: n.el.currentTime - n.p.from, left: n.p.to - n.el.currentTime } : null }
 
   // ---------------------------------------------------------------- взгляд
-  /** переезд к дороге, потом медленно вперёд; к гудку камера встаёт и до конца не шелохнётся: прежний год снят с этого места */
-  look (t) {
-    const { app } = this; const { camera } = app; const [p0, a0] = this.from; const [p1, a1] = this.to
-    if (t < NEAR) { const k = t / NEAR; camera.position.copy(this.ride(k)); aim.copy(this.aim0).lerp(a0, ease(clamp(k * 1.12))); app.lens(this.lens0 + (40 - this.lens0) * ease(k)) } else { const u = slide(0, 0, 1, 0, 1, clamp((t - NEAR) / (BLOW - 0.6 - NEAR))); camera.position.lerpVectors(p0, p1, u); aim.lerpVectors(a0, a1, u); app.lens(40) }
-    const hand = smooth(NEAR, NEAR + 2, t) * (1 - smooth(BLOW - 3, BLOW - 0.4, t)); aim.x += 0.34 * Math.sin(this.age * 0.6) * hand; aim.y += 0.26 * Math.sin(this.age * 0.83) * hand; camera.up.set(0, 1, 0); camera.lookAt(aim)
+  /** путь отъезда: k = 1 над большой дорогой, 0 у насыпи. Вниз сходим под самый конец, тогда рельсы сами входят в кадр снизу */
+  path (k) { const d = BACK * k; const p = this.eye.clone().addScaledVector(v.copy(this.dir).setY(0).normalize(), d); const side = -BEND * Math.sin(Math.PI * k); p.x += -v.z * side; p.z += v.x * side; p.y += LIFT * (1 - Math.exp(-d / 17)); return p }
+  sight (k) { return sunDir(AZ + 3 * k, PITCH - 8 * smooth(0.1, 0.8, k)) }
+  look (t, s) {
+    const { app } = this; const { camera } = app; const a = this.age; const idle = smooth(NEAR, NEAR + 2, t) * (1 - smooth(END - 2.5, END - 0.2, s))
+    if (t < NEAR) { const k = t / NEAR; camera.position.copy(this.ride(k)); const e = ease(clamp(k * 1.06)); const [a0, e0] = this.turn0; const [a1, e1] = this.turn1; way(a0 + Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)) * e, e0 + (e1 - e0) * e, aim).multiplyScalar(60).add(camera.position); app.lens(this.lens0 + (LENS - this.lens0) * ease(k)) } else { const k = 1 - slide(0, 0, 1, 0, 1, clamp((t - NEAR) / (STAND - NEAR))); camera.position.copy(this.path(k)); aim.copy(camera.position).addScaledVector(this.sight(k), 60); app.lens(LENS) }
+    // от поезда нас трясёт: сначала чуть, под паровозом сильнее всего
+    const k = s < 0 ? 0 : 0.10 * smooth(BLOW + 0.6, HERE - 0.4, s) + 0.9 * smooth(HERE - 0.8, HERE + 0.1, s) * (1 - 0.55 * smooth(HERE + 0.9, HERE + 1.8, s)) * (1 - smooth(GONE - 0.5, GONE + 0.9, s)); const j = (f, o) => Math.sin(a * f + o) * 0.6 + Math.sin(a * f * 1.71 + o * 2.3) * 0.4
+    camera.position.add(v.set(0.012 * j(61, 1) * k + 0.02 * Math.sin(a * 0.5) * idle, 0.020 * j(73, 2) * k + 0.012 * Math.sin(a * 0.7) * idle, 0.012 * j(67, 4) * k)); aim.x += 0.096 * j(57, 3) * k; aim.y += 0.156 * j(69, 5) * k; camera.up.set(0, 1, 0); camera.lookAt(aim); camera.updateMatrixWorld(); app.rig.pos.copy(camera.position); this.rails = t >= RAILS && this.painted
   }
-  /** бричка, которая ходит по дороге в 1861-м, выезжает справа из-за края и уходит от нас к горизонту. Переставляем её, пока не видно: за кадром или точкой вдали */
+  /** бричка, которая ходит по дороге в 1861-м, проезжает перед нами и уходит вправо. Переставляем её, пока не видно: за кадром или точкой вдали */
   cart (t) {
-    const { teams } = this.old || {}; if (this.sent || !teams || t < 4.8 || t > LEAVES + 2) return; const b = teams.teams.find(o => o.fast); if (!b) { this.sent = true; return } if (b.seen && b.d < 170) return
-    this.sent = true; const { line } = teams; let best = 0; let near = 1e9; for (let s = 0; s < line.long; s += 1) { line.at(s, v); const d = Math.hypot(v.x - CART[0], -v.z - CART[1]); if (d < near) { near = d; best = s } } b.to = -1; b.from = line.long - best - b.pace * (U.uTime.value + LEAVES - t)
+    const { teams } = this.old || {}; if (this.sent || !teams || t < 3.4 || t > LEAVES + 2) return; const b = teams.teams.find(o => o.fast); if (!b) { this.sent = true; return } if (b.seen && b.d < 170) return
+    this.sent = true; const { line } = teams; let best = 0; let near = 1e9; for (let i = 0; i < line.long; i += 1) { line.at(i, v); const d = Math.hypot(v.x - CART[0], -v.z - CART[1]); if (d < near) { near = d; best = i } } b.to = -1; b.from = line.long - best - b.pace * (U.uTime.value + LEAVES - t)
   }
-  /** паровоз идёт сам по себе, ему до нас дела нет: дым движется и в тишине, и после */
-  smoke (dt) { if (this.t < SMOKE) return; this.s = (this.s || 0) + dt * PACE; const k = smooth(0, 60, this.s); this.dym?.set(this.s, k); const d = this.here && this.app.story?.dym; if (d) this.app.story.train(this.s, k) }
 
-  // ---------------------------------------------------------------- воздух: оба года в одном вечере, потом новый выходит в день
-  air (t) {
-    const { app, eve } = this; const tint = (from, k, a, b) => { for (const n of NAMES) U[n].value.copy(from[n]).lerp(v.set(...DUSK[n]), k); for (const u of [U.uSkyD, U.uSkyE]) u.value.forEach((q, i) => q.set(...a[i]).lerp(v.set(...b[i]), k)) }
-    if (this.old && !this.shot) dressed(this.old.garb, () => { const k = smooth(0.4, 9, t); tint(this.base, k, this.sky0, eve); U.uFall.value = this.base.uFall * (1 - smooth(NEAR, 20, t)); if (t < 9.6) this.old.view.heaven() })
-    if (!this.new) return
-    const k = 1 - smooth(OVER - 0.4, DAY, t); const { air } = this.face; tint(this.day, k, air.day, eve); U.uCover.value.copy(this.day.uCover).lerp(this.base.uCover, k); if (t < DAY + 0.2) app.view.heaven()
+  // ---------------------------------------------------------------- воздух
+  /** насколько рассвело: с первым просветом чуть, к последнему вагону почти совсем */
+  dawn (s) { return 0.82 * clamp((s - HERE - 0.9) / (GONE - HERE - 0.9)) ** 0.9 + 0.18 * smooth(GONE - 0.4, GONE + 2.6, s) }
+  air (t, s) {
+    const { app, base, eve } = this; const k = this.dawn(s); const tone = (n, out) => out.set(...EVE[n]).lerp(v.set(...MORN[n]), k); const sky = (i, out) => out.set(...EVE.sky[i]).lerp(v.set(...MORN.sky[i]), k); const sun = () => sunDir(AZ + 8 - 66 * smooth(0.15, 0.9, k), 3 + 12 * k)
+    if (!this.new) {
+      // май 1861-го: сперва его обычный закат, потом солнце садится совсем и в избах зажигают огни
+      const a = smooth(0.4, 8, t); const b = smooth(7, STAND - 1, t); dressed(this.old.garb, () => {
+        for (const n of NAMES) U[n].value.copy(base[n]).lerp(tone(n, w), (a * 0.4 + b * 0.6)); for (const u of [U.uSkyD, U.uSkyE]) u.value.forEach((q, i) => q.set(...this.sky0[i]).lerp(v.set(...eve[i]), a).lerp(sky(i, w), b))
+        U.uDawn.value.copy(base.uDawn).lerp(sun(), smooth(0.4, STAND - 1, t)).normalize(); U.uEve.value = base.uEve * (1 - b); U.uFall.value = base.uFall * (1 - smooth(NEAR, 20, t)); U.uLamp.value = s < 0 ? Math.max(base.uLamp, smooth(12, STAND, t)) : 1 - smooth(0.25, 0.7, k); if (this.k0 !== k || t < STAND) this.old.view.heaven()
+      })
+    } else {
+      // апрель 1873-го: утро, которое к концу становится обычным днём этого года
+      const d = smooth(...DAY, s); const { day } = this; const { air } = this.face; for (const n of NAMES) U[n].value.copy(tone(n, w)).lerp(day[n], d); for (const u of [U.uSkyD, U.uSkyE]) u.value.forEach((q, i) => q.copy(sky(i, w)).lerp(v.set(...air.day[i]), d))
+      U.uDawn.value.copy(sun()).lerp(U.uSun.value, d).normalize(); U.uLamp.value = (1 - smooth(0.25, 0.7, k)) * (1 - d) + day.uLamp * d; U.uMist.value.set(this.floor - 1, 3.2, 0.0009 * smooth(0.2, 0.8, k) * (1 - d), 0); app.view.heaven()
+    }
+    this.k0 = k; const { u } = this.train; for (const [n, [a, b]] of Object.entries(TINT)) u[n].value.set(...a).lerp(v.set(...b), k); u.uFront.value = s < 0 ? -400 : (s - HERE) * PACE; u.uDust.value = 0.19; u.uWind.value = 0.25 * smooth(HERE - 1, HERE - 0.1, s) + 0.75 * smooth(HERE - 0.15, HERE + 0.25, s) * (1 - smooth(GONE - 0.1, GONE + 1.4, s)); u.uGlow.value.set(6.8, 0.55 * (0.8 + 0.2 * Math.sin(this.age * 23)) * (1 - 0.5 * k), 1 - 0.6 * k, 0)
   }
-  voice (t) { const { zvuk } = this.app; if (!zvuk) return; this.cues ??= [[0.6, 'voz'], [28, 'sostav']]; while (this.cues.length && t >= this.cues[0][0]) zvuk.once(this.cues.shift()[1]) }
 
   // ---------------------------------------------------------------- новый год
-  build () { const { app } = this; const fail = e => { console.error(e); location.search = '?god=' + this.year }; app.load(this.year).then(() => app.turn(this.year, () => true, true)).then(() => { app.kino.ready(); if (app.teams) app.teams.hush = true; this.here = true }).catch(fail) }
-  /** новый встаёт за тенью: небо, облака и свет у него те же, что у прежнего */
-  swap () { this.new = true; this.day = twin(garb()); for (const n of ['uSail', 'uDrift']) { const a = this.old.garb[n]; if (a?.copy) U[n].value.copy(a); else if (a !== undefined) U[n].value = a } this.front = new Front(); this.front.size(this.w, this.h) }
-  /** тень дошла до нас: прежнего года больше нет ни в одной точке кадра */
-  pass () { this.passed = true; this.old.view.gone(); this.old = null; this.dym = null; this.front.gone(); this.front = null; this.app.tidy?.(); this.app.music?.(this.year, 'down') }
-  size (w, h) { this.w = w; this.h = h; if (this.old && this.old.view !== this.app.view) { this.old.view.size(w, h); this.shot = null } if (this.front) this.front.size(w, h) }
+  build () {
+    const { app } = this; const fail = e => { console.error(e); location.search = '?god=' + this.year }; app.load(this.year).then(() => app.turn(this.year, () => true, true)).then(() => {
+      app.kino.ready(); if (app.teams) app.teams.hush = true
+      // год вешаем в небо там, где он понадобится: на минуту ставим камеру к насыпи, кадра между этим нет
+      const { camera } = app; const p = camera.position.clone(); const q = camera.quaternion.clone(); camera.position.copy(this.eye); camera.lookAt(aim.copy(this.eye).add(this.dir)); this.sign = new Sign(app, this.year, this.face.line || 'Деревня N', this.face.cream); camera.position.copy(p); camera.quaternion.copy(q); camera.updateMatrixWorld()
+      this.sign.u.uLit.value = 0; const h = this.sign.mesh.geometry.attributes.position; for (let i = 0; i < 4; i++) h.setY(i, h.getY(i) + 2000 * Math.tan(LENS * RAD / 2) * SKY); h.needsUpdate = true; return programs(app.renderer, [this.sign.mesh], app.scene, camera)
+    }).then(() => {
+      this.here = true
+    }).catch(fail)
+  }
+  swap () { this.new = true; this.day = twin(garb()); for (const n of ['uSail', 'uDrift']) { const a = this.old.garb[n]; if (a?.copy) U[n].value.copy(a); else if (a !== undefined) U[n].value = a } }
+  size (w, h) { this.w = w; this.h = h; this.train.size(w, h); if (this.old && this.old.view !== this.app.view) this.old.view.size(w, h) }
   draw () {
-    const { app, old } = this; const { camera, renderer } = app; if (!this.w) this.size(renderer.domElement.width, renderer.domElement.height); if (!old) return app.view.draw(); if (!this.new) return dressed(old.garb, () => old.view.draw())
-    if (!this.shot) dressed(old.garb, () => { this.shot = old.view.shoot() })
-    // по экрану тень идёт почти ровно: считаем угол вниз от горизонта, метры из него
-    const u = clamp((this.t - WAVE) / (OVER - WAVE)); const down = (0.35 + 41 * u ** 1.7) * RAD; app.view.oil(this.front.run(renderer, camera, this.shot, app.view.shoot(), 17 / Math.tan(down), smooth(OVER - 1.7, OVER - 0.1, this.t)))
+    const { app, old } = this; const { camera, renderer } = app; if (!this.w) this.size(renderer.domElement.width, renderer.domElement.height); const paint = view => { if (this.rails) view.oil(this.train.run(renderer, camera, view.shoot())); else view.draw() }
+    if (this.new) paint(app.view); else dressed(old.garb, () => paint(old.view))
   }
 
-  // год встаёт в небе над горизонтом и тает
-  write (t) {
-    if (t < 30) return
-    if (!this.sign) { this.sign = new Sign(this.app, this.year, this.face.line || 'Деревня N', this.face.cream); const f = this.to[1].clone().sub(this.to[0]).setY(0).normalize(); const all = 2000 * Math.tan(20 * RAD); const h = this.sign.mesh.geometry.attributes.position; const wide = Math.hypot(h.getX(1) - h.getX(0), h.getZ(1) - h.getZ(0)); const x = Math.min(SKY[0], Math.max(0, this.app.camera.aspect * 0.95 - wide / 2 / all)); const y = SKY[1]; for (let i = 0; i < 4; i++) h.setXYZ(i, h.getX(i) - f.z * all * x, h.getY(i) + all * y, h.getZ(i) + f.x * all * x); h.needsUpdate = true }
-    const { u } = this.sign; const go = clamp((t - 40) / (END - 40)); u.uLit.value = smooth(30.4, 34, t); u.uGo.value = Math.max(0.3 * (1 - smooth(30.6, 34.4, t)), go)
-  }
-  finish () { const { app } = this; app.both = null; this.sign?.gone(); U.uSkyE.value.forEach((q, i) => q.set(...this.face.air.eve[i])); app.view.heaven(); app.lens(40); app.rig.put(...this.to); document.body.classList.remove('up', 'leap') }
+  // год встаёт в утреннем небе и тает, когда камера вот-вот тронется
+  write (s) { if (!this.sign) return; const { u } = this.sign; u.uLit.value = smooth(SIGN, SIGN + 1.5, s); u.uGo.value = Math.max(0.3 * (1 - smooth(SIGN, SIGN + 1.8, s)), clamp((s - MELT) / (END - 0.2 - MELT))) }
+  finish () { const { app } = this; this.sign?.gone(); U.uMist.value.z = 0; U.uDawn.value.copy(U.uSun.value); U.uSkyE.value.forEach((q, i) => q.set(...this.face.air.eve[i])); app.view.heaven(); app.lens(LENS); app.rig.put(...NASYP.map(p => app.kino.spot(p))); app.both = new Nasyp(app, this.train); document.body.classList.remove('up', 'leap') }
 }
-const SKY = [0.42, 0.2]      // куда сдвинуть год от обычного места: вправо и вверх, в долях полукадра. Слева дым, и он не должен идти за буквами
-const v = V(0, 0, 0); const aim = V(0, 0, 0)
+const angles = d => [Math.atan2(d.x, -d.z), Math.asin(d.y)]
+const v = V(0, 0, 0); const w = V(0, 0, 0); const aim = V(0, 0, 0)
