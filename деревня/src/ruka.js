@@ -7,10 +7,16 @@ const HAND_V = DAB_V + /* glsl */`uniform sampler2D uSet; uniform mat4 uAt;
 #ifdef IZBA
 out vec3 vD, vW; out float vS2;
 #endif
+#ifdef PARAD
+uniform vec4 uParad;
+#endif
 void main() { int i = dabId(); ivec2 t = ivec2((i & 255) * 4, i >> 8); vec4 iP = texelFetch(uSet, t, 0), iD = texelFetch(uSet, t + ivec2(1, 0), 0), iN = texelFetch(uSet, t + ivec2(2, 0), 0), iC = texelFetch(uSet, t + ivec2(3, 0), 0);
   mat3 R = mat3(uAt); vec3 A = (uAt * vec4(iP.xyz, 1.)).xyz, E = uEye - A; float d = length(E), g = 1. - smoothstep(${FAR[0]}., ${FAR[1]}., d / clamp(iN.w / .030, 1., 2.2)); vec3 X = normalize(R * iD.xyz), n = normalize(R * iN.xyz); E /= d; if (g < .02 || dot(n, E) < -.30) { none(); return; }
   float k = length(R[0]), code = floor(iC.a), ao = fract(iC.a) * 1.02, shine = mod(code, 8.) / 7., face = floor(code / 8.) / 7.; vec3 r = h13(iP.w * 531.7 + 3.); vec2 corner = dabCorner();
   float vis = sunSoft(A + n * .05 + vec3(0., .02, 0.), .05) * cloud(A.xz); vec3 c = iC.rgb * 1.10; if (uSnow > .001) c = mix(c, SNOW, sat(uSnow * 1.5 - r.y * .5) * smoothstep(.28, .52, n.y + (r.x - .5) * .10) * smoothstep(.25, .5, ao));
+#ifdef PARAD
+  c *= 1. - .34 * step(fract(r.z * 7.3), uParad.w * .42) * (1. - uParad.y) - .30 * uParad.y;      // первые капли на скатерти, потом вся мокрая (proezd.js)
+#endif
   vec4 q = vec4(paint(c, n, vis, mix(.35, 1., ao), mix(vec2(.5), r.xy, .22), A), 0.);
   // блестящее ловит солнце и огонь: блик ложится целым мазком
   if (shine > .01) { vec3 m = reflect(-E, n); float b = pow(sat(dot(m, uSun)), 14.) * vis * sunny(); for (int j = 0; j < 4; j++) { if (j >= uFires) break; vec3 l = uFireP[j].xyz - A; b += pow(sat(dot(m, normalize(l))), 10.) * min(uFireP[j].w / (dot(l, l) + .2), 1.); } q.rgb = mix(q.rgb, vec3(1., .93, .78), sat(b * shine)); q.rgb = mix(q.rgb, dome(vec3(m.x, abs(m.y), m.z)), .16 * shine * smoothstep(-.1, .5, m.y)); }

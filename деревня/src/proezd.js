@@ -82,7 +82,7 @@ export class Proezd {
     this.table = ['stol_hleb', 'stol_kleval'].map(n => dress(page.thing(n, ...TABLE))); this.hens = Array.from({ length: HENS }, () => ['kura_stoit', 'kura_klyuet'].map(n => dress(page.thing(n, TABLE[0], TABLE[1], 0, { size: 1.06 })))); this.serve(false); this.flock(0, false)
     this.shades = [...this.table, ...this.hens.flat()].map(q => { const m = still(q.g, depth('in vec4 position; void main() { gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position.xyz, 1.); }'), 10); m.matrix = q.mesh.matrix; m.matrixWorld = q.mesh.matrix; m.matrixWorldAutoUpdate = false; m.userData.of = q.mesh; return m })
     this.car = new Kareta(app.carts, land); this.dust = new Pyl(land); this.salon = new Salon(); const eave = u => { const [x, y] = BY(u, 0.72); return V(x, land.height(...(p => [p[0], -p[1]])(BY(0, 0))) + 2.60, -y) }; this.liven = new Liven(view.paint.G, [eave(-4.6), eave(4.6)], 2.5); this.sun = new Solnce(scene)
-    this.meshes = [...this.car.meshes, this.dust.m, this.salon.m, ...this.liven.meshes]; scene.add(...this.meshes); programs(app.renderer, this.meshes, scene, app.camera).catch(e => console.error(e)); this.teni = null
+    this.meshes = [...this.car.meshes, this.dust.m, this.salon.m, ...this.liven.meshes]; scene.add(...this.meshes); programs(app.renderer, [...this.meshes, ...this.car.dark, ...this.shades], scene, app.camera).catch(e => console.error(e)); this.teni = null
   }
   /** хлеб целый или уже выклеван */
   serve (pecked) { if (this.pecked === pecked) return; this.pecked = pecked; this.table.forEach((q, i) => { q.mesh.visible = i === +pecked }) }
@@ -146,7 +146,7 @@ export class Proezd {
   /** seen: досмотрели, побелка смыта и такой остаётся. Пропустили: деревня парадная, как была */
   end (seen) {
     const { app } = this; app.zvuk?.scene(null); if (!seen) app.chant?.('out', 1.5); app.view.empty = this.empty || false; if (this.saved) { for (const [k, v] of Object.entries(this.saved)) { const to = U[k].value; if (Array.isArray(v)) v.forEach((q, i) => to[i].copy(q)); else if (v?.copy && !v.isTexture && to?.copy) to.copy(v); else U[k].value = v } app.chas.was = ''; app.chas.wear(this.film); U.uMurk.value = this.film.over; app.view.heaven() }
-    if (seen) { PARAD.uParad.value.set(0, 0.72, 1, 1); PARAD.uLiven.value.set(0, 0.65); this.wet.value.set(0, 0.72, 0, 1) } else { PARAD.uParad.value.set(1, 0, 0, 0); PARAD.uLiven.value.set(0, 0); this.wet.value.set(0, 0, 0, 0); this.serve(false); this.flock(0, false) } PARAD.uSled.value.z = 0; this.gone()
+    if (seen) { PARAD.uParad.value.set(0, 0.72, 1, 1); PARAD.uLiven.value.set(0, 0.65); this.wet.value.set(0, 0.72, 0, 1) } else { PARAD.uParad.value.set(1, 0, 0, 0); PARAD.uLiven.value.set(0, 0); this.wet.value.set(0, 0, 0, 0); this.serve(false); this.flock(0, false) } PARAD.uSled.value.z = 0; this.gone(); app.view.casters?.spent()      // облегчённая деревня нужна была только для теней фильма
   }
   gone () { const { scene } = this.app; scene.remove(...this.meshes); for (const q of [this.car, this.dust, this.salon, this.liven, this.sun, this.teni]) q?.gone(); for (const m of this.shades) m.material.dispose(); this.teni = null }
 }
