@@ -5,8 +5,10 @@ export const PRUD = { at: [16, -119], h: 1.5, to: [-42, 0], rise: 6.5, move: [1.
 const DVOR = { at: [-12, -13], h: 1.7, to: [14, 40], rise: 7, move: [-1.6, 0, 0.8] }
 // холм до 1816 года пустой: церкви ещё нет, с него смотрим вниз на деревню. Потом смотрим на церковь и мельницу
 const VNIZ = { at: [-15, 88], h: 1.9, to: [4, 10], rise: 4, name: 'Холм' }
-const HOLM = { at: [-112, 97], h: 1.7, to: [-60, 92], rise: 9 }
-const DOM = { at: [-72, 156], h: 1.7, to: [-60, 194], rise: 8 }
+// между двумя мельницами видна церковь; пока мельница одна, она справа
+const HOLM = { at: [-118, 98], h: 1.7, to: [-60, 99.2], rise: 9, move: [1.6, 0, 1.2] }
+// по аллее прямо на крыльцо
+const DOM = { at: [-45.6, 145], h: 1.6, to: [-62, 190], rise: 8, move: [0.5, 0, 2.4] }
 const VERH = { at: [76, -122], z: 33, to: [-19, 21], rise: 3, move: [7, 0, 4], sec: 44 }
 const base = { prud: PRUD, dvor: DVOR, holm: HOLM, usadba: DOM, verh: VERH }
 
@@ -17,5 +19,5 @@ export const MESTA = {
   1861: { ...base, svoy: { name: 'Сады', at: [-30, -10], h: 1.7, to: [-14, 30], rise: 6 } },
   1873: { ...base, svoy: { name: 'Пашня', at: [104, -34], h: 1.8, to: [80, 6], rise: 5 } },
   1886: { ...base, svoy: { name: 'Старый дуб', at: [-34, 38], h: 1.7, to: [-14, 14], rise: 6 } },
-  1898: { ...base, holm: { at: [-107, 99], h: 1.8, to: [-46, 107.5], rise: 13 }, svoy: { name: 'Улица', at: [30, -30], h: 1.7, to: [-4, 44], rise: 9 } }
+  1898: { ...base, svoy: { name: 'Улица', at: [30, -30], h: 1.7, to: [-4, 44], rise: 9 } }
 }

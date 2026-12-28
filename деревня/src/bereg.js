@@ -1,7 +1,8 @@
-// Зелень у изб и камыш у самой воды. Выбрал Андрей 28 декабря 2026 («Зелень и камера у воды»), пока только 1898 год: поле krony в years.js.
+// Зелень у изб и камыш у самой воды. Выбрал Андрей 28 декабря 2026 («Зелень и камера у воды»). Во всех годах, где в svet.js стоит krony.
 import { Dabs, V, lin, rng } from './core.js'
 import { setMat } from './strokes.js'
-import { PRUD } from './mesta.js'
+import { FILMS } from './filmy.js'
+import { MESTA, PRUD } from './mesta.js'
 
 // камыш у ног: [x, y, сколько стеблей, разброс]
 const REEDS = [[11.1, -115.9, 170, 1.0], [8.8, -113.6, 130, 1.4], [13.2, -113.4, 60, 0.9]]
@@ -17,11 +18,27 @@ export function bereg (land) {
 }
 
 // ветлы, липы и берёзы у изб: дома утопают в зелени, и у каждого своё дерево. Место ищем за избой, подальше от построек. У пустой хаты над оврагом голо
-// откуда и куда смотрит камера после ответов (view в snop.js): здесь деревьев не ставим, иначе они закроют избу и людей
-const SIGHT = [[[22, 6], [2, 32]], [[-42, 164], [-60, 188]], [[-66, -26], [-80, -42]]]
+// откуда и куда смотрит камера на вопросе года и после ответов (NEAR и view в историях): здесь деревьев не ставим, иначе они закроют избу и людей
+const SIGHT = {
+  1800: [[[8, -45], [-3, -57]], [[-4.5, 19.5], [-9.4, 27.6]], [[45.2, 46.2], [33.5, 57]], [[-46, -14], [-40, -1]], [[42, 41], [32, 57]]],
+  1812: [[[104.6, -26.2], [97, -20.6]], [[91.4, -27.4], [81.4, -20.8]], [[60.2, -15.2], [65.7, -3.4]], [[108.6, -23.4], [90, -20.4]], [[103.4, -5.4], [98.4, -24]], [[68, -2], [70, 0]]],
+  1861: [[[-5.4, 67.8], [-15, 88]], [[-34.6, 89.8], [-24.8, 96]], [[-1.4, 120.6], [-23.6, 125.4]], [[15.4, 22.6], [3, 60]]],
+  1873: [[[96.6, 58.6], [60, 34]], [[119, 91], [56, 30]], [[-47, 171], [-25, 112]], [[-30, -37], [-70, -28]]],
+  1886: [[[38.9, -19.4], [23, -26]], [[-40, 14], [-92, 58]], [[-30, -8], [-44, 50]], [[120, -4], [152, 60]]],
+  1898: [[[22, 6], [2, 32]], [[-42, 164], [-60, 188]], [[-66, -26], [-80, -42]]]
+}
+// то же для фильма года: камера у земли и то, на что она смотрит. Когда камера идёт, считаются оба конца
+const shots = year => (FILMS[year]?.shots() || []).flatMap(o => o.cam.map((c, i) => [c, o.at[Math.min(i, o.at.length - 1)]])).filter(([c]) => c[2] < 9).map(([c, a]) => [c.slice(0, 2), a.slice(0, 2)])
+// кадр года держим открытым: перед камерой, в средней трети картины, новых деревьев нет, а у самых ног нет и сбоку
+const open_ = ({ at, to }, x, y) => { const d = Math.hypot(x - at[0], y - at[1]); if (d < 9) return false; const a = Math.atan2(x - at[0], y - at[1]) - Math.atan2(to[0] - at[0], to[1] - at[1]); return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > (d < 30 ? 0.36 : d < 70 ? 0.16 : 0) }
+
+// аллея к барскому дому: в 1800-м её только посадили, к 1861-му она сомкнулась, а когда барин стал беднеть, правую сторону вырубили вместе с половиной сада. [рост деревьев, целы ли обе стороны]
+const ALLEY = { 1800: [0.40, 1], 1812: [0.48, 1], 1837: [0.66, 1], 1861: [0.82, 1], 1873: [0.86, 0], 1886: [0.90, 0], 1898: [0.94, 0] }
+const alley = (year, r) => { const [grown, both] = ALLEY[year]; const out = []; for (const side of both ? [-1, 1] : [-1]) for (const t of [10, 17, 24, 31]) out.push(['oak6', -62 + 0.34 * t + side * 8.6 * 0.94 + r() - 0.5, 190 - 0.94 * t + side * 8.6 * 0.34 + r() - 0.5, grown * (0.88 + 0.24 * r()), r() * 6.28]); return out }
+
 // ways: тропы жителей, на них и на дорогах ничего не растёт
-export function sady (pk, ways) {
-  const r = rng(41); const out = [['willow4', 19.7, -111.9, 1.5, 2.1]]; const B = pk.head.boxes; const [cx, cy] = PRUD.at; const veil = (x, y) => { const a = Math.atan2(x - cx, y - cy) * 57.3; return a > -15 && a < -4 }; const lines = [...ways, pk.head.road]; const far = (x, y, l, m) => l.every((a, i) => { const b = l[i + 1] || a; const u = b[0] - a[0]; const v = b[1] - a[1]; const t = Math.min(1, Math.max(0, ((x - a[0]) * u + (y - a[1]) * v) / (u * u + v * v || 1))); return Math.hypot(x - a[0] - u * t, y - a[1] - v * t) > m }); const open = (x, y) => lines.every(l => far(x, y, l, 1.8)) && SIGHT.every(l => far(x, y, l, 7.5)) && pk.head.beds.every(([bx, by, a, hu, hv]) => { const c = Math.cos(a); const s = Math.sin(a); return Math.abs((x - bx) * c + (y - by) * s) > hu + 0.5 || Math.abs((y - by) * c - (x - bx) * s) > hv + 0.5 })
+export function sady (pk, ways, year) {
+  const sight = [...SIGHT[year] || [], ...shots(year)]; const frames = Object.entries(MESTA[year]).filter(([k, o]) => k !== 'prud' && o.h).map(q => q[1]); const r = rng(41); const out = [['willow4', 19.7, -111.9, 1.5, 2.1], ...alley(year, r)]; const B = pk.head.boxes; const [cx, cy] = PRUD.at; const veil = (x, y) => { const a = Math.atan2(x - cx, y - cy) * 57.3; return a > -15 && a < -4 }; const lines = [...ways, pk.head.road]; const far = (x, y, l, m) => l.every((a, i) => { const b = l[i + 1] || a; const u = b[0] - a[0]; const v = b[1] - a[1]; const t = Math.min(1, Math.max(0, ((x - a[0]) * u + (y - a[1]) * v) / (u * u + v * v || 1))); return Math.hypot(x - a[0] - u * t, y - a[1] - v * t) > m }); const open = (x, y) => lines.every(l => far(x, y, l, 1.8)) && sight.every(l => far(x, y, l, 7.5)) && frames.every(o => open_(o, x, y)) && pk.head.beds.every(([bx, by, a, hu, hv]) => { const c = Math.cos(a); const s = Math.sin(a); return Math.abs((x - bx) * c + (y - by) * s) > hu + 0.5 || Math.abs((y - by) * c - (x - bx) * s) > hv + 0.5 })
   const free = (x, y, m) => !veil(x, y) && open(x, y) && B.every(([, bx, by, , , u, v]) => Math.hypot(bx - x, by - y) > Math.hypot(u, v) * 0.8 + m) && out.every(q => Math.hypot(q[1] - x, q[2] - y) > 5.5)
   for (const [kind, x, y, , , u, v, a] of B) { if (kind !== 'izba' || Math.hypot(x + 79, y + 44) < 14) continue; let left = r() < 0.75 ? 1 + (r() < 0.45) : 0; for (let k = 0; k < 40 && left; k++) { const q = r() * 6.28; const d = Math.hypot(u, v) + 2.5 + 5 * r(); const X = x + Math.cos(q) * d; const Y = y + Math.sin(q) * d; if (!free(X, Y, 1.6)) continue; const t = r(); out.push(t < 0.34 ? ['willow3', X, Y, 1.05 + 0.4 * r(), r() * 6] : t < 0.6 ? ['willow4', X, Y, 1.0 + 0.4 * r(), r() * 6] : t < 0.82 ? ['birch5', X, Y, 0.75 + 0.3 * r(), r() * 6] : ['oak6', X, Y, 0.7 + 0.25 * r(), r() * 6]); left-- } }
   // по дороге возы едут не посередине и обгоняют друг друга, поэтому у неё места больше, чем у тропы
