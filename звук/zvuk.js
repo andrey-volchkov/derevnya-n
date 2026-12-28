@@ -138,7 +138,8 @@ export class Zvuk {
   bed (k, sec = 3, id = '') { const t = this.ctx?.currentTime || 0; const was = this.beds[id]; this.beds[id] = { from: was ? this.along(was, t) : 1, to: k, t, sec } }
   along (b, t) { return b.from + (b.to - b.from) * soft((t - b.t) / Math.max(0.01, b.sec)) }
   // tishe у записи, [доля, за сколько секунд, до какой секунды, возврат, доля ветра, без неё 1]: пока она звучит, деревня вокруг смолкает, остаётся ветер. Так после гудка в 1873 году
-  lull (s, t) { const q = this.quiet; if (!q || s.scene) return 1; const [all, down, hold, up, wind = 1] = q.tishe; const k = s.id === 'veter' ? wind : all; const x = t - q.t; return 1 - (1 - k) * soft(x / down) * (1 - soft((x - hold) / up)) }
+  // bez у звука: сцена, в которой его нет. Возы 1837 года молчат, пока в фильме дорога пуста
+  lull (s, t) { if (s.bez && s.bez === this.act) return 0; const q = this.quiet; if (!q || s.scene) return 1; const [all, down, hold, up, wind = 1] = q.tishe; const k = s.id === 'veter' ? wind : all; const x = t - q.t; return 1 - (1 - k) * soft(x / down) * (1 - soft((x - hold) / up)) }
   share (s, t) { let k = this.lull(s, t); if (s.scene) for (const id of ['', s.id]) if (this.beds[id]) k *= this.along(this.beds[id], t); return k }
 
   // один раз и сейчас. У звука с местом второе число это место [x, y], у звука kind: 'vezde' номер записи с единицы: once('pushka', 2); без него берётся любая

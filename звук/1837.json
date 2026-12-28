@@ -380,7 +380,8 @@
    ],
    "speed": 1.6,
    "count": 4,
-   "from": 18
+   "from": 18,
+   "bez": "film"
   },
   {
    "id": "brichka",
@@ -433,7 +434,8 @@
    "speed": 4.4,
    "gap": 45,
    "back": true,
-   "from": 110
+   "from": 110,
+   "bez": "film"
   },
   {
    "id": "melnica",
