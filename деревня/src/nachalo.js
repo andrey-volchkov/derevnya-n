@@ -15,7 +15,7 @@ const DARK = 8; const HUSH = 3.2                  // сколько секунд
 const PEN = 0.030                                 // секунд на букву
 const DAWN = 21; const WALK = 29; const ENTER = 1.3      // рассвет издалека, прогулка по улице; с какой скоростью камера уже идёт в минуту склейки, м/с
 const SONG = 31                                   // песня зрителя вступает с рассветом, через столько секунд отступает под звуки улицы и сама кончается уже у сходки
-const NEAR = 5.2                                  // ближе скольких метров к пути камеры прохожих нет: вблизи ни лица, ни шаг показывать нельзя
+const NEAR = 12                                  // ближе скольких метров к пути камеры прохожих нет: вблизи ни лица, ни шаг показывать нельзя
 // lag: пауза перед строкой, stay: сколько она стоит, пока не началась следующая
 const WORDS = [
   { say: 'Курская губерния, май 1800 года.', lag: 0, stay: 1.1 },
@@ -25,8 +25,8 @@ const WORDS = [
 ]
 const pen = q => q.say.length * PEN; const long = q => q.lag + pen(q) + q.stay
 const CUES = [[2, 'n-petuh'], [5.5, 'n-dver'], [10.5, 'n-zov']]; const COCK = 9.2      // петух кричит ещё раз, когда показывается солнце
-// рассвет: камера далеко за околицей, смотрит через всю деревню на солнце и медленно подплывает. [x, y, метров над землёй]
-const FAR = [[[122, 112, 25], [92, 98, 16.5]], [[8, 58, 3], [2, 56, 5]]]
+// рассвет: камера за прудом, смотрит через воду и туман на крыши, за которыми встаёт солнце, и медленно подплывает. [x, y, метров над землёй]
+const FAR = [[[-78, -124, 21], [-66, -108, 14]], [[14, -8, 3], [14, -6, 5]]]
 // где идёт камера и куда смотрит
 const PATH = [[7.2, -36, 1.9], [7.4, -29, 1.8], [8.3, -20, 1.7], [9.6, -10, 1.65], [10.8, 0, 1.7], [11.4, 7, 1.9], [10.4, 13, 2.3]]
 const GAZE = [[10.6, -24, 2.0], [10.0, -18, 1.9], [9.6, -11, 1.8], [10.4, -3, 1.8], [12, 6, 2.0], [9, 17, 2.4], [-2, 25, 2.2], [-9.2, 27.5, 1.3]]
@@ -79,7 +79,7 @@ export class Nachalo {
     // портрет барина (people.js, PORTRAIT) тем временем носят на другом конце улицы
     const near = (m, step) => { let d = 1e9; for (let t = 0; t < WALK; t += step) { folk.where(m, t0 + t); this.path.getPointAt(clamp(this.gone(t) / this.long), p); d = Math.min(d, Math.hypot(m.at.x - p.x, m.at.z - p.z)) } return d }
     const four = (folk?.men || []).filter(m => m.tale && m.way && m.act === m.head.acts.nesut); if (four.length) { let best = [-1, 0]; for (let k = 0; k < folk.tale.turn; k += 10) { folk.tale.late = k; const d = near(four[0], 5); if (d > best[0]) best = [d, k] } folk.tale.late = best[1] }
-    for (const m of folk?.men || []) { if (m.way && !m.led && !m.gone && !m.tale && near(m, 0.5) < NEAR) { m.gone = true; this.hidden.push(m) } }
+    for (const m of folk?.men || []) { if (!m.led && !m.gone && !m.tale && near(m, m.way ? 0.5 : 2) < NEAR) { m.gone = true; this.hidden.push(m) } }
     app.zvuk?.scene(null, { sec: 12 })
   }
   mood (t) {

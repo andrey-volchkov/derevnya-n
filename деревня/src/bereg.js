@@ -44,6 +44,8 @@ export function sady (pk, ways, year) {
   const free = (x, y, m) => !veil(x, y) && open(x, y) && B.every(([, bx, by, , , u, v]) => Math.hypot(bx - x, by - y) > Math.hypot(u, v) * 0.8 + m) && out.every(q => Math.hypot(q[1] - x, q[2] - y) > 5.5)
   for (const [kind, x, y, , , u, v, a] of B) { if (kind !== 'izba' || Math.hypot(x + 79, y + 44) < 14) continue; let left = r() < 0.75 ? 1 + (r() < 0.45) : 0; for (let k = 0; k < 40 && left; k++) { const q = r() * 6.28; const d = Math.hypot(u, v) + 2.5 + 5 * r(); const X = x + Math.cos(q) * d; const Y = y + Math.sin(q) * d; if (!free(X, Y, 1.6)) continue; const t = r(); out.push(t < 0.34 ? ['willow3', X, Y, 1.05 + 0.4 * r(), r() * 6] : t < 0.6 ? ['willow4', X, Y, 1.0 + 0.4 * r(), r() * 6] : t < 0.82 ? ['birch5', X, Y, 0.75 + 0.3 * r(), r() * 6] : ['oak6', X, Y, 0.7 + 0.25 * r(), r() * 6]); left-- } }
   // по дороге возы едут не посередине и обгоняют друг друга, поэтому у неё места больше, чем у тропы
-  return out.filter(q => far(q[1], q[2], pk.head.road, 6))
+  // начало 1800 года зритель проходит по улице пешком (nachalo.js): вдоль этого пути новых деревьев ещё нет, к 1812-му подрастут
+  const walk = year === 1800 ? [[7.2, -36], [9.6, -10], [11.4, 7], [10.4, 13], [-9.2, 27.5]] : null
+  return out.filter(q => far(q[1], q[2], pk.head.road, 6) && (!walk || far(q[1], q[2], walk, 7.5)))
 }
 
