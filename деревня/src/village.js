@@ -10,6 +10,7 @@ import { glue, lay } from './veshchi.js'
 import { strokes } from './ruka.js'
 import { standing } from './pamyat.js'
 import { KINO, KINO_F, Siyanie } from './siyanie.js'
+import { PARAD, SOIL_A, SOIL_B, SOIL_HEAD, WALL, WALL_HEAD } from './pobelka.js'
 
 // Живая страница: чем управляет stranica.js. Одно на все годы, в обычной деревне всё выключено. uEdge: темнеют ли края картины, 1 да, в небе, в переходах и в фильме года 0 (main.js). uNook: темнота в том углу картины, где лежат слова: середина, радиус, сила
 export const PAGE = { uFocus: { value: new T.Vector4(0, 1, 0, 1) }, uWords: { value: null }, uInk: { value: new T.Vector4(0, 0.6, 0, 1) }, uPlace: { value: new T.Vector4(0, 0, 1, 1) }, uNook: { value: new T.Vector4(0, 0, 1, 0) }, uEdge: { value: 1 } }
@@ -22,12 +23,19 @@ const DETAIL = {
 }
 const CLIP = '\n#ifdef MIRROR\nif (vP.y < uClip) discard;\n#endif\n'
 const GROUND_V = 'in vec3 position; out vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }'
-const GROUND_F = LAND + SOFT + 'in vec3 vP; out vec4 o; void main() {' + CLIP + /* glsl */`
+const GROUND_F = LAND + SOFT + '\n#ifdef PARAD\n' + SOIL_HEAD + '#endif\nin vec3 vP; out vec4 o; void main() {' + CLIP + /* glsl */`
   float d = distance(vP, uEye); vec3 k = daub(vP.xz, d), a = tune(mapSoft(vP.xz + (k.rb - .5) * min(d * .05, 9.), 1.5)); vec3 n = normalize(slope(relief(vP.xz)) + vec3(0., .4, 0.)); float vis = sunSoft(vP + vec3(0., .12, 0.), .14) * cloud(vP.xz) * slopeSun(n);
-  o = vec4(icy(paint(a, n, vis, .95, mix(vec2(.5), k.rb, (1. - .5 * smoothstep(50., 140., d)) * (1. - .5 * uSnow)), vP), a, vP, k.rb), 1.); }`
+#ifdef PARAD
+  ${SOIL_A}
+#endif
+  vec3 c = icy(paint(a, n, vis, .95, mix(vec2(.5), k.rb, (1. - .5 * smoothstep(50., 140., d)) * (1. - .5 * uSnow)), vP), a, vP, k.rb);
+#ifdef PARAD
+  ${SOIL_B}
+#endif
+  o = vec4(c, 1.); }`
 // постройки: цвет крупными мазками вдоль стены
 const SOLID_V = 'in vec4 position, aN, aC; in vec2 aU; out vec3 vP, vN, vC; out vec2 vU; out float vA, vK; void main() { vec4 w = modelMatrix * vec4(position.xyz, 1.); vP = w.xyz; vN = aN.xyz; vC = toLin(aC.rgb); vA = aC.a; vU = aU * .002; vK = position.w * 32.767; gl_Position = projectionMatrix * viewMatrix * w; }'
-export const SOLID_F = '\n#ifdef HOLE\nuniform vec4 uHole, uHoleN;\n#endif\nin vec3 vP, vN, vC; in vec2 vU; in float vA, vK; out vec4 o; void main() {' + CLIP + /* glsl */`
+export const SOLID_F = '\n#ifdef HOLE\nuniform vec4 uHole, uHoleN;\n#endif\n#ifdef PARAD\n' + WALL_HEAD + '#endif\nin vec3 vP, vN, vC; in vec2 vU; in float vA, vK; out vec4 o; void main() {' + CLIP + /* glsl */`
 #ifdef IZBA
   if (hid(vP)) discard;
 #endif
@@ -39,6 +47,9 @@ export const SOLID_F = '\n#ifdef HOLE\nuniform vec4 uHole, uHoleN;\n#endif\nin v
   float near = uFine * (1. - smoothstep(26., 80., length(E)));
   // вблизи у дерева видны волокна, трещины и сучки, у соломы под крышей стебли
   if (near > .01 && (m == 1 || m == 6)) { float f = near * (m == 1 ? 1. : .45); vec3 t = texture(uDaub, vU * vec2(.21, 1.7)).rgb; a *= 1. + f * ((t.r - .5) * .60 + (t.b - .5) * .30); a *= 1. - f * (.45 * smoothstep(.70, .88, vn(vU * vec2(1.3, 42.))) + .40 * smoothstep(.84, .94, vn(vU * vec2(3.1, 11.) + 17.))); }
+#ifdef PARAD
+  ${WALL}
+#endif
   if (m == 3) a = mix(a, vec3(.26, .20, .125), .62);      // под верхними снопами видны нижние, а не чёрная дыра
   if (near > .01 && m == 3) a *= 1. + near * (vn(vec2((q.x + q.y * .2) * 26., q.y * 2.)) - .5) * .7;
   // торец бревна: серый от дождей, кольца, трещины от середины, по краю тёмная кора. vU здесь метры от сердцевины, поэтому и гранёное бревно выглядит круглым
@@ -178,13 +189,13 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
   const land = new Land(pk); if (look.winter) land.freeze(); for (const [kind, x, y, s, a] of planted) (pk.head.trees[kind] ??= []).push([x, y, land.height(x, -y), s, a]); await rest(); land.mow(mown); const mills = life?.mills || []; if (mills.length) things = [...things, ...mills.map(q => ['melnitsa', ...q.at, q.face, q.size || 1])]; const laid = things.length ? lay(goods, land, things) : null; if (laid) pk.head.boxes.push(...laid.boxes); for (const [x, y, u, v, a] of trails) land.trample(x, y, u * 0.8, v * 0.8, a, 0); const G = land.uniforms(laid || trails.length ? land.soil(maps.near, [...(laid ? laid.spots : []), ...trails]) : maps.near, maps.far, look.rich, look.green); const bare = [...(laid ? laid.spots : []), ...trails]; const wear = spots => { const old = G.uGn.value; G.uGn.value = tex(land.soil(maps.near, [...bare, ...spots]), { wrap: T.ClampToEdgeWrapping }); old.dispose(); land.crops.needsUpdate = true }; const shade = new T.Scene(); const glass = new T.Scene(); const picks = []; const add = (...m) => scene.add(...m); await rest()
 
   // ---- земля
-  const ground = await land.meshes(mat(GROUND_V, GROUND_F, { uniforms: G }), 0.08, rest); await rest(); add(...ground); const groundM = mirror(GROUND_V, GROUND_F, { uniforms: G }); for (const g of ground) glass.add(still(g.geometry, groundM, 60))
+  const fresh = look.proezd ? { defines: { PARAD: 1 }, uniforms: PARAD } : {}; const ground = await land.meshes(mat(GROUND_V, GROUND_F, { ...fresh, uniforms: { ...G, ...fresh.uniforms } }), 0.08, rest); await rest(); add(...ground); const groundM = mirror(GROUND_V, GROUND_F, { uniforms: G }); for (const g of ground) glass.add(still(g.geometry, groundM, 60))
   const grass = meadow(land, G, look); add(...part('трава', grass.map(r => r.m))); await rest()
 
   // ---- постройки: идём по списку, берём те, что стоят в этом году, и ставим их готовые тела
   moor(pk)
   const here = rows.filter(r => !mills.some(q => q.id === r.id) && r['обычно'] && (r['с'] || 0) <= year && (r['по'] === null || year <= r['по'])); const model = new Map(pk.head.objects.map(o => [o.id, o])); const lost = here.filter(r => !model.has(r.id)); const bare_ = lost.filter(r => !/^(колодец|забор)$/.test(r['место'])); if (bare_.length) console.warn('Нет тел для построек:', bare_.map(r => r.id).join(', '))
-  const solid = mat(SOLID_V, SOLID_F); const solidM = mirror(SOLID_V, SOLID_F); const solidS = depth(SOLID_V); const roofs = []; const bodies = []; const homes = []; const sails = []
+  const solid = mat(SOLID_V, SOLID_F, fresh); const solidM = mat(SOLID_V, SOLID_F, { ...fresh, defines: { ...fresh.defines, MIRROR: 1 } }); const solidS = depth(SOLID_V); const roofs = []; const bodies = []; const homes = []; const sails = []
   // что в этом году живое, то из готового тела вынимаем: неподвижное бельё, столбы остаются. Мельница из карты была коробкой с крышей домиком, вместо неё стоит вещь melnitsa
   const alive = (g, o) => {
     const { half, mid } = o.solid
@@ -268,7 +279,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
 
   // ---- тень солнца, один раз
   await rest()
-  const sh = await shadowMap(renderer, shade, BOUNDS, 4096, pause); let west = null; const spent = () => { shade.traverse(o => { if (o.isMesh) o.material.dispose() }); shade.clear() }; if (!look.seasons && !look.west) spent(); await rest()
+  const sh = await shadowMap(renderer, shade, BOUNDS, 4096, pause); let west = null; const spent = () => { shade.traverse(o => { if (o.isMesh) o.material.dispose() }); shade.clear() }; if (!look.seasons && !look.west && !look.proezd) spent(); await rest()
 
   let rt = null; let half = null; const rn = rng(1); const noiseT = data(new Uint8Array(64 * 64 * 4).map(() => rn() * 256), 64, 64, { filter: T.LinearFilter, wrap: T.RepeatWrapping })
   const step = { value: new T.Vector2() }; const lens = { uDep: { value: null }, uLow: { value: null }, uInv: { value: new T.Matrix4() }, uFocus: PAGE.uFocus }; const less = new Pass(HALF, { uImg: { value: null }, uStep: { value: new T.Vector2() } }); let small = null; const block = new Pass(BLOCK, { ...lens, uImg: { value: null }, uStep: step }); const post = new Pass(POST, { ...lens, ...PAGE, ...KINO, uImg: { value: null }, uBlk: { value: null }, uNz: { value: noiseT }, uRes: { value: new T.Vector2() }, uStep: step })
@@ -330,6 +341,8 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     empty: false,
     /** 1886 год, для pora.js: краски земли и травы, деревья, что лежит на земле */
     paint: { G, grass: grass.u, groves, bare },
+    /** всё, что бросает тень, и как с этим покончить: проезд 1837 года (proezd.js) считает тени сам, солнце у него ходит по небу */
+    casters: look.proezd ? { shade, spent, crowns, paint: PARAD } : null,
     /** посчитать тень солнца заново: skip говорит, чьей тени в ней больше нет, wide: насколько дальше на восток её считать. Возвращает новую, прежнюю держит тот, кто звал */
     async bake (skip, pause, wide = 0) { const off = new Set(shade.children.filter(skip)); for (const o of off) shade.remove(o); const box = BOUNDS.clone(); box.max.x += wide; const out = await shadowMap(renderer, shade, box, 4096, pause); for (const o of off) shade.add(o); return out },
     /** тень от другого солнца, для живой страницы (stranica.js): считаем, пока зритель думает над ответом, а надеваем в небе. Прежнюю держим: зритель может вернуться к выбору */

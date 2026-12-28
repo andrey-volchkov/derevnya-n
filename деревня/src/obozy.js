@@ -70,7 +70,7 @@ const VOICE = [1, 3, 5, 6]
 
 const TURN = 'vec2 bend(vec2 p, vec2 o, float a) { vec2 d = p - o; float c = cos(a), s = sin(a); return o + vec2(d.x * c - d.y * s, d.x * s + d.y * c); }'
 // iAt: место на земле и уклон вперёд; iGo: куда смотрит (синус, косинус), крен вбок, путь в метрах; iUse: масть или краска, грива, строка походки
-const TEAM_V = TURN + /* glsl */`uniform highp sampler2D uGait; uniform float uHalf, uHorse, uKind, uDry; uniform vec2 uBend[8]; in vec4 position, aN, aC, aJ, iAt, iGo, iUse; out vec3 vP, vN, vC; out vec2 vU; out float vA, vK;
+export const TEAM_V = TURN + /* glsl */`uniform highp sampler2D uGait; uniform float uHalf, uHorse, uKind, uDry; uniform vec2 uBend[8]; in vec4 position, aN, aC, aJ, iAt, iGo, iUse; out vec3 vP, vN, vC; out vec2 vU; out float vA, vK;
 vec4 step_(int k) { float f = iUse.z - floor(iUse.z); int r = int(iUse.z), b = r / 32 * 32; return mix(texelFetch(uGait, ivec2(k, r), 0), texelFetch(uGait, ivec2(k, b + (r - b + 1) % 32), 0), f); }
 vec3 dye(float d) { return vec3(floor(d / 65536.), mod(floor(d / 256.), 256.), mod(d, 256.)) / 255.; }
 void main() { vec3 p = position.xyz * uHalf, n = aN.xyz / 127., w = aJ.yzw / 255.; int j = int(aJ.x + .5); vec4 body = step_(4);
@@ -79,7 +79,7 @@ void main() { vec3 p = position.xyz * uHalf, n = aN.xyz / 127., w = aJ.yzw / 255
   else if (j == 5) { p.xy = bend(p.xy, vec2(.60 + (uKind > .5 ? 0. : uHorse), 1.25), body.y * w.x); p.y += body.x; } else if (j == 6) { p.z += body.z * w.x * .9; p.y += body.x; } else if (uKind > .5) p.y += body.x + body.w * p.x;
   float off = uKind > .5 ? uHorse : 0.; p.x += off; vec3 F = vec3(iGo.y, 0., -iGo.x), S = vec3(iGo.x, 0., iGo.y); vP = iAt.xyz + F * p.x + S * p.z; vP.y += p.y + iAt.w * p.x + iGo.z * p.z; vN = normalize(F * n.x + S * n.z + vec3(0., n.y, 0.)); vC = toLin(aC.rgb) * (aN.w > 1.5 ? toLin(dye(iUse.y)) : aN.w > .5 ? toLin(dye(iUse.x)) : vec3(1.)); vC = mix(vC, dot(vC, vec3(.33)) * vec3(1.12, .92, .62), uDry); vU = position.xy * uHalf + position.z * uHalf * .37; vA = position.w; vK = 0.;
   gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); vec3 E = uEye - vP; float e = length(E); vec4 near = projectionMatrix * viewMatrix * vec4(vP + E / e * min(.16, e * .2), 1.); gl_Position.z = near.z / near.w * gl_Position.w; }`
-const TEAM_F = /* glsl */`in vec3 vP, vN, vC; in vec2 vU; in float vA, vK; out vec4 o;
+export const TEAM_F = /* glsl */`in vec3 vP, vN, vC; in vec2 vU; in float vA, vK; out vec4 o;
 void main() { vec3 n = normalize(vN), E = normalize(uEye - vP), k = texture(uDaub, vU / 1.25).rgb; if (dot(n, E) < 0.) n = -n; float g = dot(vC, vec3(.33)); vec3 a = mix(vec3(g), vC, 1.1) * 1.08; o = vec4(paint(a, n, sunSoft(vP + n * .10, .07) * cloud(vP.xz), mix(.36, 1., vA), mix(vec2(.5), k.rb, .75), vP), 1.); }`
 
 const pack = h => parseInt(h.slice(1), 16); const wrap = (x, n) => (x % n + n) % n; const hump = (x, a, b, c, d) => { const q = (u, v) => { const t = Math.min(1, Math.max(0, (x - u) / (v - u))); return t * t * (3 - 2 * t) }; return q(a, b) * (1 - q(c, d)) }

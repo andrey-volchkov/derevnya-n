@@ -9,6 +9,9 @@ const WAYS = [{ gap: 6.8, near: 15, from: q => q[1] > -84 && q[1] < 34 }, { gap:
 const RUNS = [[[80.6, -18.3], [80.2, -9.9]], [[79.2, -31.9], [80.8, -23.6]], [[7.6, 21.8], [4.6, 35.6]]]
 // изба из одного фасада: [x, y, куда лицом, градусы от востока]
 const FACADE = [52.6, -20.4, 97]
+// и целый ряд таких же по ту сторону большой дороги, где никакой деревни нет: из кареты смотрят и туда (proezd.js). Лицом к дороге, на закат; между ними новый забор и корова из досок. Где пройдёт камера и куда смотрит, берёзок не втыкают
+const FACES = 164; export const ROW = [['fasad', 127.2, 7.1], ['fasad_c', 134.2, 22.8], ['korova_doska', 132.6, 31.6], ['fasad_b', 138.6, 40.2], ['fasad_c', 143.6, 58.4]]
+const LINKS = [[[131.6, 18.5], [127.5, 11.3]], [[137.0, 35.9], [134.3, 29.6]], [[141.2, 53.4], [139.4, 45.0]]]; const OPEN = [[127.4, 31.0, 5.2], [107.6, 2.2, 5.4]]
 
 /** нарядить деревню: меняет плетни года и возвращает вещи, той же записью, что в THINGS (veshchi.js). walks: дорожки жителей, на них берёзки не ставим */
 export function parad (pk, walks = []) {
@@ -29,7 +32,7 @@ export function parad (pk, walks = []) {
   const next = i => i + 1 < rods.length && Math.hypot(rods[i][1][0] - rods[i + 1][0][0], rods[i][1][1] - rods[i + 1][0][1]) < 0.3; const near = (i, d) => (d > 0 ? next(i) : i > 0 && next(i - 1)) ? fresh[i + d] : null
   for (let k = 0; k < 2; k++) fresh = fresh.map((on, i) => on || (near(i, -1) === true && near(i, 1) === true)); fresh = fresh.map((on, i) => on && (near(i, -1) === true || near(i, 1) === true))
   const kept = fence.filter((f, i) => { if (Math.hypot(mids[i][0] - FACADE[0], mids[i][1] - FACADE[1]) < 5.2) return false; if (fresh[i]) panel(...mids[i], f[3], road[i].q); return !fresh[i] })
-  for (const [a, b] of RUNS) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); const n = Math.round(l / RUN); const t = Math.atan2(b[1] - a[1], b[0] - a[0]); for (let i = 0; i < n; i++) things.push(['zabor', a[0] + (b[0] - a[0]) * (i + 0.5) / n, a[1] + (b[1] - a[1]) * (i + 0.5) / n, deg(t), l / n / RUN]) }
+  for (const [a, b] of [...RUNS, ...LINKS]) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); const n = Math.round(l / RUN); const t = Math.atan2(b[1] - a[1], b[0] - a[0]); for (let i = 0; i < n; i++) things.push(['zabor', a[0] + (b[0] - a[0]) * (i + 0.5) / n, a[1] + (b[1] - a[1]) * (i + 0.5) / n, deg(t), l / n / RUN]) }
   fence.splice(0, fence.length, ...kept)
 
   // ---- берёзки парами по обочинам; на перекрёстках и у ворот их нет
@@ -39,7 +42,7 @@ export function parad (pk, walks = []) {
       const p = w.line[i]; const l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > 9) return; const u = (q[0] - p[0]) / l; const v = (q[1] - p[1]) / l
       for (let s = STEP - gone; s < l; s += STEP) for (const side of [-1, 1]) {
         const g = w.gap + (r() - 0.5) * 0.35; const x = p[0] + u * s - v * side * g; const y = p[1] + v * s + u * side * g
-        if (lanes.some((line, j) => line.some(c => Math.hypot(c[0] - x, c[1] - y) < (j === 0 ? 6.5 : j === k ? w.gap - 0.6 : 3))) || wall(x, y) < 1.3 || rod(x, y) < 0.35 || off(steps, x, y) < 1.5 || old.some(t => Math.hypot(t[0] - x, t[1] - y) < 2.6 * t[3]) || Math.hypot(FACADE[0] - x, FACADE[1] - y) < 6.4 || small.some(t => Math.hypot(t[0] - x, t[1] - y) < 2.4)) continue
+        if (lanes.some((line, j) => line.some(c => Math.hypot(c[0] - x, c[1] - y) < (j === 0 ? 6.5 : j === k ? w.gap - 0.6 : 3))) || wall(x, y) < 1.3 || rod(x, y) < 0.35 || off(steps, x, y) < 1.5 || old.some(t => Math.hypot(t[0] - x, t[1] - y) < 2.6 * t[3]) || Math.hypot(FACADE[0] - x, FACADE[1] - y) < 6.4 || OPEN.some(q => Math.hypot(q[0] - x, q[1] - y) < q[2]) || small.some(t => Math.hypot(t[0] - x, t[1] - y) < 2.4)) continue
         small.push([x, y]); things.push([r() < 0.55 ? 'berezka_a' : 'berezka_b', x, y, r() * 360, 0.88 + r() * 0.3])
       }
       gone = (gone + l) % STEP
@@ -58,5 +61,5 @@ export function parad (pk, walks = []) {
   })
   // гуси, которые паслись у старого плетня, отходят от нового забора к дороге
   for (const [name, list] of Object.entries(pk.head.figures)) if (/^goose/.test(name)) for (const q of list) if (things.some(t => t[0] === 'zabor' && Math.hypot(t[1] - q[0], t[2] - q[1]) < 1.5)) { const n = nearest(q[0], q[1]); q[0] += (n.q[0] - q[0]) / n.d * 1.7; q[1] += (n.q[1] - q[1]) / n.d * 1.7 }
-  things.push(['fasad', ...FACADE.slice(0, 2), FACADE[2] + 90]); return things
+  things.push(['fasad', ...FACADE.slice(0, 2), FACADE[2] + 90], ...ROW.map(([name, x, y]) => [name, x, y, FACES + 90]), ['gnil', 137.0, 20.4, 40, 1], ['gnil', 130.6, 4.4, -30, 0.9]); return things
 }

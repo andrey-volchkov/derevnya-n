@@ -1,6 +1,7 @@
 // Мазки, из которых сложена деревня: трава и пашня, листва, солома, небо, вода, дым.
 import { T, U, V, DAB_V, DAB_F, LAY, clamp, col, data, depth, mat, quads, rng, span, still, table } from './core.js'
 import { LAND } from './land.js'
+import { DAB_SOIL, PARAD, SOIL_HEAD } from './pobelka.js'
 
 const PCG = 'uvec3 rnd3(inout uvec3 s) { s = pcg(s); return s; } vec3 f3(uvec3 v) { return vec3(v) / 4294967295.; }'
 const CORNER = 'vec2 corner = dabCorner(); '
@@ -22,7 +23,7 @@ const PICK = /* glsl */`uniform vec2 uTile[${MOST}]; uniform vec4 uRing; uniform
 float spot(out vec2 w, out uvec3 s) { ivec2 c = ivec2(uTile[gl_InstanceID]); s = uvec3(uint(dabId()), uint(c.x + 4096), uint(c.y + 4096) + uint(uRing.w) * 65536u); vec3 r = f3(rnd3(s)); w = (vec2(c) + r.xy) * uSide; return r.z; }
 float ring(float d, float e) { float k = 1. + .3 * (e - .5), a = uRing.y * k, b = uRing.z * k; return (a > 0. ? smoothstep(a * .95, a * 1.03, d) : 1.) * (1. - smoothstep(b * .95, b * 1.03, d)); }
 `
-const GRASS_V = LAND + DAB_V + PICK + /* glsl */`uniform vec3 uGrass[6], uReed[2], uBloom[3]; uniform vec4 uCropA[11], uCropB[11]; uniform float uTall, uFlower, uBury;
+const GRASS_V = LAND + DAB_V + PICK + '\n#ifdef PARAD\n' + SOIL_HEAD + '#endif\n' + /* glsl */`uniform vec3 uGrass[6], uReed[2], uBloom[3]; uniform vec4 uCropA[11], uCropB[11]; uniform float uTall, uFlower, uBury;
 void main() {
   ${CORNER}vec2 w; uvec3 s; float e = spot(w, s); vec4 H = relief(w); vec3 A = vec3(w.x, H.x, w.y); float d = distance(A, uEye), g = ring(d, e); vec4 cv = cover(w); if (uBury > 0.) cv.r *= mix(1., .18 + .5 * smoothstep(.56, .74, vn(w * .5)), uBury); int kind = int(cv.g * 255. / 16. + .5); if (g < .02 || (kind == 10 && H.x < uWater)) { none(); return; }
   vec3 q = f3(rnd3(s)), p = f3(rnd3(s)), N = slope(H), G = N, X, c; float S = uRing.x, len, wid, ao, face = 0., root = 0., far = smoothstep(50., 130., d); bool up = false; float sml = vn(w * .45), big = vn(w * .06 + 5.) * .62 + vn(w * .13 + 9.) * .38;
@@ -45,6 +46,9 @@ void main() {
       if (!field && S < .9 && q.y < .42) { none(); return; }
       c = tune(m) * mix(.85 + .4 * q.y, .95 + .1 * q.y, uSnow); float t = vn(w * .05) * 1.6 - .5, k = S > 1. ? .66 : 1.; vec2 D = vec2(cos(t), sin(t) * .7); if (field) { D = f; c *= mix(.84 + .30 * step(0., row), .95 + .08 * step(0., row), uSnow); } else if (S < 2.) { vec2 z = vec2(cover(w + vec2(1.1, 0.)).a - cover(w - vec2(1.1, 0.)).a, cover(w + vec2(0., 1.1)).a - cover(w - vec2(0., 1.1)).a); float l = length(z); if (l > .18) D = vec2(-z.y, z.x) / l; }
       D += .3 * (p.xy - .5); X = vec3(D.x, -(N.x * D.x + N.z * D.y) / N.y, D.y); len = .58 * S * k; wid = .12 * S * k; ao = .92; A.y += .03 + .04 * q.x;
+#ifdef PARAD
+      if (!field) ${DAB_SOIL}
+#endif
       // вблизи на дворах и дороге видны соломины и камешки
       if (!field && uFine > .5 && S < .5) { if (q.z < .07 * smoothstep(.4, .7, vn(w * .31 + 70.))) { c = mix(vec3(.50, .33, .13), vec3(.80, .60, .28), p.z); X = normalize(vec3(p.x - .5, .06, p.y - .5)); len = .07 + .10 * q.x; wid = .010; A.y += .02; ao = 1.; } else if (q.z > .982) { c = uSnow > p.y * .98 + .01 ? SNOW * 1.5 : mix(vec3(.20, .17, .17), vec3(.42, .37, .34), p.z); len = .035 + .035 * q.x; wid = len * .7; A.y += .02; ao = 1.; } }
     }
@@ -80,7 +84,7 @@ export function tones (look) {
 }
 export function meadow (land, G, look) {
   const uniforms = { ...G, uBury: { value: 0 }, ...Object.fromEntries(Object.entries(tones(look)).map(([n, value]) => [n, { value }])) }
-  return Object.assign(RINGS.beauty.map((_, i) => new Ring(land, RINGS, i, u => mat(GRASS_V, DAB_F, { ...LAY, uniforms: { ...uniforms, ...u } }))), { u: uniforms })
+  return Object.assign(RINGS.beauty.map((_, i) => new Ring(land, RINGS, i, u => mat(GRASS_V, DAB_F, { ...LAY, ...(look.proezd && { defines: { PARAD: 1 } }), uniforms: { ...uniforms, ...(look.proezd && PARAD), ...u } }))), { u: uniforms })
 }
 
 // ---------------------------------------------------------------- вода: горизонтальные мазки, каждый берёт цвет из отражения

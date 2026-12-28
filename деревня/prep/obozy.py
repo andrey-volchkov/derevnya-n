@@ -42,12 +42,13 @@ def leg_weights(v):
     free = J[:, 0] == 0; neck = free & (x > .48); J[neck, 0] = 5; J[neck, 1] = sm(.50, .95, x + (z - 1.3) * .5)[neck]; tail = free & (x < -.84) & (z < 1.36); J[tail, 0] = 6; J[tail, 1] = sm(1.30, .50, z)[tail]; return J
 
 
-def gait(trot):
-    """один шаг: углы трёх сгибов у четырёх ног, качание корпуса, шея, хвост. Углы ищем от копыта: оно идёт назад ровно со скоростью лошади"""
-    stride, duty, lift, drop = (2.40, .38, .20, .050) if trot else (1.36, .61, .085, .042); start = (0, .5, .5, 0) if trot else (.25, .75, 0, .5); T = np.zeros((FRAMES, 5, 4)); slip = 0
+def gait(kind):
+    """один шаг: углы трёх сгибов у четырёх ног, качание корпуса, шея, хвост. Углы ищем от копыта: оно идёт назад ровно со скоростью лошади. kind: 0 шаг, 1 рысь, 2 галоп"""
+    trot = kind > 0; stride, duty, lift, drop = ((1.36, .61, .085, .042), (2.40, .38, .20, .050), (3.50, .27, .27, .055))[kind]; start = ((.25, .75, 0, .5), (0, .5, .5, 0), (.44, .56, .86, 0))[kind]; T = np.zeros((FRAMES, 5, 4)); slip = 0
     ang = lambda a, b: math.atan2(b[0] - a[0], a[1] - b[1])      # от вертикали, вперёд плюс
     for f in range(FRAMES):
         t = f / FRAMES; bob = (.028 if trot else .010) * math.cos(TAU * 2 * (t + (.12 if trot else .06))) - drop; T[f, 4] = (bob, (.03 if trot else .085) * math.sin(TAU * (2 * t + .1)), .12 * math.sin(TAU * t), (.0 if trot else .012) * math.sin(TAU * 2 * t))
+        if kind == 2: bob = .048 * math.cos(TAU * (t - .22)) - drop; T[f, 4] = (bob, .11 * math.sin(TAU * (t - .10)), .16 * math.sin(TAU * (t + .1)), .052 * math.sin(TAU * (t - .30)))      # один взмах на скачок, корпус качается с носа на круп
         for i, rest in enumerate((FORE, FORE, HIND, HIND)):
             q = (t + start[i]) % 1; fore = i < 2; reach = stride * duty / 2; mid = rest[3][0] + (.02 if fore else -.02)
             if q < duty: k = q / duty; toe = np.array([mid + reach - 2 * reach * k, 0.]); tilt = -.62 * sm(.62, 1.0, k) if not trot else -.75 * sm(.55, 1.0, k)
@@ -55,7 +56,7 @@ def gait(trot):
             # носок на месте, пятка поднимается: путовый сустав уходит вверх и вперёд
             back = rest[2] - rest[3]; c, s = math.cos(-tilt), math.sin(-tilt); fet = toe + np.array([back[0] * c + back[1] * s, -back[0] * s + back[1] * c]); top = rest[0] + (0, bob); l1, l2 = np.linalg.norm(rest[1] - rest[0]), np.linalg.norm(rest[2] - rest[1]); D = fet - top; d = np.linalg.norm(D); slip = max(slip, d - (l1 + l2) * .9995 if q < duty else 0); d = min(d, (l1 + l2) * .9995); base = math.atan2(D[0], -D[1])
             bend = math.acos(np.clip((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)); a1 = base + (bend if fore else -bend); knee = top + l1 * np.array([math.sin(a1), -math.cos(a1)]); end = top + d * np.array([math.sin(base), -math.cos(base)]); a2 = ang(knee, end); r1, r2 = ang(rest[0], rest[1]), ang(rest[1], rest[2]); t1 = a1 - r1; t2 = a2 - r2 - t1; T[f, i] = (t1, t2, -tilt - t1 - t2, 0)
-    print('рысь' if trot else 'шаг', f'копыто проскальзывает не больше {slip * 100:.1f} см'); return T, stride
+    print(('шаг', 'рысь', 'галоп')[kind], f'копыто проскальзывает не больше {slip * 100:.1f} см'); return T, stride
 
 
 # ---------------------------------------------------------------- телега, бричка, сбруя, поклажа
@@ -229,6 +230,66 @@ def basket():
     n = 150; p = np.c_[g.uniform(-1.2, .5, n), g.uniform(-.40, .40, n), np.full(n, .775)]; tufts(k, p, np.c_[g.normal(0, 1, n), g.normal(0, 1, n), g.uniform(.05, .35, n)], np.tile([0, 0, 1.], (n, 1)), .24, .017, ('#c9ab62', '#b8964c', '#d8bf7e'), g); return k
 
 
+# ---------------------------------------------------------------- карета наследника, 1837 год. Проезжает один раз (src/proezd.js), четвёркой, вскачь
+def orb(k, c, r, col, n=(7, 11)): u, w = np.linspace(-math.pi / 2, math.pi / 2, n[0]), np.linspace(0, TAU, n[1]); k.grid(np.array([[(c[0] + r[0] * math.cos(a) * math.cos(b), c[1] + r[1] * math.cos(a) * math.sin(b), c[2] + r[2] * math.sin(a)) for b in w] for a in u]), P, col=col, smooth=True)
+
+
+def loft(k, rows, col, n=13): a = np.linspace(0, TAU, n); k.grid(np.array([[(x + rx * math.cos(q), y + ry * math.sin(q), z) for q in a] for x, y, z, rx, ry in rows]), P, col=col, smooth=True)
+
+
+def kareta():
+    """дорожная карета: выгнутый кузов на ремнях, козлы под сукном, кучер в кафтане, сзади сундук. Места лошадей: x 3.75 и 6.45, y ±.56"""
+    k = Kit(); g, d, c, iron = '#c9a04a', '#24463f', '#6e2a2a', '#3a3230'
+    for x, r in ((-1.45, .78), (1.55, .54)):
+        for s in (-1, 1): wheel(k, x, s * .84, r, '#8c2f28', '#4b4641', 14 if r > .6 else 12, '#c9a04a', .060)
+        bar(k, (x, -.84, r), (x, .84, r), .050, iron, 7)
+    for s in (-1, 1):
+        k.tube([(-1.75, s * .36, 1.30), (-1.55, s * .36, .88), (-.6, s * .34, .60), (.8, s * .34, .62), (1.55, s * .30, .72), (1.75, s * .28, 1.02)], .045, 7, P, col=c)
+        k.tube([(-1.75, s * .36, 1.30), (-1.2, s * .40, 1.02), (-.75, s * .42, .98)], .022, 5, P, col=iron); k.tube([(1.70, s * .28, 1.04), (1.1, s * .40, .98), (.75, s * .42, .98)], .022, 5, P, col=iron)
+    # кузов лодочкой: низ узкий, над поясом стенки прямые; по углам скруглён
+    Z = [.86, .92, 1.04, 1.30, 1.55, 1.64, 1.66, 2.36, 2.42]; X0 = [-.46, -.62, -.82, -.98, -1.02, -1.02, -1.02, -.98, -.98]; X1 = [.46, .60, .78, .90, .94, .94, .94, .90, .90]; Y = [.36, .47, .58, .67, .70, .70, .70, .67, .67]
+    def ring(z, x0, x1, y, m=.10): cx, cy = (x0 + x1) / 2, 0; hx = (x1 - x0) / 2; q = []; [q.extend([(cx + sx * (hx - m) + m * math.cos(a), sy * (y - m) + m * math.sin(a), z) for a in np.linspace(a0, a0 + math.pi / 2, 4)]) for sx, sy, a0 in ((1, 1, 0), (-1, 1, math.pi / 2), (-1, -1, math.pi), (1, -1, 1.5 * math.pi))]; return q + q[:1]
+    O = np.array([ring(*q) for q in zip(Z, X0, X1, Y)]); k.grid(O[:6], P, col=d, smooth=True, flip=True); k.grid(O[5:], P, col='#1d3933', smooth=True, flip=True); k.grid(np.array([[(0, 0, .86)] * O.shape[1], O[0]]), P, col=c, smooth=False)
+    k.grid(np.array([ring(z, -1.02 * f - .04, .94 * f + .04, .72 * f + .02, .12) for z, f in ((2.40, 1), (2.46, 1.01), (2.52, .97), (2.60, .80), (2.65, .48), (2.665, .02))]), P, col='#2b2426', smooth=True, flip=True)
+    line = lambda z, x0, x1, y, r=.024: k.tube(ring(z, x0, x1, y), r, 6, P, col=g); line(1.62, -1.03, .95, .71); line(2.41, -1.00, .92, .69); line(.98, -.76, .72, .55, .018)
+    for s in (-1, 1):
+        for x in (-.96, .88): bar(k, (x, s * .68, 1.64), (x * .97, s * .66, 2.42), .026, g, 6); orb(k, (x, s * .66, 2.60), (.045, .045, .075), g, (6, 8))
+        for x0, x1, t in ((-.86, -.42, '#7d2f2b'), (-.32, .30, '#18201f'), (.40, .80, '#7d2f2b')):      # окна: в двери тёмное стекло, по бокам шторки
+            q = s * .708; k.add([(x0, q, 1.74), (x1, q, 1.74), (x1, q * .975, 2.30), (x0, q * .975, 2.30)], [[0, 1, 2, 3]], P, col=t, smooth=False); k.tube([(x0, q, 1.74), (x1, q, 1.74), (x1, q * .975, 2.30), (x0, q * .975, 2.30), (x0, q, 1.74)], .017, 5, P, col=g)
+        for a, b in ((-.30, -.17), (.15, .28)): U = np.stack([[(x, s * (.716 - .012 * h + .012 * math.sin(30 * x)), 2.29 - .53 * h * (1 - .25 * abs(x) / .3)) for x in np.linspace(a, b, 7)] for h in np.linspace(0, 1, 4)]); k.grid(U, P, col='#a8443a', smooth=True)      # в окне двери собранная занавеска
+        for x in (-.36, .34): k.tube([(x, s * .605, 1.0), (x, s * .69, 1.32), (x, s * .715, 1.62)], .014, 5, P, col=g)
+        orb(k, (-.01, s * .69, 1.34), (.17, .03, .20), g); orb(k, (-.01, s * .712, 1.34), (.12, .03, .145), '#a83c30'); bar(k, (.98, s * .76, 1.92), (.98, s * .76, 2.20), .05, '#d8c07a', 8, .065); bar(k, (.98, s * .76, 2.20), (.98, s * .76, 2.27), .065, iron, 8, .01)
+    # козлы под сукном с бахромой, подножка, сзади сундук на ремнях
+    k.box((1.42, 0, 1.44), (.62, 1.02, .16), P, col=c, rot=(0, -.08, 0)); a = np.linspace(0, TAU, 25); k.grid(np.array([[(1.42 + .40 * math.cos(t), .62 * math.sin(t), z + .035 * math.sin(6 * t)) for t in a] for z in (1.50, 1.12)]), P, col='#7d2e2a', smooth=True); k.tube([(1.42 + .41 * math.cos(t), .635 * math.sin(t), 1.13 + .035 * math.sin(6 * t)) for t in a], .020, 5, P, col=g)
+    k.box((1.92, 0, .92), (.42, .90, .05), P, col='#4a3a2e', rot=(0, -.5, 0)); k.box((-1.55, 0, 1.16), (.52, .84, .07), P, col='#4a3a2e'); k.box((-1.47, 0, 1.46), (.46, .80, .50), P, col='#5b4030')
+    for y in (-.24, .24): k.tube([(-1.71, y, 1.20), (-1.715, y, 1.72), (-1.23, y, 1.725)], .018, 5, P, col='#2f2622')
+    # кучер: широкий кафтан, кушак, шапка с тульёй; виден пару секунд и издали
+    cloth, belt = '#2b3350', '#a83c30'; loft(k, [(1.36, 0, 1.50, .24, .30), (1.36, 0, 1.62, .22, .27), (1.36, 0, 1.80, .175, .225), (1.35, 0, 2.00, .18, .25), (1.35, 0, 2.10, .15, .22), (1.36, 0, 2.17, .07, .08)], cloth); loft(k, [(1.36, 0, 1.76, .186, .236), (1.36, 0, 1.83, .182, .232)], belt)
+    for s in (-1, 1):
+        k.tube([(1.40, s * .14, 1.56), (1.62, s * .16, 1.60), (1.78, s * .15, 1.50), (1.84, s * .14, 1.20), (1.88, s * .14, 1.02)], [.13, .125, .11, .085, .06], 8, P, col=cloth); orb(k, (1.94, s * .14, .97), (.12, .05, .05), '#1d1a1c')
+        k.tube([(1.36, s * .22, 2.05), (1.46, s * .30, 1.84), (1.60, s * .26, 1.74), (1.80, s * .11, 1.78)], [.075, .07, .058, .042], 8, P, col=cloth); orb(k, (1.84, s * .09, 1.785), (.05, .04, .045), '#b98a6a', (5, 7))
+        for y in (.05, .12): k.tube([(1.86, s * y, 1.78), (2.9, s * (y + .30), 1.58), (3.80, s * .56 + (.30 if y > .1 else -.30) * s, 1.44)], .009, 4, P, col=iron)
+    orb(k, (1.38, 0, 2.29), (.095, .085, .115), '#b98a6a', (7, 9)); orb(k, (1.45, 0, 2.21), (.075, .075, .115), '#6a5138', (6, 8)); k.lathe([(.165, 2.355), (.17, 2.365), (.100, 2.375), (.092, 2.44), (.118, 2.52), (.112, 2.535), (.001, 2.54)], 12, P, col='#1d1a1c', M=place(1.37, 0))
+    # дышло и вальки
+    bar(k, (1.6, 0, .66), (7.0, 0, .98), .05, '#6b4a34', 7, .035)
+    for x in (2.35, 5.05): bar(k, (x, -.62, .80), (x, .62, .80), .035, '#6b4a34', 6)
+    return k
+
+
+def team_harness():
+    """упряжь одной лошади из четвёрки: хомут с золотой каймой, седёлка, шлея, постромки назад к вальку, уздечка с алым султаном"""
+    k = Kit(); h = HORSE; le, red, g = '#3a2b22', '#8c2f28', '#c9a04a'; a = np.linspace(0, TAU, 19)
+    k.tube(np.stack([h + .62 - .10 * np.cos(a), .262 * np.sin(a), 1.21 + .355 * np.cos(a)], 1), .050, 7, P, col=red); k.tube(np.stack([h + .67 - .10 * np.cos(a), .280 * np.sin(a), 1.22 + .375 * np.cos(a)], 1), .018, 5, P, col=g)
+    k.box((h + .08, 0, 1.405), (.26, .28, .06), P, col=red); k.tube(np.stack([h + .08 + 0 * a, .290 * np.sin(a), 1.10 + .303 * np.cos(a)], 1), .020, 5, P, col=le); b = np.linspace(-1.25, 1.25, 11); k.tube(np.stack([h - .50 - .44 * np.cos(b * 1.25), .288 * np.sin(b * 1.25), 1.10 + .03 * np.cos(b)], 1), .017, 5, P, col=le)
+    for s in (-1, 1):
+        k.tube([(h + .60, s * .275, 1.14), (h - .36, s * .295, 1.09), (h - .85, s * .30, .98), (h - 1.38, s * .22, .82)], .016, 5, P, col=le); q = [(h + 1.27, s * .080, 1.42), (h + .70, s * .34, 1.46), (h + .05, s * .30, 1.40)]
+        for i in range(2): k.cyl(q[i], q[i + 1], .009, .009, 4, P, col=le, cap=False); k.J[-1][np.abs(np.concatenate(k.V[-1:])[:, 0] - (h + 1.27)) < .05] = (5, 1, 0, 0)
+    k.now = (5, 1, 0, 0); q = np.linspace(0, TAU, 11)
+    for c, ax, r in (((h + 1.215, 0, 1.505), (.33, -.30), .105), ((h + 1.035, 0, 1.675), (.33, -.30), .128)): n = nrm(np.array([ax[0], 0, ax[1]])); u = np.array([-n[2], 0, n[0]]); k.tube([np.array(c) + u * r * math.cos(t) + np.array([0, r * .86, 0]) * math.sin(t) for t in q], .011, 5, P, col=le)
+    for s in (-1, 1): bar(k, (h + 1.215, s * .092, 1.50), (h + 1.03, s * .112, 1.68), .010, le, 4); k.box((h + 1.13, s * .118, 1.665), (.085, .012, .085), P, col=le)
+    k.lathe([(.012, 1.80), (.018, 1.86), (.050, 1.93), (.066, 2.03), (.050, 2.14), (.010, 2.22)], 9, P, col='#c2372b', M=place(h + 1.01, 0)); k.now = (0, 0, 0, 0); return k
+
+
 # ---------------------------------------------------------------- упаковка
 HORSE = 3.06; BENDS = [FORE, HIND]
 
@@ -246,11 +307,11 @@ def main():
     for i in range(3): np.add.at(n, f[:, i], q)
     n = nrm(n); n = -n if (n * (v - [-.05, 0, 1.0])).sum(1).mean() < 0 else n; c = np.where(coat[:, None] | dark[:, None], 1., col); low = 1 - .55 * (1 - sm(.18, .75, v[:, 2])); c[coat] *= low[coat][:, None]; c[coat & (v[:, 2] < .92) & (v[:, 2] > .70) & (np.abs(v[:, 0]) < .4)] *= 1.12
     J[:, 1:] = np.round(np.clip(J[:, 1:], 0, 1) * 255); kinds['loshad'] = pack(pk, 'loshad', v, n, np.clip(c, 0, 1), f, J, np.where(coat, COAT, np.where(dark, MANE, 0)), errs=(.0035, .012, .034))
-    for name, k in dict(telega=telega(), brichka=brichka(), sbruya=harness(), sbruya2=harness((1.02, 1.55), (1.10, .62)), bubency=bells(), snopy=sheaves(), meshki=sacks(), seno=hay(), korob=basket(), sani=sani(), sbruya3=harness((1.30, .78), (1.32, .36)), drova_s=lower(drova()), seno_s=lower(hay()), meshki_s=lower(sacks()), korob_s=lower(basket()), soloma_s=straw()).items():
+    for name, k in dict(telega=telega(), brichka=brichka(), sbruya=harness(), sbruya2=harness((1.02, 1.55), (1.10, .62)), bubency=bells(), snopy=sheaves(), meshki=sacks(), seno=hay(), korob=basket(), sani=sani(), sbruya3=harness((1.30, .78), (1.32, .36)), drova_s=lower(drova()), seno_s=lower(hay()), meshki_s=lower(sacks()), korob_s=lower(basket()), soloma_s=straw(), kareta=kareta(), upryazh=team_harness()).items():
         J, D = np.concatenate(k.J), np.concatenate(k.D); J[:, 1] = np.where(J[:, 0] == 5, J[:, 1] * 255, J[:, 1]); k.A = [np.arange(a, a + len(b), dtype=float) for a, b in zip(np.r_[0, np.cumsum([len(b) for b in k.V])], k.V)]      # номер точки едет вместе с ней сквозь сборку
         m = arrays_kept(k); i = m['var'].astype(int); kinds[name] = pack(pk, name, m['p'], m['n'], m['col'], m['i'], J[i], D[i])
-    walk, sw = gait(False); trot, st = gait(True); pk.add('gait', np.concatenate([walk, trot]).astype('<f4').ravel(), 4)
-    pk.meta('obozy', dict(kinds=kinds, frames=FRAMES, stride=[sw, st], horse=HORSE, bends=[[[round(float(a), 4) for a in q] for q in L] for L in BENDS], legy=list(LEGY))); pk.save('obozy.bin')
+    walk, sw = gait(0); trot, st = gait(1); run, sr = gait(2); pk.add('gait', np.concatenate([walk, trot, run]).astype('<f4').ravel(), 4)
+    pk.meta('obozy', dict(kinds=kinds, frames=FRAMES, stride=[sw, st, sr], horse=HORSE, bends=[[[round(float(a), 4) for a in q] for q in L] for L in BENDS], legy=list(LEGY))); pk.save('obozy.bin')
 
 
 def arrays_kept(k):

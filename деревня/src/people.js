@@ -99,9 +99,6 @@ export const PEOPLE = {
     { who: 'muzhik', act: 'sidit', at: [117.81, -17.59], az: 286, bench: false, late: 2 }, { who: 'devochka', act: 'lepit', at: [6.4, -5.6], az: 235, late: 2 }
   ],
   1837: [
-    // у поворота с большой дороги ждут наследника: все смотрят на север, откуда едут. Старику показывают на пустую дорогу уже который раз
-    { who: 'muzhik', act: 'stoit', at: [92.4, -14.6], az: 28, late: 1 }, { who: 'baba', act: 'stoit', at: [93.4, -16.2], az: 24, late: 4 }, { who: 'starik', act: 'pokazyvaet', at: [94.4, -12.4], az: 340, late: 0 }, { who: 'devochka', act: 'stoit', at: [92.1, -17.4], az: 30, late: 6 },
-    { who: 'malchik', act: 'stoit', at: [97.2, -9.8], az: 18, late: 2 }, { who: 'muzhik', act: 'stoit_lopata', at: [90.6, -26.6], az: 20, late: 3 },
     // женщина в синем платке на той же лавке, что и в 1812-м, на двадцать пять лет старше. Одна из всех смотрит не туда, а на юг, вслед ушедшим
     { who: 'baba', act: 'sidit', at: [91.2, -37.4], az: 118, late: 2, gaze: [90, -66], dye: { top: '#e6dcc6', hat: '#7f9ad0', hair: '#a8a29a' } },
     // улицу ровняют и метут до последнего часа, староста показывает, где недобелили
