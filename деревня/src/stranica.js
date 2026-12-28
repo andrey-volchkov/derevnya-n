@@ -49,7 +49,7 @@ export class Page {
 
   spot ([x, y, h, flat]) { const { land } = this.app; return V(x, flat ? h : Math.max(land.height(x, -y), land.water) + h, -y) }
   open (year, key, story) {
-    const make = this.leaf(year, key); if (!make) return null; const { app } = this; this.dress(); const plain = app.nebo.plain(); this.tidy(); this.v = {}; this.dt = 0; this.lit = 1; this.i = 0; this.phase = ''; const o = this.o = make({ app, story, page: this, plain }); this.story = story; this.cut = false; this.plain = plain; this.moods = o.moods; this.mood = o.moods[0]
+    const make = this.leaf(year, key); if (!make) return null; const { app } = this; this.dress(); const plain = app.nebo.plain(); this.tidy(); this.v = {}; this.dt = 0; this.lit = 1; this.i = 0; this.phase = ''; const o = this.o = make({ app, story, page: this, plain }); this.story = story; this.cut = false; this.plain = o.plain || plain; this.moods = o.moods; this.mood = o.moods[0]
     this.cam = o.cam.map(q => this.spot(q)); this.look = o.at.map(q => this.spot(q)); const flat = p => [p.x, -p.z, p.y]; this.long = o.words.reduce((s, q) => s + wait(q) + ink(q) + stay(q), 0) + 4
     return { way: { to: [flat(this.cam[0]), flat(this.look[0])], lens: this.wide(o.lens), free: true, high: o.high, down: o.down, mood: o.moods[0], evening: 1 }, swap: [...(o.soil ? [() => this.earth(o.soil)] : []), ...o.set || [], () => { this.lights(0); app.led?.(); this.freeze(true) }], sound: o.sound }
   }
@@ -92,7 +92,7 @@ export class Page {
 
   /** картина оживает: свет возвращается, люди шевелятся, камера уходит к итогу */
   live () {
-    const { app, o } = this; this.phase = 'уход'; this.pen(false); this.t = 0; this.seen = PAGE.uInk.value.x; this.shift = null; this.was = this.mood; this.freeze(false); o.live?.(this); app.zvuk?.scene(o.after || null, { sec: 8 }); const [p, at] = this.end; const c = app.camera.position.clone(); const b = this.aim.clone()
+    const { app, o } = this; if (o.hold?.(this)) return; this.phase = 'уход'; this.pen(false); this.t = 0; this.seen = PAGE.uInk.value.x; this.shift = null; this.was = this.mood; this.freeze(false); o.live?.(this); app.zvuk?.scene(o.after || null, { sec: 8 }); const [p, at] = this.end; const c = app.camera.position.clone(); const b = this.aim.clone()
     this.sec = (o.out?.sec ?? 8) * (this.cut ? 0.55 : 1); this.p = line([c, ...(o.out?.cam || []).map(q => this.spot(q)), p]); this.a = line([b, ...(o.out?.at || []).map(q => this.spot(q)), at]); this.lens = app.angle; if (app.calm) this.sec = 2.4
   }
   leave () {

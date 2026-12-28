@@ -29,7 +29,7 @@ export class Rig {
 
   // ---------------------------------------------------------------- куда нельзя
   solids ({ boxes, trees, kinds, fence }) {
-    this.cells = new Map(); const put = this.block = (o, x, z, r) => { for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) { const k = i * 4096 + j; if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push(o) } }
+    this.whole = null; this.cells = new Map(); const put = this.block = (o, x, z, r) => { for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) { const k = i * 4096 + j; if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push(o) } }
     // дом: стены и двускатная крыша; колодец, верстовой столб и стога проще
     for (const [kind, x, y, z0, z1, hx, hy, a] of boxes) { const flat = !/izba|barn|shed|manor|church/.test(kind); put({ t: 0, x, z: -y, y0: z0, y1: z1 + 0.3, u: hx, v: hy, c: Math.cos(a), s: Math.sin(a), flat, wall: z0 + (z1 - z0) * (flat ? 1 : 0.45) }, x, -y, Math.hypot(hx, hy) + 5) }
     for (const [name, list] of Object.entries(trees)) { const o = kinds[name].oval; const trunk = /oak/.test(name) ? 0.75 : 0.45; for (const [x, y, z, s, rz] of list) { const c = Math.cos(rz); const n = Math.sin(rz); const cx = x + (o[0] * c + o[2] * n) * s; const cz = -y + (o[2] * c - o[0] * n) * s; put({ t: 1, x: cx, z: cz, y: z + o[1] * s, r: o[3] * s * 0.92 + 0.5, k: o[4] * s * 0.92 + 0.5 }, cx, cz, o[3] * s + 5); put({ t: 2, x, z: -y, r: trunk * s + 0.5, y1: z + o[1] * s }, x, -y, 4) } }
@@ -78,6 +78,9 @@ export class Rig {
 
   /** препятствия, которые появились по ходу рассказа: [x, y, низ, верх, полуширины, поворот]; [] убрать */
   extra (boxes) { for (const [k, L] of this.cells) this.cells.set(k, L.filter(o => !o.extra)); for (const [x, y, y0, y1, u, v, a] of boxes) this.block({ t: 0, x, z: -y, y0, y1, u, v, c: Math.cos(a), s: Math.sin(a), flat: true, wall: y1, extra: true }, x, -y, Math.hypot(u, v) + 5) }
+
+  /** чего больше нет: вырубленная роща камере не мешает. null: всё вернуть */
+  without (gone) { this.whole ??= this.cells; this.cells = gone ? new Map([...this.whole].map(([k, L]) => [k, L.filter(o => !gone(o))])) : this.whole }
 
   // идём мелкими шагами: так камера скользит вдоль стены, а не проскакивает сквозь неё
   walk (to, reach) {

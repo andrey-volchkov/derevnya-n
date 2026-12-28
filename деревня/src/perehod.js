@@ -13,6 +13,7 @@ import { look } from './years.js'
 import { Oblet } from './oblet.js'
 import { Chugunka } from './chugunka.js'
 import { Sad } from './sad.js'
+import { Vecher } from './vecher.js'
 
 const RAD = Math.PI / 180
 
@@ -30,9 +31,10 @@ const PAIRS = {
   },
   '1812-1837': { by: 'dub' },
   '1837-1861': { by: 'sad' },
-  '1861-1873': { by: 'poezd' }
+  '1861-1873': { by: 'poezd' },
+  '1873-1886': { by: 'ogni' }
 }
-const WAYS = { nebo: (...a) => new Sky(...a), dub: (...a) => new Oblet(...a), sad: (...a) => new Sad(...a), poezd: (...a) => new Chugunka(...a) }
+const WAYS = { nebo: (...a) => new Sky(...a), dub: (...a) => new Oblet(...a), sad: (...a) => new Sad(...a), poezd: (...a) => new Chugunka(...a), ogni: (...a) => new Vecher(...a) }
 
 const mix = (a, b, k) => a + (b - a) * k; const each = (out, a, b, k) => out.map((q, i) => mix(a[i], b[i], k))
 // вспышка: сразу ярко, дрожит и гаснет
@@ -43,7 +45,7 @@ class Sky {
     const { rig, camera, nebo } = app; this.app = app; this.year = year; this.note = note; this.face = look(year); this.t = 0; this.rate = 1; this.length = END; this.from = camera.position.clone(); const d = camera.getWorldDirection(V(0, 0, 0)); rig.glide = null; const [p, at] = this.goal(); const e = at.clone().sub(p).normalize()
     const half = camera.fov * RAD / 2; this.el0 = Math.asin(d.y); this.az0 = Math.atan2(d.x, -d.z); const az1 = Math.atan2(e.x, -e.z); this.turn = Math.atan2(Math.sin(az1 - this.az0), Math.cos(az1 - this.az0)); this.el1 = Math.asin(e.y); this.top = half + OVER; this.end = p; this.at = at
     // небо сейчас: день, закат или то, что между ними
-    const a = look(app.year).air; const k = this.k0 = nebo.k; this.now = { sky: a.day.map((c, i) => each([0, 0, 0], c, a.eve[i], k)), cover: a.cover }; this.sun0 = U.uDawn.value.clone(); this.sun1 = null; this.ran = U.uDrift.value; this.fall0 = U.uFall.value
+    const a = look(app.year).air; const k = this.k0 = nebo.k; this.now = { sky: a.day.map((c, i) => each([0, 0, 0], c, U.uSkyE.value[i].toArray(), k)), cover: a.cover }; this.sun0 = U.uDawn.value.clone(); this.sun1 = null; this.ran = U.uDrift.value; this.fall0 = U.uFall.value
     this.guns = (note.guns || []).map(g => ({ g, seen: false, heard: false })); app.view.nebo(true); document.body.classList.add('up', 'leap'); app.music?.(year, 'in'); app.sound?.turn(year)
   }
   hurry () { this.rate = 1.6 }
@@ -112,5 +114,5 @@ export class Perehod {
   hurry () { if (this.on) this.run.hurry() }
   move (dt) { if (this.run.move(dt)) return; const { place = 'prud' } = this.run; this.on = false; this.run = null; const { app } = this; app.zvuk?.scene(null); const film = app.kino.has(); if (!film) app.music?.(app.year, 'out'); app.arrived?.(place, film); if (film) app.kino.start() }
   /** снегопад после спуска понемногу редеет до обычного */
-  step (dt) { const f = look(this.app.year).fall || 0; const u = U.uFall; if (u.value !== f) u.value = Math.abs(u.value - f) < 0.002 ? f : u.value + (f - u.value) * Math.min(1, dt * 0.16) }
+  step (dt) { const f = this.app.story?.fall ?? (look(this.app.year).fall || 0); const u = U.uFall; if (u.value !== f) u.value = Math.abs(u.value - f) < 0.002 ? f : u.value + (f - u.value) * Math.min(1, dt * 0.16) }
 }

@@ -1,6 +1,6 @@
 // Живая страница с ручными часами: так снимают вопрос года и всё, что идёт по времени. Сначала npx vite build.
 //   node деревня/tools/pokaz.mjs '{"w":1600,"h":900,"q":"god=1800&vybor","out":"/tmp/shots/a","acts":[["run",20.6],["shot","вопрос"],["js","a.choice.take(a.choice.list[0],true)"],["till","a.nebo.on",3],["run",3],["shot","небо"],["run",7],["shot","итог"]]}'
-// mind: что зритель выбрал раньше, {"1800":"ovrag"}. run: прожить секунды без рисования; till: жить, пока условие не станет верным, не дольше стольких секунд; vremya: дойти до этой секунды перехода через небо; shot: кадр;
+// mind: что зритель выбрал раньше, {"1800":"ovrag"}. run: прожить секунды без рисования; till: жить, пока условие не станет верным, не дольше стольких секунд; zhdi: стоять на месте настоящие секунды, пока условие не станет верным (год грузится); vremya: дойти до этой секунды перехода через небо; shot: кадр;
 // js: выполнить над app под именем a и напечатать, что вернёт return; move, down, up, over, key, kdown, kup, click: мышь и клавиши
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -20,6 +20,7 @@ for (const [k, ...v] of cfg.acts) {
   else if (k === 'till') await page.evaluate(async ([e, most]) => { const a = window.app; for (let i = 0; i < most * 5 && !eval(e); i++) await window.__run(0.2) }, v)
   else if (k === 'vremya') await page.evaluate(async ([t]) => { const n = window.app.nebo; while (n.on && n.t < t - 0.001) await window.__run(1 / 30) }, v)
   else if (k === 'shot') { await page.evaluate(() => { window.__draw() }); await page.evaluate(() => new Promise(r => window.__raf(() => { window.__draw(); r() }))); await page.screenshot({ path: `${out}/${v[0]}.jpg`, type: 'jpeg', quality: 90, timeout: 90000 }) }
+  else if (k === 'zhdi') { for (let i = 0; i < v[1] * 5 && !(await page.evaluate(s => { const a = window.app; return !!(0, eval)(`(a => ${s})`)(a) }, v[0])); i++) await page.waitForTimeout(200) }
   else if (k === 'move') { at = v; await page.mouse.move(...v); await page.evaluate(() => new Promise(r => window.__raf(() => window.__raf(r)))) }
   else if (k === 'down') await page.mouse.down();
   else if (k === 'up') await page.mouse.up();

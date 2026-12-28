@@ -12,6 +12,7 @@ import { U, V, smooth } from './core.js'
 import { frost, frosted } from './ogon.js'
 import { Track } from './led.js'
 import { HILL73, ROWS73 } from './pamyat.js'
+import { PAGES86 } from './listy86.js'
 
 // небо: четырнадцать красок вечера этого года, помноженные на свет. even: насколько они сведены к одной, в метель облаков почти не видно
 export const tint = (list, [r, g, b], { shine = 1, even = 0 } = {}) => { const use = list.filter((c, i) => i !== 5); const mean = [0, 1, 2].map(k => use.reduce((s, c) => s + c[k], 0) / use.length); return list.map((c, i) => i === 5 ? c.map(x => x * shine) : [r, g, b].map((m, k) => (c[k] + (mean[k] - c[k]) * even) * m)) }
@@ -255,5 +256,6 @@ export const LEAVES = {
         out: { sec: 8 }
       }
     }
-  }
+  },
+  1886: PAGES86
 }
