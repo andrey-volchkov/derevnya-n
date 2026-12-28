@@ -4,6 +4,7 @@
 import { U, V, clamp, smooth } from './core.js'
 import { GRIPS, Led, azimuth } from './led.js'
 import { LONG, Sheaves } from './sheaf.js'
+import { smoke } from './strokes.js'
 import { Deti } from './deti.js'
 import { Prazdnik, VIEW } from './prazdnik.js'
 
@@ -48,6 +49,8 @@ export class Snop {
   constructor (app) {
     this.app = app; this.answers = ANSWERS; const { folk } = app; this.led = folk.led = new Led(folk); [this.group, this.hosts] = [this.led.men.slice(0, GROUP.length), this.led.men.slice(GROUP.length)]; this.first = this.group[0]; this.mowers = folk.men.filter(m => m.act === m.head.acts.kosit)
     this.sheaves = new Sheaves(app.land); app.scene.add(...this.sheaves.meshes); this.hand = folk.info.bones.indexOf('prop_a'); this.timers = []; this.state = ''; this.lift = this.raise = 0; this.lying = { p: V(0, 0, 0), up: V(0, 1, 0) }; this.fest = new Prazdnik(app); this.kids = new Deti(app)
+    // самовар на столе у соседей только что вскипел: второй план фильма (filmy.js)
+    app.scene.add(smoke([[87.65, -22.51, app.land.height(87.65, 22.51) + 1.40]], 0.085))
   }
 
   // ---------------------------------------------------------------- время рассказа. Начали заново: всё, что ждало, забыто
