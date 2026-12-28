@@ -6,7 +6,7 @@ const clamp = T.MathUtils.clamp; const ease = t => t * t * t * (t * (t * 6 - 15)
 
 // Точки с лучшими видами, одни и те же во всех эпохах. Первые пять предложила «Деревня» (camera.json), «Через пруд» сдвинута на 19 метров, чтобы ивы не закрывали деревню. «С высоты» и «Усадьбу» добавил «Движок». Координаты карты: x на восток, y на север.
 // spare: кнопки у места нет, Андрей оставил пять (24 декабря 2026); для снимков, проверок и ссылки ?t= оно живо.
-// h: высота над землёй, az: куда смотрим от севера по часовой, pitch: наклон, far: на каком расстоянии точка, вокруг которой крутимся.
+// h: высота над землёй, az: куда смотрим от севера по часовой, pitch: наклон, far: на каком расстоянии точка, вокруг которой крутимся. Вместо них можно to и rise: место, на которое смотрим, и высота над землёй (svet.js).
 export const POINTS = {
   prud: { name: 'Пруд', at: [-6, -165], h: 15, az: 17, pitch: -6.5, far: 125 },
   dvor: { name: 'Двор у избы', at: [18.5, -32], z: 13.2, az: -25, pitch: -9.3, far: 32 },
@@ -91,7 +91,7 @@ export class Rig {
   take () { const v = this.pos.clone().sub(this.target()); let l = v.length(); if (l < 0.5) { v.set(0, 0.2, 1); l = 1 } this.dist = l; this.pitch = Math.asin(clamp(v.y / l, -1, 1)); this.yaw = Math.atan2(v.x, v.z) }
   sync () { Object.assign(this.goal, { yaw: this.yaw, pitch: this.pitch, dist: this.dist, tx: this.tx, tz: this.tz, th: this.th }) }
   put (p, t) { this.pos.copy(p); this.tx = t.x; this.tz = t.z; this.th = t.y - this.land.height(t.x, t.z); this.take(); this.sync(); this.aim() }
-  spot (key) { const q = POINTS[key]; const [x, y] = q.at; const p = new T.Vector3(x, q.z ?? this.land.height(x, -y) + q.h, -y); const a = q.az * Math.PI / 180; const e = q.pitch * Math.PI / 180; return [p, p.clone().add(new T.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)).multiplyScalar(q.far))] }
+  spot (key) { const q = POINTS[key]; const [x, y] = q.at; const p = new T.Vector3(x, q.z ?? this.land.height(x, -y) + q.h, -y); if (q.to) return [p, new T.Vector3(q.to[0], this.land.height(q.to[0], -q.to[1]) + q.rise, -q.to[1])]; const a = q.az * Math.PI / 180; const e = q.pitch * Math.PI / 180; return [p, p.clone().add(new T.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)).multiplyScalar(q.far))] }
   jump (key) { this.glide = null; const [p, t] = this.spot(key); this.solve(p); this.put(p, t) }
 
   // плавный переезд к точке обзора или в любое место карты: дугой над крышами, высоту дуги подбираем так, чтобы ничего не задеть

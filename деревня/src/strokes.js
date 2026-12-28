@@ -84,7 +84,7 @@ const WAVE_V = LAND + DAB_V + PICK + /* glsl */`uniform sampler2D uMirror; unifo
 void main() {
   ${CORNER}vec2 w; uvec3 s; float e = spot(w, s); vec4 H = relief(w); vec3 A = vec3(w.x, uWater + .03, w.y); float d = distance(A, uEye), g = ring(d, e), sink = uWater - H.x; if (g < .02 || sink < .02) { none(); return; }
   vec3 q = f3(rnd3(s)), p = f3(rnd3(s)), E = normalize(uEye - A), X = normalize(vec3(E.z + .12 * (p.x - .5), 0., -E.x + .12 * (p.y - .5))); float S = uRing.x, ph = uTime * (.35 + .4 * q.x) + q.y * 6.28; A += X * sin(ph) * .16 * S; float life = .55 + .45 * sin(ph * .7 + q.z * 6.28);
-  vec4 C = projectionMatrix * viewMatrix * vec4(A, 1.); vec2 u = C.xy / C.w * .5 + .5; u.y += (q.z - .5) * .035 + .006 * sin(ph); u.x += (q.x - .5) * .01; vec3 r = textureLod(uMirror, clamp(u, .004, .996), 0.).rgb; float f = mix(.42, .95, pow(1. - sat(E.y), 3.)); vec3 c = mix(uDeep * (.8 + .4 * p.z), r * (.90 + .16 * p.z), f) + vec3(.05, .05, .045) * step(.90, q.y);
+  vec4 C = projectionMatrix * viewMatrix * vec4(A, 1.); vec2 u = C.xy / C.w * .5 + .5; u.y += (q.z - .5) * .035 + .006 * sin(ph); u.x += (q.x - .5) * .01; vec3 r = textureLod(uMirror, clamp(u, .004, .996), 0.).rgb; float f = mix(.42, .95, pow(1. - sat(E.y), 3.)); vec3 c = mix(uDeep * (.8 + .4 * p.z), r * (.90 + .16 * p.z), f) + vec3(.05, .05, .045) * step(.90, q.y); if (uDamp > 0.) c = mix(c, toS(curve(airy(-E))), mistTo(-E, d) * (.75 + .25 * e));
   put(corner, A, X, vec3(0., 1., 0.), (.34 + .42 * q.x) * S * g * (.6 + .4 * life), (.045 + .05 * q.y) * S * g * life, .12, .03, p.x, vec3(0.)); vC = vec4(c, 0.); }`
 export function ripples (land, G, water) {
   const only = (x, z, s) => land.pond.some(([y0, y1, x0, x1]) => x < x1 && x + s > x0 && -z > y0 && -z - s < y1)

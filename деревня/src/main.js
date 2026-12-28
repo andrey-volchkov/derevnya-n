@@ -26,11 +26,14 @@ import { Kino } from './kino.js'
 import { Page } from './stranica.js'
 import { Nachalo } from './nachalo.js'
 import { hand } from './chernila.js'
+import { KADRY, LENS, Svet, hours } from './svet.js'
 
-const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const READY = Object.keys(__SIZES__).map(Number); const YEAR = READY.find(y => y === +q.get('god')) || READY[0]; const canvas = document.querySelector('#view')
-const PLACE = POINTS[q.get('t')] ? q.get('t') : 'prud'; const face = look(YEAR); const LINE = face.line || 'Деревня N'; const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches
+const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const READY = Object.keys(__SIZES__).map(Number); const KINO_ON = q.has('svet') || location.pathname.includes('/kino/'); const YEAR = READY.find(y => y === (+q.get('god') || (KINO_ON ? 1898 : 0))) || READY[0]; const canvas = document.querySelector('#view')
+// проба «кино» (svet.js): страница kino или ?god=1898&svet=zakat где угодно. Свои точки обзора, вопроса года нет
+if (KINO_ON) { for (const k in POINTS) if (!POINTS[k].spare) delete POINTS[k]; Object.assign(POINTS, KADRY) }
+const PLACE = POINTS[q.get('t')] ? q.get('t') : KINO_ON ? 'dvor' : 'prud'; const face = look(YEAR); const LINE = face.line || 'Деревня N'; const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches
 // фильм открывается с первого года: чёрный экран вместо неба (nachalo.js). Со ссылки на точку обзора или сразу на вопрос его нет
-const ON = q.has('dalshe') || q.has('proba'); const PLAIN = !SHOT && !ON && !q.has('t') && !q.has('vybor'); const FIRST = PLAIN && YEAR === 1800 && !CALM; opening(YEAR, LINE, face.cream, FIRST)
+const ON = q.has('dalshe') || q.has('proba'); const PLAIN = !SHOT && !ON && !KINO_ON && !q.has('t') && !q.has('vybor'); const FIRST = PLAIN && YEAR === 1800 && !CALM; opening(YEAR, LINE, face.cream, FIRST)
 const attrs = { antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: SHOT }; const context = canvas.getContext('webgl2', attrs)
 if (!context) { fail('Браузер не включил трёхмерную графику. Проверь в настройках браузера, что включено аппаратное ускорение, или открой страницу в Chrome или Edge.'); throw new Error('нет WebGL2') }
 const renderer = new T.WebGLRenderer({ canvas, context, ...attrs }); renderer.outputColorSpace = T.LinearSRGBColorSpace; renderer.toneMapping = T.NoToneMapping; renderer.info.autoReset = false
@@ -49,7 +52,7 @@ app.resize = () => {
   camera.aspect = w / h; if (!SHOT) app.lens(); app.view.size(renderer.domElement.width, renderer.domElement.height); app.both?.size(renderer.domElement.width, renderer.domElement.height)
 }
 // угол объектива в градусах при обычном экране, на узком шире. Обычный 40, фильм года берёт и меньше (kino.js)
-let lens = 40; app.lens = (f = lens) => { app.angle = lens = f; camera.fov = 2 * Math.atan(Math.tan(f * Math.PI / 360) * Math.min(Math.max(1, 1.45 / camera.aspect), 1.9)) * 180 / Math.PI; camera.updateProjectionMatrix() }
+let lens = KINO_ON ? LENS : 40; app.lens = (f = lens) => { app.angle = lens = f; camera.fov = 2 * Math.atan(Math.tan(f * Math.PI / 360) * Math.min(Math.max(1, 1.45 / camera.aspect), 1.9)) * 180 / Math.PI; camera.updateProjectionMatrix() }
 app.draw = () => {
   camera.updateMatrixWorld(); U.uEye.value.copy(camera.position); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height
   renderer.info.reset(); app.meter.begin(); (app.both || app.view).draw(); app.meter.end(); app.tris = renderer.info.render.triangles; app.calls = renderer.info.render.calls
@@ -70,7 +73,7 @@ app.load = year => parcels[year] ??= Promise.all([bin(`${year}.bin`), keep('tree
 /** собрать год. pause: отдать кадр, если на экране в это время что-то показывают. apart: прежний год остаётся в кадре */
 async function raise (year, pause = null, apart = false) {
   const [pk, plants, rows, near, far, brush, daub, beasts, goods, men, clothes, carts] = await app.load(year); delete parcels[year]; const life = LIFE[year]; const list = people(year); const road = list && ROAD[year]; const asks = QUESTIONS[year]; const scene = new T.Scene(); const dressed = parad(pk, (list || []).filter(p => p.way).map(p => p.way)); pk.head.trees.oak2.find(t => Math.hypot(t[0] - OAK[0], t[1] - OAK[1]) < 1)[3] *= look(year).oak
-  const view = await village({ renderer, scene, camera, year, pk, plants, rows, maps: { near, far, brush, daub }, dolls: !list, mown: MOWN[year], life, beasts, goods, things: [...things(year), ...dressed], trails: trails(year), pause, apart }); view.detail(LOOK); const { land } = view
+  const view = await village({ renderer, scene, camera, year, pk, plants, rows, maps: { near, far, brush, daub }, dolls: !list, mown: MOWN[year], life, beasts, goods, things: [...things(year), ...dressed], trails: trails(year), pause, apart, keep: KINO_ON }); view.detail(LOOK); const { land } = view
   const w = { year, scene, view, land, goods, folk: null, teams: null, plough: null, veil: null, cast: null, ground: { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence } }
   if (list) {
     const fields = [FIELD[year]].flat().filter(Boolean)
@@ -97,7 +100,7 @@ app.turn = async (year, ready = () => true, apart = false) => {
 
 async function boot () {
   const show = SHOT ? () => {} : progress(); watch((__SIZES__[YEAR] || 14e6) + (PEOPLE[YEAR] ? __LYUDI__[YEAR] : 0) + (LIFE[YEAR] ? __ZVERI__ : 0), show); await app.load(YEAR); show(1); watch(1, () => {}); if (!SHOT) await new Promise(a => setTimeout(a, 60))
-  enter(await raise(YEAR)); app.leap = new Perehod(app); app.kino = new Kino(app); app.page = new Page(app); app.rig.jump(PLACE); app.resize(); addEventListener('resize', () => { app.resize(); app.entry?.resize() })
+  enter(await raise(YEAR)); app.leap = new Perehod(app); app.kino = new Kino(app); app.page = new Page(app); app.rig.jump(PLACE); app.resize(); if (KINO_ON) { app.story = null; app.svet = new Svet(app); await app.svet.set(q.get('svet') ?? 'zakat') } addEventListener('resize', () => { app.resize(); app.entry?.resize() })
   // год в небе: только при обычном входе. Со ссылки на точку обзора или сразу на вопрос его нет
   if (FIRST) { await Promise.all([font(), hand()]); app.start = new Nachalo(app) } else if (PLAIN) { await font(); app.entry = new Entry(app, LINE, face.cream, !app.calm && app.kino.has()) }
   app.view.warm(); app.draw(); if (broken) throw new Error(broken)
@@ -107,10 +110,10 @@ const FALL = new T.Vector3(0.55, -1.25, 0.3)      // куда и как быст
 // шаг времени: камера, вопрос года и то, что за ним следует
 // что сейчас идёт само и ждёт только «дальше» или «Пропустить»: начало или живая страница
 app.playing = () => app.start?.on ? app.start : app.page.busy ? app.page : null
-app.stage = () => {}; app.chose = key => { remember(app.year, key); app.chant?.('out', app.year === 1898 ? 3 : 1) }; app.tick = dt => { for (const f of breaths.splice(0)) f(); PAGE.uEdge.value += ((app.leap.on || app.nebo.on || app.kino.on ? 0 : 1) - PAGE.uEdge.value) * (1 - Math.exp(-dt * 3)); U.uDrop.value.addScaledVector(app.wind || FALL, app.wind ? dt : dt * (1 - 0.62 * U.uPetal.value)); if (app.entry && !app.entry.step(dt)) app.entry = null; if (app.leap.on) { app.leap.move(dt); return } if (app.start?.on) app.start.move(dt); else if (app.kino.on) app.kino.move(dt); else if (app.page.on) app.page.move(dt); else if (app.nebo.on) app.nebo.move(dt); else app.rig.update(dt); app.nebo.step(dt); app.leap.step(dt); app.story?.step(dt); app.choice.step(dt) }
+app.stage = () => {}; app.chose = key => { remember(app.year, key); app.chant?.('out', app.year === 1898 ? 3 : 1) }; app.tick = dt => { for (const f of breaths.splice(0)) f(); PAGE.uEdge.value += ((app.leap.on || app.nebo.on || app.kino.on ? 0 : 1) - PAGE.uEdge.value) * (1 - Math.exp(-dt * 3)); U.uDrop.value.addScaledVector(app.wind || FALL, app.wind ? dt : dt * (1 - 0.62 * U.uPetal.value)); if (app.entry && !app.entry.step(dt)) app.entry = null; if (app.leap.on) { app.leap.move(dt); return } if (app.start?.on) app.start.move(dt); else if (app.kino.on) app.kino.move(dt); else if (app.page.on) app.page.move(dt); else if (app.nebo.on) app.nebo.move(dt); else { app.svet?.step(dt); app.rig.update(dt) } app.nebo.step(dt); app.leap.step(dt); app.story?.step(dt); app.choice.step(dt) }
 const loop = now => {
   const dt = app.meter.tick(now); U.uTime.value += dt;      // часы деревни идут тем же шагом, что и камера: случилась заминка, все постояли, а не прыгнули вперёд
   if (app.fly) app.fly(); else app.tick(dt)
   app.draw(); app.hear && app.hear(); app.onFrame && app.onFrame(now); requestAnimationFrame(loop)
 }
-app.ready = boot(); app.ready.then(() => { document.body.classList.add('ready'); if (SHOT) return; start(app, app.rig, PLACE); if (ON) { app.answered = true; app.stage('free'); app.leap.ready() } requestAnimationFrame(loop) }).catch(e => { console.error(e); app.error = String(e.stack || e); if (broken) fail('Видеокарта не приняла часть рисунка. Скопируй строку ниже и пришли её в ветку «Движок».', `${app.meter.name}: ${broken}`.slice(0, 900)); else fail(`Не получилось собрать деревню: ${e.message}. Обнови страницу.`) })
+app.ready = boot(); app.ready.then(() => { document.body.classList.add('ready'); if (SHOT) return; start(app, app.rig, PLACE); if (app.svet) hours(app, document.querySelector('#years'), pause); if (ON) { app.answered = true; app.stage('free'); app.leap.ready() } requestAnimationFrame(loop) }).catch(e => { console.error(e); app.error = String(e.stack || e); if (broken) fail('Видеокарта не приняла часть рисунка. Скопируй строку ниже и пришли её в ветку «Движок».', `${app.meter.name}: ${broken}`.slice(0, 900)); else fail(`Не получилось собрать деревню: ${e.message}. Обнови страницу.`) })

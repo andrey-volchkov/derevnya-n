@@ -9,6 +9,7 @@ import { freedom } from './melochi.js'
 import { glue, lay } from './veshchi.js'
 import { strokes } from './ruka.js'
 import { standing } from './pamyat.js'
+import { KINO, KINO_F, Siyanie } from './siyanie.js'
 
 // Живая страница: чем управляет stranica.js. Одно на все годы, в обычной деревне всё выключено. uEdge: темнеют ли края картины, 1 да, в небе, в переходах и в фильме года 0 (main.js). uNook: темнота в том углу картины, где лежат слова: середина, радиус, сила
 export const PAGE = { uFocus: { value: new T.Vector4(0, 1, 0, 1) }, uWords: { value: null }, uInk: { value: new T.Vector4(0, 0.6, 0, 1) }, uPlace: { value: new T.Vector4(0, 0, 1, 1) }, uNook: { value: new T.Vector4(0, 0, 1, 0) }, uEdge: { value: 1 } }
@@ -39,7 +40,7 @@ export const SOLID_F = '\n#ifdef HOLE\nuniform vec4 uHole, uHoleN;\n#endif\nin v
   float sn = uSnow > .5 && m != 4 && m != 8 ? smoothstep(.40, .62, n.y + (k.g - .5) * .3) * smoothstep(.22, .50, vA + (k.b - .5) * .25) : 0.; a = mix(a, SNOW * (.95 + .1 * k.r), sn); n = normalize(mix(n, vec3(0., 1., 0.), sn * .5));
   float vis = sunSoft(vP + n * .12, .07) * cloud(vP.xz); vec3 c = paint(a, n, vis, mix(.45, 1., vA), mix(vec2(.5), k.rb, .85 - .4 * sn), vP);
   if (near > .01 && m == 4) { vec3 R = reflect(-normalize(E), n); R.y = abs(R.y); c = mix(c, dome(R), near * (.28 + .5 * pow(1. - sat(dot(n, normalize(E))), 3.))); }      // в стёклах вечернее небо
-  if (m == 4 && uLamp > .001) c = mix(c, vec3(1., .70, .30) * (.82 + .3 * k.g), uLamp);      // в избах зажгли лучину
+  if (m == 4 && uLamp > .001 && abs(n.y) < .5) c = mix(c, vec3(1., .70, .30) * (.82 + .3 * k.g), uLamp);      // в избах зажгли лучину
   o = vec4(c, 1.); }`
 // то, что повторяется много раз: фигуры, стволы, сердцевины крон. iT место и рост, iR поворот
 const HERD = 'in vec4 iT; in vec2 iR; vec3 turn(vec3 p) { return vec3(p.x * iR.x + p.z * iR.y, p.y, p.z * iR.x - p.x * iR.y); }'
@@ -48,7 +49,7 @@ const WOOD_V = HERD + 'in vec3 position; in vec4 aN; in vec2 aA; uniform vec3 uB
 const CORE_V = HERD + 'in vec3 position; in vec4 aN; uniform vec3 uTone; out vec3 vP, vN, vC; out float vA; void main() { vP = turn(position) * .93 * iT.w + iT.xyz; vN = turn(aN.xyz); vC = uTone; vA = 1.; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }'
 const CORE_F = 'in vec3 vP, vN, vC; in float vA; out vec4 o; void main() {' + CLIP + 'vec3 n = normalize(vN), k = texture(uDaub, vec2(vP.x + vP.z, vP.y) / 6.).rgb; o = vec4(paint(vC, n, sunAt(vP + n * .5) * .55 * cloud(vP.xz), .62, k.rb, vP), 1.); }'
 const POND_V = 'in vec3 position; out vec3 vP; out vec4 vQ; void main() { vP = position; vQ = projectionMatrix * viewMatrix * vec4(position, 1.); gl_Position = vQ; }'
-const POND_F = 'in vec3 vP; in vec4 vQ; out vec4 o; uniform sampler2D uMirror; uniform vec3 uDeep; void main() { vec2 u = vQ.xy / vQ.w * .5 + .5; vec3 k = daub(vP.xz * vec2(.35, 1.), distance(vP, uEye)), E = normalize(uEye - vP), r = vec3(0.); for (int i = -2; i <= 2; i++) r += textureLod(uMirror, clamp(u + vec2((k.r - .5) * .012, float(i) * .009 + (k.b - .5) * .03), .004, .996), 0.).rgb; o = vec4(mix(uDeep, r / 5., mix(.42, .92, pow(1. - sat(E.y), 3.))) * (.90 + .16 * k.g), 1.); }'
+const POND_F = 'in vec3 vP; in vec4 vQ; out vec4 o; uniform sampler2D uMirror; uniform vec3 uDeep; void main() { vec2 u = vQ.xy / vQ.w * .5 + .5; vec3 k = daub(vP.xz * vec2(.35, 1.), distance(vP, uEye)), E = normalize(uEye - vP), r = vec3(0.); for (int i = -2; i <= 2; i++) r += textureLod(uMirror, clamp(u + vec2((k.r - .5) * .012, float(i) * .009 + (k.b - .5) * .03), .004, .996), 0.).rgb; o = vec4(mix(uDeep, r / 5., mix(.42, .92, pow(1. - sat(E.y), 3.))) * (.90 + .16 * k.g), 1.); if (uDamp > 0.) o.rgb = mix(o.rgb, toS(curve(airy(-E))), mistTo(-E, distance(vP, uEye))); }'
 
 // обработка картинки в два прохода. Первый: средний цвет и пестрота квадрата вокруг каждой точки. Девять сглаженных проб дают то же, что двадцать пять отдельных
 // Живая страница (stranica.js): вблизи всё чётко, а дальше мазок крупнее. uFocus: до скольких метров чётко, с каких мазок самый крупный, насколько крупнее, яркость всей картины
@@ -58,7 +59,7 @@ float coarse(vec2 u) { if (uFocus.z < .01) return 1.; vec4 h = uInv * vec4(vec3(
 const HALF = 'uniform sampler2D uImg; uniform vec2 uStep; void main() { vec3 c = vec3(0.); for (int y = -1; y <= 1; y += 2) for (int x = -1; x <= 1; x += 2) c += textureLod(uImg, vUv + vec2(x, y) * uStep, 0.).rgb; o = vec4(c * .25, 1.); }'
 const BLOCK = COARSE + /* glsl */`uniform sampler2D uImg; uniform vec2 uStep;
 void main() { vec3 m = vec3(0.), q = vec3(0.); float r = coarse(vUv), w = 0.; if (r > 1.2) { for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { vec2 u = vUv + vec2(x, y) * uStep * .86 * r; float f = max(1. - abs(coarse(u) - r) / (r * .22), .002); vec3 c = mix(textureLod(uImg, u, 0.).rgb, textureLod(uLow, u, 0.).rgb, sat(r * .5 - .6) * f); m += c * f; q += c * c * f; w += f; } m /= w; q = abs(q / w - m * m) + max(0., 14. - w) * .02; o = vec4(m, sat(log2(1. + 1400. * (q.r + q.g + q.b)) / 8.)); return; } for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 c = textureLod(uImg, vUv + vec2(x, y) * uStep * 1.72, 0.).rgb; m += c; q += c * c; } m /= 9.; q = abs(q / 9. - m * m); o = vec4(m, sat(log2(1. + 1400. * (q.r + q.g + q.b)) / 8.)); }`
-const POST = COARSE + /* glsl */`uniform sampler2D uImg, uBlk, uNz, uWords; uniform vec2 uRes, uStep; uniform float uEdge; uniform vec4 uInk, uPlace, uNook;
+const POST = COARSE + KINO_F + /* glsl */`uniform sampler2D uImg, uBlk, uNz, uWords; uniform vec2 uRes, uStep; uniform float uEdge; uniform vec4 uInk, uPlace, uNook;
 vec3 px(vec2 u) { return textureLod(uImg, u, 0.).rgb; }
 // второй: из четырёх квадратов вокруг точки берём самый ровный. Внутри мазка гладко, край мазка остаётся
 vec3 oil(vec2 u, float r) { vec3 b = vec3(0.); float w = 0.; for (int s = 0; s < 4; s++) { vec2 g = u + vec2(s % 2 == 0 ? -2. : 2., s < 2 ? -2. : 2.) * uStep * r; vec4 k = textureLod(uBlk, g, 0.); float x = exp2(k.a * 8.) - 1., f = 1. / (1. + x * x * x); if (r > 1.2) f *= max(1. - abs(coarse(g) - r) / (r * .22), .0005); b += k.rgb * f; w += f; } return b / w; }
@@ -79,9 +80,10 @@ vec3 ink(vec3 c, vec2 g) { vec2 q = (vUv - uPlace.xy) / uPlace.zw; q.y = 1. - q.
 void main() { vec2 e = 1. / uRes; float sc = uRes.y / 1200., r = coarse(vUv); vec2 g = gl_FragCoord.xy / sc, u = vUv + wobble(sc * e) * sc * e * (1. - .4 * uFine) * (1. + (r - 1.) * .5); vec3 c = oil(u, r);
   // рельеф краски: свет ложится сбоку на край мазка
   vec3 W = vec3(.3, .59, .11); float a = dot(px(u + vec2(-1.3, 1.3) * sc * e), W), b = dot(px(u + vec2(1.3, -1.3) * sc * e), W); c *= 1. + clamp((b - a) * .55, -.10, .13) / (r * r);
+  c = shine(c);
   // холст
   float t = sin(g.x * 1.9 + vn(g * .06) * 5.) * sin(g.y * 1.9 + vn(g * .06 + 9.) * 5.) * .5 + (h21(floor(gl_FragCoord.xy)) - .5) * .5; c *= 1. + .035 * t;
-  vec2 v = vUv - .5; c *= 1. - .42 * uEdge * smoothstep(.30, .85, length(v * vec2(1.05, 1.))); float l = dot(c, W); c = mix(vec3(l), c, 1.14); c = mix(c, c * c * (3. - 2. * c), .32); c *= 1. - .13 * uGloom; if (uBeam > .001) c = beams(c); c *= uFocus.w; if (uNook.w > .001) { vec2 q = (vUv - uNook.xy) * vec2(uRes.x / uRes.y, 1.) / uNook.z; c *= 1. - uNook.w * smoothstep(1.15, .25, length(q) + (vn(g * .012) - .5) * .25); } if (uInk.z > .001) c = ink(c, g); o = vec4(c, 1.); }`
+  vec2 v = vUv - .5; c *= 1. - .42 * uEdge * smoothstep(.30, .85, length(v * vec2(1.05, 1.))); float l = dot(c, W); c = mix(vec3(l), c, 1.14); c = mix(c, c * c * (3. - 2. * c), .32); c *= 1. - .13 * uGloom; if (uBeam > .001) c = beams(c); c = tone(c); c *= uFocus.w; if (uNook.w > .001) { vec2 q = (vUv - uNook.xy) * vec2(uRes.x / uRes.y, 1.) / uNook.z; c *= 1. - uNook.w * smoothstep(1.15, .25, length(q) + (vn(g * .012) - .5) * .25); } if (uInk.z > .001) c = ink(c, g); o = vec4(c, 1.); }`
 
 // небо под мазками считаем один раз и дальше берём с готовой картинки. Пока оно меняется (nebo.js), каждый кадр пишем картинку помельче
 const DOME = 'void main() { o = vec4(dome(normalize(vD)), 1.); }'
@@ -139,7 +141,7 @@ function chimneys (list, head, bodies) {
   return list.map(q => { let best = null; let d = 6; for (const h of huts) { const e = Math.hypot(h.x - q[0], h.y - q[1]); if (h.pipe && e < d) { d = e; best = h.pipe } } return best || q })
 }
 
-export default async function village ({ renderer, scene, camera, year, pk, plants, rows, maps, dolls = true, mown = [], life = null, beasts = null, goods = null, things = [], trails = [], pause = null, apart = false }) {
+export default async function village ({ renderer, scene, camera, year, pk, plants, rows, maps, dolls = true, mown = [], life = null, beasts = null, goods = null, things = [], trails = [], pause = null, apart = false, keep = false }) {
   // pause: деревню собирают, пока зритель смотрит в небо (perehod.js). Между делами отдаём кадр, а небо и снегопад не трогаем: ими управляет переход.
   // apart: прежний год всё это время в кадре и останется там до конца перехода (oblet.js), поэтому небо и погода у нового сразу свои
   const rest = async () => { if (pause) await pause() }
@@ -234,17 +236,19 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
 
   // ---- тень солнца, один раз
   await rest()
-  const sh = await shadowMap(renderer, shade, new T.Box3(V(-150, -9, -240), V(155, 32, 130)), 4096, pause); shade.traverse(o => { if (o.isMesh) o.material.dispose() }); shade.clear(); await rest()
+  const span4 = new T.Box3(V(-150, -9, -240), V(155, 32, 130)); let sh = await shadowMap(renderer, shade, span4, 4096, pause); if (!keep) { shade.traverse(o => { if (o.isMesh) o.material.dispose() }); shade.clear() } await rest()
 
   let rt = null; let half = null; const rn = rng(1); const noiseT = data(new Uint8Array(64 * 64 * 4).map(() => rn() * 256), 64, 64, { filter: T.LinearFilter, wrap: T.RepeatWrapping })
-  const step = { value: new T.Vector2() }; const lens = { uDep: { value: null }, uLow: { value: null }, uInv: { value: new T.Matrix4() }, uFocus: PAGE.uFocus }; const less = new Pass(HALF, { uImg: { value: null }, uStep: { value: new T.Vector2() } }); let small = null; const block = new Pass(BLOCK, { ...lens, uImg: { value: null }, uStep: step }); const post = new Pass(POST, { ...lens, ...PAGE, uImg: { value: null }, uBlk: { value: null }, uNz: { value: noiseT }, uRes: { value: new T.Vector2() }, uStep: step })
-  const frustum = new T.Frustum(); const VP = new T.Matrix4(); let lush = 1; const eye = V(0, 0, 0); let D = DETAIL.smooth; let w = 0; let h = 0; let off = null; let crowd = null; camera.layers.enableAll()
+  const step = { value: new T.Vector2() }; const lens = { uDep: { value: null }, uLow: { value: null }, uInv: { value: new T.Matrix4() }, uFocus: PAGE.uFocus }; const less = new Pass(HALF, { uImg: { value: null }, uStep: { value: new T.Vector2() } }); let small = null; const block = new Pass(BLOCK, { ...lens, uImg: { value: null }, uStep: step }); const post = new Pass(POST, { ...lens, ...PAGE, ...KINO, uImg: { value: null }, uBlk: { value: null }, uNz: { value: noiseT }, uRes: { value: new T.Vector2() }, uStep: step })
+  const glow = new Siyanie(); const frustum = new T.Frustum(); const VP = new T.Matrix4(); let lush = 1; const eye = V(0, 0, 0); let D = DETAIL.smooth; let w = 0; let h = 0; let off = null; let crowd = null; camera.layers.enableAll()
   return {
     /** небо меняется: перед следующим кадром переписать картинку под мазками */
     heaven () { stale = 'fast' },
     /** камера смотрит вверх, мазков там нужно больше */
     nebo (on) { vault.high(on); stale = 'fast' },
-    land, look, here, crowns, bodies, sh, shine, strips, zoo, sails, figures: pk.head.figures, later: pk.head.later,
+    /** солнце переставили (svet.js): тень заново. Только у деревни, собранной с keep: остальным сцена для тени после сборки не нужна */
+    async reshade (pause = null) { const old = sh; sh = await shadowMap(renderer, shade, span4, 4096, pause); old.depthTexture.dispose(); old.dispose() },
+    land, look, here, crowns, bodies, shine, strips, zoo, sails, figures: pk.head.figures, later: pk.head.later,
     detail (mode) { D = DETAIL[mode]; U.uFine.value = D.fine; for (const q of [...grass, ...waves, fence, vault]) q.detail(mode); if (w) this.size(w, h) },
     size (w_, h_) { w = w_; h = h_; if (!rt || rt.width !== w || rt.height !== h) { if (rt) { rt.depthTexture.dispose(); rt.dispose(); half.dispose() } rt = target(w, h); half = target(w, h, 0, false); post.u.uBlk.value = half.texture; post.u.uRes.value.set(w, h) } const s = Math.max(h / 1000 * D.oil, D.fine ? 0.55 : 0.75); step.value.set(s / w, s / h); shine.setSize(Math.round(w * D.glass), Math.round(h * D.glass)) },
     // настоящие люди: рисуются вместе со сценой, места и шаг считаются каждый кадр
@@ -262,7 +266,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     oil (src) {
       lens.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); block.u.uImg.value = post.u.uImg.value = src.texture; lens.uDep.value = src.depthTexture
       if (PAGE.uFocus.value.z > 0.01) { const a = Math.ceil(w / 3); const b = Math.ceil(h / 3); if (!small || small.width !== a || small.height !== b) { small?.dispose(); small = target(a, b, 0, false) } less.u.uImg.value = src.texture; less.u.uStep.value.set(0.75 / w, 0.75 / h); less.run(renderer, small); lens.uLow.value = small.texture } else if (small) { small.dispose(); small = lens.uLow.value = null }
-      block.run(renderer, half); post.run(renderer)
+      block.run(renderer, half); glow.run(renderer, src, camera); post.run(renderer)
     },
     // первый кадр со всеми предметами сразу, пока висит заставка: иначе каждый новый дом или дерево, попав в кадр, на миг задерживает картинку
     // pause: то же самое, но частями, между кадрами неба
@@ -278,7 +282,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     /** деревня больше не нужна: отдать видеокарте всё, что занимала только она. Общие кисти, холст и список граней мазка остаются */
     gone () {
       const own = new Set(); for (const s of [scene, glass]) { s.traverse(o => { if (!o.isMesh) return; const g = o.geometry; if (g.index === links()) g.index = null; if (g !== TRI) g.dispose(); for (const [k, u] of Object.entries(o.material.uniforms || {})) if (u !== U[k]) for (const t of [u?.value].flat()) if (t?.isTexture) own.add(t); o.material.dispose() }); s.clear() }
-      own.delete(shine.texture); for (const t of own) t.dispose(); for (const q of [sh, rt, half, shine, small]) { q?.depthTexture?.dispose(); q?.dispose() } for (const p of [less, block, post]) p.m.dispose(); noiseT.dispose()
+      own.delete(shine.texture); for (const t of own) t.dispose(); for (const q of [sh, rt, half, shine, small]) { q?.depthTexture?.dispose(); q?.dispose() } for (const p of [less, block, post, glow.bright, glow.blur, glow.rays]) p.m.dispose(); glow.drop(); noiseT.dispose()
     },
     // спрятать одну часть картинки на время замера; без имени всё возвращается
     without (name = null) { off = name; camera.layers.enableAll(); if (PART[name]) camera.layers.disable(PART[name]) },
