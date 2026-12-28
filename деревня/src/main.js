@@ -28,8 +28,11 @@ import { Nachalo } from './nachalo.js'
 import { hand } from './chernila.js'
 import { Chas } from './chas.js'
 import { DRAFTS } from './svet.js'
+import { krony } from './krony.js'
+import { Mazok } from './mazok.js'
+import { BEREG, VOZDUH, bereg, sady } from './bereg.js'
 
-const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const READY = Object.keys(__SIZES__).map(Number); const YEAR = READY.find(y => y === +q.get('god')) || READY[0]; if (q.has('svet')) draft(DRAFTS); const canvas = document.querySelector('#view')
+const q = new URLSearchParams(location.search); const VID = new Set((q.get('vid') || '').replace('bereg', 'bereg,zelen').split(',')); const SHOT = q.has('shot'); const READY = Object.keys(__SIZES__).map(Number); const YEAR = READY.find(y => y === +q.get('god')) || READY[0]; if (VID.has('zelen')) { const y = VOZDUH(look(1898)); draft({ 1898: VID.has('bereg') ? { ...y, points: { ...y.points, prud: BEREG } } : y }) } if (q.has('svet')) draft(DRAFTS); const canvas = document.querySelector('#view')
 const PLACE = POINTS[q.get('t')] ? q.get('t') : 'prud'; const face = look(YEAR); const LINE = face.line || 'Деревня N'; const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches
 // фильм открывается с первого года: чёрный экран вместо неба (nachalo.js). Со ссылки на точку обзора или сразу на вопрос его нет
 const ON = q.has('dalshe') || q.has('proba'); const PLAIN = !SHOT && !ON && !q.has('t') && !q.has('vybor'); const FIRST = PLAIN && YEAR === 1800 && !CALM; opening(YEAR, LINE, face.cream, FIRST)
@@ -73,8 +76,8 @@ app.load = year => parcels[year] ??= Promise.all([bin(`${year}.bin`), keep('tree
 
 /** собрать год. pause: отдать кадр, если на экране в это время что-то показывают. apart: прежний год остаётся в кадре */
 async function raise (year, pause = null, apart = false) {
-  const [pk, plants, rows, near, far, brush, daub, beasts, goods, men, clothes, carts] = await app.load(year); delete parcels[year]; const life = LIFE[year]; const list = people(year); const road = list && ROAD[year]; const asks = QUESTIONS[year]; const scene = new T.Scene(); const dressed = parad(pk, (list || []).filter(p => p.way).map(p => p.way)); pk.head.trees.oak2.find(t => Math.hypot(t[0] - OAK[0], t[1] - OAK[1]) < 1)[3] *= look(year).oak
-  const view = await village({ renderer, scene, camera, year, pk, plants, rows, maps: { near, far, brush, daub }, dolls: !list, mown: MOWN[year], life, beasts, goods, things: [...things(year), ...dressed], trails: trails(year), planted: planted(year), pause, apart }); view.detail(LOOK); const { land } = view
+  const [pk, trees, rows, near, far, brush, daub, beasts, goods, men, clothes, carts] = await app.load(year); delete parcels[year]; const plants = VID.has('zelen') ? krony(trees) : trees; const life = LIFE[year]; const list = people(year); const road = list && ROAD[year]; const asks = QUESTIONS[year]; const scene = new T.Scene(); const dressed = parad(pk, (list || []).filter(p => p.way).map(p => p.way)); pk.head.trees.oak2.find(t => Math.hypot(t[0] - OAK[0], t[1] - OAK[1]) < 1)[3] *= look(year).oak
+  const view = await village({ renderer, scene, camera, year, pk, plants, rows, maps: { near, far, brush, daub }, dolls: !list, mown: MOWN[year], life, beasts, goods, things: [...things(year), ...dressed], trails: trails(year), planted: [...planted(year), ...(VID.has('zelen') ? sady(pk) : [])], pause, apart }); view.detail(LOOK); if (VID.has('mazok')) view.mazok = new Mazok(); if (VID.has('zelen')) U.uCalm.value = 1; if (VID.has('bereg')) { scene.add(...bereg(view.land));   } const { land } = view
   const w = { year, scene, view, land, goods, folk: null, teams: null, plough: null, veil: null, cast: null, ground: { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.grove ? Object.fromEntries([...new Set([...Object.keys(pk.head.trees), ...Object.keys(pk.head.grove)])].map(k => [k, [...pk.head.trees[k] || [], ...pk.head.grove[k] || []]])) : pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence } }
   if (list) {
     const fields = [FIELD[year]].flat().filter(Boolean)

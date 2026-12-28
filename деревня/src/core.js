@@ -35,7 +35,7 @@ export const sunDir = (az, el) => { const a = az * Math.PI / 180; const e = el *
 export const U = {
   uEye: { value: V(0, 0, 0) }, uSun: { value: V(0, 1, 0) }, uTime: { value: 0 }, uPx: { value: 0.001 }, uSh: { value: null }, uShM: { value: new T.Matrix4() }, uShR: { value: new T.Vector2() },
   uBrush: { value: null }, uDaub: { value: null }, uFluff: { value: null }, uClip: { value: -1e4 },
-  uThru: { value: 0 }, uMurk: { value: 0 }, uMoist: { value: 0 }, uAura: { value: new T.Vector4(0, 0, 0, 20) },      // против солнца: как просвечивают листва и солома; насколько больше обычного закрыто тучами; лежит ли туман и на воде, пряча в себе следы кисти; сияние воздуха вокруг солнца и насколько оно узкое (svet.js)
+  uThru: { value: 0 }, uMurk: { value: 0 }, uMoist: { value: 0 }, uCalm: { value: 0 }, uAura: { value: new T.Vector4(0, 0, 0, 20) },      // против солнца: как просвечивают листва и солома; насколько больше обычного закрыто тучами; лежит ли туман и на воде, пряча в себе следы кисти; сияние воздуха вокруг солнца и насколько оно узкое (svet.js)
   uSunC: { value: V(4, 2.5, 1) }, uSkyC: { value: V(0.38, 0.46, 0.9) }, uLowC: { value: V(0.34, 0.24, 0.17) }, uHazeA: { value: V(0.46, 0.52, 0.7) }, uHazeB: { value: V(1.1, 0.76, 0.44) }, uHaze: { value: new T.Vector3(60, 520, 0.92) }, uShade: { value: 0.2 }, uSail: { value: new T.Vector2(0.31, 0.12) },
   uFine: { value: 0 }, uDome: { value: null },      // подробности вблизи (вид beauty) и готовая картинка неба
   uEve: { value: 0 }, uDrift: { value: 0 },      // закат на небе от 0 до 1 и на сколько радиан уплыли облака (nebo.js)
@@ -67,7 +67,7 @@ export const dressed = (g, f) => { const mine = garb(); wear(g); f(); Object.ass
 
 export const HEAD = /* glsl */`
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
-uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uEye, uSun, uSunC, uSkyC, uLowC, uHazeA, uHazeB, uHaze; uniform vec2 uSail; uniform float uTime, uPx, uShade, uClip, uFine, uGloom, uBeam, uEve, uDrift, uSnow, uLamp, uFall, uPetal, uClear; uniform vec3 uDrop, uJump, uGust, uEarth, uDawn; uniform vec4 uAsk[5], uAskY, uFireP[4], uAura; uniform float uThru, uMurk, uMoist; uniform vec3 uFireC[4]; uniform vec4 uFireK[4]; uniform int uFires; uniform vec4 uGate, uMist, uWall, uWallN; uniform vec3 uRay; uniform sampler2DShadow uSh; uniform mat4 uShM; uniform vec2 uShR; uniform sampler2D uBrush, uDaub, uFluff, uDome;
+uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uEye, uSun, uSunC, uSkyC, uLowC, uHazeA, uHazeB, uHaze; uniform vec2 uSail; uniform float uTime, uPx, uShade, uClip, uFine, uGloom, uBeam, uEve, uDrift, uSnow, uLamp, uFall, uPetal, uClear; uniform vec3 uDrop, uJump, uGust, uEarth, uDawn; uniform vec4 uAsk[5], uAskY, uFireP[4], uAura; uniform float uThru, uMurk, uMoist, uCalm; uniform vec3 uFireC[4]; uniform vec4 uFireK[4]; uniform int uFires; uniform vec4 uGate, uMist, uWall, uWallN; uniform vec3 uRay; uniform sampler2DShadow uSh; uniform mat4 uShM; uniform vec2 uShR; uniform sampler2D uBrush, uDaub, uFluff, uDome;
 #define sat(x) clamp(x, 0., 1.)
 vec3 toLin(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(vec3(.04045), c)); }
 vec3 toS(vec3 c) { c = sat(c); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(vec3(.0031308), c)); }
