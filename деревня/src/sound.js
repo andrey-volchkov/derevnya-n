@@ -18,7 +18,9 @@ export function sound (app) {
   app.zvuk = make(app.year); $('#sound').hidden = !app.zvuk
   // слушаем оттуда, где камера: стороны света и метры как на карте
   // а пока камера смотрит в небо, над тем местом, где идёт дело (nebo.js)
-  app.hear = () => { const { zvuk } = app; const reader = app.folk?.men.find(m => m.who === 'babushka'); if (reader) reader.tiho = !(zvuk?.on && zvuk.list.some(s => s.kind === 'rasskaz' && s.src)); if (!zvuk?.on) return; if (app.nebo.ear) return zvuk.hear(...app.nebo.ear); const p = app.camera.position; app.camera.getWorldDirection(v); zvuk.hear(p.x, -p.z, p.y - Math.max(app.land.height(p.x, p.z), app.land.water), Math.atan2(v.x, -v.z) * 180 / Math.PI) }
+  // пока играет музыка зрителя, в поле не запевают: две песни сразу мешают друг другу
+  const hush = z => { if (!tune.now) return; const s = z.list.find(q => q.id === 'pesnya'); if (s) s.next = Math.max(s.next, z.ctx.currentTime + 4) }
+  app.hear = () => { const { zvuk } = app; const reader = app.folk?.men.find(m => m.who === 'babushka'); if (reader) reader.tiho = !(zvuk?.on && zvuk.list.some(s => s.kind === 'rasskaz' && s.src)); if (!zvuk?.on) return; hush(zvuk); if (app.nebo.ear) return zvuk.hear(...app.nebo.ear); const p = app.camera.position; app.camera.getWorldDirection(v); zvuk.hear(p.x, -p.z, p.y - Math.max(app.land.height(p.x, p.z), app.land.water), Math.atan2(v.x, -v.z) * 180 / Math.PI) }
   app.sound = {
     /** записи следующего года везём заранее, если звук включён */
     async fetch (year) { if (!app.zvuk?.on || !has(year)) return; try { const { sounds } = await (await fetch(`zvuk/${year}.json`)).json(); const first = s => ['perehod', 'pushka', 'raskat', 'zhuravli', 'metel', 'sad', 'voz', 'poezd-mimo'].includes(s.id) ? 0 : 1; for (const f of new Set(sounds.sort((a, b) => first(a) - first(b)).flatMap(s => s.files))) await (await fetch(`zvuk/sounds/${f}.mp3`)).arrayBuffer() } catch {} },
@@ -50,7 +52,7 @@ export function sound (app) {
   on.onclick = async () => {
     const { zvuk } = app; if (zvuk.on) { tune.out(0.4); zvuk.stop(); show(); return }
     const first = !zvuk.ready; if (first) on.disabled = true
-    try { await zvuk.start(app.year, f => { if (first) paint(on, f) }); on.disabled = false; show(); app.story?.heard?.(); if (zvuk.lost.length) console.warn('Не загрузились:', zvuk.lost.join(', ')) } catch (e) { console.error(e); zvuk.on = false; zvuk.ready = null; on.disabled = false; show(); coat(on, 'Звук не включился, нажми ещё раз') }
+    try { await zvuk.start(app.year, f => { if (first) paint(on, f) }); on.disabled = false; show(); if (typeof app.story?.heard === 'function') app.story.heard(); if (zvuk.lost.length) console.warn('Не загрузились:', zvuk.lost.join(', ')) } catch (e) { console.error(e); zvuk.on = false; zvuk.ready = null; on.disabled = false; show(); coat(on, 'Звук не включился, нажми ещё раз') }
   }
   volume.oninput = () => { app.zvuk?.setVolume(+volume.value); tune.setVolume(+volume.value) }
   who.onclick = async () => {
