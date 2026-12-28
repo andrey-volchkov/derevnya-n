@@ -7,7 +7,8 @@ import { MESTA, PRUD } from './mesta.js'
 // камыш у ног: [x, y, сколько стеблей, разброс]
 const REEDS = [[11.1, -115.9, 170, 1.0], [8.8, -113.6, 130, 1.4], [13.2, -113.4, 60, 0.9]]
 export function bereg (land) {
-  const r = rng(77); const d = new Dabs(); const tone = ['#1f2c22', '#2c3a26', '#3f4a2a', '#5a5a30'].map(lin); const cat = lin('#160d09')
+  const r = rng(77); const d = new Dabs(); const tone = (land.ice ? ['#4b3d2c', '#6a573b', '#857049', '#9c8860'] : ['#1f2c22', '#2c3a26', '#3f4a2a', '#5a5a30']).map(lin);      // зимой камыш сухой
+  const cat = lin('#160d09')
   for (const [cx, cy, n, s] of REEDS) for (let i = 0; i < n; i++) {
     const a = r() * 6.28; const q = Math.sqrt(r()) * s; const x = cx + Math.cos(a) * q; const z = -(cy + Math.sin(a) * q * 0.7); const y = Math.max(land.height(x, z), land.water - 0.1); const h = 1.1 + 1.2 * r(); const lx = (r() - 0.35) * 0.5; const lz = (r() - 0.5) * 0.4; const c = tone[Math.floor(r() * 4)]
     // лист из трёх мазков, к концу клонится

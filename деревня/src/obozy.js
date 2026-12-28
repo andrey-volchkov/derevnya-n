@@ -64,7 +64,7 @@ export const ROAD = {
 }
 // Пахарь: кольцо борозд, лошадь без телеги (bare), за ней человек с сохой
 const FURROWS = { way: [[86.4, -4.6], [86.2, -8], [86.2, -13], [86.6, -17], [89.2, -19.6], [92, -17], [92.3, -13], [92.2, -8], [92, -4.6], [89.2, -2]], horse: DUN, man: { who: 'muzhik', act: 'pahat', dye: { top: '#ffffff', low: '#8f9bb8' } } }
-export const FIELD = { 1800: FURROWS, 1861: { ...FURROWS, horse: BAY, man: { who: 'muzhik', act: 'pahat', dye: { top: '#f0dcd0', low: '#6b6a78' } } }, 1873: { ...FURROWS, horse: GREY, man: { who: 'muzhik', act: 'pahat', dye: { top: '#e9e0cc', low: '#5a5a66' } } } }
+export const FIELD = { 1800: FURROWS, 1861: { ...FURROWS, horse: BAY, man: { who: 'muzhik', act: 'pahat', dye: { top: '#f0dcd0', low: '#6b6a78' } } }, 1873: { ...FURROWS, way: [[86.2, -1], [86, -4], [86, -7.4], [86.4, -10.4], [89, -12.8], [91.8, -10.4], [92.1, -7.4], [92, -4], [91.8, -1], [89, 1.6]], horse: GREY, man: { who: 'muzhik', act: 'pahat', dye: { top: '#e9e0cc', low: '#5a5a66' } } } }
 // кого слышно: у «Звука» четыре воза и бричка, отдаём им места настоящих. Каравану хватает одного голоса на весь
 const VOICE = [1, 3, 5, 6]
 

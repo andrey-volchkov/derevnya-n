@@ -1363,7 +1363,7 @@ def hleb():
 
 
 # ---------------------------------------------------------------- 1837 год: деревню прихорошили к проезду наследника. Лицо у всего новое, изнанка сырая и подпёртая
-TES = ('#dcbd8c', '#d6b583', '#e1c698', '#d9b987'); RAW = ('#8f7a5e', '#7d6a53', '#9c8768'); LIME = '#ece8dc'; DAMP = ('#4b443a', '#574e41', '#3f3a33', '#5d5a42')
+TES = ('#c4ad8a', '#b9a07c', '#ccb896', '#ae9879'); RAW = ('#8f7a5e', '#7d6a53', '#9c8768'); LIME = '#ece8dc'; DAMP = ('#4b443a', '#574e41', '#3f3a33', '#5d5a42')
 
 
 @thing
@@ -1438,8 +1438,8 @@ def berezka(seed, H, wide):
     k.blob((0, 0, .0), (.17, .15, .07), '#7a5a40', (5, 9), wob=.1); L, X, N = [], [], []
     for i in range(26):
         t = .30 + .66 * (i + g.uniform(0, .8)) / 26; a = i * 2.4 + g.normal(0, .35); r = wide * (1.12 - t) ** .75 * min(1, (t - .18) * 4.2) * g.uniform(.75, 1.2); p0 = ax(t); d = np.array([math.cos(a), math.sin(a), 0]); p1 = p0 + d * r * .6 + [0, 0, .30]; p2 = p0 + d * r + [0, 0, .05]; i % 2 or k.tube([p0, p1, p2], [.010, .007, .004], 4, FLAT, col='#8a7a66')
-        for u in g.uniform(.22, 1.14, 24): q = p0 * (1 - u) ** 2 + 2 * u * (1 - u) * p1 + p2 * u * u + g.normal(0, .055, 3); L.append(q); X.append(d * .35 + g.normal(0, .35, 3) + [0, 0, -.85]); N.append(d + g.normal(0, .5, 3) + [0, 0, .5])
-    k.stems(L, X, N, .115, .038, ('#6d9a42', '#82ad4e', '#5a8838', '#9bbd5c', '#4f7d38'), kind=FLAT); return k
+        for u in g.uniform(.22, 1.14, 46): q = p0 * (1 - u) ** 2 + 2 * u * (1 - u) * p1 + p2 * u * u + g.normal(0, .055, 3); L.append(q); X.append(d * .35 + g.normal(0, .35, 3) + [0, 0, -.85]); N.append(d + g.normal(0, .5, 3) + [0, 0, .5])
+    k.stems(L, X, N, .078, .019, ('#6d9a42', '#82ad4e', '#5a8838', '#9bbd5c', '#4f7d38'), kind=FLAT); return k
 @thing
 def berezka_a(): return berezka(117, 3.3, .72)
 @thing

@@ -71,6 +71,10 @@ async function sparse (H, n, err, most, rest, put) {
 // чтение земли в шейдере: b — место на карте
 export const LAND = /* glsl */`
 uniform sampler2D uHn, uHf, uCn, uCf, uGn, uGf; uniform vec4 uLand; uniform float uWater, uRich; uniform vec3 uGreen;
+// лёд на пруду: серее снега, а где не замело, в нём тускло видно небо. c: уже освещённая краска, a: сама краска, P: место, j: разнобой
+vec3 icy(vec3 c, vec3 a, vec3 P, vec2 j) {
+  if (uSnow < .5) return c; float ice = 1. - smoothstep(.04, .12, abs(P.y - uWater - .02)); if (ice < .01) return c; float bare = ice * (1. - smoothstep(.42, .74, a.g)); c = mix(c, vec3(dot(c, vec3(.25, .45, .30))) * vec3(.93, 1.03, 1.20), ice * .70);
+  vec3 E = normalize(uEye - P), m = reflect(-E, normalize(vec3((j.x - .5) * .08, 1., (j.y - .5) * .08))); return mix(c, dome(vec3(m.x, abs(m.y), m.z)), bare * (.30 + .50 * pow(1. - sat(E.y), 3.))); }
 vec2 onMap(vec2 w) { return vec2(w.x, -w.y) - uLand.xy; }
 float rim(vec2 b) { return max(abs(b.x), abs(b.y)); }
 vec4 relief(vec2 w) { vec2 b = onMap(w); return rim(b) < uLand.z - 1. ? textureLod(uHn, (b + uLand.z + .5) / 513., 0.) : textureLod(uHf, ((b + uLand.w) / (uLand.w / 128.) + .5) / 257., 0.); }
