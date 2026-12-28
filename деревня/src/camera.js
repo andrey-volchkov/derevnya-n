@@ -93,14 +93,14 @@ export class Rig {
 
   // ---------------------------------------------------------------- состояние
   target () { return this.t.set(this.tx, this.land.height(this.tx, this.tz) + this.th, this.tz) }
-  /** встать здесь и смотреть туда: отсюда камера и поплывёт. o: move, sec, look, как у точек обзора */
-  put (p, t, o = {}) { this.pos.copy(p); this.tx = t.x; this.tz = t.z; this.th = t.y - this.land.height(t.x, t.z); this.hold(o); this.look_(0); this.loupe = this.near_ = 1; this.zoomed(); this.aim() }
+  /** встать здесь и смотреть туда: отсюда камера и поплывёт. o: move, sec, look, near (во сколько раз ближе обычного объектив), как у точек обзора */
+  put (p, t, o = {}) { this.pos.copy(p); this.tx = t.x; this.tz = t.z; this.th = t.y - this.land.height(t.x, t.z); this.hold(o); this.look_(0); this.loupe = this.near_ = this.base.near; this.zoomed(); this.aim() }
   look_ (x) { Object.assign(this.gaze, { x, y: x, tx: x, ty: x }) }
   /** новый кадр начинается с того места, где камера стоит. Куда плыть, если не сказано: вбок и чуть вперёд, тем больше, чем дальше то, на что смотрим. Упёрлась бы в стену: плывёт меньше */
-  hold ({ move, sec = 34, look } = {}) {
+  hold ({ move, sec = 34, look, near = 1 } = {}) {
     const p = this.pos.clone(); const t = this.target().clone(); const d = t.clone().sub(p); const far = d.length() || 1; d.normalize(); const side = new T.Vector3(-d.z, 0, d.x).normalize(); const [r, u, a] = move || [clamp(far * 0.016, 0.35, 3), 0, clamp(far * 0.008, 0.15, 2)]
     const way = side.multiplyScalar(r).addScaledVector(d, a); way.y = move ? way.y + u : 0; const clear = k => { for (let i = 1; i < 9; i++) { const q = p.clone().addScaledVector(way, k * i / 8); if (this.sdf(q.x, q.y, q.z) < 0 || q.y < Math.max(this.land.height(q.x, q.z), this.land.water) + 0.4) return false } return true }; let k = 1; if (!move) while (k > 0.1 && !clear(k)) k *= 0.6
-    this.base = { p, t, way: way.multiplyScalar(k > 0.1 ? k : 0), sec, look: look ? look.map(q => q * Math.PI / 180) : [ROUND, ROUND] }; this.w = 0
+    this.base = { p, t, way: way.multiplyScalar(k > 0.1 ? k : 0), sec, look: look ? look.map(q => q * Math.PI / 180) : [ROUND, ROUND], near }; this.w = 0
   }
   spot (key) { const q = this.own?.[key] || POINTS[key]; const [x, y] = q.at; const p = new T.Vector3(x, q.z ?? this.land.height(x, -y) + q.h, -y); if (q.to) return [p, new T.Vector3(q.to[0], this.land.height(q.to[0], -q.to[1]) + q.rise, -q.to[1])]; const a = q.az * Math.PI / 180; const e = q.pitch * Math.PI / 180; return [p, p.clone().add(new T.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)).multiplyScalar(q.far))] }
   note (key) { return this.own?.[key] || POINTS[key] }
@@ -119,7 +119,7 @@ export class Rig {
 
   // ---------------------------------------------------------------- что делает зритель: чуть повернуть голову и приблизить. lock: камеру ведёт фильм года (kino.js), рука её не трогает
   turn (dx, dy) { if (this.lock || this.glide) return; const g = this.gaze; const k = this.cam.fov * Math.PI / 180 / innerHeight; const [l, r] = this.base?.look || [ROUND, ROUND]; g.tx = clamp(g.tx - dx * k, -l * 1.7, r * 1.7); g.ty = clamp(g.ty - dy * k, -UP * 1.7, UP * 1.7); this.idle = 0 }
-  zoom (k) { if (this.lock || this.glide) return; this.near_ = clamp(this.near_ / k, 1, LOUPE); this.idle = 0 }
+  zoom (k) { if (this.lock || this.glide) return; const n = this.base?.near || 1; this.near_ = clamp(this.near_ / k, n, n * LOUPE); this.idle = 0 }
   /** камеру ведёт кто-то другой: взгляд и объектив понемногу становятся на место */
   rest (dt) { this.idle = 0; if (this.loupe === 1 && this.near_ === 1) return; this.near_ = 1; this.lens(dt, 3) }
   lens (dt, fast) { if (this.loupe === this.near_) return; this.loupe += (this.near_ - this.loupe) * (1 - Math.exp(-dt * fast)); if (Math.abs(this.loupe - this.near_) < 0.001) this.loupe = this.near_; this.zoomed() }
@@ -131,7 +131,7 @@ export class Rig {
       const q = this.glide; q.t += dt / q.len; const k = Math.min(q.t, 1); const to = q.at(k).clone(); this.free_ = 60; this.walk(to, Math.max(dt * (30 + q.fast * 0.9), 0.25)); const t = q.t0.clone().lerp(q.t1, ease(k)); this.tx = t.x; this.tz = t.z; this.th = t.y - this.land.height(t.x, t.z); this.near_ = 1; const f = Math.exp(-dt * 3); g.x *= f; g.y *= f; g.tx = g.x; g.ty = g.y
       if (k === 1 && (this.pos.distanceTo(to) < 0.04 || q.t > 1.6)) { this.glide = null; this.hold(q.key ? this.note(q.key) : {}); this.free_ = Math.max(0, this.pos.y - this.land.height(this.pos.x, this.pos.z) - HIGH) } this.aim(); return
     }
-    const b = this.base; if (!b) return; this.idle += dt; if (this.held) this.idle = 0; if (this.idle > HOME) { const f = Math.exp(-dt * 0.35); g.tx *= f; g.ty *= f; this.near_ = 1 + (this.near_ - 1) * f }
+    const b = this.base; if (!b) return; this.idle += dt; if (this.held) this.idle = 0; if (this.idle > HOME) { const f = Math.exp(-dt * 0.35); g.tx *= f; g.ty *= f; this.near_ = this.base.near + (this.near_ - this.base.near) * f }
     // туда и обратно по одной линии: трогается и останавливается плавно. Взгляд держится того же места, поэтому ближнее едет мимо дальнего
     if (!this.still) this.w += dt / b.sec; const s = (1 - Math.cos(Math.PI * this.w)) / 2; this.pos.copy(b.p).addScaledVector(b.way, s); this.tx = b.t.x; this.tz = b.t.z; this.th = b.t.y - this.land.height(b.t.x, b.t.z)
     const [l, r] = b.look; const k = 1 - Math.exp(-dt * (this.held ? 9 : 2.6)); const f = 1 / this.loupe; g.x += (soft(g.tx, g.tx < 0 ? l : r) + g.mx * 0.030 * f - g.x) * k; g.y += (soft(g.ty, UP) + g.my * 0.016 * f - g.y) * k; this.aim()

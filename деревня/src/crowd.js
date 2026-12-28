@@ -39,7 +39,7 @@ export class Crowd extends Folk {
   update (t, ...a) {
     for (const q of this.carts) q.update(t, ...a); this.tale?.step?.(t); this.part(t); super.update(t, ...a)
     if (this.carts.length) { const c = this.caps.image; for (const m of this.men) if (m.ride && (m.ride.sits || !m.ride.team.show)) c.data[m.row * c.width * 4 + 12] = 0 }      // тень седока рисует сам воз
-    for (const m of this.men) if (m.gone || m.away) { m.seen = false; this.caps.image.data[m.row * this.caps.image.width * 4 + 12] = 0 }
+    for (const m of this.men) if (m.gone || m.away || m.off) { m.seen = false; this.caps.image.data[m.row * this.caps.image.width * 4 + 12] = 0 }
   }
   pick (near = this.near) { for (const m of this.men) if (m.ride && !m.ride.team.show) m.seen = false; const n = super.pick(near); for (const q of this.carts) q.pick(near); return n }
 }
