@@ -54,9 +54,9 @@ export class Kino {
     if (this.t >= o.sec) this.cut()
   }
   skip () { if (!this.on) return; this.back(); this.road(); this.end(false) }
-  /** seen: досмотрели. Дальше вопрос года, а нет его, гуляем */
+  /** seen: досмотрели. Дальше вопрос года, а нет его, гуляем. Объектив не трогаем: к обычному углу года его плавно ведёт app.ease, а сменить сразу значит дёрнуть картинку на стыке */
   end (seen) {
-    const { app } = this; this.on = false; this.play?.end(seen); this.play = null; app.rig.lock = false; app.lens(app.wide); app.rig.put(app.rig.pos.clone(), this.at.clone()); this.say(''); document.body.classList.remove('film'); if (!this.sung) { this.sung = true; app.music?.(app.year, 'out') }
+    const { app } = this; this.on = false; this.play?.end(seen); this.play = null; app.rig.lock = false; if (!seen || app.wide === 40) app.lens(app.wide); app.rig.put(app.rig.pos.clone(), this.at.clone()); this.say(''); document.body.classList.remove('film'); if (!this.sung) { this.sung = true; app.music?.(app.year, 'out') }
     app.choice.wait(null); app.signed?.(); if (seen && app.story) { app.story.begin(false, true); return } app.stage('free'); if (!seen) app.kadry.go('prud')
   }
 }

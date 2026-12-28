@@ -27,7 +27,7 @@ export const PLANS = [
   { zero: 56, empty: true, cam: [[106.0, -0.6, 1.14], [106.15, -0.35, 1.12]], at: [[107.9, 2.6, 0.98], [107.8, 2.4, 0.96]], sec: 5.5, lens: [38, 36] },
   { zero: 61.5, empty: true, cam: [by(-3.4, 7.4, 1.5), by(-2.6, 6.2, 1.5)], at: [by(-0.4, 0, 1.75), by(-0.2, 0, 1.7)], sec: 6, lens: [40, 38] },
   { zero: 67.5, empty: true, cam: [[43.6, -20.6, 1.8], [44.8, -18.4, 1.9]], at: [[52, 4, 3], [52.4, 4, 3]], sec: 6.5, lens: 40 },
-  { zero: 74, empty: true, cam: [[105.9, -2.9, 0.98], [106.3, -2.3, 1.05]], at: [[111.4, 8.0, 1.35], [111.6, 8.0, 1.42]], sec: 8, lens: [37, 38], move: 'out', lines: [[1.6, 'Берёзки пошли на веники']] }
+  { zero: 74, empty: true, cam: [[105.9, -2.9, 0.98], [106.3, -2.3, 1.05]], at: [[111.4, 8.0, 1.35], [110.8, 8.35, 1.12]], sec: 8, lens: [38, 32], move: 'out', lines: [[1.6, 'Берёзки пошли на веники']] }
 ]
 // что зовём у «Звука» и когда. Музыка: файлы зрителя, без них молчит
 const CUES = [[0, a => { a.zvuk?.scene('film'); a.chant?.('in', undefined, 'kizhe-1') }], [23.5, a => { a.zvuk?.once('kareta-daleko'); a.chant?.('in', undefined, 'kizhe-2') }], [28.5, a => a.zvuk?.once('kareta-vnutri')], [41, a => a.zvuk?.once('kareta-mimo')], [53, a => a.zvuk?.once('grom')], [57.5, a => { a.zvuk?.once('kapli-1'); a.chant?.('in', undefined, 'kizhe-3') }], [61.5, a => a.zvuk?.once('liven')], [74, a => a.zvuk?.once('kapli-2')]]
