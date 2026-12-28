@@ -19,7 +19,7 @@ import { QUESTIONS } from './questions.js'
 import { LIFE } from './melochi.js'
 import { Carry, Veil } from './podvizh.js'
 import { Nebo } from './nebo.js'
-import { remember, trails } from './pamyat.js'
+import { planted, remember, trails } from './pamyat.js'
 import { Perehod } from './perehod.js'
 import { OAK } from './oblet.js'
 import { Kino } from './kino.js'
@@ -60,12 +60,12 @@ app.draw = () => {
 // для снимков: камера в координатах карты (x на восток, y на север, z вверх)
 app.look = (p, t, fov = 40) => { camera.position.set(p[0], p[2], -p[1]); camera.fov = fov; camera.up.set(0, 1, 0); camera.lookAt(t[0], t[2], -t[1]); camera.updateProjectionMatrix() }
 
-// одежда у каждого года своя, поэтому и файл жителей свой; 1898-й был первым, у него имя без года. В августе 1837-го, в мае 1861-го и в апреле 1873-го ходят в том же, в чём в мае 1800-го
-const folkOf = year => ({ 1898: 'lyudi', 1837: 'lyudi-1800', 1861: 'lyudi-1800', 1873: 'lyudi-1800' })[year] || 'lyudi-' + year
+// одежда у каждого года своя, поэтому и файл жителей свой; 1898-й был первым, у него имя без года. В августе 1837-го, в мае 1861-го и в апреле 1873-го ходят в том же, в чём в мае 1800-го, а в октябре 1886-го уже холодно, достали зимнее
+const folkOf = year => ({ 1898: 'lyudi', 1837: 'lyudi-1800', 1861: 'lyudi-1800', 1873: 'lyudi-1800', 1886: 'lyudi-1812' })[year] || 'lyudi-' + year
 // жители года: свои, гонимый гусем и те, кого ведёт рассказ
 const people = year => { const life = LIFE[year]; return PEOPLE[year] && [...PEOPLE[year], ...(life?.chase ? [{ ...life.chase.who, way: life.chase.way, tale: true }] : []), ...(QUESTIONS[year]?.cast || [])] }
-// список построек. 1873-й собран по новой карте «Деревни», остальные годы по прежней: чужой список прячет в них стога и сараи
-const rowsOf = year => year === 1873 ? 'postroiki-1873.json' : 'postroiki.json'
+// список построек. 1873-й и 1886-й собраны по новой карте «Деревни», остальные годы по прежней: чужой список прячет в них стога и сараи
+const rowsOf = year => year === 1873 || year === 1886 ? 'postroiki-1873.json' : 'postroiki.json'
 // файлы: общие для всех лет загружаем один раз, а год целиком можно попросить заранее
 const kept = {}; const keep = (name, get) => kept[name] ??= get(name); const parcels = {}
 app.load = year => parcels[year] ??= Promise.all([bin(`${year}.bin`), keep('trees.bin', bin), keep(rowsOf(year), json), image(`${year}-near.jpg`), image(`${year}-far.jpg`), keep('brush.png', image), keep('daub.png', image), LIFE[year] ? keep('zhivnost.bin', bin) : null, keep('veshchi.bin', bin), ...(PEOPLE[year] ? [bin(folkOf(year) + '.bin'), image(folkOf(year) + '.jpg')] : [null, null]), PEOPLE[year] && ROAD[year] ? keep('obozy.bin', bin) : null]).catch(e => { delete parcels[year]; throw e })
@@ -73,8 +73,8 @@ app.load = year => parcels[year] ??= Promise.all([bin(`${year}.bin`), keep('tree
 /** собрать год. pause: отдать кадр, если на экране в это время что-то показывают. apart: прежний год остаётся в кадре */
 async function raise (year, pause = null, apart = false) {
   const [pk, plants, rows, near, far, brush, daub, beasts, goods, men, clothes, carts] = await app.load(year); delete parcels[year]; const life = LIFE[year]; const list = people(year); const road = list && ROAD[year]; const asks = QUESTIONS[year]; const scene = new T.Scene(); const dressed = parad(pk, (list || []).filter(p => p.way).map(p => p.way)); pk.head.trees.oak2.find(t => Math.hypot(t[0] - OAK[0], t[1] - OAK[1]) < 1)[3] *= look(year).oak
-  const view = await village({ renderer, scene, camera, year, pk, plants, rows, maps: { near, far, brush, daub }, dolls: !list, mown: MOWN[year], life, beasts, goods, things: [...things(year), ...dressed], trails: trails(year), pause, apart, keep: KINO_ON }); view.detail(LOOK); const { land } = view
-  const w = { year, scene, view, land, goods, folk: null, teams: null, plough: null, veil: null, cast: null, ground: { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence } }
+  const view = await village({ renderer, scene, camera, year, pk, plants, rows, maps: { near, far, brush, daub }, dolls: !list, mown: MOWN[year], life, beasts, goods, things: [...things(year), ...dressed], trails: trails(year), planted: planted(year), pause, apart, keep: KINO_ON }); view.detail(LOOK); const { land } = view
+  const w = { year, scene, view, land, goods, folk: null, teams: null, plough: null, veil: null, cast: null, ground: { edge: pk.head.camera.edge, boxes: pk.head.boxes, trees: pk.head.grove ? Object.fromEntries([...new Set([...Object.keys(pk.head.trees), ...Object.keys(pk.head.grove)])].map(k => [k, [...pk.head.trees[k] || [], ...pk.head.grove[k] || []]])) : pk.head.trees, kinds: plants.head.kinds, fence: pk.head.fence } }
   if (list) {
     const fields = [FIELD[year]].flat().filter(Boolean)
     w.folk = new Crowd(men, clothes, land, list, road ? w.teams = new Teams(carts, land, pk.head.road, road) : null, road && fields.length ? w.plough = new Teams(carts, land, [...fields[0].way, fields[0].way[0]], [{ bare: true, to: 1, at: 0, duga: '#8d7350', ...fields[0] }], true) : null); w.folk.near = NEAR[LOOK]; view.join(w.folk); w.cast = w.folk.men
@@ -110,7 +110,7 @@ const FALL = new T.Vector3(0.55, -1.25, 0.3)      // куда и как быст
 // шаг времени: камера, вопрос года и то, что за ним следует
 // что сейчас идёт само и ждёт только «дальше» или «Пропустить»: начало или живая страница
 app.playing = () => app.start?.on ? app.start : app.page.busy ? app.page : null
-app.stage = () => {}; app.chose = key => { remember(app.year, key); app.chant?.('out', app.year === 1898 ? 3 : 1) }; app.tick = dt => { for (const f of breaths.splice(0)) f(); PAGE.uEdge.value += ((app.leap.on || app.nebo.on || app.kino.on ? 0 : 1) - PAGE.uEdge.value) * (1 - Math.exp(-dt * 3)); U.uDrop.value.addScaledVector(app.wind || FALL, app.wind ? dt : dt * (1 - 0.62 * U.uPetal.value)); if (app.entry && !app.entry.step(dt)) app.entry = null; if (app.leap.on) { app.leap.move(dt); return } if (app.start?.on) app.start.move(dt); else if (app.kino.on) app.kino.move(dt); else if (app.page.on) app.page.move(dt); else if (app.nebo.on) app.nebo.move(dt); else { app.svet?.step(dt); app.rig.update(dt) } app.nebo.step(dt); app.leap.step(dt); app.story?.step(dt); app.choice.step(dt) }
+app.stage = () => {}; app.chose = key => { remember(app.year, key); app.chant?.('out', app.year === 1898 ? 3 : 1) }; app.tick = dt => { for (const f of breaths.splice(0)) f(); PAGE.uEdge.value += ((app.leap.on || app.nebo.on || app.kino.on ? 0 : 1) - PAGE.uEdge.value) * (1 - Math.exp(-dt * 3)); U.uDrop.value.addScaledVector(app.wind || FALL, app.wind ? dt : dt * (1 - 0.62 * Math.min(U.uPetal.value, 1))); if (app.entry && !app.entry.step(dt)) app.entry = null; if (app.leap.on) { app.leap.move(dt); return } if (app.start?.on) app.start.move(dt); else if (app.kino.on) app.kino.move(dt); else if (app.page.on) app.page.move(dt); else if (app.nebo.on) app.nebo.move(dt); else { app.svet?.step(dt); app.rig.update(dt) } app.nebo.step(dt); app.leap.step(dt); app.story?.step(dt); app.choice.step(dt) }
 const loop = now => {
   const dt = app.meter.tick(now); U.uTime.value += dt;      // часы деревни идут тем же шагом, что и камера: случилась заминка, все постояли, а не прыгнули вперёд
   if (app.fly) app.fly(); else app.tick(dt)

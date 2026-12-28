@@ -95,6 +95,21 @@ export const LIFE = {
       mills: [{ id: 'мельница1-1', at: [-66, 84], face: 0.95, size: 1.05, turns: 7 }]
     }
   },
+  // октябрь: грачи улетели, остались вороны и галки, у них сборы над церковью и над рощей. Бельё сушат, пока ясно
+  1886: {
+    grazing: ['horse4', 'horse5'],
+    stand: [{ kind: 'horse', act: 'zhdet', at: [114.4, -17.4], az: 58, dye: ['#4a3428', '#1c1512'] }],
+    dogs: [{ act: 'spit', at: [22.6, -14.7], az: 60, dye: ['#4a3a2e', '#e2d6c0'], tall: 1.12 }, { act: 'cep', at: [8, -1], az: 113, dye: ['#5a4a3c', '#cdbfa6'], tall: 1.1 }, { act: 'cep', at: [127.6, -26.4], az: 250, dye: ['#a5673a', '#e2d2b6'], tall: 1.15 }],
+    rooks: [{ n: 20, at: [-37, 100], r: 21, h: 25, land: [-54, 72], spread: 7, fly: 75, sit: 40 }, { n: 12, at: [-88, 54], r: 18, h: 17, land: [-70, 34], spread: 5, fly: 60, sit: 50 }],
+    wash: {
+      lines: [
+        { from: [-25.8, 50], to: [-25.8, 55.6], items: [['rubaha', '#9a8f7c'], ['porty', LINEN], ['rushnik', WHITE], ['rubaha', LINEN]] },
+        { from: [72.7, 8.1], to: [77.6, 5.3], items: [['prostynya', LINEN], ['yubka', '#7a4f44'], ['rubaha', WHITE]] }
+      ],
+      rugs: [{ at: [-10.9, 2.4], tones: ['#6d4a52', '#cdbd98', '#6d4a52', '#5a6480'] }]
+    },
+    mills: [{ id: 'мельница1-1', at: [-66, 84], face: 0.95, size: 1.05, turns: 8 }]
+  },
   1898: {
     // какие лошади с карты пасутся, опустив голову
     grazing: ['horse4', 'horse5'],

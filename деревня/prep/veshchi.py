@@ -1969,6 +1969,85 @@ def treshchina():
     k.litter(.45, 0, .55, 34, ('#b5ab9b', '#a59a89', '#8a5d4c'), .07, .035); return k
 
 
+# ---------------------------------------------------------------- 1886 год: жребий и возы тех, кому земли не досталось
+@thing
+def shapka_zhrebiy():
+    """жребий: баранья шапка вверх дном на колоде, в ней лучинки с зарубками, на одной красная метка; три пустых лежат рядом"""
+    k = Live(181, .06, .013, 1.9); g = k.g; H = .50; FUR = ('#b9a78b', '#a8957a', '#c9b99d', '#93816a'); CL = ('#4b4038', '#57493f', '#3f362f'); LU = ('#cdb187', '#bfa277', '#d9c096')
+    k.pipe([(0, 0, -.10), (0, 0, .06), (.01, 0, .28), (.012, .006, H)], [.31, .275, .262, .258], BARK, n=18, kind=WOOD, L=.11, W=.022, cover=1.5); k.slab((.012, .006, H + .002), (.02, -.03, 1.), .254, ('#a5845b', '#b39367', '#96774f'), None, .03, 18, 5, L=.05, W=.014, cover=2.4, paint=lambda u, v, c: c * (.82 + .22 * u)[:, None]); k.touch(0, 0, .015, .44, dark=.9)
+    k.litter(.05, 0, .75, 46, ('#c4a272', '#b08d5e', '#8f7a56'), .07, .020)
+    # шапка: тулья суконная, отворот овчинный. Мех короткими мазками во все стороны, поэтому край у неё не круглый
+    c = np.array([-.015, .02, H]); M = at(*c, .05, -.06, .4); k.pot([(.001, .004), (.070, .004), (.098, .022), (.112, .060), (.118, .110), (.116, .140)], CL, M, 22, .05, .02, .05, .012, 2.3); k.pot([(.001, .050), (.070, .052), (.094, .080), (.104, .140)], ('#2a2320', '#332a25'), M, 20, .03, .0, .05, .013, 1.8)
+    t = np.linspace(0, TAU, 29); R = np.array([[((.126 + .034 * math.cos(a)) * (1 + .035 * math.sin(3 * q + 1) + .02 * math.sin(7 * q)) * math.cos(q), (.126 + .034 * math.cos(a)) * (1 + .035 * math.sin(3 * q + 1) + .02 * math.sin(7 * q)) * math.sin(q), .128 + .040 * math.sin(a) + .008 * math.sin(4 * q)) for q in t] for a in np.linspace(-2.6, 2.6, 9)]); R[:, -1] = R[:, 0]; W = ruka.put(R, M); k.grid(W, FLAT, col=k.under(FUR, .72), smooth=True)
+    for _ in range(620):
+        a, q = g.uniform(-2.5, 2.5), g.uniform(0, TAU); r = .126 + .037 * math.cos(a); f = 1 + .035 * math.sin(3 * q + 1) + .02 * math.sin(7 * q); n = np.array([math.cos(a) * math.cos(q), math.cos(a) * math.sin(q), math.sin(a)]); p = np.array([r * f * math.cos(q), r * f * math.sin(q), .128 + .043 * math.sin(a) + .008 * math.sin(4 * q)]); d = nrm(np.cross(n, g.normal(0, 1, 3)) + n * .55); k.stroke(ruka.put(p, M), M[:3, :3] @ d, M[:3, :3] @ n, FUR[g.integers(4)], g.uniform(.010, .019), .0048, 0, .35)
+    k.touch(-.015, .02, H + .008, .150, dark=.85)
+    # лучинки: плоские, с зарубками ножом; торчат кто как
+    def lot(p, d, L, notch, red=False):
+        d = nrm(np.asarray(d, float)); u = nrm(np.cross(d, (.2, .9, .3))); n = np.cross(d, u); m = np.eye(4); m[:3, 0], m[:3, 1], m[:3, 2], m[:3, 3] = d, u, n, np.asarray(p, float) + d * L / 2; k.bar((0, 0, 0), (L, .017, .0055), LU, m, .0012, 6., 10, kind=WOOD, L=.03, W=.006, cover=2.2)
+        for i in range(notch):
+            for o in (-1, 1): k.stroke(ruka.put((L * (.36 - .11 * i), 0, o * .0034), m), u, n * o, '#4a3524', .0085, .0022, 0, .05)
+        if red:
+            for o in (-1, 1): k.stroke(ruka.put((L * .33, 0, o * .0036), m), d, n * o, '#a23a2c', .016, .0070, 0, .05)
+    for i, (a, r, tilt, L, m) in enumerate(((.2, .050, .50, .135, 3), (1.1, .062, .62, .120, 1), (1.9, .040, .30, .150, 2), (2.7, .066, .70, .125, 4), (3.5, .046, .42, .140, 1), (4.2, .064, .66, .118, 2), (5.0, .030, .22, .155, 3), (5.7, .060, .58, .130, 2), (.7, .018, .12, .160, 1))): d = np.array([math.cos(a) * math.sin(tilt), math.sin(a) * math.sin(tilt), math.cos(tilt)]); lot(ruka.put((r * math.cos(a), r * math.sin(a), .066), M), d, L, m, i == 6)
+    for x, y, a in ((.165, -.085, .5), (.200, -.030, 1.1), (.120, -.165, -.3)): lot((x, y, H + .012), (math.cos(a), math.sin(a), .0), .115, 0); k.touch(x + .055 * math.cos(a), y + .055 * math.sin(a), H + .007, .066, .016, a, dark=.6)
+    return k
+
+
+def bundle(k, c, r, cols, seed=0):
+    """узел: холст со скарбом, завязан сверху на два угла"""
+    g = np.random.default_rng(seed); c = np.asarray(c, float); r = np.broadcast_to(np.asarray(r, float), 3); k.lump(c, r, cols, None, .10, (9, 14), **k.how); top = c + [0, 0, r[2] * .96]; k.lump(top + [0, 0, .035], (.055, .05, .045), cols, None, .1, (6, 9), .05, .02, 1.8); a0 = g.uniform(0, TAU)
+    for a in (a0, a0 + 2.6): d = np.array([math.cos(a), math.sin(a), 0]); u = np.array([-d[1], d[0], 0]); L = g.uniform(.20, .30); k.cloth([[top + [0, 0, .05] + d * q * L + u * v * .085 * math.sin(math.pi * min(.96, .15 + q * .75)) + [0, 0, .12 * q - .34 * q * q] for v in (-1, 0, 1)] for q in np.linspace(0, 1, 5)], cols)
+
+
+def voz(seed, load):
+    """воз переселенца: телега оглоблями в землю, на ней всё, что было в избе. Видно с десяти метров, поэтому мазок широкий и один слой"""
+    k = Live(seed, .16, .030, 1.15); g = k.g; t = Kit(2); t.merge_obozy(obozy.telega()); k.merge(t); Z = .78
+    for s in (-1, 1): k.pipe(ruka.curve([(1.0, s * .46, .56), (2.1, s * .50, .30), (3.7, s * .54, .045)], 7), np.linspace(.038, .026, 7), OLD, n=8, kind=WOOD, **k.how)
+    n = 90; k.stems(np.c_[g.uniform(-1.3, 1.1, n), g.uniform(-.40, .40, n), np.full(n, Z - .01)], np.c_[g.normal(0, 1, n), g.normal(0, 1, n), g.uniform(.0, .3, n)], np.tile([0, 0, 1.], (n, 1)), .30, .018, HAY); load(k, g, Z); k.touch(0, 0, .015, 1.25, .62, dark=.85)
+    for x in (-.86, .86): [k.touch(x, s * .72, .015, .24, .09, dark=.9) for s in (-1, 1)]
+    return k
+
+
+@thing
+def voz_skarb():
+    """воз с сундуком: сундук, узлы, люлька вверх ногами, скамья"""
+    def load(k, g, Z):
+        BL = ('#56666b', '#62737a', '#4b595e'); M = at(-.62, 0, Z + .02, 0, 0, .04); k.board((0, 0, .25), (.92, .56, .50), BL, M=M)
+        P = [[(x, .30 * math.cos(a), .50 + .13 * math.sin(a)) for x in np.linspace(-.48, .48, 5)] for a in np.linspace(math.pi, 0, 9)]; k.cloth(P, BL, M, along=1)
+        for x in (-.30, .30): k.trail(ruka.put([(x, .30 * math.cos(a) * 1.03, .505 + .14 * math.sin(a)) for a in np.linspace(math.pi, 0, 9)], M), [(0, math.cos(a), math.sin(a)) for a in np.linspace(math.pi, 0, 9)], ('#39322d',), .06, .020, 0, lay=.012); [k.board((x, s * .288, .25), (.045, .012, .50), ('#39322d', '#433b35'), M=M) for s in (-1, 1)]
+        bundle(k, (.36, -.16, Z + .30), (.32, .27, .28), ('#a49a88', '#b0a693', '#968c7b'), 3); bundle(k, (.62, .22, Z + .22), (.24, .21, .20), ('#86604c', '#92695a', '#785543'), 5); bundle(k, (-.02, .20, Z + .20), (.22, .20, .20), ('#7b8490', '#89929d', '#6d7682'), 9)
+        k.board((.05, .02, Z + .72), (1.45, .24, .045), OLD, (.06, -.10, .10)); [k.log((.05 + x, .02 + y, Z + .74), (.05 + x * 1.06, .02 + y * 1.3, Z + 1.10), .024, .020, OLD, n=7) for x in (-.55, .55) for y in (-.08, .08)]
+        k.rope(ruka.curve([(-1.05, -.46, Z - .10), (-.6, -.34, Z + .56), (-.55, .0, Z + .68), (-.6, .34, Z + .56), (-1.02, .46, Z - .10)], 15), .016)
+        for a, b in (((.98, -.30), (.98, .30)),): k.pipe(ruka.curve([(a[0], a[1], Z + .02), (a[0] + .02, a[1] * 1.1, Z + .30), (a[0], 0, Z + .44), (b[0] + .02, b[1] * 1.1, Z + .30), (b[0], b[1], Z + .02)], 13), .020, OLD, n=8, kind=WOOD, **k.how)
+    return voz(182, load)
+
+
+@thing
+def voz_brevna():
+    """воз с брёвнами на новую избу: сверху две оконные рамы и узел"""
+    def load(k, g, Z):
+        for y, z in ((-.30, .13), (-.05, .13), (.20, .13), (-.18, .345), (.09, .345), (-.05, .55)): L = g.uniform(1.75, 2.05); k.log((-L + .35, y + g.normal(0, .02), Z + z), (L - .25, y + g.normal(0, .02), Z + z + g.normal(0, .02)), .120, .108, ('#9a8265', '#8b7459', '#a88f70'), end='#c4a778', n=11)
+        for x in (-.8, .75): k.rope(ruka.curve([(x, -.50, Z - .08), (x, -.44, Z + .28), (x, -.05, Z + .70), (x, .36, Z + .34), (x, .48, Z - .08)], 13), .018)
+        M = at(-.1, -.05, Z + .70, .05, .03, .1)
+        for i in (0, 1):
+            N = M @ at(.04 * i, .03 * i, .05 * i, 0, 0, .06 * i); [k.board((0, y, 0), (.86, .07, .045), ('#7f8f92', '#8c9c9f', '#717f82'), M=N) for y in (-.28, .28)]; [k.board((x, 0, 0), (.07, .60, .045), ('#7f8f92', '#8c9c9f', '#717f82'), M=N) for x in (-.40, .40)]; k.board((0, 0, 0), (.035, .56, .030), OLD, M=N); k.board((0, 0, 0), (.80, .035, .030), OLD, M=N)
+        bundle(k, (-.92, -.06, Z + .86), (.26, .24, .22), ('#9c8a6c', '#a99779', '#8c7b5f'), 4)
+    return voz(183, load)
+
+
+@thing
+def voz_kadki():
+    """третий воз: кадки одна в другой, прялка, мешки, ухват и лопата торчат назад"""
+    def load(k, g, Z):
+        for x, y, r, h in ((-.72, -.12, .27, .50), (-.20, .16, .22, .42)): k.pot([(.001, 0), (r * .86, 0), (r * .94, h * .5), (r, h), (r * .92, h), (r * .82, h * .15), (.001, h * .14)], ('#8a745a', '#967f64', '#7a664e'), at(x, y, Z), 18, .015, .01, .16, .030, 1.2, kind=WOOD); [k.hoop(at(x, y, Z), r * (.87 + .13 * q) + .008, h * q, ('#4b4038', '#574a40'), .07, .018) for q in (.18, .78)]
+        for x, y, c in ((.34, -.18, ('#a39780', '#b0a48c', '#93876f')), (.62, .16, ('#978a72', '#a3967e', '#877b65')), (.86, -.20, ('#a39780', '#b0a48c', '#93876f'))): k.lump((x, y, Z + .23), (.20, .19, .27), c, at(0, 0, 0), .07, (9, 13), **k.how); k.lump((x + .02, y, Z + .52), (.07, .06, .06), c, None, .1, (6, 9), .06, .02, 1.6)
+        k.log((-.35, -.30, Z + .56), (.75, -.26, Z + .60), .020, .018, OLD, n=7); k.board((.10, .02, Z + .56), (.62, .20, .035), ('#8c5a44', '#99644d', '#7c4e3b'), (0, -.06, .3)); k.board((.36, .10, Z + .86), (.030, .22, .56), ('#8c5a44', '#99644d', '#7c4e3b'), (0, .12, .3)); k.lump((.34, .12, Z + 1.10), (.09, .11, .15), ('#c9bfa8', '#d6ccb6', '#b8ae98'), None, .12, (8, 12), .07, .024, 1.8)
+        for y, L in ((-.34, 2.5), (.32, 2.3)): k.log((.5, y, Z + .16), (.5 - L, y * 1.1, Z + .42), .020, .017, OLD, n=7)
+        k.rope(ruka.curve([(.30, -.48, Z - .08), (.34, -.40, Z + .40), (.36, 0, Z + .58), (.34, .38, Z + .42), (.30, .48, Z - .08)], 13), .016)
+    return voz(184, load)
+
+
 def finish(k):
     """нормали наружу: где с изнанки неба видно больше, там грань вывернута; мягкая тень по обе стороны"""
     m = arrays(k, KINDS); p, n, tri = m['p'], m['n'], m['i']; ao, f1 = occlusion(p, n, p, tri, 48); back, f2 = occlusion(p, -n, p, tri, 48); bad = f2 > f1 + .10; n = np.where(bad[:, None], -n, n); ao = np.where(bad, back, ao); wood = m['mat'] == WOOD

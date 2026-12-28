@@ -33,7 +33,7 @@ const TRACK = [[7.6, -16], [9.1, -20.6], [9.7, -26], [9.5, -30], [8.8, -33.4], [
 const POND = [[7, -15.6], [8, -20.6], [8, -26], [7.2, -31.4], [5.4, -36.6], [2.4, -41.5], [2.6, -48], [1.8, -54.2]]; const LONGWAY = [[11, -7.4], [15.4, -1.6], [16.2, 6], [14.6, 14], [12, 21], [8.4, 28], [7, 35.4], [5, 41], [2.4, 46.6]]
 // портрет носят по улице туда и обратно: четверо, жердь у каждого на плече, рама посередине
 export const PORTRAIT = [[-30, -14], [-22, -12.8], [-14, -12.2], [-3, -11.4], [8, -12.2], [18, -13.8], [27, -16.4], [36, -18.6], [45, -18.4], [51.6, -16.6], [55, -13], [53, -9.6], [49.4, -11.2], [45.4, -15], [38, -16.4], [29, -14], [20, -11.9], [10, -9.8], [-1, -9.6], [-14, -9.2], [-23, -8.4], [-30, -8.4], [-33.4, -11.2]]
-const SIDE = [[60.6, -9.4], [61, 4], [61.6, 14], [59, 24], [57.4, 34]]
+const SIDE = [[60.6, -9.4], [61, 4], [61.6, 14], [59, 24], [57.4, 34]]; const SIDE86 = [...SIDE.slice(0, 3), [59.8, 25]]      // в 1886-м дальше новый плетень
 const bearer = (u, v, who = 'muzhik') => ({ who, act: 'nesut', way: PORTRAIT, tale: true, tall: 1, mirror: v < 0, post: [u, v] })
 
 // ---------------------------------------------------------------- 1861 год, май: проход между рядами яблонь у оврага
@@ -150,6 +150,22 @@ export const PEOPLE = {
     { who: 'malchik', act: 'bezhit', way: lane(FIELDSIDE, 1.2), late: 0 }, { who: 'devochka', act: 'bezhit', way: lane(FIELDSIDE, 1.2), late: 1.4 }, { who: 'malchik', act: 'bezhit', tall: 1.09, way: lane(FIELDSIDE, 1.3), late: 2.6 },
     // пруд, лавки
     { who: 'baba', act: 'voda', way: lane(TRACK, 0.7), late: 6 }, { who: 'devochka', act: 'idti', way: lane(TRACK, 0.5), late: 64 }, { who: 'starik', act: 'udit', at: [8.6, -120.5], az: 8, late: 0 }, { who: 'starik', act: 'sidit', at: [-14.86, 17.26], az: 180, bench: false, late: 3 }, { who: 'starik', act: 'sidit', at: [-3.4, -3.43], az: 180, bench: false, late: 0 }
+  ],
+  // октябрь: одеты тепло, у колодцев греют руки. Народу больше, чем в любом году до того: дворов стало втрое
+  1886: [
+    { who: 'muzhik', act: 'meshok', way: lane(ROAD, 1.4), late: 0 }, { who: 'baba', act: 'meshok', way: lane(ROAD, 1.4), late: 4 },
+    { who: 'baba', act: 'govorit', at: [29.4, 51.6], az: 72, late: 0 }, { who: 'baba', act: 'govorit', at: [30.6, 52], az: 252, late: 5.83 }, { who: 'baba', act: 'zhdet_voda', at: [28.6, 53.6], az: 120, late: 3 },
+    // та же лавка у дороги и тот же синий платок
+    { who: 'baba', act: 'sidit', at: [91.2, -37.4], az: 118, late: 2, gaze: [90, -66], dye: { top: '#cfc6b4', hat: '#7f9ad0', hair: '#ece8e0' } },
+    // улицы
+    { who: 'muzhik', act: 'idti', way: lane(LONGWAY, 1.5), late: 10 }, { who: 'baba', act: 'voda', way: lane(LONGWAY, 1.5), late: 52 }, { who: 'paren', act: 'meshok', way: lane(LONGWAY, 1.3), late: 80 }, { who: 'baba', act: 'idti', way: lane(LONGWAY, 1.7), late: 104 },
+    { who: 'starik', act: 'idti', way: lane(HILL, 2), late: 0 }, { who: 'baba', act: 'idti', way: lane(HILL, 2.4), late: 19 }, { who: 'baba', act: 'idti', way: lane(SIDE86, 1.5), late: 60 }, { who: 'muzhik', act: 'meshok', way: lane(SIDE86, 1.4), late: 12 }, { who: 'paren', act: 'idti', way: lane(SIDE86, 1.1), late: 86 },
+    { who: 'muzhik', act: 'idti', way: lane(YARDS, 1.8), late: 34 }, { who: 'devochka', act: 'idti', way: lane(YARDS, 1.4), late: 118 }, { who: 'baba', act: 'voda', way: lane(YARDS, 2.2), late: 70 }, { who: 'devochka', act: 'bezhit', way: CHASE, late: 3 }, { who: 'malchik', act: 'bezhit', tall: 1.076, way: CHASE, late: 1.2 },
+    { who: 'paren', act: 'govorit', at: [47.6, 27.4], az: 60, late: 2 }, { who: 'muzhik', act: 'greetsya', at: [49, 28.2], az: 244, late: 5 },
+    // барский сад у оврага: сторож у шалаша уже зябнет
+    { who: 'starik', act: 'greetsya', at: [-62.6, -8.2], az: 40, late: 1 },
+    // пруд, лавки
+    { who: 'baba', act: 'voda', way: lane(TRACK, 0.7), late: 6 }, { who: 'devochka', act: 'idti', way: lane(TRACK, 0.5), late: 64 }, { who: 'starik', act: 'sidit', at: [-14.86, 17.26], az: 180, bench: false, late: 3 }, { who: 'starik', act: 'sidit', at: [-3.4, -3.43], az: 180, bench: false, late: 0 }
   ],
   1898: [
     // двор у избы и улица рядом
