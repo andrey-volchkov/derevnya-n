@@ -5,6 +5,7 @@
 //   app.kino.first(1812)          // откуда начинается фильм: туда приводит камеру переход
 // План: cam и at это точки, через которые идут камера и взгляд, [x, y, метров над землёй] или [x, y, высота, true], если высота не от земли, а сама по себе; sec сколько длится; lens угол, 40 обычный, меньше: ближе; lines: [[секунда, строка]]; song: true, если песня перехода ещё звучит;
 // move: 'in' трогается с места, 'out' плавно встаёт, 'both' и то и другое, без него камера уже едет и не останавливается; on (app): дело в минуту склейки, пока её не видно.
+// zero: план большой истории, которую ведёт отдельный файл (FILMS[год].play, 1837 год: proezd.js): с какой её секунды он начинается. Каждый кадр ей говорят секунду, и она сама ставит свет, тени, погоду, а если надо, и камеру.
 // Прохожие, которые окажутся у самой камеры, на этот план уходят: вблизи ни лица, ни шаг показывать нельзя.
 import { T, U, V, clamp } from './core.js'
 import { slide } from './nebo.js'
@@ -42,20 +43,20 @@ export class Kino {
   /** fill: во сколько раз светлее тень на этом плане. Нужно вещам вблизи, снятым против солнца. Со сменой плана всё возвращается */
   fill (k) { const { uSkyC, uLowC } = this.app.U; if (this.plain) { uSkyC.value.copy(this.plain[0]); uLowC.value.copy(this.plain[1]); this.plain = null } if (k) { this.plain = [uSkyC.value.clone(), uLowC.value.clone()]; uSkyC.value.multiplyScalar(k); uLowC.value.multiplyScalar(k * 1.15) } }
   /** вещи, которые нужны фильму: их видно и потом, а уберёт их рассказ года, когда начнётся (stranica.js, tidy) */
-  lay () { const { page } = this.app; page.tidy(); for (const o of this.films(this.app.year)) for (const [name, x, y, deg, more] of o.with || []) page.thing(name, x, y, deg, more) }
+  lay () { const { page } = this.app; page.tidy(); for (const o of this.films(this.app.year)) for (const [name, x, y, deg, more] of o.with || []) page.thing(name, x, y, deg, more); this.play?.gone(); this.play = FILMS[this.app.year].play?.(this.app) || null }
   /** новый год уже стоит, но его ещё не видно: разложить вещи и убрать прохожих с первого плана */
   ready () { if (this.has()) { this.lay(); this.back(); this.clear(this.make(this.films(this.app.year)[0])) } }
 
   move (dt) {
     dt = Math.min(dt, 0.1); const o = this.now; const { app } = this; const { camera, rig } = app; this.t = Math.min(this.t + dt, o.sec); const u = o.pace(this.t / o.sec); const p = o.p(u); const at = o.t(u)
-    camera.position.copy(p); camera.up.set(0, 1, 0); const [a, b = a] = [o.lens ?? 40].flat(); app.lens(a + (b - a) * u); camera.lookAt(at); camera.updateMatrixWorld(); rig.pos.copy(p); this.at = at
+    camera.position.copy(p); camera.up.set(0, 1, 0); const [a, b = a] = [o.lens ?? 40].flat(); app.lens(a + (b - a) * u); camera.lookAt(at); camera.updateMatrixWorld(); rig.pos.copy(p); this.at = at; if (o.zero != null) this.at = this.play?.step(o.zero + this.t, o, dt) || at
     const L = o.lines || []; if (this.said < L.length && this.t >= L[this.said][0]) this.say(L[this.said++][1]); const till = this.said < L.length ? L[this.said][0] : o.sec; if (this.said && till - this.t < 0.45) $('#line').classList.add('off')
     if (this.t >= o.sec) this.cut()
   }
   skip () { if (!this.on) return; this.back(); this.road(); this.end(false) }
   /** seen: досмотрели. Дальше вопрос года, а нет его, гуляем */
   end (seen) {
-    const { app } = this; this.on = false; app.rig.lock = false; app.lens(app.wide); app.rig.put(app.rig.pos.clone(), this.at.clone()); this.say(''); document.body.classList.remove('film'); if (!this.sung) { this.sung = true; app.music?.(app.year, 'out') }
+    const { app } = this; this.on = false; this.play?.end(seen); this.play = null; app.rig.lock = false; app.lens(app.wide); app.rig.put(app.rig.pos.clone(), this.at.clone()); this.say(''); document.body.classList.remove('film'); if (!this.sung) { this.sung = true; app.music?.(app.year, 'out') }
     app.choice.wait(null); app.signed?.(); if (seen && app.story) { app.story.begin(false, true); return } app.stage('free'); if (!seen) app.kadry.go('prud')
   }
 }
