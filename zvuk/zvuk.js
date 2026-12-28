@@ -10,6 +10,7 @@
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)); const soft = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) }
 const all = s => s.kind === 'vezde'
+const mine = (s, act) => !s.scene || (Array.isArray(s.scene) ? s.scene.includes(act) : s.scene === act) // scene у звука: одна сцена или список сцен
 const STEP = 100; const AHEAD = 0.6 // мс между пересчётами; на сколько секунд вперёд ставим звук в очередь
 
 export class Zvuk {
@@ -44,7 +45,7 @@ export class Zvuk {
 
   channel (s, i, run) {
     const c = this.ctx; const p = { ...s, i, mute: new GainNode(c, { gain: this.off.has(s.name) ? 0 : 1 }), gain: new GainNode(c, { gain: 0 }), next: 0, ends: 0, last: -1, spot: null, level: 0, left: 0 }
-    if (s.kind === 'fon' || s.kind === 'vezde') { if (s.kind === 'vezde') p.gain.gain.value = s.scene && s.scene !== this.act ? 0 : s.gainTo; p.mute.connect(p.gain).connect(s.page ? this.page : this.dry); return p }
+    if (s.kind === 'fon' || s.kind === 'vezde') { if (s.kind === 'vezde') p.gain.gain.value = mine(s, this.act) ? s.gainTo : 0; p.mute.connect(p.gain).connect(s.page ? this.page : this.dry); return p }
     p.lp = new BiquadFilterNode(c, { type: 'lowpass', frequency: 12000, Q: 0.4 }); p.pan = new StereoPannerNode(c); p.send = new GainNode(c, { gain: 0 }); p.mute.connect(p.lp).connect(p.pan).connect(p.gain).connect(s.kind === 'rasskaz' ? this.page : this.dry); p.lp.connect(p.send).connect(this.far)
     if (s.path) { p.len = [0]; for (let k = 1; k < s.path.length; k++) p.len.push(p.len[k - 1] + Math.hypot(s.path[k][0] - s.path[k - 1][0], s.path[k][1] - s.path[k - 1][1])); p.way = (s.from || 0) + i * p.len.at(-1) / (s.count || 1) }
     if (s.kind === 'wave') { p.spot = s.at[i]; p.run = run; p.done = 0; p.delay = Math.hypot(p.spot[0] - s.at[0][0], p.spot[1] - s.at[0][1]) / s.speed + this.rnd() * 0.8; p.rate = 0.87 + (i * 0.37 % 1) * 0.26 }
@@ -69,7 +70,7 @@ export class Zvuk {
     const c = this.ctx; const now = c.currentTime; const e = this.ear()
     for (const s of this.list) {
       if (!s.buf?.length || s.kind === 'vezde') continue // vezde звучит только через once, громкость ему меняет scene()
-      if (s.scene && s.scene !== this.act) { s.level = s.reach = 0; s.went = false; if (s.kind === 'fon' && s.next > now + AHEAD) s.next = 0; s.gain.gain.setTargetAtTime(0, now, 0.8); continue }
+      if (!mine(s, this.act)) { s.level = s.reach = 0; s.went = false; if (s.kind === 'fon' && s.next > now + AHEAD) s.next = 0; s.gain.gain.setTargetAtTime(0, now, 0.8); continue }
       if (s.kind === 'fon') { let v = s.base; for (const [x, y, r, k] of s.spots || []) v += k * (1 - soft(Math.hypot(x - e[0], y - e[1]) / r)); v = Math.max(0, v + (s.up || 0) * soft(e[2] / 60)); s.level = v * s.gainTo * this.share(s, now); s.gain.gain.setTargetAtTime(s.level, now, 0.35); this.loop(s, now); continue }
       let where = s.kind === 'rasskaz' ? s.at[0] : s.spot
       if (s.path) where = s.here = this.onPath(s, now); else if (s.kind === 'loop') { let best = -1; for (const p of s.at) { const f = this.force(s, p, e)[0]; if (f > best) { best = f; where = p } } }
@@ -129,20 +130,20 @@ export class Zvuk {
   // solo: страница одна, вся деревня умолкает, чтобы ночью не пел петух. scene(null, { sec: 10 }) возвращает деревню за 10 секунд
   scene (name, { solo = false, sec = solo ? 1.2 : 4 } = {}) {
     this.act = name; this.beds = {}; if (!this.dry) { this.solo = solo; return }
-    const t = this.ctx.currentTime; for (const s of this.list) if (s.kind === 'vezde' && s.scene) s.gain.gain.setTargetAtTime(s.scene === name ? s.gainTo : 0, t, s.scene === name ? 0.02 : 0.5)
+    const t = this.ctx.currentTime; for (const s of this.list) if (s.kind === 'vezde' && s.scene) s.gain.gain.setTargetAtTime(mine(s, name) ? s.gainTo : 0, t, mine(s, name) ? 0.02 : 0.5)
     if (solo !== this.solo) { this.solo = solo; for (const n of [this.dry, this.far]) this.ramp(n.gain, solo ? 0 : 1, sec) }
   }
 
   // фон страницы до доли k за sec секунд: bed(0.2, 4) это тишина перед последней фразой. Третьим можно назвать один звук: bed(0, 12, 'v-kostry'). Новая сцена возвращает всё как было
   bed (k, sec = 3, id = '') { const t = this.ctx?.currentTime || 0; const was = this.beds[id]; this.beds[id] = { from: was ? this.along(was, t) : 1, to: k, t, sec } }
   along (b, t) { return b.from + (b.to - b.from) * soft((t - b.t) / Math.max(0.01, b.sec)) }
-  // tishe у записи, [доля, за сколько секунд, до какой секунды, возврат]: пока она звучит, деревня вокруг смолкает, остаётся ветер. Так после гудка в 1873 году
-  lull (s, t) { const q = this.quiet; if (!q || s.scene || s.id === 'veter') return 1; const [k, down, hold, up] = q.tishe; const x = t - q.t; return 1 - (1 - k) * soft(x / down) * (1 - soft((x - hold) / up)) }
+  // tishe у записи, [доля, за сколько секунд, до какой секунды, возврат, доля ветра, без неё 1]: пока она звучит, деревня вокруг смолкает, остаётся ветер. Так после гудка в 1873 году
+  lull (s, t) { const q = this.quiet; if (!q || s.scene) return 1; const [all, down, hold, up, wind = 1] = q.tishe; const k = s.id === 'veter' ? wind : all; const x = t - q.t; return 1 - (1 - k) * soft(x / down) * (1 - soft((x - hold) / up)) }
   share (s, t) { let k = this.lull(s, t); if (s.scene) for (const id of ['', s.id]) if (this.beds[id]) k *= this.along(this.beds[id], t); return k }
 
   // один раз и сейчас. У звука с местом второе число это место [x, y], у звука kind: 'vezde' номер записи с единицы: once('pushka', 2); без него берётся любая
   once (id, what) {
-    const s = this.list.find(q => q.id === id); if (!this.on || !s?.buf?.length || (all(s) && s.scene && s.scene !== this.act)) return false; const t = this.ctx.currentTime; const any = all(s)
+    const s = this.list.find(q => q.id === id); if (!this.on || !s?.buf?.length || (all(s) && !mine(s, this.act))) return false; const t = this.ctx.currentTime; const any = all(s)
     if (!any) { s.spot = what || s.spot || s.at[0]; s.jump = true; s.went = true } if (s.tishe) this.quiet = { t, tishe: s.tishe }
     let i = any && what ? Math.min(s.buf.length, what) - 1 : Math.floor(this.rnd() * s.buf.length); if (!(any && what) && s.buf.length > 1 && i === s.last) i = (i + 1) % s.buf.length; s.last = i
     s.busy = t + this.play(s, s.buf[i], t + 0.03, this.between(1 - (s.vary ?? 0.06), 1 + (s.vary ?? 0.06))); return true

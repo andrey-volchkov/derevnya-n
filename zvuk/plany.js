@@ -16,7 +16,13 @@ export const PLANS = {
   'proba-1873': { god: 'poezd', sec: 16, eye: [0, 0, 2, 0], plan: [{ t: 0, scene: null }, { t: 0.5, once: 'poezd-mimo' }] },
   'str-pole': { god: 1873, sec: 58, eye: [80, -10, 2, 270], plan: [{ t: 0, scene: 'str-pole', opt: solo }, { t: 0.3, once: 'pole-soha' }, { t: 14.5, once: 'pole-grachi' }, { t: 30.6, once: 'pole-zhavoronok' }, { t: 33.5, bed: 0.15, sec: 3.5 }, { t: 40, scene: null, opt: { sec: 8 } }] },
   'str-prutiki': { god: 1873, sec: 58, eye: [-54, 72, 2, 0], tiho: [33, 36], plan: [{ t: 0, scene: 'str-prutiki', opt: solo }, { t: 0.3, once: 'sad-topor' }, { t: 14.1, once: 'sad-kozy' }, { t: 21, once: 'sad-pchela' }, { t: 29, bed: 0.15, sec: 3.5 }, { t: 40, scene: null, opt: { sec: 8 } }] },
-  'str-pechi': { god: 1873, sec: 58, eye: [-66, -32, 2, 90], plan: [{ t: 0, scene: 'str-pechi', opt: solo }, { t: 0.3, once: 'pech-glina' }, { t: 6.9, once: 'pech-gusi' }, { t: 15.6, once: 'pech-ogon' }, { t: 31.2, once: 'pech-stena' }, { t: 34, bed: 0.15, sec: 3.5 }, { t: 40, scene: null, opt: { sec: 8 } }] }
+  'str-pechi': { god: 1873, sec: 58, eye: [-66, -32, 2, 90], plan: [{ t: 0, scene: 'str-pechi', opt: solo }, { t: 0.3, once: 'pech-glina' }, { t: 6.9, once: 'pech-gusi' }, { t: 15.6, once: 'pech-ogon' }, { t: 31.2, once: 'pech-stena' }, { t: 34, bed: 0.15, sec: 3.5 }, { t: 40, scene: null, opt: { sec: 8 } }] },
+  // 1886 год. Осень, метель и капель у трёх страниц одни и те же, секунды в сцене ставит сборка
+  'perehod-1886': { god: 1886, sec: 46, eye: [-20, -40, 60, 0], plan: [{ t: 0, scene: 'perehod' }, { t: 0.6, once: 'vecher' }, { t: 13, once: 'noch' }, { t: 27, once: 'petuhi' }, { t: 38, scene: null }] },
+  zhrebiy: { god: 1886, sec: 12, eye: [-9, 24, 2, 0], plan: [{ t: 0, scene: null }, { t: 1.5, once: 'zhrebiy' }] },
+  'str-roshcha': { god: 1886, sec: 62, eye: [-60, 50, 2, 280], plan: [{ t: 0, scene: 'str-roshcha', opt: solo }, { t: 0.3, once: 'osen' }, { t: 7.5, once: 'r-topory' }, { t: 14.5, once: 'r-derevo' }, { t: 18, once: 'metel' }, { t: 29, once: 'kapel' }, { t: 38, once: 'r-pole' }, { t: 41, bed: 0.15, sec: 3.5 }, { t: 46, scene: null, opt: { sec: 8 } }] },
+  'str-sklon': { god: 1886, sec: 62, eye: [-20, 30, 2, 270], tiho: [44, 46], plan: [{ t: 0, scene: 'str-sklon', opt: solo }, { t: 0.3, once: 'osen' }, { t: 7.5, once: 's-sruby' }, { t: 16, once: 'metel' }, { t: 25, once: 's-dveri' }, { t: 32.5, once: 'kapel' }, { t: 39.5, bed: 0, sec: 1.5 }, { t: 41.5, once: 's-osyp' }, { t: 47, scene: null, opt: { sec: 8 } }] },
+  'str-doroga': { god: 1886, sec: 62, eye: [90, -20, 2, 90], plan: [{ t: 0, scene: 'str-doroga', opt: solo }, { t: 0.3, once: 'osen' }, { t: 8, once: 'metel' }, { t: 17.5, once: 'd-sani' }, { t: 25.5, once: 'd-stuk' }, { t: 32, once: 'kapel' }, { t: 39.5, once: 'd-petuhi' }, { t: 41, bed: 0.15, sec: 3.5 }, { t: 47, scene: null, opt: { sec: 8 } }] }
 }
 
 // Запасной конец для каждой страницы: какие реплики чем заменить. Остальное то же

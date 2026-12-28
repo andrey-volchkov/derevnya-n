@@ -3225,6 +3225,425 @@
   ]
  },
  {
+  "file": "vecher",
+  "made": false,
+  "from": [
+   [
+    "felix.blume",
+    "https://freesound.org/s/163727/",
+    "CC0"
+   ],
+   [
+    "Suprasummun",
+    "https://freesound.org/s/180977/",
+    "CC0"
+   ],
+   [
+    "colo777",
+    "https://freesound.org/s/251426/",
+    "CC0"
+   ],
+   [
+    "kyles",
+    "https://freesound.org/s/51805/",
+    "CC0"
+   ],
+   [
+    "голоса Piper «denis» и «dmitri» (NabuCasa)",
+    "https://github.com/NabuCasa/voice-datasets",
+    "CC0"
+   ]
+  ]
+ },
+ {
+  "file": "noch",
+  "made": false,
+  "from": [
+   [
+    "djym",
+    "https://freesound.org/s/144028/",
+    "CC0"
+   ],
+   [
+    "Julien Matthey",
+    "https://freesound.org/s/167077/",
+    "CC0"
+   ],
+   [
+    "colo777",
+    "https://freesound.org/s/251426/",
+    "CC0"
+   ],
+   [
+    "kyles",
+    "https://freesound.org/s/51805/",
+    "CC0"
+   ]
+  ]
+ },
+ {
+  "file": "petuhi",
+  "made": false,
+  "from": [
+   [
+    "JarredGibb",
+    "https://freesound.org/s/233160/",
+    "CC0"
+   ],
+   [
+    "jsbarrett",
+    "https://freesound.org/s/200339/",
+    "CC0"
+   ],
+   [
+    "cclaretc",
+    "https://freesound.org/s/163288/",
+    "CC0"
+   ],
+   [
+    "signorvaso",
+    "https://freesound.org/s/154957/",
+    "CC0"
+   ],
+   [
+    "UnderlinedDesigns",
+    "https://freesound.org/s/191687/",
+    "CC0"
+   ]
+  ]
+ },
+ {
+  "file": "zhrebiy",
+  "made": false,
+  "from": [
+   [
+    "colo777",
+    "https://freesound.org/s/251426/",
+    "CC0"
+   ],
+   [
+    "mcroce",
+    "https://freesound.org/s/234335/",
+    "CC0"
+   ],
+   [
+    "Wildfire Games, игра 0 A.D.",
+    "https://www.wildfiregames.com/",
+    "CC BY-SA 3.0"
+   ]
+  ]
+ },
+ {
+  "file": "f-tesno",
+  "made": true,
+  "from": []
+ },
+ {
+  "file": "osen",
+  "made": true,
+  "from": [
+   [
+    "Wildfire Games, игра 0 A.D.",
+    "https://www.wildfiregames.com/",
+    "CC BY-SA 3.0"
+   ]
+  ]
+ },
+ {
+  "file": "zamelo",
+  "made": true,
+  "from": [
+   [
+    "Bosk1",
+    "https://freesound.org/s/217186/",
+    "CC BY 3.0"
+   ]
+  ]
+ },
+ {
+  "file": "kapel",
+  "made": false,
+  "from": [
+   [
+    "aesqe",
+    "https://freesound.org/s/39835/",
+    "CC BY 3.0"
+   ],
+   [
+    "soundbytez",
+    "https://freesound.org/s/108766/",
+    "CC BY 3.0"
+   ],
+   [
+    "inchadney",
+    "https://freesound.org/s/127890/",
+    "CC BY 3.0"
+   ],
+   [
+    "conleec",
+    "https://freesound.org/s/173865/",
+    "CC0"
+   ],
+   [
+    "inchadney",
+    "https://freesound.org/s/109231/",
+    "CC BY 3.0"
+   ],
+   [
+    "Q.K.",
+    "https://freesound.org/s/56233/",
+    "CC0"
+   ],
+   [
+    "Wildfire Games, игра 0 A.D.",
+    "https://www.wildfiregames.com/",
+    "CC BY-SA 3.0"
+   ]
+  ]
+ },
+ {
+  "file": "r-topory",
+  "made": false,
+  "from": [
+   [
+    "Wildfire Games, игра 0 A.D.",
+    "https://www.wildfiregames.com/",
+    "CC BY-SA 3.0"
+   ]
+  ]
+ },
+ {
+  "file": "r-derevo",
+  "made": false,
+  "from": [
+   [
+    "MentalSanityOff",
+    "https://freesound.org/s/218304/",
+    "CC0"
+   ],
+   [
+    "Wildfire Games, игра 0 A.D.",
+    "https://www.wildfiregames.com/",
+    "CC BY-SA 3.0"
+   ]
+  ]
+ },
+ {
+  "file": "r-pole",
+  "made": true,
+  "from": []
+ },
+ {
+  "file": "s-sruby",
+  "made": false,
+  "from": [
+   [
+    "colo777",
+    "https://freesound.org/s/251426/",
+    "CC0"
+   ],
+   [
+    "Wildfire Games, игра 0 A.D.",
+    "https://www.wildfiregames.com/",
+    "CC BY-SA 3.0"
+   ]
+  ]
+ },
+ {
+  "file": "s-dveri",
+  "made": false,
+  "from": [
+   [
+    "Suprasummun",
+    "https://freesound.org/s/180977/",
+    "CC0"
+   ],
+   [
+    "UnderlinedDesigns",
+    "https://freesound.org/s/191687/",
+    "CC0"
+   ],
+   [
+    "colo777",
+    "https://freesound.org/s/251426/",
+    "CC0"
+   ],
+   [
+    "Ryding",
+    "https://freesound.org/s/94343/",
+    "CC0"
+   ],
+   [
+    "soundmary",
+    "https://freesound.org/s/117627/",
+    "CC0"
+   ],
+   [
+    "MentalSanityOff",
+    "https://freesound.org/s/218304/",
+    "CC0"
+   ],
+   [
+    "AdamWayneGistarb",
+    "https://freesound.org/s/243025/",
+    "CC BY 3.0"
+   ],
+   [
+    "JohnsonBrandEditing",
+    "https://freesound.org/s/244310/",
+    "CC0"
+   ],
+   [
+    "kyles",
+    "https://freesound.org/s/51805/",
+    "CC0"
+   ]
+  ]
+ },
+ {
+  "file": "s-osyp",
+  "made": false,
+  "from": [
+   [
+    "soundmary",
+    "https://freesound.org/s/117627/",
+    "CC0"
+   ],
+   [
+    "Ryding",
+    "https://freesound.org/s/94344/",
+    "CC0"
+   ],
+   [
+    "Wildfire Games, игра 0 A.D.",
+    "https://www.wildfiregames.com/",
+    "CC BY-SA 3.0"
+   ]
+  ]
+ },
+ {
+  "file": "d-sani",
+  "made": true,
+  "from": [
+   [
+    "colo777",
+    "https://freesound.org/s/251426/",
+    "CC0"
+   ],
+   [
+    "kyles",
+    "https://freesound.org/s/51805/",
+    "CC0"
+   ],
+   [
+    "Wildfire Games, игра 0 A.D.",
+    "https://www.wildfiregames.com/",
+    "CC BY-SA 3.0"
+   ]
+  ]
+ },
+ {
+  "file": "d-stuk",
+  "made": false,
+  "from": [
+   [
+    "Wildfire Games, игра 0 A.D.",
+    "https://www.wildfiregames.com/",
+    "CC BY-SA 3.0"
+   ]
+  ]
+ },
+ {
+  "file": "d-petuhi",
+  "made": false,
+  "from": [
+   [
+    "jsbarrett",
+    "https://freesound.org/s/200339/",
+    "CC0"
+   ],
+   [
+    "signorvaso",
+    "https://freesound.org/s/154957/",
+    "CC0"
+   ],
+   [
+    "cclaretc",
+    "https://freesound.org/s/163288/",
+    "CC0"
+   ]
+  ]
+ },
+ {
+  "file": "listva-suhaya",
+  "made": true,
+  "from": [
+   [
+    "Wildfire Games, игра 0 A.D.",
+    "https://www.wildfiregames.com/",
+    "CC BY-SA 3.0"
+   ]
+  ]
+ },
+ {
+  "file": "cepy-1",
+  "made": false,
+  "from": [
+   [
+    "colo777",
+    "https://freesound.org/s/251426/",
+    "CC0"
+   ]
+  ]
+ },
+ {
+  "file": "cepy-2",
+  "made": false,
+  "from": [
+   [
+    "colo777",
+    "https://freesound.org/s/251426/",
+    "CC0"
+   ]
+  ]
+ },
+ {
+  "file": "galki",
+  "made": false,
+  "from": [
+   [
+    "aesqe",
+    "https://freesound.org/s/39835/",
+    "CC BY 3.0"
+   ],
+   [
+    "soundbytez",
+    "https://freesound.org/s/108766/",
+    "CC BY 3.0"
+   ],
+   [
+    "inchadney",
+    "https://freesound.org/s/127890/",
+    "CC BY 3.0"
+   ],
+   [
+    "conleec",
+    "https://freesound.org/s/173865/",
+    "CC0"
+   ],
+   [
+    "inchadney",
+    "https://freesound.org/s/109231/",
+    "CC BY 3.0"
+   ],
+   [
+    "Q.K.",
+    "https://freesound.org/s/56233/",
+    "CC0"
+   ]
+  ]
+ },
+ {
   "file": "chitaet",
   "made": false,
   "from": [
