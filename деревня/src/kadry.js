@@ -14,8 +14,8 @@ export class Kadry {
   constructor (app) { this.app = app; this.key = null; this.film = document.createElement('canvas'); this.film.id = 'was'; this.film.hidden = true; document.querySelector('#view').after(this.film); this.t = 0; this.left = 0; this.away = []; this.spare = new Vector3() }
   /** кадры этого года по порядку: [ключ, название] */
   get list () { const own = look(this.app.year).points || {}; return ROW.filter(k => k !== 'svoy' || own.svoy).map(k => [k, own[k]?.name || POINTS[k].name]) }
-  /** прежняя картина остаётся поверх новой и тает. Зовут сразу после app.draw: холст ещё не стёрт */
-  keep () { const { film, app } = this; const c = app.renderer.domElement; film.width = c.width; film.height = c.height; film.getContext('2d').drawImage(c, 0, 0); film.hidden = false; film.style.opacity = 1; film.style.scale = 1; this.t = 0; this.left = WAIT }
+  /** прежняя картина остаётся поверх новой и тает. Зовут сразу после app.draw: холст ещё не стёрт. melt: за сколько секунд; grow: насколько при этом растёт */
+  keep (melt = MELT, grow = 0.012) { const { film, app } = this; const c = app.renderer.domElement; film.width = c.width; film.height = c.height; film.getContext('2d').drawImage(c, 0, 0); film.hidden = false; film.style.opacity = 1; film.style.scale = 1; this.t = 0; this.left = WAIT; this.melt = melt; this.grow = grow }
   go (key, now = false) {
     const { app } = this; if (key === this.key && app.rig.base && !app.rig.glide) return; this.key = key; this.mark?.(key); if (now || app.calm) { app.rig.jump(key); app.lens(app.wide); this.clear(); return }
     app.draw(); this.keep(); app.rig.jump(key); app.lens(app.wide); this.clear()
@@ -36,7 +36,7 @@ export class Kadry {
   move (dt) {
     // камеру увели к вопросу или в фильм: спрятанные возвращаются по одному, когда на них не смотрят
     if (this.key === null && this.away.length) { const c = this.app.camera; this.away = this.away.filter(m => { const q = this.spare.copy(m.at || m.s); const far = q.distanceTo(c.position); q.project(c); if (far < 40 && q.z < 1 && Math.abs(q.x) < 1.15 && Math.abs(q.y) < 1.3) return true; m.off = false; return false }) }
-    if (this.film.hidden) return; if (this.left > 0) { this.left--; return } this.t += Math.min(dt, 0.06); const k = clamp(this.t / MELT); const e = k * k * (3 - 2 * k)
-    this.film.style.opacity = (1 - e).toFixed(3); this.film.style.scale = (1 + 0.012 * k).toFixed(4); if (k === 1) { this.film.hidden = true; this.film.width = this.film.height = 1 }
+    if (this.film.hidden) return; if (this.left > 0) { this.left--; return } this.t += Math.min(dt, 0.06); const k = clamp(this.t / this.melt); const e = k * k * (3 - 2 * k)
+    this.film.style.opacity = (1 - e).toFixed(3); this.film.style.scale = (1 + this.grow * k).toFixed(4); if (k === 1) { this.film.hidden = true; this.film.width = this.film.height = 1 }
   }
 }

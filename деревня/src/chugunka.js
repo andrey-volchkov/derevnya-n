@@ -112,7 +112,7 @@ export class Chugunka {
     } else {
       // апрель 1873-го: утро, которое к концу становится обычным днём этого года
       const d = smooth(...DAY, s); const { day } = this; const { air } = this.face; for (const n of NAMES) U[n].value.copy(tone(n, w)).lerp(day[n], d); for (const u of [U.uSkyD, U.uSkyE]) u.value.forEach((q, i) => q.copy(sky(i, w)).lerp(v.set(...air.day[i]), d))
-      U.uDawn.value.copy(sun()).lerp(U.uSun.value, d).normalize(); U.uLamp.value = (1 - smooth(0.25, 0.7, k)) * (1 - d) + day.uLamp * d; U.uMist.value.set(this.floor - 1, 3.2, 0.0009 * smooth(0.2, 0.8, k) * (1 - d), 0); app.view.heaven()
+      U.uDawn.value.copy(sun()).lerp(U.uSun.value, d).normalize(); U.uLamp.value = (1 - smooth(0.25, 0.7, k)) * (1 - d) + day.uLamp * d; const [z, h, m] = this.face.mist || [this.floor - 1, 3.2, 0]; U.uMist.value.set(this.floor - 1 + (z + 1 - this.floor) * d, 3.2 + (h - 3.2) * d, 0.0009 * smooth(0.2, 0.8, k) * (1 - d) + m * d, 0); app.view.heaven()
     }
     this.k0 = k; const { u } = this.train; for (const [n, [a, b]] of Object.entries(TINT)) u[n].value.set(...a).lerp(v.set(...b), k); u.uFront.value = s < 0 ? -400 : (s - HERE) * PACE; u.uShut.value = clamp(this.app.meter.ms * 0.0008, 1 / 68, 1 / 22); u.uDust.value = 0.19; u.uWind.value = 0.25 * smooth(HERE - 1, HERE - 0.1, s) + 0.75 * smooth(HERE - 0.15, HERE + 0.25, s) * (1 - smooth(GONE - 0.1, GONE + 1.4, s)); u.uGlow.value.set(6.8, 0.55 * (0.8 + 0.2 * Math.sin(this.age * 23)) * (1 - 0.5 * k), 1 - 0.6 * k, 0)
   }
@@ -137,7 +137,7 @@ export class Chugunka {
 
   // год встаёт в утреннем небе и тает, когда камера вот-вот тронется
   write (s) { if (!this.sign) return; const { u } = this.sign; u.uLit.value = smooth(SIGN, SIGN + 1.5, s); u.uGo.value = Math.max(0.3 * (1 - smooth(SIGN, SIGN + 1.8, s)), clamp((s - MELT) / (END - 0.2 - MELT))) }
-  finish () { const { app } = this; this.sign?.gone(); U.uMist.value.z = 0; U.uDawn.value.copy(U.uSun.value); U.uSkyE.value.forEach((q, i) => q.set(...this.face.air.eve[i])); app.view.heaven(); app.lens(LENS); app.rig.put(...NASYP.map(p => app.kino.spot(p))); app.both = new Nasyp(app, this.train); document.body.classList.remove('up', 'leap') }
+  finish () { const { app } = this; this.sign?.gone(); U.uMist.value.set(...(this.face.mist || [0, 1, 0]), 0); U.uDawn.value.copy(U.uSun.value); U.uSkyE.value.forEach((q, i) => q.set(...this.face.air.eve[i])); app.view.heaven(); app.lens(LENS); app.rig.put(...NASYP.map(p => app.kino.spot(p))); app.both = new Nasyp(app, this.train); document.body.classList.remove('up', 'leap') }
 }
 const angles = d => [Math.atan2(d.x, -d.z), Math.asin(d.y)]
 const v = V(0, 0, 0); const w = V(0, 0, 0); const aim = V(0, 0, 0)

@@ -1,5 +1,5 @@
 // Деревня одного года, собранная из списка построек и карты, в утверждённом виде «ожившая живопись».
-import { T, U, V, Dabs, LAY, Pass, TRI, clamp, col, data, depth, full, lin, links, mat, mirror, programs, rng, shadowMap, still, sunDir, target, tex } from './core.js'
+import { T, U, V, Dabs, LAY, Pass, TIP, TRI, clamp, col, data, depth, full, lin, links, mat, mirror, programs, rng, shadowMap, still, sunDir, target, tex } from './core.js'
 import { Land, LAND, SOFT } from './land.js'
 import { Crowns, SKY, Wattle, fluff, leafPaint, leafShade, meadow, naked, ripples, roof, setMat, sky, smoke, snowfall } from './strokes.js'
 import { look as lookOf } from './years.js'
@@ -57,6 +57,12 @@ export const SOLID_F = '\n#ifdef HOLE\nuniform vec4 uHole, uHoleN;\n#endif\n#ifd
     float r = length(vU), old = vn(vP.xz * 1.9 + vP.y * 2.7), w = atan(vU.y, vU.x), turn = vn(vec2(w * 1.4 + old * 9., old * 7.)); a = mix(vec3(.235, .195, .155), vec3(.36, .285, .20), old) * (.86 + .3 * k.r);
     a *= 1. - near * .30 * smoothstep(.1, .9, sin((r + turn * .012) * 390.)) * smoothstep(.012, .03, r); a *= 1. - .55 * near * smoothstep(.80, .93, vn(vec2(w * 3.2 + old * 40., r * 5.))) * smoothstep(.012, .05, r); a *= 1. - .62 * smoothstep(.088, .110, r + (turn - .5) * .014);
   }
+  // дощатый фронтон: доски стоймя, каждая выгорела по-своему, между ними щели, под коньком слуховое оконце. vU здесь метры от середины и от низа
+  if (m == 7) {
+    float px = max(fwidth(vU.x), 1e-4), w = .24, b = floor(vU.x / w), e = (.5 - abs(fract(vU.x / w) - .5)) * w, h = h21(vec2(b, floor(vP.y * .1) + 3.)); vec3 t = vec3(vn(vec2(vU.x * 34. + b * 7., vU.y * 1.3)), vn(vec2(vU.x * 9. + b * 3., vU.y * .8 + 5.)), 0.);
+    a *= (.62 + .62 * h) * (1. + (t.x - .5) * .38 + (t.y - .5) * .40); a = mix(a, a * vec3(1.16, .98, .80), step(.72, fract(h * 7.3))); a *= 1. - .62 * (1. - smoothstep(.008, .008 + max(.016, px), e)) * min(1., .05 / px); a *= mix(1., .62, smoothstep(.40, .0, vU.y));
+    vec2 d = abs(vU - vec2(0., .74)) - vec2(.27, .30); float o = max(d.x, d.y); a = mix(a, vec3(.30, .255, .20) * (.8 + .4 * t.x), 1. - smoothstep(.085, .085 + px, o)); a = mix(a, vec3(.020, .017, .016), 1. - smoothstep(.0, px, o));
+  }
   // крашеное дерево: краска выгорела и облезла, кое-где видно серую доску
   if (near > .01 && m == 6) { float peel = vn(vU * vec2(5., 38.)) * .6 + k.g * .55; a = mix(a, vec3(dot(a, vec3(.33))), .22) * (.80 + .4 * k.r); a = mix(a, vec3(.27, .24, .20), near * .75 * smoothstep(.70, .84, peel)); }
   // снег лежит на всём, что смотрит вверх и открыто небу
@@ -66,10 +72,10 @@ export const SOLID_F = '\n#ifdef HOLE\nuniform vec4 uHole, uHoleN;\n#endif\n#ifd
   if (m == 4 && uLamp > .001 && abs(n.y) < .5) c = mix(c, vec3(1., .70, .30) * (.82 + .3 * k.g), uLamp);      // в избах зажгли лучину
   o = vec4(c, 1.); }`
 // то, что повторяется много раз: фигуры, стволы, сердцевины крон. iT место и рост, iR поворот
-const HERD = 'in vec4 iT; in vec2 iR; vec3 turn(vec3 p) { return vec3(p.x * iR.x + p.z * iR.y, p.y, p.z * iR.x - p.x * iR.y); }'
+const HERD = TIP + 'in vec4 iT; in vec2 iR; vec3 turn(vec3 p) { return vec3(p.x * iR.x + p.z * iR.y, p.y, p.z * iR.x - p.x * iR.y); }'
 const FOLK_V = HERD + 'in vec3 position; in vec4 aN, aC; out vec3 vP, vN, vC; out vec2 vU; out float vA, vK; void main() { vP = turn(position) * iT.w + iT.xyz; vN = turn(aN.xyz); vC = toLin(aC.rgb) * 1.25; vA = 1.; vU = vec2(0.); vK = 0.; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }'
-const WOOD_V = HERD + 'in vec3 position; in vec4 aN; in vec2 aA; uniform vec3 uBark; uniform float uBirch; out vec3 vP, vN, vC; out vec2 vU; out float vA, vK; void main() { vP = turn(position) * iT.w + iT.xyz; vN = turn(aN.xyz); vU = vec2(position.y * 1.6, atan(aN.x, aN.z) * .30); vK = 1. - uBirch; float s = step(.62, vn(vec2(position.y * 3.1, atan(aN.x, aN.z) * 1.4))) * uBirch; vC = uBark * (.7 + .6 * aA.x) * (1. - .75 * s); vA = aA.y * .8; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }'
-const CORE_V = HERD + 'in vec3 position; in vec4 aN; uniform vec3 uTone; out vec3 vP, vN, vC; out float vA; void main() { vP = turn(position) * .93 * iT.w + iT.xyz; vN = turn(aN.xyz); vC = uTone; vA = 1.; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }'
+const WOOD_V = HERD + 'in vec3 position; in vec4 aN; in vec2 aA; uniform vec3 uBark; uniform float uBirch; out vec3 vP, vN, vC; out vec2 vU; out float vA, vK; void main() { vP = tip(turn(position) * iT.w + iT.xyz, iT.xyz); vN = tip(turn(aN.xyz) + iT.xyz, iT.xyz) - iT.xyz; vU = vec2(position.y * 1.6, atan(aN.x, aN.z) * .30); vK = 1. - uBirch; float s = step(.62, vn(vec2(position.y * 3.1, atan(aN.x, aN.z) * 1.4))) * uBirch; vC = uBark * (.7 + .6 * aA.x) * (1. - .75 * s); vA = aA.y * .8; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }'
+const CORE_V = HERD + 'in vec3 position; in vec4 aN; uniform vec3 uTone; out vec3 vP, vN, vC; out float vA; void main() { vP = tip(turn(position) * .93 * iT.w + iT.xyz, iT.xyz); vN = tip(turn(aN.xyz) + iT.xyz, iT.xyz) - iT.xyz; vC = uTone; vA = 1.; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }'
 const CORE_F = 'in vec3 vP, vN, vC; in float vA; out vec4 o;\n#ifdef SHED\nuniform float uShed;\n#endif\nvoid main() {' + CLIP + '\nif (distance(vP, uEye) < 2.8) discard;\n#ifdef SHED\nif (vn(vec2(vP.x * 1.3 + vP.y, vP.z * 1.3 - vP.y * .7) * 1.7) < uShed * 1.2 - .1) discard;\n#endif\nvec3 n = normalize(vN), k = texture(uDaub, vec2(vP.x + vP.z, vP.y) / 6.).rgb; o = vec4(paint(vC, n, sunAt(vP + n * .5) * .55 * cloud(vP.xz), .62, k.rb, vP), 1.); }'
 const POND_V = 'in vec3 position; out vec3 vP; out vec4 vQ; void main() { vP = position; vQ = projectionMatrix * viewMatrix * vec4(position, 1.); gl_Position = vQ; }'
 const POND_F = 'in vec3 vP; in vec4 vQ; out vec4 o; uniform sampler2D uMirror; uniform vec3 uDeep; void main() { vec2 u = vQ.xy / vQ.w * .5 + .5; vec3 k = daub(vP.xz * vec2(.35, 1.), distance(vP, uEye)), E = normalize(uEye - vP), r = vec3(0.); float still = 1. - uCalm * .72; for (int i = -2; i <= 2; i++) r += textureLod(uMirror, clamp(u + vec2((k.r - .5) * .012 * still, (float(i) * .009 + (k.b - .5) * .03) * still), .004, .996), 0.).rgb; o = vec4(mix(uDeep, r / 5., mix(mix(.42, .74, uCalm), mix(.92, .96, uCalm), pow(1. - sat(E.y), 3.))) * (.90 + .16 * mix(k.g, .5, uCalm * .6)), 1.); if (uMoist > 0.) o.rgb = mix(o.rgb, toS(curve(airy(-E))), mistTo(-E, distance(vP, uEye))); }'
@@ -125,6 +131,18 @@ const MOOR = [-0.6, 6.4]
 function moor (pk) {
   const o = pk.head.objects.find(o => o.id === 'общее -1 -2'); if (!o || o.moored) return; o.moored = true; o.at = [o.at[0] + MOOR[0], o.at[1], o.at[2] - MOOR[1]]; const q = pk.head.objects.find(o => o.id === 'н3-1'); if (!q) return
   const P = pk.arr(q.id + '.p'); const a = pk.head[q.id + '.p'].c; const g = q.solid.half / 32767; const [x0, z0] = [0, 2].map(i => q.solid.mid[i] + q.at[i]); for (let i = 0; i < P.length; i += a) { const x = P[i] * g + x0; const z = P[i + 2] * g + z0; if (x > -34 && x < -31.5 && z > 62.5 && z < 64.5) { P[i] += Math.round(MOOR[0] / g); P[i + 2] -= Math.round(MOOR[1] / g) } }
+}
+// треугольник под дощатой крышей на карте гладкий и рыжий, как из картона. Находим его, говорим краске, что это доски (m == 7), и меряем его в метрах: от середины и от низа
+const BOARD = [132, 119, 101]
+function fronton (pk, o) {
+  const k = o.id; const [P, N, C, W, I] = ['p', 'n', 'c', 'u', 'i'].map(n => pk.arr(`${k}.${n}`)); if (pk.head[k + '.p'].boards) return; pk.head[k + '.p'].boards = true; const g = o.solid.half / 32767; const [a, b] = [pk.head[k + '.p'].c, pk.head[k + '.n'].c]; const at = i => [P[i * a] * g, P[i * a + 1] * g, P[i * a + 2] * g]
+  for (let i = 0; i < o.solid.n[0] * 3; i += 3) {
+    const t = I[i]; if (P[t * a + 3] !== 1000 || Math.abs(N[t * b + 1]) > 9) continue; const ids = [t, I[i + 1], I[i + 2]].sort((x, y) => P[x * a + 1] - P[y * a + 1]); const [p, q, r] = ids.map(at); const wide = Math.hypot(q[0] - p[0], q[2] - p[2]); const tall = r[1] - p[1]
+    if (Math.abs(p[1] - q[1]) > 0.06 || wide < 2.2 || wide > 10 || tall < 0.8 || Math.hypot((p[0] + q[0]) / 2 - r[0], (p[2] + q[2]) / 2 - r[2]) > 0.15) continue
+    ids.forEach((v, j) => { P[v * a + 3] = 7000; W[v * 2] = [-250, 250, 0][j] * wide; W[v * 2 + 1] = j === 2 ? tall * 500 : 0; BOARD.forEach((c, n) => { C[v * 4 + n] = c }) })
+    // конёк над ним был того же рыжего дерева
+    for (let v = 0; v < C.length / 4; v++) if (P[v * a + 3] === 1000 && C[v * 4] > C[v * 4 + 2] * 1.7 && Math.abs(P[v * a + 1] * g - r[1]) < 0.45) BOARD.forEach((c, n) => { C[v * 4 + n] = c * 0.72 })
+  }
 }
 // окна постройки: собираем точки стекла в кучки. Возвращает [{ at, n }], метры браузера, n: куда окно смотрит
 function panes (pk, o) {
@@ -207,7 +225,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
   const looks = new Map(); const show = id => { const [what] = id.split('/'); for (const [k, l] of looks) if (k.split('/')[0] === what) for (const m of l) m.visible = k === id }
   let turn = 0; for (const o of [...here.map(r => model.get(r.id)).filter(Boolean), ...pk.head.objects.filter(o => o.id.includes('/') || o.id.startsWith('общее'))]) {
     if (++turn % 6 === 0) await rest()
-    const key = o.id; if (o.solid) { const g = geometry(pk, key + '.', { aC: key + '.c', aU: key + '.u' }); g.boundingSphere = new T.Sphere(V(0, 0, 0), 1.74); if (life) alive(g, o); const l = stand(g, o, !key.includes('/') || standing(year).includes(key)); if (key.includes('/')) looks.set(key, l) }
+    const key = o.id; if (o.solid) { fronton(pk, o); const g = geometry(pk, key + '.', { aC: key + '.c', aU: key + '.u' }); g.boundingSphere = new T.Sphere(V(0, 0, 0), 1.74); if (life) alive(g, o); const l = stand(g, o, !key.includes('/') || standing(year).includes(key)); if (key.includes('/')) looks.set(key, l) }
     if (o.straw) { const r = roof(pk, key, o); roofs.push(r); add(...part('дома', [r.m])); looks.get(key)?.push(r.m) }
   }
   if (looks.size) for (const id of standing(year)) show(id)
@@ -358,7 +376,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     async bring (more, pause) {
       const yards = new Map(); const near = (x, y) => yards.get(more.head.boxes.reduce((a, b) => Math.hypot(b[1] - x, b[2] - y) < Math.hypot(a[1] - x, a[2] - y) ? b : a).at(-1)); const { fence: wattle, smoke: puffs, trees, objects } = more.head
       for (const o of objects) {
-        const id = o.id.split('/')[1]; const lamp = { value: 0 }; const from = shade.children.length; const g = geometry(more, o.id + '.', { aC: o.id + '.c', aU: o.id + '.u' }); g.boundingSphere = new T.Sphere(V(0, 0, 0), 1.74); const all = stand(g, o, true, mat(SOLID_V, SOLID_F, { uniforms: { uLamp: lamp } })); if (o.straw) { const r = roof(more, o.id, o); roofs.push(r); add(...part('дома', [r.m])); all.push(r.m) }
+        const id = o.id.split('/')[1]; const lamp = { value: 0 }; const from = shade.children.length; fronton(more, o); const g = geometry(more, o.id + '.', { aC: o.id + '.c', aU: o.id + '.u' }); g.boundingSphere = new T.Sphere(V(0, 0, 0), 1.74); const all = stand(g, o, true, mat(SOLID_V, SOLID_F, { uniforms: { uLamp: lamp } })); if (o.straw) { const r = roof(more, o.id, o); roofs.push(r); add(...part('дома', [r.m])); all.push(r.m) }
         yards.set(id, { id, at: V(...o.solid.mid.map((c, i) => c + o.at[i])), lamp, all, dark: shade.children.slice(from), panes: panes(more, o), trees: [], smoke: null }); await pause()
       }
       for (const y of yards.values()) {

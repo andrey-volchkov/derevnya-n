@@ -1,8 +1,8 @@
 // Заколоченная изба: из 1886 года в август 1898-го. Крайняя изба, чьи хозяева уехали в Сибирь, стоит с забитым окном, на закате сквозь щели бьёт свет. Камера подходит, протискивается под сорвавшейся доской в пустую тёмную комнату,
-// и пока она идёт к другому окну, по полу и печи год за годом проходят полосы солнца. Потом доски падают, и из окна видно жатву.
+// и пока она идёт к другому окну, проходят одни сутки: закат гаснет, по полу ползёт лунный свет, светает, солнце входит в окно сверху и клонится к вечеру. Потом доски падают, и из окна видно жатву под тем же вечерним солнцем.
 // Держится только на том, что есть при любых ответах: изба з9 пуста с 1887 года и стоит забитой и в 1898-м (veshchi.js, NAILED). Темнота здесь это сама комната, поверх кадра ничего не лежит.
 // Комната одна на оба года (prep/veshchi.py, izba_pustaya): сперва она внутри избы, а когда новый год собран, её переносят к полю, и второе окно открывается уже туда. Пока камера внутри, рисуется только комната, поэтому новый год собирается без заминок.
-// Не успел собраться: по полу проходят лишние годы, камера ждёт.
+// Не успел собраться: камера ждёт, солнце почти стоит, в лучах плывёт пыль.
 //   PAIRS['1886-1898'] = { by: 'izba' } в perehod.js
 import { T, U, V, dressed, garb, mat, programs, smooth, still, twin, wear } from './core.js'
 import { EMPTY } from './chas.js'
@@ -11,6 +11,7 @@ import { Piece } from './podvizh.js'
 import { KINO } from './siyanie.js'
 import { NAILED } from './veshchi.js'
 import { SOLID_F } from './village.js'
+import { Techenie } from './techenie.js'
 import { look } from './years.js'
 
 // Секунды. IN: камера в комнате, снаружи ничего не видно; HOLD: здесь ждём новый год; FALL: падает первая доска; OUT: камера в окне; END: конец
@@ -28,9 +29,14 @@ const WAY = [
 const DOOR = -0.22      // плоскость первого окна
 const BOARDS = [[-0.41, 0.012, 'doska_a', 0.082], [-0.205, -0.02, 'doska_b', 0.087], [0.005, 0.016, 'doska_a', 0.082], [0.21, -0.012, 'doska_b', 0.087], [0.415, 0.02, 'doska_a', 0.082]]
 
-// Свет во втором окне: сколько секунд длится год, как высоко стоит солнце, какого оно цвета
-const GOLD = [6.6, 3.9, 1.5]; const SUNSET = { az: 7, el: 6, k: 1, c: [6.4, 3.1, 1.0] }; const HARVEST = { az: 26, el: 9, k: 1, c: GOLD }
-const YEARS = [[1.9, 34, [6.2, 3.6, 1.6]], [1.5, 19, [3.0, 3.7, 4.9]], [1.4, 40, [5.6, 4.7, 2.7]], [1.25, 46, GOLD], [1.15, 30, [6.2, 3.3, 1.3]], [1.1, 20, [3.0, 3.7, 4.9]]]; const DUSK_AT = [10.4, 11.3]
+// Свет во втором окне, одни сутки подряд, секунды те же, что у камеры. az вправо от того, куда смотрим, el над землёй, k сила луча; c его цвет, sky светлота неба за досками. Окно смотрит на запад: утром в нём только серый рассвет, солнце приходит сверху после полудня.
+// С места на место (закат, луна, солнце) свет переставляем, пока k = 0. Последняя строка это вечер жатвы, доски падают уже при нём
+const DAY = [
+  [0, 7, 6, 1, [6.4, 3.1, 1.0], [1, 0.66, 0.34]], [9.4, 7, 5, 1, [6.4, 3.1, 1.0], [1, 0.62, 0.30]], [12.2, 8, 1.5, 0, [5.2, 1.7, 0.7], [0.20, 0.14, 0.22]],
+  [12.3, -13, 33, 0, [2.3, 3.0, 4.2], [0.19, 0.14, 0.22]], [13.6, -9, 31, 0.44, [2.3, 3.0, 4.2], [0.17, 0.20, 0.28]], [15.1, -4, 28.5, 0, [2.3, 3.0, 4.2], [0.36, 0.38, 0.44]],
+  [15.2, -30, 45, 0, [5.0, 4.5, 3.5], [0.38, 0.40, 0.45]], [17.0, -15, 37, 0.85, [5.4, 4.6, 3.2], [0.98, 0.92, 0.80]], [19.2, 13, 19, 1, [6.2, 4.2, 2.0], [1, 0.80, 0.52]], [21.2, 26, 9, 1, [6.6, 3.9, 1.5], [1, 0.72, 0.39]]
+]
+const SUTKI = new Techenie(DAY.map(([t, az, el, k, c, sky]) => [t, { uShade: [az, el, k], c, sky }]))      // под именем uShade течение ведёт числа как есть, без поправки на глаз
 
 const PUT = 'uniform mat4 uPut; vec3 spot(vec3 p) { return (uPut * vec4(p, 1.)).xyz; } vec3 way(vec3 p) { return mat3(uPut) * p; }'
 // за окном так светло, что вместо улицы видно одно сияние. Доска падает, глаз привыкает, и сияние расходится
@@ -85,19 +91,19 @@ class Komnata {
   /** доски там, где они сейчас висят */
   nail () { const { f, l, u } = this; this.boards.forEach((b, i) => { const c = Math.cos(b.a); const s = Math.sin(b.a); const L = V(0, 0, 0).addScaledVector(l, c).addScaledVector(UP, s); const N = V(0, 0, 0).addScaledVector(l, -s).addScaledVector(UP, c); b.q.pose(this.spot(D + 0.19 + b.out, b.y, MID + b.z), f, L, N); u.uDoski.value[i].set(b.y, b.z, b.a, b.z < -1.4 ? 0 : BOARDS[i][3]) }) }
   /** солнце: az вправо от того, куда смотрим, el над землёй, k сила, c цвет; open: насколько окно открыто */
-  shine ({ az, el, k, c }, open) {
+  shine ({ az, el, k, c, sky }, open) {
     const { u, f, l } = this; const a = az * RAD; const e = el * RAD; const S = u.uSun.value.set(0, Math.sin(e), 0).addScaledVector(f, Math.cos(e) * Math.cos(a)).addScaledVector(l, -Math.cos(e) * Math.sin(a)); u.uSunC.value.set(...c).multiplyScalar(k); const top = Math.max(...c); const hue = c.map(x => x / top); const cold = 0.6 + 0.4 * (1 - k)
-    u.uSkyC.value.set(0.075 * cold + 0.09 * k * hue[0], 0.085 * cold + 0.09 * k * hue[1], 0.130 * cold + 0.09 * k * hue[2]); u.uLowC.value.set(0.045 + 0.20 * k * hue[0], 0.046 + 0.18 * k * hue[1], 0.060 + 0.15 * k * hue[2])
+    u.uSkyC.value.set(0.070 * cold + 0.08 * k * hue[0] + 0.10 * sky[0], 0.080 * cold + 0.08 * k * hue[1] + 0.10 * sky[1], 0.125 * cold + 0.08 * k * hue[2] + 0.10 * sky[2]); u.uLowC.value.set(0.040 + 0.18 * k * hue[0] + 0.05 * sky[0], 0.041 + 0.16 * k * hue[1] + 0.05 * sky[1], 0.056 + 0.13 * k * hue[2] + 0.05 * sky[2])
     // куда упал свет, оттуда комнату и освещает: пол, печь или стена
     const w = V(0, 0, 0).copy(u.uOkno.value); const n = Math.cos(e) * Math.cos(a); const side = Math.abs(Math.cos(e) * Math.sin(a)); const t = Math.min((MID - 0.1) / Math.max(S.y, 0.02), (D - 0.5) / n, 2.0 / Math.max(side, 0.02)); const P = w.addScaledVector(S, -t); u.uFireP.value[0].set(P.x, P.y + 0.25, P.z, k * (0.22 + 0.60 * open)); u.uFireC.value[0].set(c[0] * 0.24, c[1] * 0.20, c[2] * 0.17)
-    const q = this.spot(D - 0.35, 0, MID); u.uFireP.value[1].set(q.x, q.y, q.z, (0.05 + 0.28 * open) * (0.25 + 0.75 * k)); u.uFireC.value[1].set(...hue); u.uCard.value.set(Math.min(1, hue[0] * 0.98 * (0.30 + 0.78 * k) + 0.02), Math.min(1, (hue[1] * 0.55 + 0.38) * (0.32 + 0.70 * k)), Math.min(1, (hue[2] * 0.62 + 0.24) * (0.40 + 0.62 * k)), u.uCard.value.w); u.uAir.value.set(hue[0], hue[1], hue[2], k * (0.30 + 0.45 * open)); u.uRays2.value = k
+    const lum = Math.max(...sky); const q = this.spot(D - 0.35, 0, MID); u.uFireP.value[1].set(q.x, q.y, q.z, 0.06 + 0.10 * lum + 0.22 * open); u.uFireC.value[1].set(...sky); u.uCard.value.set(...sky, u.uCard.value.w); u.uAir.value.set(hue[0], hue[1], hue[2], Math.max(k, 0.35 * lum * (1 - k)) * (0.30 + 0.45 * open)); u.uRays2.value = k
   }
   gone () { for (const q of [this.room, ...this.boards.map(b => b.q)]) q.gone(); for (const m of this.meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose() } }
 }
 
 export class Izba {
   constructor (app, year) {
-    const { view, camera } = app; this.app = app; this.year = year; this.face = look(year); this.t = 0; this.sun = 0; this.age = 0; this.rate = 1; this.place = null; this.fell = false; this.lens0 = app.angle || 40; this.near0 = camera.near; this.cues = [[0.5, 'izba'], [FALL - 0.15, 'doska'], [23, 'zhatva']]
+    const { view, camera } = app; this.app = app; this.year = year; this.face = look(year); this.t = 0; this.wait = 0; this.age = 0; this.rate = 1; this.place = null; this.fell = false; this.lens0 = app.angle || 40; this.near0 = camera.near; this.cues = [[0.5, 'izba'], [FALL - 0.15, 'doska'], [23, 'zhatva']]
     // прежний кадр тает, под ним уже изба на закате (kadry.js). Пока видеокарта собирает комнату, он стоит
     app.draw(); app.kadry.keep(); app.kadry.left = 1e9; app.kino.back(); this.old = { view, garb: garb() }; wear(twin(this.old.garb)); view.empty = true; if (app.teams) app.teams.hush = true; const { story } = app; for (const q of [story?.voz, story?.hat, ...story?.carts || []]) q?.hide?.()
     const room = this.room = new Komnata(app.goods); this.stand(HOME, view.scene); this.mist = U.uMist.value.clone(); U.uMist.value.set(0, 1, 0, 0)
@@ -111,10 +117,10 @@ export class Izba {
   stand (q, scene) { const { land } = this.app; const [x, y] = q.at; const a = q.deg * RAD; const back = q.far ? D : 0; this.room.put(scene, V(x - Math.cos(a) * back, (q.flat ? q.h : land.height(x, -y) + q.h) - MID, -(y - Math.sin(a) * back)), q.deg) }
 
   move (dt) {
-    if (!this.set) return true; const { app } = this; dt = Math.min(dt, 0.05); this.age += dt; const was = this.t; let t = was + dt * this.rate; if (!this.new && t > HOLD) t = Math.max(was, HOLD); this.t = t = Math.min(t, END)
+    if (!this.set) return true; const { app } = this; dt = Math.min(dt, 0.05); this.age += dt; const was = this.t; let t = was + dt * this.rate; if (!this.new && t > HOLD) { t = Math.max(was, HOLD); this.wait += dt } this.t = t = Math.min(t, END)
     if (was < IN && t >= IN) this.build(); if (this.here && !this.new) this.swap(); if (t > FALL - 0.05) this.wide = true; if (!this.fell && t >= FALL) { this.fell = true; app.music?.(this.year, 'down') }
     while (this.cues.length && t >= this.cues[0][0]) { const { zvuk } = app; if (zvuk?.on && zvuk.once(this.cues[0][1]) === false && t < this.cues[0][0] + 3) break; this.cues.shift() }
-    this.look(t); this.light(t, dt * this.rate); this.drop(t); this.write(t); if (t < END) return true; this.finish(); return false
+    this.look(t); this.light(t); this.drop(t); this.write(t); if (t < END) return true; this.finish(); return false
   }
 
   // ---------------------------------------------------------------- взгляд
@@ -124,19 +130,16 @@ export class Izba {
   }
 
   // ---------------------------------------------------------------- свет сквозь щели
-  light (t, dt = 0) {
-    const { room } = this; let s; const [a, b] = DUSK_AT; const open = this.fell ? smooth(FALL, FALL + 0.65, t) : 0
-    if (t < b) s = { ...SUNSET, el: SUNSET.el - 5 * smooth(a - 2, b, t), k: 1 - smooth(a, b, t) }
-    else { this.sun += dt; let u = this.sun; let i = 0; while (u > YEARS[i % YEARS.length][0]) u -= YEARS[i++ % YEARS.length][0]; const [sec, high, c] = YEARS[i % YEARS.length]; u /= sec; const low = smooth(0.5, 1, u); s = { az: -46 + 84 * u, el: 5 + high * (1 - u) ** 0.8, k: smooth(0, 0.18, u) * (1 - smooth(0.80, 1, u)), c: [c[0], c[1] * (1 - 0.34 * low), c[2] * (1 - 0.55 * low)] }
-      // последний год доходит до жатвы и остаётся
-      if (t > HOLD || this.last) { this.last ??= { ...s, t }; const e = smooth(0, 1.0, t - this.last.t); s = e < 0.35 ? { ...this.last, k: this.last.k * (1 - e / 0.35) } : { ...HARVEST, az: HARVEST.az - 20 * (1 - e), k: (e - 0.35) / 0.65 } } }
+  light (t) {
+    // ждём новый год: камера стоит, а солнце ещё чуть-чуть опускается, всё медленнее. Доедет вместе с досками
+    const { room } = this; const late = 0.6 * (1 - Math.exp(-this.wait / 9)); const at = SUTKI.at(t + late * (1 - smooth(HOLD, HOLD + 1.6, t))); const [az, el, k] = at.uShade; const s = { az, el, k, c: at.c, sky: at.sky }; const open = this.fell ? smooth(FALL, FALL + 0.65, t) : 0
     room.shine(s, open); room.u.uCard.value.w = 1 - smooth(FALL + 0.35, FALL + 1.7, t); this.k = s.k; const q = rail(t)[0]; const out = 1 - smooth(D - 2.6, D - 0.7, q); room.u.uAir.value.w *= out; room.u.uRays2.value *= (1 - 0.70 * open) * (0.45 + 0.55 * out);      // окно открылось: лучей втрое больше, каждый слабее, иначе всё сливается в жёлтое
     this.bloom = (0.30 + 0.30 * s.k) * smooth(-14, -4, q) * (1 - 0.6 * open) * (1 - smooth(D - 1, D + 2, q))
   }
 
   // ---------------------------------------------------------------- доски. Одна за двенадцать лет повисла сама, две падают на глазах: срываются с одного гвоздя, качнутся на другом и летят вниз
   drop (t) {
-    const { boards } = this.room; const sag = smooth(0, 0.5, this.sun - 3.6); const b0 = boards[0]; const N = 0.44; hang(b0, BOARDS[0][0], BOARDS[0][1] - 0.13 * sag, -N)
+    const { boards } = this.room; const sag = smooth(15.6, 17.0, t); const b0 = boards[0]; const N = 0.44; hang(b0, BOARDS[0][0], BOARDS[0][1] - 0.13 * sag, -N)
     for (const [i, at, side] of [[2, FALL, 1], [1, FALL + 0.42, -1]]) { const b = boards[i]; const s = t - at; if (s <= 0) continue; const swing = Math.min(s, 0.62); const a = BOARDS[i][1] - side * 1.35 * (swing / 0.62) ** 2; hang(b, BOARDS[i][0], a, side * N); const f = s - 0.62; if (f > 0) { b.z -= 0.5 * f + 4.9 * f * f; b.a -= side * f * 2.2; b.out = 0.10 * f } }
     this.room.nail()
   }

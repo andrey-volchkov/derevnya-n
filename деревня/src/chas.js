@@ -43,6 +43,7 @@ export class Chas {
   /** зажечь заранее всё, что нужно видеокарте, пока зритель думает над ответом */
   async ready () { if (!this.on || !this.face.kino.eve?.ogni || this.ogni) return; const { app } = this; const { ogni } = this.face.kino.eve; this.ogni = new Ogni(app.view, { ...LAMPS, force: LAMPS.force * (ogni === true ? 1 : ogni) }); this.homes = this.ogni.houses.filter(h => !/церковь/.test(h.id) && !(app.year >= GONE && EMPTY.test(h.id))).map((h, i) => ({ h, k: 0, on: 0.4 + 11 * seed(i + 3), most: 0.62 + 0.38 * seed(i * 3 + 1) })); await programs(app.renderer, this.ogni.meshes, app.scene, app.camera) }
   lamps (dt, e) {
+    if (this.hush) return      // огни сейчас ведёт переход (vecher.js)
     const out = 1 - (this.leaf?.k || 0); const dim = (this.face.kino.dim || 0) * out; if ((e > 0.02 || dim) && !this.ogni) this.ready().catch(q => console.error(q)); if (!this.homes) return; this.dark = e > 0.7 && out > 0.3 ? this.dark + dt : 0
     for (const q of this.homes) { const to = this.dark >= q.on ? q.most : q.on < 9.6 ? dim * q.most : 0; if (q.k === to) continue; q.k = Math.abs(q.k - to) < 0.004 ? to : q.k + (to - q.k) * (1 - Math.exp(-dt * (to ? 1.9 : 3))); this.ogni.light(q.h, q.k) } this.ogni.step()
   }

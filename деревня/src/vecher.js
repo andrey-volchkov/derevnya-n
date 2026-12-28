@@ -1,36 +1,33 @@
 // Огни в окнах: из апреля 1873 года в октябрь 1886-го. Вечереет, камера над прудом понемногу поднимается, в избах одно за другим загораются окна, и все они есть ещё и в воде.
-// Когда совсем темно и видны одни огни, год сменяется: у изб, которые стоят и там и там, свет не гаснет, снесённые гаснут раньше сами. А потом загораются новые: между старыми, на холме, за дорогой, всё чаще, и деревня становится тесной ещё до того, как её видно.
-// Лучину и сальную свечу сменяет керосин, поэтому к концу ночи свет в окнах белее и ярче. Над огнями звёзды и год. Поют петухи, над прудом туман, и в утреннем свете видно, сколько теперь изб.
+// Ночью с пруда поднимается туман, и от деревни остаются одни огни в нём. Тогда год и сменяется: у изб, которые стоят и там и там, свет не гаснет, снесённые гаснут раньше сами. А потом загораются новые: между старыми, на холме, за дорогой, всё чаще, и деревня становится тесной ещё до того, как её видно.
+// Лучину и сальную свечу сменяет керосин, поэтому к концу ночи свет в окнах белее и ярче. Над огнями звёзды и год. Поют петухи, туман ложится, из него выходят церковь, крыши, плетни, и видно, сколько теперь изб.
+// Андрей о первом варианте, 28 декабря 2026: «деревня просто в пять заходов резко меняется». Свет шёл по ключам и у каждого останавливался, а луна дважды пряталась. Теперь это одно движение: вечер, ночь, утро, без остановок (techenie.js).
 // Держится только на том, что есть при любых ответах: избы, пруд, холм. Черноты поверх кадра нет: ночь это свет самой сцены (listy86.js, те же вечер и темнота, что на страницах года).
 //   PAIRS['1873-1886'] = { by: 'ogni' } в perehod.js
 import { T, U, V, dressed, garb, mat, programs, smooth, still, sunDir, twin, wear } from './core.js'
 import { Sign } from './kraska.js'
 import { ease, way } from './nebo.js'
 import { Ogni } from './ogni.js'
-import { blend } from './stranica.js'
-import { LATE } from './listy86.js'
+import { Techenie } from './techenie.js'
 import { look } from './years.js'
 
 // Секунды. NEAR: камера встала над прудом, пора собирать новый год; SWAP: темно, меняем год; NEW: загорается первое новое окно; LAST: последнее; COCK: петухи; END: утро
 const NEAR = 6.5; const SWAP = 15.2; const NEW = 16; const LAST = 25.5; const COCK = 27; const END = 38
 // камера: [секунда, откуда, куда], метры карты и высота над водой. Отсюда, с END, начинается фильм года (filmy.js)
-const WAY = [[NEAR, [2, -124, 3.5], [6, 0, 11]], [21, [0, -147, 19], [21, 0, 28]], [END, [-4, -168, 25], [6, 0, 7]]]
+const WAY = [[NEAR, [2, -124, 3.5], [6, 0, 11]], [13.8, [0.6, -143, 16.5], [15, 0, 23]], [21, [0, -147, 18.4], [18, 0, 25.5]], [END, [-4, -168, 25], [6, 0, 7]]]
 /** где стоит камера в конце перехода */
-export const PRUD86 = [[...WAY[2][1], true], [...WAY[2][2], true]]
+export const PRUD86 = [[...WAY.at(-1)[1], true], [...WAY.at(-1)[2], true]]
 const LENS = 42; const STARS = 420; const LAMPS = { size: 3.0, least: 7, force: 1.35, round: 0.8, pull: 6, tone: [1, 0.44, 0.13] }
+// туман с пруда: от какой высоты он редеет, как быстро, густота. FOG ночью, когда меняется год: из него видны одни окна; THIN перед рассветом: наверху уже чисто
+const FOG = [-3, 5.2, 0.075]; const THIN = [-4, 4.2, 0.034]
 const MOONS = [30, 13, 17]      // луна: азимут, на какой высоте вышла и куда поднимется, градусы
 
 const NAMES = ['uSunC', 'uSkyC', 'uLowC', 'uHazeA', 'uHazeB']
 // Небо (порядок красок в strokes.js, SKY): у горизонта в стороне от луны и под ней, выше то же, над головой, сияние, облака: тень, свет в стороне и у луны
 const dome = (low, lowM, mid, midM, top, glow, shade, light, lightM) => [low, lowM, mid, midM, top, glow, shade, light, lightM, light, lightM, shade, light, lightM].map((c, i) => i === 9 || i === 10 ? c.map(x => x * 0.8) : c)
-const dim = (m, k, far) => { const q = { ...m, sky: m.sky.map((c, i) => c.map(x => x * (i === 5 ? 0 : k))) }; for (const n of NAMES) q[n] = m[n].map(x => x * k); if (far) q.uHaze = far; return q }
-// синие сумерки, лунная ночь, луна за облаком
+// синие сумерки, лунная ночь
 const DUSK = p => ({ ...p, uSunC: [0.16, 0.13, 0.20], uSkyC: [0.095, 0.130, 0.280], uLowC: [0.046, 0.056, 0.115], uHazeA: [0.100, 0.125, 0.260], uHazeB: [0.210, 0.200, 0.330], uHaze: [40, 400, 0.88], uLamp: 0, uShade: 1, uMist: [0, 1, 0], sky: dome([0.190, 0.185, 0.340], [0.300, 0.250, 0.380], [0.115, 0.140, 0.320], [0.170, 0.180, 0.360], [0.045, 0.070, 0.200], [0.10, 0.10, 0.13], [0.085, 0.095, 0.220], [0.170, 0.165, 0.320], [0.270, 0.230, 0.360]) })
-const MOON = p => ({ ...DUSK(p), uSunC: [0.095, 0.140, 0.260], uSkyC: [0.044, 0.074, 0.172], uLowC: [0.024, 0.036, 0.074], uHazeA: [0.040, 0.068, 0.155], uHazeB: [0.120, 0.170, 0.290], sky: dome([0.036, 0.064, 0.150], [0.105, 0.160, 0.275], [0.017, 0.036, 0.104], [0.046, 0.082, 0.190], [0.006, 0.014, 0.052], [0.20, 0.27, 0.38], [0.013, 0.022, 0.058], [0.030, 0.050, 0.110], [0.165, 0.215, 0.300]) })
-const COVER = p => dim(MOON(p), 0.26, [30, 260, 0.90])
-// утро: у пруда молоко, наверху холодная синева, потом розовеет
-const DAWN = p => ({ ...p, uSunC: [0.22, 0.20, 0.26], uSkyC: [0.140, 0.200, 0.380], uLowC: [0.070, 0.090, 0.160], uHazeA: [0.200, 0.270, 0.460], uHazeB: [0.560, 0.430, 0.470], uHaze: [60, 520, 0.80], uLamp: 0, uShade: 1, uMist: [-7, 5, 0.030], sky: dome([0.34, 0.38, 0.58], [1.05, 0.62, 0.40], [0.17, 0.27, 0.54], [0.52, 0.45, 0.56], [0.06, 0.12, 0.34], [0.46, 0.25, 0.12], [0.15, 0.19, 0.38], [0.30, 0.31, 0.50], [1.00, 0.58, 0.46]) })
-const ROSE = p => ({ ...DAWN(p), uSunC: [2.5, 1.42, 0.82], uSkyC: [0.290, 0.350, 0.620], uLowC: [0.190, 0.175, 0.200], uHazeA: [0.420, 0.440, 0.620], uHazeB: [1.10, 0.78, 0.62], uHaze: [60, 520, 0.86], uMist: [-7, 5, 0.018], sky: dome([0.80, 0.72, 0.78], [1.40, 0.96, 0.66], [0.48, 0.60, 0.88], [0.92, 0.80, 0.78], [0.22, 0.36, 0.72], [0.60, 0.40, 0.24], [0.44, 0.46, 0.66], [0.86, 0.76, 0.82], [1.40, 1.02, 0.80]) })
+const MOON = p => ({ ...DUSK(p), uSunC: [0.095, 0.140, 0.260], uSkyC: [0.044, 0.074, 0.172], uLowC: [0.024, 0.036, 0.074], uHazeA: [0.034, 0.058, 0.130], uHazeB: [0.092, 0.134, 0.236], sky: dome([0.036, 0.064, 0.150], [0.105, 0.160, 0.275], [0.017, 0.036, 0.104], [0.046, 0.082, 0.190], [0.006, 0.014, 0.052], [0.20, 0.27, 0.38], [0.013, 0.022, 0.058], [0.030, 0.050, 0.110], [0.165, 0.215, 0.300]) })
 
 // звёзды и луна. Избы, холм и деревья их закрывают, в пруду они тоже есть
 const SKY_AT = 'vec3 X = normalize(cross(vec3(0., 1., 0.), d)), Y = cross(d, X); vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * (d + (X * vQ.x + Y * vQ.y) * r), 1.); gl_Position = p.xyww; gl_Position.z *= .99999;'
@@ -56,8 +53,8 @@ export class Vecher {
     const { rig } = app; this.app = app; this.year = year; this.face = look(year); this.t = 0; this.age = 0; this.rate = 1; this.place = null; this.cues = [[0.6, 'vecher'], [13, 'noch'], [COCK, 'petuhi']]
     // прежний год рисуется в своём свете, новый собирается рядом
     this.old = { view: app.view, garb: garb(), folk: app.folk }; const { air } = look(app.year); const sky = air.day.map((c, i) => c.map((x, j) => x + (U.uSkyE.value[i].toArray()[j] - x) * app.nebo.k)); wear(twin(this.old.garb)); const base = this.base = twin(this.old.garb)
-    this.now = { ...Object.fromEntries(NAMES.map(n => [n, base[n].toArray()])), uHaze: base.uHaze.toArray(), uShade: base.uShade, uLamp: base.uLamp, uMist: [0, 1, 0], sky }
-    const plain = { ...this.now, sky: air.eve }; this.first = [[0, this.now], [4.6, { ...LATE(plain), uHaze: [40, 420, 0.90] }], [7.6, DUSK(plain)], [10.6, MOON(plain)], [12.2, MOON(plain)], [14.2, COVER(plain)], [99, COVER(plain)]]; this.cover = U.uCover.value.toArray(); this.dawn0 = U.uDawn.value.clone()
+    this.now = { ...Object.fromEntries(NAMES.map(n => [n, base[n].toArray()])), uHaze: base.uHaze.toArray(), uShade: base.uShade, uLamp: base.uLamp, sky }
+    this.now.uMist = U.uMist.value.toArray().slice(0, 3); if (!this.now.uMist[2]) this.now.uMist = [-5, 3, 0]; this.first = new Techenie([[0, this.now], [6.8, { ...DUSK(this.now), uMist: [-4.6, 3, 0.004] }], [11.6, { ...MOON(this.now), uMist: [-4, 4.5, 0.018] }], [SWAP - 0.4, { ...MOON(this.now), uMist: FOG }]]); this.cover = U.uCover.value.toArray(); this.dawn0 = U.uDawn.value.clone(); this.fell = false; if (app.chas) app.chas.hush = true      // свет нового года и его окна ждут рассвета (chas.js)
     const [from, to] = this.at(NEAR); this.lens0 = app.angle || 40; this.turn0 = app.camera.getWorldDirection(V(0, 0, 0)); rig.glide = null; rig.ride(from.clone(), to.clone(), false); this.ride = rig.glide.at; rig.glide = null; app.kino.back()
     this.lights(this.old, new Ogni(app.view, LAMPS), 4.6, 12.4); this.night = new Night(); this.night.into(app.view)
     app.both = this; document.body.classList.add('up', 'leap'); app.music?.(year, 'in'); app.sound?.turn(year); app.zvuk?.scene('perehod')
@@ -68,9 +65,9 @@ export class Vecher {
   lights (o, ogni, from, to) { o.ogni = ogni; o.homes = ogni.houses.filter(h => !/церковь/.test(h.id)).map((h, i) => ({ h, k: 0, on: from + (to - from) * seed(i + from), most: 0.66 + 0.34 * seed(i * 3 + 1) })) }
 
   move (dt) {
-    dt = Math.min(dt, 0.05); this.age += dt; const was = this.t; let t = was + dt * this.rate; if (was < NEAR && t >= NEAR) this.build(); if (!this.here && t > SWAP) t = Math.max(was, SWAP); this.t = t = Math.min(t, END)
+    const { app } = this; dt = Math.min(dt, 0.05); this.age += dt; const was = this.t; let t = was + dt * this.rate; if (was < NEAR && t >= NEAR) this.build(); if (!this.here && t > SWAP) t = Math.max(was, SWAP); this.t = t = Math.min(t, END)
     if (this.here && !this.new && t >= SWAP) this.swap(); if (this.old && this.new && t > SWAP + 1.5) { this.old.view.gone(); this.old = null; this.app.tidy?.() }
-    while (this.cues.length && t >= this.cues[0][0]) { const { zvuk } = this.app; if (zvuk?.on && zvuk.once(this.cues[0][1]) === false && t < this.cues[0][0] + 3) break; this.cues.shift() } if (!this.sung && t >= COCK) { this.sung = true; this.app.music?.(this.year, 'down') }
+    while (this.cues.length && t >= this.cues[0][0]) { const { zvuk } = this.app; if (zvuk?.on && zvuk.once(this.cues[0][1]) === false && t < this.cues[0][0] + 3) break; this.cues.shift() } if (!this.sung && t >= COCK) { this.sung = this.fell = true; if (app.chas) app.chas.hush = false; this.app.music?.(this.year, 'down') }
     this.look(t); this.air(t); this.glow(t, dt); this.write(t); if (t < END) return true; this.finish(); return false
   }
 
@@ -84,14 +81,13 @@ export class Vecher {
   }
 
   // ---------------------------------------------------------------- воздух
-  tone (path, t) { let i = 0; while (i < path.length - 2 && t > path[i + 1][0]) i++; const [a, A] = path[i]; const [b, B] = path[i + 1]; return blend(A, B, smooth(a, b, t)) }
   put (m) { for (const n of NAMES) U[n].value.set(...m[n]); U.uHaze.value.set(...m.uHaze); U.uMist.value.set(...m.uMist, 0); U.uShade.value = m.uShade; U.uLamp.value = m.uLamp; for (const u of [U.uSkyD, U.uSkyE]) u.value.forEach((q, i) => q.set(...m.sky[i])) }
   air (t) {
-    // луна встаёт в сумерках, перед сменой года уходит за облако и выходит уже над новой деревней
-    const { app, night } = this; const up = smooth(7.4, 10.4, t) * (1 - smooth(COCK - 0.6, COCK + 2.4, t)); const veil = smooth(12, 14, t) * (1 - smooth(SWAP + 2.2, SWAP + 5.4, t)); const rise = sunDir(MOONS[0], MOONS[1] + (MOONS[2] - MOONS[1]) * smooth(7, COCK, t)); night.moon.value.set(rise.x, rise.y, rise.z, up * (1 - veil)); night.on.value = smooth(8.2, 11.5, t) * (1 - 0.35 * veil) * (1 - smooth(COCK - 0.5, COCK + 2.8, t)); const cloud = 0.14 * veil
-    if (!this.new) { dressed(this.old.garb, () => { this.put(this.tone(this.first, t)); U.uDawn.value.copy(this.dawn0).lerp(rise, smooth(4.6, 8.6, t)).normalize(); U.uCover.value.set(this.cover[0] - 0.05 * smooth(2, 9, t) + cloud, this.cover[1]); U.uEve.value = this.base.uEve * (1 - smooth(0, 5, t)); U.uFall.value = this.base.uFall * (1 - smooth(1, 6, t)); this.old.view.heaven() }); if (t > 9) this.old.view.empty = true; return }
-    // к утру светлеет справа, а к концу солнце стоит уже у нас за спиной, там, где весь этот год
-    const e = smooth(COCK + 4, END, t); this.put(this.tone(this.last, t)); U.uDawn.value.copy(rise).lerp(sunDir(62, 2), smooth(COCK, COCK + 3, t)).normalize(); if (e > 0) U.uDawn.value.copy(sunDir(62 + 187 * e, 2 + 12 * e)); const c = this.day.uCover.toArray(); U.uCover.value.set(this.cover[0] + (c[0] - this.cover[0]) * smooth(SWAP, END, t) - 0.05 * (1 - smooth(COCK, END, t)) + cloud, c[1]); U.uEve.value = 0; U.uFall.value = (this.face.fall || 0) * smooth(END - 6, END, t); app.view.empty = t < COCK + 1.5; app.view.heaven()
+    // луна встаёт в сумерках и стоит до петухов
+    const { app, night } = this; const up = smooth(7.2, 11.4, t) * (1 - smooth(COCK - 1.2, COCK + 4, t)); const rise = sunDir(MOONS[0], MOONS[1] + (MOONS[2] - MOONS[1]) * smooth(7, COCK, t)); night.moon.value.set(rise.x, rise.y, rise.z, up); night.on.value = smooth(8.2, 12.5, t) * (1 - smooth(COCK - 1.5, COCK + 3.4, t))
+    if (!this.new) { dressed(this.old.garb, () => { this.put(this.first.at(t)); U.uDawn.value.copy(this.dawn0).lerp(rise, smooth(2.5, 9, t)).normalize(); U.uCover.value.set(this.cover[0] - 0.05 * smooth(1, 11, t), this.cover[1]); U.uEve.value = this.base.uEve * (1 - smooth(0, 5, t)); U.uFall.value = this.base.uFall * (1 - smooth(1, 6, t)); this.old.view.heaven() }); if (t > 9) this.old.view.empty = true; return }
+    // светает там же, где весь этот год стоит заря: от луны до неё недалеко
+    const c = this.day.uCover.toArray(); this.put(this.last.at(t)); U.uDawn.value.copy(rise).lerp(this.day.uSun, smooth(COCK - 2, COCK + 6, t)).normalize(); U.uCover.value.set(this.cover[0] - 0.05 + (c[0] - this.cover[0] + 0.05) * smooth(SWAP, END, t), c[1]); U.uEve.value = 0; U.uFall.value = (this.face.fall || 0) * smooth(END - 6, END, t); app.view.empty = t < COCK + 1.5; app.view.heaven()
   }
 
   // ---------------------------------------------------------------- огни
@@ -99,12 +95,14 @@ export class Vecher {
     for (const o of [this.old, this.new && this.fresh]) {
       if (!o?.homes) continue; for (const q of o.homes) { const to = t >= q.on && t < (q.off ?? 99) ? q.most : 0; if (Math.abs(q.k - to) < 0.003) q.k = to; else q.k += (to - q.k) * (1 - Math.exp(-dt * (to ? 2.6 : 1.7))); o.ogni.light(q.h, q.k) } o.ogni.step()
     }
+    // в густом тумане огонь виден шире и сильнее, иначе от деревни не осталось бы ничего
+    const thick = 1 + 1.3 * smooth(9, SWAP, t) * (1 - smooth(SWAP + 3, COCK, t)); for (const o of [this.old, this.fresh]) if (o?.ogni) { o.ogni.u.uForce.value = LAMPS.force * thick; o.ogni.u.uSize.value = LAMPS.size * (0.6 + 0.4 * thick) }
     if (this.fresh && this.new) this.fresh.ogni.u.uTone.value.set(1, 0.44 + 0.18 * smooth(NEW, LAST, t), 0.13 + 0.15 * smooth(NEW, LAST, t))
   }
   /** что будет с каждым домом: старый и новый стоят на одном месте, значит, свет не гаснет. Новые зажигаем от старых к краям, всё чаще */
   pair () {
-    const mate = (q, list) => list.some(p => Math.hypot(p.h.at.x - q.h.at.x, p.h.at.z - q.h.at.z) < 4); const { old, fresh } = this; const was = old.homes; const now = fresh.homes; for (const q of was) if (!mate(q, now)) q.off = 12.9 + 1.4 * seed(q.h.at.x)
-    const news = now.filter(q => !mate(q, was)); for (const q of now) if (!news.includes(q)) { q.on = 0; q.k = q.most } const far = q => Math.min(...was.map(p => Math.hypot(p.h.at.x - q.h.at.x, p.h.at.z - q.h.at.z))); news.sort((a, b) => far(a) - far(b)).forEach((q, i) => { q.on = NEW + (LAST - NEW) * ((i + 0.5) / news.length) ** 0.72 }); now.forEach((q, i) => { q.off = COCK + 1.2 + 4.6 * seed(i + 77) }); this.count = [was.length, now.length, news.length]
+    const mate = (q, list) => list.some(p => Math.hypot(p.h.at.x - q.h.at.x, p.h.at.z - q.h.at.z) < 4); const { old, fresh } = this; const was = old.homes; const now = fresh.homes; for (const q of was) if (!mate(q, now)) q.off = 10.5 + 3.6 * seed(q.h.at.x)
+    const news = now.filter(q => !mate(q, was)); for (const q of now) if (!news.includes(q)) { q.on = 0; q.k = q.most } const far = q => Math.min(...was.map(p => Math.hypot(p.h.at.x - q.h.at.x, p.h.at.z - q.h.at.z))); news.sort((a, b) => far(a) - far(b)).forEach((q, i) => { q.on = NEW + (LAST - NEW) * ((i + 0.5) / news.length) ** 0.72 }); now.forEach((q, i) => { q.off = COCK + 3 + 5.5 * seed(i + 77) }); this.count = [was.length, now.length, news.length]
   }
 
   // ---------------------------------------------------------------- новый год
@@ -117,8 +115,8 @@ export class Vecher {
     }).then(() => { const { view } = app; view.empty = true; this.day = twin(garb()); this.here = true }).catch(e => { console.error(e); location.search = '?god=' + this.year })
   }
   swap () {
-    const { app, day, face } = this; this.new = true; const end = { ...Object.fromEntries(NAMES.map(n => [n, day[n].toArray()])), uHaze: day.uHaze.toArray(), uShade: day.uShade, uLamp: day.uLamp, uMist: [-7, 5, 0], sky: face.air.day }; const plain = { ...end, sky: face.air.eve }; const night = { ...MOON(plain), uMist: [-7, 5, 0] }
-    this.last = [[SWAP, COVER(plain)], [SWAP + 1.8, COVER(plain)], [SWAP + 5.4, night], [COCK - 1, { ...night, uMist: [-7, 5, 0.006] }], [COCK + 3, DAWN(plain)], [COCK + 6.6, ROSE(plain)], [END - 0.2, end], [99, end]]
+    const { app, day, face } = this; app.draw(); app.kadry.keep(2.4, 0); this.new = true; const end = { ...Object.fromEntries(NAMES.map(n => [n, day[n].toArray()])), uHaze: day.uHaze.toArray(), uShade: day.uShade, uLamp: day.uLamp, uMist: face.mist || [-7, 5, 0], sky: face.air.day }; const night = { ...MOON(end), uMist: FOG }
+    this.last = new Techenie([[SWAP, night], [LAST - 1.5, { ...night, uMist: THIN }], [END - 0.2, end]])
     for (const n of ['uSail', 'uDrift']) { const a = this.old.garb[n]; if (a?.copy) U[n].value.copy(a); else U[n].value = a } this.night.into(app.view)
   }
   size (w, h) { this.w = w; this.h = h; if (this.old && this.old.view !== this.app.view) this.old.view.size(w, h) }
@@ -128,7 +126,7 @@ export class Vecher {
   write (t) { if (!this.sign || this.signed) return; const { u } = this.sign; if (t > COCK && !this.pale) { this.pale = true; u.uSky.value.set(0.78, 0.73, 0.81) } u.uLit.value = smooth(17.6, 20.2, t); const go = smooth(COCK + 1.4, COCK + 5.4, t); u.uGo.value = Math.max(0.3 * (1 - smooth(17.6, 21, t)), go); if (go >= 1) { this.signed = true; this.sign.gone() } }
   finish () {
     const { app } = this; this.fresh.ogni.gone(); this.night.gone(); if (!this.signed) this.sign?.gone(); app.both = null; app.view.empty = false; if (app.teams) app.teams.hush = false; for (const k in this.day) { const a = this.day[k]; if (['uSail', 'uDrift'].includes(k)) continue; if (Array.isArray(a)) U[k].value.forEach((q, i) => q.copy(a[i])); else if (a?.copy && !a.isTexture) U[k].value.copy(a); else U[k].value = a }
-    U.uMist.value.set(0, 1, 0, 0); U.uDawn.value.copy(U.uSun.value); U.uFall.value = this.face.fall || 0; app.nebo.renew(); app.view.heaven(); app.lens(LENS); app.rig.put(...PRUD86.map(p => app.kino.spot(p))); document.body.classList.remove('up', 'leap')
+    if (app.chas) app.chas.hush = false; U.uDawn.value.copy(U.uSun.value); U.uFall.value = this.face.fall || 0; app.nebo.renew(); app.view.heaven(); app.lens(LENS); app.rig.put(...PRUD86.map(p => app.kino.spot(p))); document.body.classList.remove('up', 'leap')
   }
 }
 const angles = d => [Math.atan2(d.x, -d.z), Math.asin(d.y)]

@@ -45,6 +45,8 @@ export const U = {
   uSnow: { value: 0 }, uLamp: { value: 0 }, uFall: { value: 0 }, uDrop: { value: new T.Vector3() }, uPetal: { value: 0 }, uJump: { value: new T.Vector3() }, uGust: { value: new T.Vector3() }, uEarth: { value: new T.Vector3(1.36, 1.10, 1.14) },
   // выбор: деревня в тени тучи (uGloom от 0 до 1), а на нескольких местах солнце (choice.js). uAsk: x, z, радиус, сила, пятое без лучей; uAskY: высота земли там; uBeam: насколько видны лучи, uRay: откуда они падают
   uGloom: { value: 0 }, uAsk: { value: [0, 1, 2, 3, 4].map(() => new T.Vector4(0, 0, 1, 0)) }, uAskY: { value: new T.Vector4() }, uBeam: { value: 0 }, uRay: { value: V(0, 1, 0) },
+  // дерево падает (listy86.js): x и z комля, куда валится (угол на карте), насколько уже наклонилось. uFells: сколько их сейчас падает, ноль ничего не стоит
+  uFell: { value: Array.from({ length: 8 }, () => new T.Vector4(0, 0, 0, 0)) }, uFells: { value: 0 },
   // живой огонь (ogon.js): место и сила, цвет; uFires: сколько их сейчас горит, ноль почти ничего не стоит
   // туман по низинам: на какой высоте лежит, какой толщины, густота. Ноль: его нет
   // uClear: на сколько метров вокруг глаз тумана нет вовсе, чтобы в метели была видна ветка у самого лица (sad.js)
@@ -64,6 +66,10 @@ export const garb = () => Object.fromEntries(OWN.map(k => [k, U[k].value]))
 export const twin = g => Object.fromEntries(Object.entries(g).map(([k, v]) => [k, copy(v)]))
 export const wear = g => { for (const k in g) U[k].value = g[k] }
 export const dressed = (g, f) => { const mine = garb(); wear(g); f(); Object.assign(g, garb()); wear(mine) }
+
+// поваленное дерево: точка P вместе со всем деревом поворачивается вокруг комля B. Одно и то же для ствола, веток и листвы
+export const TIP = /* glsl */`uniform vec4 uFell[8]; uniform int uFells;
+vec3 tip(vec3 P, vec3 B) { for (int i = 0; i < 8; i++) { if (i >= uFells) break; vec4 F = uFell[i]; if (abs(F.x - B.x) + abs(F.y - B.z) > .06) continue; vec3 D = vec3(cos(F.z), 0., -sin(F.z)), q = P - B; float h = dot(q, D), c = cos(F.w), s = sin(F.w); return B + q + D * (h * c + q.y * s - h) + vec3(0., q.y * c - h * s - q.y, 0.); } return P; }`
 
 export const HEAD = /* glsl */`
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;

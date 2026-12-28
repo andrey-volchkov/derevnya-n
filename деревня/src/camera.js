@@ -110,8 +110,10 @@ export class Rig {
     fly ([x, y, z], [u, v, w], { calm = false, long = 6.5 } = {}) { this.ride(new T.Vector3(x, z, -y), new T.Vector3(u, w, -v), calm, null, long) }
   ride (p1, t1, calm, key = null, long = 6.5) {
     this.solve(p1); const p0 = this.pos.clone(); const t0 = this.target().clone(); if (calm) { this.put(p1, t1); return }
+    // у самого начала и конца можно стоять впритык к камышу или ветке, как сам кадр: иначе дуга зря уходит под облака
+    const near = [p0, p1].map(q => Math.min(0, this.sdf(q.x, q.y, q.z), q.y - this.floor(q.x, q.z)) - 0.05); const room = (q, i) => q.distanceTo(p0) < 3 ? near[0] : q.distanceTo(p1) < 3 ? near[1] : i < 24 || i > 176 ? 0 : 0.12
     const p = new T.Vector3(); let arc = 0; const at = k => { const e = ease(k); p.lerpVectors(p0, p1, e); p.y += arc * 4 * e * (1 - e); return p }
-    for (; arc < 48; arc += 1.5) { let ok = true; for (let i = 2; i < 200 && ok; i++) { at(i / 200); ok = this.sdf(p.x, p.y, p.z) > (i < 24 || i > 176 ? 0 : 0.12) && p.y > this.floor(p.x, p.z) - 0.05 } if (ok) break }
+    for (; arc < 48; arc += 1.5) { let ok = true; for (let i = 2; i < 200 && ok; i++) { at(i / 200); const r = room(p, i); ok = this.sdf(p.x, p.y, p.z) > r && p.y > this.floor(p.x, p.z) + Math.min(r, -0.05) } if (ok) break }
     this.glide = { t: 0, len: clamp(1.4 + p0.distanceTo(p1) / 42, 1.6, long), at, t0, t1, key, fast: p0.distanceTo(p1) }
   }
 

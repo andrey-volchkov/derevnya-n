@@ -1,5 +1,5 @@
 // Мазки, из которых сложена деревня: трава и пашня, листва, солома, небо, вода, дым.
-import { T, U, V, DAB_V, DAB_F, LAY, clamp, col, data, depth, mat, quads, rng, span, still, table } from './core.js'
+import { T, U, V, DAB_V, DAB_F, LAY, TIP, clamp, col, data, depth, mat, quads, rng, span, still, table } from './core.js'
 import { LAND } from './land.js'
 import { DAB_SOIL, PARAD, SOIL_HEAD } from './pobelka.js'
 
@@ -101,7 +101,7 @@ export function ripples (land, G, water) {
 
 // ---------------------------------------------------------------- листва: мазки вокруг тёмной сердцевины. Вдали их меньше, но они крупнее
 const TREES = 100
-const LEAF_V = DAB_V + /* glsl */`uniform highp usampler2D uLeaves; uniform vec4 uAt[${TREES}], uTurn[${TREES}], uLeaf; uniform vec3 uDark, uMid, uTop; uniform float uTopK, uKind, uBare, uBud, uShed, uTwigs; uniform int uAll;
+const LEAF_V = DAB_V + TIP + /* glsl */`uniform highp usampler2D uLeaves; uniform vec4 uAt[${TREES}], uTurn[${TREES}], uLeaf; uniform vec3 uDark, uMid, uTop; uniform float uTopK, uKind, uBare, uBud, uShed, uTwigs; uniform int uAll;
 vec4 sb(uint v) { return vec4(ivec4(int(v << 24), int(v << 16), int(v << 8), int(v)) >> 24) / 127.; }
 void main() {
   ${CORNER}int t = gl_InstanceID, i = dabId(), k = i % uAll; vec4 at = uAt[t], tn = uTurn[t]; float left = tn.z * float(uAll) - float(i); if (left <= 0. || (uBare > 0. && uTwigs < .5 && fract(float(i) * .6180339) > (uBud > 0. ? uBud : uKind > 2. ? .20 : .30))) { none(); return; } float hold = uShed > 0. ? smoothstep(0., .10, fract(float(i) * .7548777 + tn.w * 3.1) * 1.1 - uShed * 1.1) : 1.; if (hold <= 0.) { none(); return; } float g = min(1., left / (tn.z * float(uAll) * .12)); uvec4 L = texelFetch(uLeaves, ivec2(k & 255, k >> 8), 0); vec2 a = unpackSnorm2x16(L.x), b = unpackSnorm2x16(L.y); mat3 M = mat3(tn.x, 0., -tn.y, 0., 1., 0., tn.y, 0., tn.x);
@@ -114,6 +114,7 @@ void main() {
   if (uTwigs > .5) { float far = distance(A, uEye); if (fract(float(i) * .6180339 + tn.w) > mix(1., clamp(.55 * z.y / (uPx * far * 1.35), .14, 1.), smoothstep(6., 30., far))) { none(); return; } }
   // апрель: на голых ветках почки и первый лист, лёгкая дымка по краю кроны
   if (uBud > 0. && r.y > 1. - uTopK) { A += (h13(float(i) * 1.13 + tn.w * 9.) - .5) * .34 * at.w; z = vec2(uLeaf.y * (.22 + .26 * r.z), uLeaf.y * (.12 + .11 * r.x)) * big * g; stamp = uFine > .5 ? 1. : -1.; } }
+  if (uFells > 0) { vec3 to = A + X; A = tip(A, at.xyz); X = tip(to, at.xyz) - A; }
   z *= hold * smoothstep(1.9, 3.2, distance(A, uEye)); if (z.x < .004) { none(); return; }      // листья у самого глаза расступаются: под дубом камера проходит вплотную (oblet.js)
   put(corner, A, X, N, z.x, z.y, .62, .10 * big, fract(r.x + float(i / uAll) * .37), vec3(0.)); vC = vec4(paint(c, normalize(N + vec3(0., .35, 0.) + uSun * .25), vis, .30 + .70 * ao, r.xz, A), 0.); }`
 const SHAPE = { oak: [0.30, 0.112, 0.25], apple: [0.215, 0.097, 0.3], willow: [0.42, 0.105, 1.3], birch: [0.40, 0.12, 0.9] }      // мазок листвы: полдлины, полширины, насколько свисает

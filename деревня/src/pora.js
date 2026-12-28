@@ -7,7 +7,7 @@
 //   pora.step(dt)                    // каждый кадр; pora.mood это свет на сейчас
 //   pora.back()                      // снова октябрь
 import { Pass, T, U, V, bin, clamp, col, image, smooth, tex } from './core.js'
-import { blend } from './stranica.js'
+import { Techenie } from './techenie.js'
 import { tones } from './strokes.js'
 import { look } from './years.js'
 
@@ -49,8 +49,9 @@ export class Pora {
   /** посчитать тень заново, пока солнца нет: облетевший лист, вырубленная роща, новые дворы */
   async shade (name, skip, pause, wide = 0) { const old = { sh: U.uSh.value, m: U.uShM.value.clone(), r: U.uShR.value.clone() }; const rt = await this.view.bake(skip, pause, wide); if (this.gone) { rt.depthTexture.dispose(); rt.dispose(); return } this.shades.push(rt); return old }
 
-  sky (path) { this.path = path; this.light() }
-  light () { const { path: p, s } = this; if (!p) return; let i = 0; while (i < p.length - 2 && s > p[i + 1][0]) i++; const [a, A] = p[i]; const [b, B] = p[Math.min(i + 1, p.length - 1)]; this.mood = a === b ? A : blend(A, B, smooth(0, 1, clamp((s - a) / (b - a)))) }
+  /** свет течёт через весь год одним движением (techenie.js). Дальность тумана ведём в логарифме: от ста метров до десяти глаз видит столько же, сколько от десяти до одного */
+  sky (path) { const log = f => ([s, m]) => [s, { ...m, uHaze: [m.uHaze[0], f(m.uHaze[1]), m.uHaze[2]] }]; this.path = new Techenie(path.map(log(Math.log))); this.light() }
+  light () { if (!this.path) return; const m = this.mood = this.path.at(this.s); m.uHaze[1] = Math.exp(m.uHaze[1]) }
 
   /** идти к этой поре и дойти примерно за sec секунд; разгоняется и встаёт плавно */
   go (s, sec) { this.goal = Math.max(s, this.goal); this.rate = Math.max(0.05, (this.goal - this.s) / Math.max(sec, 0.1)) }

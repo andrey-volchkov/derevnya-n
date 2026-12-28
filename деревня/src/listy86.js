@@ -22,8 +22,9 @@ const GREY = (p, far = 60) => ({ ...STORM(p, far), uSunC: [0.16, 0.15, 0.18], uS
 const FROST = p => ({ ...p, uSunC: [2.7, 1.62, 0.92], uSkyC: [0.28, 0.38, 0.68], uLowC: [0.20, 0.24, 0.36], uHazeA: [0.42, 0.49, 0.70], uHazeB: [1.10, 0.76, 0.56], uHaze: [46, 420, 0.92], uLamp: 0, uShade: 0.8, uMist: [0, 1, 0], sky: both(tint(day(), [0.90, 0.95, 1.04], { shine: 1 }), p.sky, 0.10) })
 const THAW = (p, far = 90) => ({ ...p, uSunC: [0.72, 0.62, 0.54], uSkyC: [0.300, 0.340, 0.430], uLowC: [0.200, 0.200, 0.215], uHazeA: [0.420, 0.440, 0.500], uHazeB: [0.660, 0.580, 0.530], uHaze: [9, far, 0.95], uLamp: 0, uShade: 0.8, uMist: [0, 1, 0], sky: cast(day(), [0.520, 0.530, 0.580], 0.3) })
 export const SPRING86 = p => ({ ...p, uSunC: [3.6, 2.30, 1.16], uSkyC: [0.34, 0.44, 0.82], uLowC: [0.28, 0.24, 0.19], uHazeA: [0.52, 0.53, 0.70], uHazeB: [1.18, 0.84, 0.57], uHaze: [70, 640, 0.92], uLamp: 0, uFall: 0, uShade: 0.62, uMist: [0, 1, 0], sky: both(day(), p.sky, 0.18) })
-// путь света на весь год. near: докуда видно в самую метель, gap: между двумя метелями, night: в темноте, dark: до какого s она стоит
-const year = (p, { near = 40, gap = 95, thaw = 90, night = 230, dark = 1.02, coal = false } = {}) => [[0, GOLD(p)], [0.34, GOLD(p)], [0.66, LATE(p)], ...(coal ? [[0.90, COAL(p)], [1.01, COAL(p)]] : [[0.90, DARK(p, night)]]), [dark, DARK(p, night)], [dark + 0.09, STORM(p, near)], [Math.max(1.20, dark + 0.12), STORM(p, near)], [1.27, STORM(p, gap)], [1.33, GREY(p, gap)], [1.42, GREY(p, near * 0.8)], [1.54, GREY(p, near)], [1.80, FROST(p)], [2.20, FROST(p)], [2.62, THAW(p, thaw * 1.8)], [2.95, THAW(p, thaw * 0.55)], [3.35, THAW(p, thaw * 0.8)], [4, SPRING86(p)]]
+// путь света на весь год. late: до какого s тянутся сумерки, dark: до какого стоит ночь, night: докуда видно в темноте.
+// white: две белые стены метели, [с какого s, до какого]. В них на hide метров не видно ничего, и всё, что меняется в деревне, меняется там; gap: докуда видно между ними, thaw: в оттепель
+const year = (p, { white: [[a, b], [c, d]] = [[1.14, 1.21], [1.44, 1.54]], hide = 40, gap = 95, thaw = 90, night = 230, late = 0.66, dark = 1.02, coal = false } = {}) => [[0, GOLD(p)], [0.34, GOLD(p)], [late, LATE(p)], ...(coal ? [[0.90, COAL(p)], [1.01, COAL(p)]] : dark > 0.95 ? [[0.90, DARK(p, night)]] : []), [dark, DARK(p, night)], [a, STORM(p, hide)], [b, STORM(p, hide)], [(b * 2 + c) / 3, GREY(p, gap)], [(b + c * 2) / 3, GREY(p, gap)], [c, GREY(p, hide)], [d, GREY(p, hide)], [1.88, FROST(p)], [2.20, FROST(p)], [2.62, THAW(p, thaw * 1.8)], [2.95, THAW(p, thaw * 0.55)], [3.35, THAW(p, thaw * 0.8)], [4, SPRING86(p)]]
 
 // ---------------------------------------------------------------- общее для трёх страниц
 const seed = i => { const x = Math.sin(i * 127.1 + 31.7) * 43758.5453; return x - Math.floor(x) }
@@ -53,20 +54,33 @@ const puff = (y, k) => { if (y?.smoke) y.smoke.material.uniforms.uPuff.value = k
 
 export const PAGES86 = {
   'роща': o => {
-    const { page } = o; let wood = []; const stumps = []
-    // роща редеет в две метели: сначала та половина, что ближе к полю, потом остальное
-    const cut = (pora, from, to) => { let n = 0; const all = pora.trees.filter(t => t.q.grove); for (const t of all) for (let i = 0; i < t.live.length; i++) { const k = seed(n++ * 3 + 5); if (k >= from && k < to) t.live[i] = 0 } }
-    const waves = Array.from({ length: 6 }, (_, i) => [1.12 + 0.013 * i, pora => cut(pora, i * 0.085, (i + 1) * 0.085)]); const rest = Array.from({ length: 7 }, (_, i) => [1.40 + 0.018 * i, pora => cut(pora, 0.51 + i * 0.07, i === 6 ? 2 : 0.51 + (i + 1) * 0.07)])
-    const PNI = [[-66, 47, 1.25], [-70, 58, 1.1], [-75, 43, 1.15], [-79, 52, 1.35], [-83, 63, 1.05], [-88, 47, 1.2], [-93, 56, 1.15], [-98, 44, 1.1], [-72, 66, 1.0], [-103, 60, 1.2]]
+    // Рощу валят у зрителя на глазах, но никто не ходит: в синих сумерках у костра ложатся первые деревья, метель закрывает всё, а за ней половина рощи, брёвна и пни. Потом то же ещё раз, и к морозу холм голый.
+    const { page, app } = o; let now = 0; const falls = []; const stumps = []; const wood = []; const FAR = 64
+    const all = pora => pora.trees.filter(t => t.q.grove).flatMap(t => t.q.list.map(([x, y, , size], i) => ({ t, i, x, y, size, far: Math.hypot(x + 40, y - 14) }))).sort((a, b) => a.far - b.far)
+    const find = (pora, x, y) => all(pora).reduce((a, b) => Math.hypot(a.x - x, a.y - y) < Math.hypot(b.x - x, b.y - y) ? a : b)
+    const stump = ({ t, x, y, size, far }) => { const q = page.thing('pen', x, y, x * 77 % 360, { size: size * (t.q.k === 'oak' ? 1.75 : 1.15) }); if (far > FAR) q.g.setDrawRange(q.from[1], q.I.n[1] * 3); stumps.push(q); return q }
+    // дерево пошло: сначала медленно, потом всё быстрее, ложится по склону и чуть отскакивает на ветках
+    const fell = (s, x, y, deg) => [s, pora => { const w = find(pora, x, y); const a = deg * Math.PI / 180; const { land } = app; const L = 7 * w.size; const slope = Math.atan((land.height(w.x, -w.y) - land.height(w.x + Math.cos(a) * L, -w.y - Math.sin(a) * L)) / L); stump(w); falls.push({ w, a, to: Math.PI / 2 + slope - 0.07, t: 0 }) }]
+    const tilt = t => { const u = t / 2.7; if (u < 1) return 0.012 * smooth(0, 0.3, u) + 0.988 * u ** 3.4; const k = (u - 1) * 2.7; return 1 - 0.045 * Math.abs(Math.sin(k * 6)) * Math.exp(-k * 3.2) }
+    const lay = dt => { falls.forEach((f, i) => { f.t += dt; const p = f.w.t.q.leaf.list.find(q => q.id === f.w.i).p; U.uFell.value[i].set(p.x, p.z, f.a, f.to * tilt(f.t)) }); U.uFells.value = falls.length }
+    // метель стоит стеной: поваленное увозят, на месте деревьев остаются пни, у края растут штабели
+    const clear = (pora, n) => { falls.length = 0; lay(0); all(pora).slice(0, n).forEach(w => { if (w.t.live[w.i]) { w.t.live[w.i] = 0; if (!stumps.some(q => Math.hypot(q.mesh.matrix.elements[12] - w.x, q.mesh.matrix.elements[14] + w.y) < 0.5)) stump(w) } }) }
+    const pile = (...a) => wood.push(page.thing(...a))
+    const fire = (x, y, k) => () => ({ at: [x, y, app.land.height(x, -y) + 0.15], power: 34 * k(now), flame: 1.0 * Math.sqrt(k(now)), halo: 5.5, glow: 0.42 * k(now), color: [1, 0.46, 0.13] })
     return leaf(o, {
-      sound: 'str-roshcha', cam: [[-40, 14, 12], [-41.4, 15.4, 11.6]], at: [[-92, 58, 8], [-92, 58, 6.6]], box: [0.05, 0.07, 0.38, 0.60], nook: [0.16, 0.82, 0.60, 0.52], keen: { near: 30, gap: 88 },
-      events: [empty, shade('роща', (pora, q) => pora.trees.some(t => t.q.grove && Object.values(t.q.dark).flat().includes(q))), ...waves, ...rest,
-        [1.52, () => { o.story.fell(true); stumps.push(...PNI.map(([x, y, size], i) => page.thing('pen', x, y, i * 71 % 360, { size: size * 1.35 }))) }], [1.50, () => { wood = [page.thing('brevna', -64, 41, 24, { size: 1.25, lay: 0.9 }), page.thing('brevna', -72.5, 52, 8, { size: 1.3, lay: 0.9 }), page.thing('drovni', -60, 49, -30, { size: 1.15, lay: 0.9 })] }],
-        [2.98, () => { for (const q of wood) q.hide(); stumps.forEach((q, i) => { if (i !== 3) q.hide() }) }]],
+      sound: 'str-roshcha', cam: [[-40, 14, 11.4], [-42.5, 17, 14]], at: [[-90, 57, 8], [-92, 58, 5]], box: [0.05, 0.07, 0.38, 0.60], nook: [0.16, 0.82, 0.60, 0.52], keen: { white: [[1.18, 1.25], [1.54, 1.61]], hide: 8, gap: 120, late: 0.72, dark: 1.06 },
+      fires: [fire(-66.2, 47.6, s => smooth(0.66, 0.84, s) * (1 - smooth(1.13, 1.20, s))), fire(-84, 53.5, s => 0.8 * smooth(1.27, 1.33, s) * (1 - smooth(1.48, 1.55, s)))],
+      events: [empty, fell(0.80, -69.2, 44.5, -138), fell(0.88, -62.3, 45.2, -25), fell(0.96, -78.9, 40.7, -120), fell(1.03, -60.1, 54.3, 30),
+        [1.215, pora => { clear(pora, 25); pile('brevna', -64, 41, 24, { size: 1.25, lay: 0.9 }); pile('kozly', -69.5, 42.5, 60, { size: 1.3, lay: 0.6 }); pile('brevna', -76, 46.5, 68, { size: 1.15, lay: 0.9 }) }], shade('роща', (pora, q) => pora.trees.some(t => t.q.grove && Object.values(t.q.dark).flat().includes(q))),
+        fell(1.34, -93.1, 53.1, -128), fell(1.39, -82.3, 69.9, -30), fell(1.44, -86.9, 61.3, -110),
+        [1.575, pora => { clear(pora, 99); o.story.fell(true); pile('brevna', -73, 54, -24, { size: 1.2, lay: 0.9 }); pile('brevna', -89, 51, 100, { size: 1.15, lay: 0.9 }); pile('drovni', -59.5, 48.5, -30, { size: 1.15, lay: 0.9 }) }],
+        // к весне штабели увезли, пни выкорчевали, остался один дубовый
+        [2.98, () => { for (const q of wood) q.hide(); const [x, y] = [-62.3, 45.2]; for (const q of stumps) if (Math.hypot(q.mesh.matrix.elements[12] - x, q.mesh.matrix.elements[14] + y) > 0.5) q.hide() }]],
+      light: (pora, lamp, p) => { now = pora.s; if (falls.length) lay(p.dt) },
       words: [
-        { cues: [[0.3, 'osen']], lag: 2.0, go: [0.55, 7.5], say: 'Роща стояла тут ещё при дедах. За грибами в неё ходили прямо в лаптях на босу ногу.' },
-        { cues: [[-1.0, 'metel'], [1.6, 'r-topory']], lag: 1.8, go: [1.29, 7.5], say: 'Начали с первым снегом. За метелью было не видно, кто пилит, только слышно.' },
-        { leaf: true, cues: [[-0.6, 'r-derevo']], lag: 3.0, go: [2.05, 7], say: 'К Рождеству из крайних изб стало видно дальний лес. Раньше глядели в берёзы.' },
+        { cues: [[0.3, 'osen']], lag: 2.0, go: [0.62, 7], say: 'Роща стояла тут ещё при дедах. За грибами в неё ходили прямо в лаптях на босу ногу.' },
+        { cues: [[0.2, 'r-topory'], [3.2, 'r-derevo'], [6.7, 'metel']], lag: 1.8, stay: 7.6, go: [1.26, 11], say: 'Начали с первым снегом. За метелью было не видно, кто пилит, только слышно.' },
+        { leaf: true, cues: [[2.0, 'r-derevo']], lag: 7.2, stay: 4.4, go: [2.05, 14], say: 'К Рождеству из крайних изб стало видно дальний лес. Раньше глядели в берёзы.' },
         { cues: [[0.2, 'kapel']], lag: 1.6, go: [3.2, 7], say: 'Пни корчевали до самой Пасхи. Один дубовый так и не взяли, пашут вокруг него.' },
         { leaf: true, cues: [[1.0, 'r-pole']], lag: 2.8, stay: 6, go: [4, 6], say: 'Земля вышла добрая. Только ветер с поля гуляет теперь прямо по дворам.' }
       ], out: { sec: 7 }
@@ -76,7 +90,7 @@ export const PAGES86 = {
     // темнота, и в ней по одному загораются новые окна над оврагом. Утром видно, что под ними
     let lit = null
     return leaf(o, {
-      sound: 'str-sklon', cam: [[-30, -8, 11], [-31, -5.4, 10.8]], at: [[-44, 50, 5], [-44, 50, 5]], box: [0.05, 0.07, 0.38, 0.60], nook: [0.16, 0.82, 0.60, 0.52], keen: { near: 46, gap: 130, night: 90, dark: 1.10, coal: true },
+      sound: 'str-sklon', cam: [[-30, -8, 11], [-31, -5.4, 10.8]], at: [[-44, 50, 5], [-44, 50, 5]], box: [0.05, 0.07, 0.38, 0.60], nook: [0.16, 0.82, 0.60, 0.52], keen: { white: [[1.19, 1.25], [1.44, 1.54]], hide: 42, gap: 130, night: 90, dark: 1.10, coal: true },
       events: [empty, [0.93, (pora, ogni) => { lit = ['с2', 'с1', 'с3'].map((id, i) => ({ h: ogni.add(pora.stand(id)), t: -0.4 - i * 1.8 })) }], shade('склон')],
       light (pora, lamp, p) { for (const q of lit || []) { q.t += p.dt; lamp(q.h, q.t > 0 && pora.s < 1.62 ? 1 : 0) } puff(pora.yards.get('с1'), smooth(1.55, 1.95, pora.s)); puff(pora.yards.get('с3'), smooth(1.6, 2.0, pora.s)) },
       words: [
@@ -89,16 +103,16 @@ export const PAGES86 = {
     })
   },
   'дорога': o => {
-    // пустое поле за дорогой: между двумя метелями один дым, после второй целая улица
-    let lit = []; const YARDS = [['д5', 1.40], ['д3', 1.44], ['д4', 1.47], ['д6', 1.50]]
+    // пустое поле за дорогой: за первой метелью один дым, за второй целая улица. Дома встают, пока не видно ни зги, а потом проступают: сначала огонь, за ним изба
+    let lit = []; const YARDS = [['д5', 1.45], ['д3', 1.462], ['д4', 1.474], ['д6', 1.486]]
     return leaf(o, {
-      sound: 'str-doroga', cam: [[120, -4, 14.5], [121.4, -1.4, 14]], at: [[152, 60, 0], [152, 60, 0]], box: [0.05, 0.07, 0.38, 0.60], nook: [0.16, 0.82, 0.60, 0.52], keen: { near: 26, gap: 130 },
+      sound: 'str-doroga', cam: [[120, -4, 14.5], [121.4, -1.4, 14]], at: [[152, 60, 0], [152, 60, 0]], box: [0.05, 0.07, 0.38, 0.60], nook: [0.16, 0.82, 0.60, 0.52], keen: { white: [[1.12, 1.19], [1.43, 1.51]], hide: 9, gap: 130 },
       events: [empty, [1.15, (pora, ogni) => { lit = [{ id: 'д2', h: ogni.add(pora.stand('д2')) }] }], shade('дорога', null, 60), ...YARDS.map(([id, s]) => [s, (pora, ogni) => { lit.push({ id, h: ogni.add(pora.stand(id)) }) }])],
-      light (pora, lamp) { const { s } = pora; for (const q of lit) lamp(q.h, s < 1.60 ? 1 : 0); puff(pora.yards.get('д2'), smooth(1.16, 1.26, s)); ['д3', 'д5', 'д6'].forEach((id, i) => puff(pora.yards.get(id), smooth(1.62 + i * 0.07, 1.95 + i * 0.07, s))) },
+      light (pora, lamp) { const { s } = pora; for (const q of lit) lamp(q.h, s < 1.70 ? 1 : 0); puff(pora.yards.get('д2'), smooth(1.22, 1.32, s)); ['д3', 'д5', 'д6'].forEach((id, i) => puff(pora.yards.get(id), smooth(1.66 + i * 0.07, 1.95 + i * 0.07, s))) },
       words: [
         { cues: [[0.3, 'osen']], lag: 2.0, go: [0.6, 7.5], say: 'За большой дорогой жить не собирались: поле, ветер и до воды полверсты.' },
-        { cues: [[-1.0, 'metel'], [3.0, 'd-stuk']], lag: 2.0, go: [1.31, 7.5], say: 'Первый двор поставили до снега. Всю зиму с улицы смотрели, идёт ли там дым.' },
-        { leaf: true, cues: [[0.0, 'd-sani']], lag: 3.4, go: [2.05, 8], say: 'К Крещению дымов стало уже четыре. Ходили туда в гости, с палкой от собак.' },
+        { cues: [[-1.0, 'metel'], [3.0, 'd-stuk']], lag: 2.0, stay: 5.4, go: [1.33, 9.5], say: 'Первый двор поставили до снега. Всю зиму с улицы смотрели, идёт ли там дым.' },
+        { leaf: true, cues: [[2.0, 'd-sani']], lag: 5.6, stay: 4.0, go: [2.05, 11], say: 'К Крещению дымов стало уже четыре. Ходили туда в гости, с палкой от собак.' },
         { cues: [[0.2, 'kapel']], lag: 1.6, go: [3.2, 7], say: 'Весной дорогу развезло, и две недели к ним было не перейти. Кричали через неё.' },
         { leaf: true, cues: [[0.6, 'd-petuhi']], lag: 2.4, stay: 6, go: [4, 6], say: 'Землю дали хорошую, без камня. А кто бы ни ехал по дороге, первым стучит к ним.' }
       ], out: { sec: 7 }
