@@ -4,6 +4,7 @@
 import { U, V, clamp, smooth } from './core.js'
 import { GRIPS, Led, azimuth } from './led.js'
 import { LONG, Sheaves } from './sheaf.js'
+import { Deti } from './deti.js'
 import { Prazdnik, VIEW } from './prazdnik.js'
 
 const AT = [-52, 30]                                 // последний сноп на краю поля
@@ -46,7 +47,7 @@ const SHOCKS = [[-57.2, 33.6], [-46.2, 26.2]].flatMap(([x, y]) => [[0, 0.32], [0
 export class Snop {
   constructor (app) {
     this.app = app; this.answers = ANSWERS; const { folk } = app; this.led = folk.led = new Led(folk); [this.group, this.hosts] = [this.led.men.slice(0, GROUP.length), this.led.men.slice(GROUP.length)]; this.first = this.group[0]; this.mowers = folk.men.filter(m => m.act === m.head.acts.kosit)
-    this.sheaves = new Sheaves(app.land); app.scene.add(...this.sheaves.meshes); this.hand = folk.info.bones.indexOf('prop_a'); this.timers = []; this.state = ''; this.lift = this.raise = 0; this.lying = { p: V(0, 0, 0), up: V(0, 1, 0) }; this.fest = new Prazdnik(app)
+    this.sheaves = new Sheaves(app.land); app.scene.add(...this.sheaves.meshes); this.hand = folk.info.bones.indexOf('prop_a'); this.timers = []; this.state = ''; this.lift = this.raise = 0; this.lying = { p: V(0, 0, 0), up: V(0, 1, 0) }; this.fest = new Prazdnik(app); this.kids = new Deti(app)
   }
 
   // ---------------------------------------------------------------- время рассказа. Начали заново: всё, что ждало, забыто
@@ -116,7 +117,7 @@ export class Snop {
   /** последняя полоса сжата. Разом и только на смене плана: пока рожь ложилась на глазах, было видно, как она пропадает рывками */
   mow () { this.app.land.mow([[(FIELD.x[0] + FIELD.x[1]) / 2, FIELD.y[0], FIELD.y[1], FIELD.x[1] - FIELD.x[0]]], true); this.mow = () => {} }
   step (dt) {
-    this.fest.step(dt); if (!this.state) return; const t = U.uTime.value; const F = this.app.folk; for (const q of this.timers.slice()) if ((q.left -= dt) <= 0) { this.timers.splice(this.timers.indexOf(q), 1); q.done() }
+    this.fest.step(dt); this.kids.show(this.app.nebo.ground < 0.3); if (!this.state) return; const t = U.uTime.value; const F = this.app.folk; for (const q of this.timers.slice()) if ((q.left -= dt) <= 0) { this.timers.splice(this.timers.indexOf(q), 1); q.done() }
     this.lift += clamp(this.raise - this.lift, -dt / 1.3, this.state === 'ответ' ? dt / 0.6 : 1); this.first.arms = this.lift; this.led.step(dt)
     const m = this.first; F.where(m, t); const far = this.app.camera.position.distanceTo(m.at); const size = 1.12 + 0.95 * smooth(40, 150, far)      // издали сноп чуть больше настоящего, иначе его не разглядеть
     if (m.grip === GRIPS.back) { F.point(m, this.hand, P.set(0.02, -0.16, -0.30), hold); const s = Math.sin(m.yaw); const c = Math.cos(m.yaw); tip.set(-s * 0.78, 0.62, -c * 0.78).normalize(); hold.addScaledVector(tip, -LONG * size * 0.42) } else if (m.grip) { F.point(m, this.hand, P.set(0, 0.02, 0), hold); F.point(m, this.hand, P.set(0, 0.6, 0), tip).sub(hold).normalize(); tip.y += 1.2; tip.normalize(); hold.addScaledVector(tip, -LONG * size * 0.16) }
