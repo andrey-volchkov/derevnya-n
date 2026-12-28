@@ -136,9 +136,9 @@ export async function programs (renderer, meshes, scene, camera) { const seen = 
 
 // тень солнца считается один раз на всю деревню, для неё отдельная облегчённая сцена. Граней в ней четыре с лишним миллиона: с pause рисуем её частями, по кадру на часть, иначе небо между годами на секунду замирает
 const SLICE = 25e4; const copies = o => o.geometry.isInstancedBufferGeometry ? Math.max(1, o.geometry.instanceCount) : 1
-export async function shadowMap (renderer, scene, box, size, pause = null) {
+export async function shadowMap (renderer, scene, box, size, pause = null, sun = U.uSun.value) {
   const d = new T.DepthTexture(size, size, T.UnsignedIntType); d.compareFunction = T.LessEqualCompare; d.minFilter = d.magFilter = T.LinearFilter; const rt = new T.WebGLRenderTarget(size, size, { depthTexture: d, format: T.RedFormat, type: T.UnsignedByteType })
-  const c = new T.OrthographicCamera(); const mid = box.getCenter(V(0, 0, 0)); c.position.copy(mid).addScaledVector(U.uSun.value, 600); c.up.set(0, 1, 0); c.lookAt(mid); c.updateMatrixWorld(); const inv = c.matrixWorld.clone().invert(); const b = new T.Box3()
+  const c = new T.OrthographicCamera(); const mid = box.getCenter(V(0, 0, 0)); c.position.copy(mid).addScaledVector(sun, 600); c.up.set(0, 1, 0); c.lookAt(mid); c.updateMatrixWorld(); const inv = c.matrixWorld.clone().invert(); const b = new T.Box3()
   for (let i = 0; i < 8; i++) b.expandByPoint(V(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(inv)); c.left = b.min.x; c.right = b.max.x; c.bottom = b.min.y; c.top = b.max.y; c.near = 1; c.far = -b.min.z; c.updateProjectionMatrix(); c.matrixWorldInverse.copy(inv)
   // куски: сетка, с какой вершины, сколько. Большие кроны делим и внутри
   const all = []; scene.traverse(o => { if (o.isMesh) all.push(o) }); if (pause) await programs(renderer, all, scene, c); const auto = renderer.autoClear; const bits = []

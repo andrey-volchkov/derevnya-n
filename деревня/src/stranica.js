@@ -12,6 +12,7 @@ import { LEAVES } from './listy.js'
 import { PAGE, SOLID_F } from './village.js'
 import { Piece, Veil } from './podvizh.js'
 import { ease, mist } from './nebo.js'
+import { look, zakat } from './years.js'
 import { smoke } from './strokes.js'
 
 const READ = 0.040; const LEAST = 2; const ink = q => 0.45 + q.say.length * 0.010      // сколько читать один знак и самое меньшее; за сколько секунд проступает фраза. Было вдвое дольше, Андрей: «слишком медленно»
@@ -28,7 +29,7 @@ export class Page {
   has (year, key) { return !!this.leaf(year, key) }
 
   /** шрифт и программы для видеокарты заранее, пока зритель думает над ответом */
-  async prepare () { const { app } = this; const year = LEAVES[app.year]; if (!year) return; hand(); this.dress(); const list = [...this.fire.meshes, ...(year.needs?.(app) || [])]; await programs(app.renderer, list, app.scene, app.camera) }
+  async prepare () { const { app } = this; const year = LEAVES[app.year]; if (!year) return; hand(); const { west } = look(app.year); if (west) app.view.west(west, app.pause).catch(e => console.error(e)); this.dress(); const list = [...this.fire.meshes, ...(year.needs?.(app) || [])]; await programs(app.renderer, list, app.scene, app.camera) }
   /** страница идёт или к ней летит камера: зритель может только торопить и пропускать */
   get busy () { return this.on || this.near }
 
@@ -49,9 +50,9 @@ export class Page {
 
   spot ([x, y, h, flat]) { const { land } = this.app; return V(x, flat ? h : Math.max(land.height(x, -y), land.water) + h, -y) }
   open (year, key, story) {
-    const make = this.leaf(year, key); if (!make) return null; const { app } = this; this.dress(); const plain = app.nebo.plain(); this.tidy(); this.v = {}; this.dt = 0; this.lit = 1; this.i = 0; this.phase = ''; const o = this.o = make({ app, story, page: this, plain }); this.story = story; this.cut = false; this.plain = o.plain || plain; this.moods = o.moods; this.mood = o.moods[0]
+    const make = this.leaf(year, key); if (!make) return null; const { app } = this; this.dress(); const old = zakat(app.year); const plain = app.nebo.plain(old); this.tidy(); this.v = {}; this.dt = 0; this.lit = 1; this.i = 0; this.phase = ''; const o = this.o = make({ app, story, page: this, plain }); this.story = story; this.cut = false; this.plain = o.plain || app.nebo.plain(); app.chas.leaf = this.dawn = old ? { k: 1, sun: old.sun, stay: !!o.plain, done: false } : null; this.moods = o.moods; this.mood = o.moods[0]
     this.cam = o.cam.map(q => this.spot(q)); this.look = o.at.map(q => this.spot(q)); const flat = p => [p.x, -p.z, p.y]; this.long = o.words.reduce((s, q) => s + wait(q) + ink(q) + stay(q), 0) + 4
-    return { way: { to: [flat(this.cam[0]), flat(this.look[0])], lens: this.wide(o.lens), free: true, high: o.high, down: o.down, mood: o.moods[0], evening: 1 }, swap: [...(o.soil ? [() => this.earth(o.soil)] : []), ...o.set || [], () => { this.lights(0); app.led?.(); this.freeze(true) }], sound: o.sound }
+    return { way: { to: [flat(this.cam[0]), flat(this.look[0])], lens: this.wide(o.lens), free: true, high: o.high, down: o.down, mood: o.moods[0], evening: 1 }, swap: [() => app.view.turnWest(), ...(o.soil ? [() => this.earth(o.soil)] : []), ...o.set || [], () => { this.lights(0); app.led?.(); this.freeze(true) }], sound: o.sound }
   }
   /** на узком экране слова ложатся вниз, а кадр чуть шире */
   wide (f) { return innerWidth < innerHeight ? f * 0.82 : f }
@@ -96,10 +97,10 @@ export class Page {
     this.sec = (o.out?.sec ?? 8) * (this.cut ? 0.55 : 1); this.p = line([c, ...(o.out?.cam || []).map(q => this.spot(q)), p]); this.a = line([b, ...(o.out?.at || []).map(q => this.spot(q)), at]); this.lens = app.angle; if (app.calm) this.sec = 2.4
   }
   leave () {
-    const { app, t, sec } = this; const u = ease(clamp(t / sec)); const k = smooth(0, sec * 0.8, t); app.nebo.wear(blend(this.was, this.plain, k)); this.lit = this.o.keep ? 1 : 1 - smooth(0.05, 0.6, t / sec); this.focus(1 - smooth(0.05, 0.7, t / sec)); if (this.seen > 0) this.ink.show(this.seen, 1 - smooth(0, 1.3, t))
+    const { app, t, sec } = this; const u = ease(clamp(t / sec)); const k = smooth(0, sec * 0.8, t); app.nebo.wear(blend(this.was, this.plain, k)); if (this.dawn && !this.dawn.stay) this.dawn.k = 1 - k; this.lit = this.o.keep ? 1 : 1 - smooth(0.05, 0.6, t / sec); this.focus(1 - smooth(0.05, 0.7, t / sec)); if (this.seen > 0) this.ink.show(this.seen, 1 - smooth(0, 1.3, t))
     if (app.calm) { mist(app.nebo.air, 1 - Math.abs(t / sec * 2 - 1)); if (t > sec / 2) this.stand(...this.end, app.wide) } else this.stand(this.p(u), this.a(u), this.lens + (app.wide - this.lens) * u); if (t >= sec) this.finish()
   }
-  finish () { const { app } = this; this.on = false; this.ink.gone(); this.focus(0); PAGE.uFocus.value.w = 1; this.fire.gone(); this.fire = null; app.nebo.mood = null; app.nebo.wear(this.plain); app.lens(app.wide); app.rig.lock = false; app.rig.put(...this.end.map(q => q.clone())); document.body.classList.remove('page'); this.o.done?.(this); for (const q of this.o.words) q.told = false; this.done() }
+  finish () { const { app } = this; this.on = false; this.ink.gone(); this.focus(0); PAGE.uFocus.value.w = 1; this.fire.gone(); this.fire = null; app.nebo.mood = null; app.nebo.wear(this.plain); if (this.dawn) { this.dawn.done = true; if (!this.dawn.stay) app.chas.leaf = null } app.lens(app.wide); app.rig.lock = false; app.rig.put(...this.end.map(q => q.clone())); document.body.classList.remove('page'); this.o.done?.(this); for (const q of this.o.words) q.told = false; this.done() }
 
   /** убрать вещи страницы. Зовёт рассказ, когда начинается сначала */
   tidy () { for (const q of this.things) this.drop(q); this.things = []; const { grass, app } = this; this.grass = null; if (grass && grass.land === app.land) { app.land.cn.set(grass.cn); app.view.wear([]) } }

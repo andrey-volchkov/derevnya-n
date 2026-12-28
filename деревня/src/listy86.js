@@ -4,13 +4,13 @@
 import { U, smooth } from './core.js'
 import { Ogni } from './ogni.js'
 import { tint } from './listy.js'
-import { look } from './years.js'
+import { zakat } from './years.js'
 
 // ---------------------------------------------------------------- свет года
 const lum = c => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
 /** небо одного цвета: от прежнего остаётся только рисунок облаков, wide: насколько он виден. Тучи в метель и в оттепель, иначе они остаются закатными */
 export const cast = (list, rgb, wide = 0.4) => { const use = list.filter((c, i) => i !== 5); const mean = use.reduce((s, c) => s + lum(c), 0) / use.length; return list.map((c, i) => i === 5 ? [0, 0, 0] : rgb.map(q => q * (1 + (lum(c) / mean - 1) * wide))) }
-const both = (a, b, k) => a.map((c, i) => c.map((q, j) => q + (b[i][j] - q) * k)); const day = () => look(1886).air.day
+const both = (a, b, k) => a.map((c, i) => c.map((q, j) => q + (b[i][j] - q) * k)); const day = () => zakat(1886).air.day
 const GOLD = p => ({ ...p, uSunC: [3.7, 1.75, 0.64], uSkyC: [0.150, 0.165, 0.300], uLowC: [0.100, 0.082, 0.090], uHazeA: [0.24, 0.20, 0.29], uHazeB: [1.02, 0.50, 0.20], uHaze: [22, 260, 0.90], uLamp: 0, uShade: 1, uMist: [0, 1, 0], sky: tint(p.sky, [0.74, 0.70, 0.86], { shine: 1 }) })
 export const LATE = p => ({ ...GOLD(p), uSunC: [0.62, 0.24, 0.20], uSkyC: [0.120, 0.150, 0.300], uLowC: [0.062, 0.066, 0.115], uHazeA: [0.135, 0.150, 0.270], uHazeB: [0.62, 0.30, 0.25], uHaze: [22, 240, 0.90], sky: tint(p.sky, [0.36, 0.40, 0.70], { shine: 0.12, even: 0.3 }) })
 export const DARK = (p, far = 230) => ({ ...p, uSunC: [0.055, 0.075, 0.150], uSkyC: [0.058, 0.090, 0.200], uLowC: [0.028, 0.040, 0.080], uHazeA: [0.050, 0.080, 0.175], uHazeB: [0.085, 0.100, 0.195], uHaze: [far < 200 ? 6 : 22, far, 0.90], uLamp: 0, uShade: 1, uMist: [0, 1, 0], sky: tint(p.sky, [0.065, 0.150, 0.390], { shine: 0, even: 0.55 }) })

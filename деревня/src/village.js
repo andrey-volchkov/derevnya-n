@@ -257,7 +257,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
 
   // ---- тень солнца, один раз
   await rest()
-  const sh = await shadowMap(renderer, shade, BOUNDS, 4096, pause); if (!look.seasons) { shade.traverse(o => { if (o.isMesh) o.material.dispose() }); shade.clear() } await rest()
+  const sh = await shadowMap(renderer, shade, BOUNDS, 4096, pause); let west = null; const spent = () => { shade.traverse(o => { if (o.isMesh) o.material.dispose() }); shade.clear() }; if (!look.seasons && !look.west) spent(); await rest()
 
   let rt = null; let half = null; const rn = rng(1); const noiseT = data(new Uint8Array(64 * 64 * 4).map(() => rn() * 256), 64, 64, { filter: T.LinearFilter, wrap: T.RepeatWrapping })
   const step = { value: new T.Vector2() }; const lens = { uDep: { value: null }, uLow: { value: null }, uInv: { value: new T.Matrix4() }, uFocus: PAGE.uFocus }; const less = new Pass(HALF, { uImg: { value: null }, uStep: { value: new T.Vector2() } }); let small = null; const block = new Pass(BLOCK, { ...lens, uImg: { value: null }, uStep: step }); const post = new Pass(POST, { ...lens, ...PAGE, ...KINO, uImg: { value: null }, uBlk: { value: null }, uNz: { value: noiseT }, uRes: { value: new T.Vector2() }, uStep: step })
@@ -301,7 +301,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     /** деревня больше не нужна: отдать видеокарте всё, что занимала только она. Общие кисти, холст и список граней мазка остаются */
     gone () {
       const own = new Set(); for (const s of [scene, glass, shade]) { s.traverse(o => { if (!o.isMesh) return; const g = o.geometry; if (g.index === links()) g.index = null; if (g !== TRI) g.dispose(); for (const [k, u] of Object.entries(o.material.uniforms || {})) if (u !== U[k]) for (const t of [u?.value].flat()) if (t?.isTexture) own.add(t); o.material.dispose() }); s.clear() }
-      own.delete(shine.texture); for (const t of own) t.dispose(); for (const q of [sh, rt, half, shine, small]) { q?.depthTexture?.dispose(); q?.dispose() } for (const p of [less, block, post, glow.bright, glow.blur, glow.rays]) p.m.dispose(); glow.drop(); noiseT.dispose()
+      own.delete(shine.texture); for (const t of own) t.dispose(); if (west) west.gone = true; for (const q of [sh, west?.map, rt, half, shine, small]) { q?.depthTexture?.dispose(); q?.dispose() } for (const p of [less, block, post, glow.bright, glow.blur, glow.rays]) p.m.dispose(); glow.drop(); noiseT.dispose()
     },
     // спрятать одну часть картинки на время замера; без имени всё возвращается
     without (name = null) { off = name; camera.layers.enableAll(); if (PART[name]) camera.layers.disable(PART[name]) },
@@ -321,6 +321,15 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     paint: { G, grass: grass.u, groves, bare },
     /** посчитать тень солнца заново: skip говорит, чьей тени в ней больше нет, wide: насколько дальше на восток её считать. Возвращает новую, прежнюю держит тот, кто звал */
     async bake (skip, pause, wide = 0) { const off = new Set(shade.children.filter(skip)); for (const o of off) shade.remove(o); const box = BOUNDS.clone(); box.max.x += wide; const out = await shadowMap(renderer, shade, box, 4096, pause); for (const o of off) shade.add(o); return out },
+    /** тень от другого солнца, для живой страницы (stranica.js): считаем, пока зритель думает над ответом, а надеваем в небе. Прежнюю держим: зритель может вернуться к выбору */
+    async west (dir, pause) {
+      if (!look.west || west) return; west = { sun: sunDir(...dir), on: false }; const old = [U.uSh.value, U.uShM.value.clone(), U.uShR.value.clone()]; const map = await shadowMap(renderer, shade, BOUNDS, 4096, pause, west.sun); if (!look.seasons) spent()
+      if (west.gone) { map.depthTexture.dispose(); map.dispose(); return } Object.assign(west, { map, set: [U.uSh.value, U.uShM.value.clone(), U.uShR.value.clone()] }); U.uSh.value = old[0]; U.uShM.value.copy(old[1]); U.uShR.value.copy(old[2])
+    },
+    /** надеть её или вернуть дневную: одним кадром, пока деревни не видно или солнца почти нет */
+    turnWest (on = true) {
+      if (!west?.set || west.on === on) return; if (on) west.day = [U.uSh.value, U.uShM.value.clone(), U.uShR.value.clone(), U.uSun.value.clone()]; west.on = on; const [t, m, r, sun = west.sun] = on ? west.set : west.day; U.uSh.value = t; U.uShM.value.copy(m); U.uShR.value.copy(r); U.uSun.value.copy(sun)
+    },
     /** дворы, которых в начале года ещё нет: их приносит ответ (1886-sklon.bin). Пока двор не показали, его не видно. panes: где у него окна, lamp: горят ли они */
     async bring (more, pause) {
       const yards = new Map(); const near = (x, y) => yards.get(more.head.boxes.reduce((a, b) => Math.hypot(b[1] - x, b[2] - y) < Math.hypot(a[1] - x, a[2] - y) ? b : a).at(-1)); const { fence: wattle, smoke: puffs, trees, objects } = more.head

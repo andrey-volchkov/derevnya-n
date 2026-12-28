@@ -94,7 +94,7 @@ function enter (w) {
   app.answered = false; document.title = `Деревня N: ${look(w.year).title}`
 }
 // кадр, который отдаёт сборка
-const breaths = []; const pause = () => new Promise(done => breaths.push(done))
+const breaths = []; const pause = app.pause = () => new Promise(done => breaths.push(done))
 /** следующий год, пока камера в небе: собрать, прогреть, поставить, прежний разобрать. apart: прежний отдаём, его ещё показывают рядом с новым (oblet.js) */
 app.turn = async (year, ready = () => true, apart = false) => {
   const w = await raise(year, pause, apart); w.view.size(renderer.domElement.width, renderer.domElement.height); await w.view.warm(pause); while (!ready()) await pause()

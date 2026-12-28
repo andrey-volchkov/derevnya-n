@@ -6,6 +6,7 @@ import { Led } from './led.js'
 import { Piece } from './podvizh.js'
 import { Pora, fetch86 } from './pora.js'
 import { SPRING86 } from './listy86.js'
+import { zakat } from './years.js'
 
 export const AT = [23, -26]; export const NEAR = [[38.9, -19.4, 1.9], [26.6, -24.8, 1.35]]; const OVER = [[14, -196, 80], [19, 30, 0]]
 // у колоды с шапкой: старик трясёт жребий, один уже без шапки (она на колоде), остальные ждут. at: где стоит от шапки
@@ -93,7 +94,7 @@ export class Tesno {
   /** день вечереет, пока камера едет: свет страницы приходит вместе с ней */
   dusk (mood) { const { nebo } = this.app; nebo.mood = mood; mood.sky.forEach((c, i) => this.app.U.uSkyE.value[i].set(...c)); nebo.evening = 1 }
   /** год прошёл, зритель гуляет по весне: свет её остаётся, люди и скотина вернулись */
-  spring () { const { nebo, view } = this.app; nebo.mood = SPRING86(nebo.plain()); nebo.wear(nebo.mood); view.empty = false; this.street(true) }
+  spring () { const { nebo, view } = this.app; nebo.mood = SPRING86(nebo.plain(zakat(1886))); nebo.wear(nebo.mood); view.empty = false; this.street(true) }
 
   /** зритель передумал смотреть */
   end () { this.app.nebo.stop(); this.timers = []; this.app.choice.close(); this.state = 'вышли'; if (!this.answer) this.app.nebo.evening = 0; this.app.stage('free') }

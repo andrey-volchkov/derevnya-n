@@ -114,3 +114,5 @@ export const YEARS = {
 }
 // Свой свет у каждого года, Андрей выбрал 28 декабря 2026: svet.js. kino: чем обработана картина и что меняется к вечеру (chas.js); mist: туман в низинах, как uMist; lens: обычный угол объектива; points: кадры года (mesta.js)
 export const look = year => { const y = { ...YEARS[year], ...SVET[year], points: MESTA[year] }; if (y.late) { const of = { uSunC: 'sun', uSkyC: 'sky', uLowC: 'low', uHazeA: 'hazeFar', uHazeB: 'hazeSun' }; y.dusk = Object.fromEntries(Object.entries(of).map(([u, n]) => [u, y.late[n].map((x, i) => x / y.light[n][i])])) } return { ...BASE, ...y, title: (y.title || BASE.title)(year) } }
+/** Прежний, общий для всех летний вечер: солнце на западе, у горизонта. Под него ставили живые страницы (listy.js, listy86.js), и Андрей этот вид принял, поэтому страницы остались в нём, а новый свет года ждёт вокруг. У 1898 года он и сейчас такой, ему отдельного не нужно */
+export const zakat = year => SVET[year] ? { ...BASE, ...YEARS[year] } : null

@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { open } from '../../сцена/tools/page.mjs'
 const cfg = JSON.parse(process.argv[2]); const out = cfg.out || '/tmp/shots/pokaz'; fs.mkdirSync(out, { recursive: true })
-const { page, close } = await open({ query: '?' + (cfg.q || 'god=1898'), width: cfg.w || 1280, height: cfg.h || 720, root: fileURLToPath(new URL('../dist', import.meta.url)), ...(cfg.open || {}), init: undefined, before: undefined })
+const { page, close } = await open({ query: '?' + (cfg.q || 'god=1898'), width: cfg.w || 1280, height: cfg.h || 720, root: process.env.ROOT || fileURLToPath(new URL('../dist', import.meta.url)), ...(cfg.open || {}), init: undefined, before: undefined })
 const errs = []; page.on('requestfailed', r => errs.push(`не пришёл файл: ${r.url().split('/').pop()} (${r.failure()?.errorText})`)); page.on('pageerror', e => errs.push('ошибка: ' + e.message)); page.on('console', m => { if (m.type() === 'error') errs.push('консоль: ' + m.text()) })
 if (cfg.mind) { await page.evaluate(m => localStorage.setItem('derevnya-n', JSON.stringify(m)), cfg.mind); await page.reload() }
 await page.waitForFunction(() => window.app, null, { timeout: 25000 })
