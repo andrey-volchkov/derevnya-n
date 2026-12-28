@@ -96,10 +96,10 @@ export class Oblet {
   write (t) {
     if (t < OUT + 1.5) return
     if (!this.sign) { const { camera } = this.app; const p = camera.position.clone(); const q = camera.quaternion.clone(); camera.position.copy(this.end); camera.lookAt(this.at); this.sign = new Sign(this.app, this.year, this.face.line || 'Деревня N', this.face.cream); camera.position.copy(p); camera.quaternion.copy(q)
-      // правее и выше обычного: там чистое небо, посередине год закрывают крыши
-      const h = this.sign.mesh.geometry.attributes.position; const d = this.at.clone().sub(this.end).setY(0).normalize(); const wide = 2000 * Math.tan(camera.fov * RAD / 2) * camera.aspect; const side = Math.min(420, Math.max(0, wide / 2 - this.sign.high * 0.9)); for (let i = 0; i < 4; i++) h.setXYZ(i, h.getX(i) - d.z * side, h.getY(i) + 125, h.getZ(i) + d.x * side); h.needsUpdate = true
+      // правее, выше и мельче обычного: там чистое небо, посередине год закрывают крыши; проступает, когда камера уже миновала ближнюю избу
+      const h = this.sign.mesh.geometry.attributes.position; const d = this.at.clone().sub(this.end).setY(0).normalize(); const wide = 2000 * Math.tan(camera.fov * RAD / 2) * camera.aspect; const side = Math.min(420, Math.max(0, wide / 2 - this.sign.high * 0.9)); const less = 0.86; const high = this.sign.high; const at = [0, 1].map(k => [h.getX(k), h.getZ(k)]); const mid = [(at[0][0] + at[1][0]) / 2, (at[0][1] + at[1][1]) / 2]; for (let i = 0; i < 4; i++) h.setXYZ(i, mid[0] + (h.getX(i) - mid[0]) * less - d.z * side, h.getY(i) + 142 + (i < 2 ? high * (1 - less) : 0), mid[1] + (h.getZ(i) - mid[1]) * less + d.x * side); h.needsUpdate = true
     }
-    const { u } = this.sign; const go = clamp((t - 26.8) / (END - 26.8)); u.uLit.value = smooth(OUT + 1.6, OUT + 4.4, t); u.uGo.value = Math.max(0.3 * (1 - smooth(OUT + 2, OUT + 5, t)), go)
+    const { u } = this.sign; const go = clamp((t - 27.4) / (END - 27.4)); u.uLit.value = smooth(OUT + 3.4, OUT + 5.4, t); u.uGo.value = Math.max(0.3 * (1 - smooth(OUT + 3.6, OUT + 5.8, t)), go)
   }
   finish () { const { app } = this; app.both = null; this.sign?.gone(); app.rig.put(this.end, this.at); document.body.classList.remove('up', 'leap') }
 }

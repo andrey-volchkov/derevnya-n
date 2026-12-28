@@ -18,7 +18,7 @@ const IN = 10.3; const HOLD = 19.6; const FALL = 20.7; const END = 32
 // Комната, метры: глубина, середина окон над полом, их полширины и полвысоты; те же числа в prep/veshchi.py, ROOM
 const D = 5.4; const MID = 1.35; const WIDE = 0.32; const TALL = 0.50; const LONG = 0.52; const OWN = 30      // LONG: половина доски; OWN: слой, на котором лежит комната
 // где стоит комната: первое окно или второе (true) в этой точке карты, высота от земли до его середины, куда смотрит вперёд, градусы против часовой от востока
-const HOME = { at: [23.906, 115.364], h: 4.5, flat: true, deg: 146 }; const FIELD = { at: [211, -9], h: 2.35, deg: 160, far: true }
+const HOME = { at: [23.906, 115.364], h: 4.5, flat: true, deg: 146 }; const FIELD = { at: [211, -9], h: 2.65, deg: 160, far: true }
 // камера в осях комнаты: секунда, откуда [вперёд, влево, вверх], куда, угол
 const WAY = [
   [0, [-13.4, -11.9, 1.75], [1.7, -0.7, 3.4], 38], [5.2, [-7.6, -4.6, 1.25], [1, 0.1, 2.1], 40], [8.6, [-2.4, -0.25, 0.95], [4, 0, 1.35], 44], [9.9, [-0.10, 0, 1.135], [5.4, 0, 1.12], 48], [11.6, [0.50, 0.02, 1.42], [5.4, 0.12, 0.62], 52],
@@ -112,7 +112,7 @@ export class Izba {
 
   move (dt) {
     if (!this.set) return true; const { app } = this; dt = Math.min(dt, 0.05); this.age += dt; const was = this.t; let t = was + dt * this.rate; if (!this.new && t > HOLD) t = Math.max(was, HOLD); this.t = t = Math.min(t, END)
-    if (was < IN && t >= IN) this.build(); if (this.here && !this.new) this.swap(); if (t > FALL - 0.6) this.wide = true; if (!this.fell && t >= FALL) { this.fell = true; app.music?.(this.year, 'down') }
+    if (was < IN && t >= IN) this.build(); if (this.here && !this.new) this.swap(); if (t > FALL - 0.05) this.wide = true; if (!this.fell && t >= FALL) { this.fell = true; app.music?.(this.year, 'down') }
     while (this.cues.length && t >= this.cues[0][0]) { const { zvuk } = app; if (zvuk?.on && zvuk.once(this.cues[0][1]) === false && t < this.cues[0][0] + 3) break; this.cues.shift() }
     this.look(t); this.light(t, dt * this.rate); this.drop(t); this.write(t); if (t < END) return true; this.finish(); return false
   }
@@ -125,12 +125,13 @@ export class Izba {
 
   // ---------------------------------------------------------------- свет сквозь щели
   light (t, dt = 0) {
-    const { room } = this; let s; const [a, b] = DUSK_AT; const open = this.fell ? smooth(FALL + 0.1, FALL + 0.9, t) : 0
+    const { room } = this; let s; const [a, b] = DUSK_AT; const open = this.fell ? smooth(FALL, FALL + 0.65, t) : 0
     if (t < b) s = { ...SUNSET, el: SUNSET.el - 5 * smooth(a - 2, b, t), k: 1 - smooth(a, b, t) }
     else { this.sun += dt; let u = this.sun; let i = 0; while (u > YEARS[i % YEARS.length][0]) u -= YEARS[i++ % YEARS.length][0]; const [sec, high, c] = YEARS[i % YEARS.length]; u /= sec; const low = smooth(0.5, 1, u); s = { az: -46 + 84 * u, el: 5 + high * (1 - u) ** 0.8, k: smooth(0, 0.18, u) * (1 - smooth(0.80, 1, u)), c: [c[0], c[1] * (1 - 0.34 * low), c[2] * (1 - 0.55 * low)] }
       // последний год доходит до жатвы и остаётся
       if (t > HOLD || this.last) { this.last ??= { ...s, t }; const e = smooth(0, 1.0, t - this.last.t); s = e < 0.35 ? { ...this.last, k: this.last.k * (1 - e / 0.35) } : { ...HARVEST, az: HARVEST.az - 20 * (1 - e), k: (e - 0.35) / 0.65 } } }
-    room.shine(s, open); room.u.uCard.value.w = 1 - smooth(FALL + 0.35, FALL + 1.7, t); this.k = s.k; const q = rail(t)[0]; const out = 1 - smooth(D - 2.6, D - 0.7, q); room.u.uAir.value.w *= out; this.bloom = (0.30 + 0.30 * s.k) * smooth(-14, -4, q) * (1 - 0.6 * open) * (1 - smooth(D - 1, D + 2, q))
+    room.shine(s, open); room.u.uCard.value.w = 1 - smooth(FALL + 0.35, FALL + 1.7, t); this.k = s.k; const q = rail(t)[0]; const out = 1 - smooth(D - 2.6, D - 0.7, q); room.u.uAir.value.w *= out; room.u.uRays2.value *= (1 - 0.70 * open) * (0.45 + 0.55 * out);      // окно открылось: лучей втрое больше, каждый слабее, иначе всё сливается в жёлтое
+    this.bloom = (0.30 + 0.30 * s.k) * smooth(-14, -4, q) * (1 - 0.6 * open) * (1 - smooth(D - 1, D + 2, q))
   }
 
   // ---------------------------------------------------------------- доски. Одна за двенадцать лет повисла сама, две падают на глазах: срываются с одного гвоздя, качнутся на другом и летят вниз
