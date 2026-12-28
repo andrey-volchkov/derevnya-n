@@ -33,7 +33,7 @@ const leaf = ({ app, story, page, plain }, { events = [], lights, light, keen = 
   const lamp = (h, k, dt) => { const was = own.get(h) || 0; const now = was + (k - was) * (1 - Math.exp(-dt * 3.4)); own.set(h, now); ogni.light(h, now < 0.004 ? 0 : now) }
   return {
     ...o, plain: SPRING86(plain), moods: [GOLD(plain)], sky: year(plain, keen), lens: o.lens ?? 42, focus: o.focus || [30, 150, 0.9],
-    set: [() => { ogni = story.ogni = new Ogni(app.view, { size: 1.7, least: 6 }) }], ready: p => { pora = p },
+    set: [() => { ogni = story.ogni = new Ogni(app.view, { size: 2.0, least: 6, force: 1.2 }) }], ready: p => { pora = p },
     words: o.words.map(({ go: [s, sec], ...q }) => ({ ...q, on: () => { if (!quick) pora.go(s, sec) } })),
     // «Пропустить»: год пролетает за три секунды, слова уходят, и только потом картина оживает
     hold (p) { if (pora.s > 3.985) return false; if (!quick) { quick = true; p.i = o.words.length; p.t = 0; p.pen(false); p.ending = U.uTime.value; pora.go(4, 3) } return true },
@@ -59,7 +59,7 @@ export const PAGES86 = {
     const waves = Array.from({ length: 6 }, (_, i) => [1.12 + 0.013 * i, pora => cut(pora, i * 0.085, (i + 1) * 0.085)]); const rest = Array.from({ length: 7 }, (_, i) => [1.40 + 0.018 * i, pora => cut(pora, 0.51 + i * 0.07, i === 6 ? 2 : 0.51 + (i + 1) * 0.07)])
     const PNI = [[-66, 47, 1.25], [-70, 58, 1.1], [-75, 43, 1.15], [-79, 52, 1.35], [-83, 63, 1.05], [-88, 47, 1.2], [-93, 56, 1.15], [-98, 44, 1.1], [-72, 66, 1.0], [-103, 60, 1.2]]
     return leaf(o, {
-      sound: 'str-roshcha', cam: [[-40, 14, 12], [-41.4, 15.4, 11.6]], at: [[-92, 58, 8], [-92, 58, 6.6]], box: [0.05, 0.07, 0.38, 0.60], nook: [0.16, 0.80, 0.52, 0.52], keen: { near: 30, gap: 88 },
+      sound: 'str-roshcha', cam: [[-40, 14, 12], [-41.4, 15.4, 11.6]], at: [[-92, 58, 8], [-92, 58, 6.6]], box: [0.05, 0.07, 0.38, 0.60], nook: [0.16, 0.82, 0.60, 0.52], keen: { near: 30, gap: 88 },
       events: [empty, shade('роща', (pora, q) => pora.trees.some(t => t.q.grove && Object.values(t.q.dark).flat().includes(q))), ...waves, ...rest,
         [1.52, () => { o.story.fell(true); stumps.push(...PNI.map(([x, y, size], i) => page.thing('pen', x, y, i * 71 % 360, { size: size * 1.35 }))) }], [1.50, () => { wood = [page.thing('brevna', -64, 41, 24, { size: 1.25, lay: 0.9 }), page.thing('brevna', -72.5, 52, 8, { size: 1.3, lay: 0.9 }), page.thing('drovni', -60, 49, -30, { size: 1.15, lay: 0.9 })] }],
         [2.98, () => { for (const q of wood) q.hide(); stumps.forEach((q, i) => { if (i !== 3) q.hide() }) }]],
@@ -76,7 +76,7 @@ export const PAGES86 = {
     // темнота, и в ней по одному загораются новые окна над оврагом. Утром видно, что под ними
     let lit = null
     return leaf(o, {
-      sound: 'str-sklon', cam: [[-30, -8, 11], [-31, -5.4, 10.8]], at: [[-44, 50, 5], [-44, 50, 5]], box: [0.05, 0.07, 0.38, 0.60], nook: [0.16, 0.80, 0.52, 0.52], keen: { near: 46, gap: 130, night: 90, dark: 1.10, coal: true },
+      sound: 'str-sklon', cam: [[-30, -8, 11], [-31, -5.4, 10.8]], at: [[-44, 50, 5], [-44, 50, 5]], box: [0.05, 0.07, 0.38, 0.60], nook: [0.16, 0.82, 0.60, 0.52], keen: { near: 46, gap: 130, night: 90, dark: 1.10, coal: true },
       events: [empty, [0.93, (pora, ogni) => { lit = ['с2', 'с1', 'с3'].map((id, i) => ({ h: ogni.add(pora.stand(id)), t: -0.4 - i * 1.8 })) }], shade('склон')],
       light (pora, lamp, p) { for (const q of lit || []) { q.t += p.dt; lamp(q.h, q.t > 0 && pora.s < 1.62 ? 1 : 0) } puff(pora.yards.get('с1'), smooth(1.55, 1.95, pora.s)); puff(pora.yards.get('с3'), smooth(1.6, 2.0, pora.s)) },
       words: [
@@ -92,7 +92,7 @@ export const PAGES86 = {
     // пустое поле за дорогой: между двумя метелями один дым, после второй целая улица
     let lit = []; const YARDS = [['д5', 1.40], ['д3', 1.44], ['д4', 1.47], ['д6', 1.50]]
     return leaf(o, {
-      sound: 'str-doroga', cam: [[120, -4, 14.5], [121.4, -1.4, 14]], at: [[152, 60, 0], [152, 60, 0]], box: [0.05, 0.07, 0.38, 0.60], nook: [0.16, 0.80, 0.52, 0.52], keen: { near: 26, gap: 130 },
+      sound: 'str-doroga', cam: [[120, -4, 14.5], [121.4, -1.4, 14]], at: [[152, 60, 0], [152, 60, 0]], box: [0.05, 0.07, 0.38, 0.60], nook: [0.16, 0.82, 0.60, 0.52], keen: { near: 26, gap: 130 },
       events: [empty, [1.15, (pora, ogni) => { lit = [{ id: 'д2', h: ogni.add(pora.stand('д2')) }] }], shade('дорога', null, 60), ...YARDS.map(([id, s]) => [s, (pora, ogni) => { lit.push({ id, h: ogni.add(pora.stand(id)) }) }])],
       light (pora, lamp) { const { s } = pora; for (const q of lit) lamp(q.h, s < 1.60 ? 1 : 0); puff(pora.yards.get('д2'), smooth(1.16, 1.26, s)); ['д3', 'д5', 'д6'].forEach((id, i) => puff(pora.yards.get(id), smooth(1.62 + i * 0.07, 1.95 + i * 0.07, s))) },
       words: [

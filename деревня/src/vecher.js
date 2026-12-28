@@ -124,7 +124,8 @@ export class Vecher {
   size (w, h) { this.w = w; this.h = h; if (this.old && this.old.view !== this.app.view) this.old.view.size(w, h) }
   draw () { const { app, old } = this; if (this.here && !this.primed) { this.primed = true; app.view.draw() } if (this.new) app.view.draw(); else dressed(old.garb, () => old.view.draw()) }
 
-  write (t) { if (!this.sign || this.signed) return; const { u } = this.sign; u.uLit.value = smooth(17.6, 20.2, t); const go = smooth(COCK + 1.4, COCK + 5.4, t); u.uGo.value = Math.max(0.3 * (1 - smooth(17.6, 21, t)), go); if (go >= 1) { this.signed = true; this.sign.gone() } }
+  /** год тает уже в утреннем небе, поэтому и мазки, на которые он расходится, утренние */
+  write (t) { if (!this.sign || this.signed) return; const { u } = this.sign; if (t > COCK && !this.pale) { this.pale = true; u.uSky.value.set(0.78, 0.73, 0.81) } u.uLit.value = smooth(17.6, 20.2, t); const go = smooth(COCK + 1.4, COCK + 5.4, t); u.uGo.value = Math.max(0.3 * (1 - smooth(17.6, 21, t)), go); if (go >= 1) { this.signed = true; this.sign.gone() } }
   finish () {
     const { app } = this; this.fresh.ogni.gone(); this.night.gone(); if (!this.signed) this.sign?.gone(); app.both = null; app.view.empty = false; if (app.teams) app.teams.hush = false; for (const k in this.day) { const a = this.day[k]; if (['uSail', 'uDrift'].includes(k)) continue; if (Array.isArray(a)) U[k].value.forEach((q, i) => q.copy(a[i])); else if (a?.copy && !a.isTexture) U[k].value.copy(a); else U[k].value = a }
     U.uMist.value.set(0, 1, 0, 0); U.uDawn.value.copy(U.uSun.value); U.uFall.value = this.face.fall || 0; app.nebo.renew(); app.view.heaven(); app.lens(LENS); app.rig.put(...PRUD86.map(p => app.kino.spot(p))); document.body.classList.remove('up', 'leap')

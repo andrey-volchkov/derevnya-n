@@ -7,7 +7,7 @@ import { Piece } from './podvizh.js'
 import { Pora, fetch86 } from './pora.js'
 import { SPRING86 } from './listy86.js'
 
-export const AT = [23, -26]; export const NEAR = [[35.5, -19.5, 1.7], [22, -26.5, 1.3]]; const OVER = [[24, -196, 80], [26, 10, 0]]
+export const AT = [23, -26]; export const NEAR = [[38.9, -19.4, 1.9], [26.6, -24.8, 1.35]]; const OVER = [[14, -196, 80], [19, 30, 0]]
 // у колоды с шапкой: старик трясёт жребий, один уже без шапки (она на колоде), остальные ждут. at: где стоит от шапки
 const GROUP = [
   { who: 'starik', act: 'pokazyvaet', at: [-0.95, 0.75], az: 128, dye: { top: '#8c7f6c' } }, { who: 'muzhik', act: 'bez_shapki', at: [0.35, 1.25], az: 190, dye: { top: '#6f5a48' } },
@@ -19,8 +19,8 @@ const GROUP = [
   { who: 'muzhik', act: 'greetsya', at: [1.4, 9.0], az: 186, dye: { top: '#7f6c58' } }, { who: 'baba', act: 'zhdet', at: [2.6, 8.5], az: 192, dye: { hat: '#9c8f78' } }
 ]
 // эти ждать не стали: воз у крайней избы, с утра едут в Сибирь. Стоят весь октябрь, фильм года снимает их против солнца. at: метры карты
-const SIBIR = [{ who: 'muzhik', act: 'stoit', at: [31.6, 113.4], az: 40, dye: { top: '#6d5b4a' } }, { who: 'baba', act: 'zhdet', at: [28.4, 111.9], az: 62, dye: { hat: '#8b7a62' } }, { who: 'malchik', act: 'stoit', at: [29.4, 111.4], az: 30 }]
-const VOZ = ['voz_skarb', 29.6, 114.8, 150]
+const SIBIR = [{ who: 'muzhik', act: 'stoit', at: [29.8, 109.6], az: 58, dye: { top: '#6d5b4a' } }, { who: 'baba', act: 'zhdet', at: [33.9, 113.6], az: 240, dye: { hat: '#8b7a62' } }, { who: 'malchik', act: 'stoit', at: [30.6, 109.0], az: 44 }]
+const VOZ = ['voz_skarb', 32.0, 111.6, 138]
 export const CAST = [...GROUP, ...SIBIR].map((m, i) => ({ ...m, late: i * 1.7, at: AT, led: true }))
 // вещь, место от шапки, куда повёрнута, какой шире тенью
 const CARTS = [['voz_skarb', 9.8, 4.4, 24], ['voz_brevna', -9.6, -5.4, 208], ['voz_kadki', 2.4, 12.2, 96]]
@@ -29,7 +29,7 @@ const SHADE = [[-1.35, -0.45, 0.1], [1.35, -0.45, 0.1], [1.25, 0.45, 1.6], [-1.2
 // view: откуда видно в конце, высоты от земли
 export const ANSWERS = {
   'роща': { words: ['Вырубить рощу', 'Земля выйдет добрая, на всех,', 'но в беду укрыться будет негде'], at: [-88, 54], r: 26, up: 6, view: [[-40, 14, 12], [-92, 58, 4]] },
-  'склон': { words: ['Занять склон оврага', 'Близко и к воде, и к своим,', 'но земля там ползёт'], at: [-42, 30], r: 19, up: 1, view: [[-30, -8, 11], [-44, 50, 5]] },
+  'склон': { words: ['Занять склон оврага', 'Близко и к воде, и к своим,', 'но земля там ползёт'], at: [-41, -4], r: 19, up: 1, view: [[-30, -8, 11], [-44, 50, 5]] },
   'дорога': { words: ['Отселить за дорогу', 'Места много, хоть целая улица,', 'но кто бы ни ехал, первыми встретят их'], at: [152, 60], r: 27, up: 2, view: [[120, -4, 14.5], [152, 60, 0]] }
 }
 const places = () => Object.entries(ANSWERS).map(([key, { words, at, r, up }]) => ({ key, words, at, r, up }))
@@ -50,8 +50,8 @@ export class Tesno {
 
   /** времена года для этого ответа: привезти и собрать, по одному делу за кадр */
   async season (key, pause = this.pause) { const p = this.pora[key] ??= new Pora(this.app, key); if (!p.loaded) await (p.coming ??= p.ready(pause)); return p }
-  /** что летит с неба сейчас; спрашивает perehod.js */
-  get fall () { return this.now?.fall }
+  /** что летит с неба сейчас; спрашивает perehod.js. В узком объективе фильма лист у самого глаза занял бы полкадра */
+  get fall () { return this.now?.fall ?? (this.app.kino?.on && this.app.angle < 25 ? 0 : undefined) }
 
   /** те, кто тянет жребий, и возы */
   crowd (on) {
