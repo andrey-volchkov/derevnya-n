@@ -73,9 +73,13 @@ class Ring {
     span(this.m.geometry, per); this.m.geometry.instanceCount = n; this.m.visible = n > 0
   }
 }
+/** краски травы и хлебов этого года, теми же именами, что в шейдере. Между двумя такими наборами идёт смена времён года (pora.js) */
+export function tones (look) {
+  const c = look.crops; const order = [null, c.rye, c.oat, c.hemp, c.clover, c.flax, c.buck, c.stub, c.fallow, c.bed, null]; const v4 = (h, w) => { const q = col(h); return new T.Vector4(q.x, q.y, q.z, w) }; const one = (i, w) => order.map(q => q ? v4(q[i], q[w]) : new T.Vector4())
+  return { uGrass: look.grass.map(col), uReed: look.reed.map(col), uBloom: look.bloom.map(col), uFlower: look.flower, uTall: look.tall, uCropA: one(0, 2), uCropB: one(1, 3) }
+}
 export function meadow (land, G, look) {
-  const c = look.crops; const order = [null, c.rye, c.oat, c.hemp, c.clover, c.flax, c.buck, c.stub, c.fallow, c.bed, null]; const v4 = (h, w) => { const q = col(h); return new T.Vector4(q.x, q.y, q.z, w) }; const none = new T.Vector4()
-  const uniforms = { ...G, uGrass: { value: look.grass.map(col) }, uReed: { value: look.reed.map(col) }, uBloom: { value: look.bloom.map(col) }, uFlower: { value: look.flower }, uTall: { value: look.tall }, uBury: { value: 0 }, uCropA: { value: order.map(q => q ? v4(q[0], q[2]) : none) }, uCropB: { value: order.map(q => q ? v4(q[1], q[3]) : none) } }
+  const uniforms = { ...G, uBury: { value: 0 }, ...Object.fromEntries(Object.entries(tones(look)).map(([n, value]) => [n, { value }])) }
   return Object.assign(RINGS.beauty.map((_, i) => new Ring(land, RINGS, i, u => mat(GRASS_V, DAB_F, { ...LAY, uniforms: { ...uniforms, ...u } }))), { u: uniforms })
 }
 

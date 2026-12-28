@@ -169,7 +169,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     const mill = life.mills?.find(q => q.id === o.id); if (mill) sails.push(new Sails(g, o, mill, land, SOLID_F)); const { half, mid } = o.solid
     for (const { bare, from: [x0, y0], to: [x1, y1] } of life.wash?.lines || []) { if (!bare || Math.hypot((x0 + x1) / 2 - mid[0] - o.at[0], (y0 + y1) / 2 + mid[2] + o.at[2]) > half * 1.5) continue; const L = Math.hypot(x1 - x0, y1 - y0); const c = (x1 - x0) / L; const s = (y1 - y0) / L; const g0 = land.height(x0, -y0); cut(g, o, (x, y, z) => { const u = (x - x0) * c + (-z - y0) * s; const v = -(x - x0) * s + (-z - y0) * c; return Math.abs(v) < 0.3 && u > 0.09 && u < L - 0.09 && y > g0 + 0.35 && y < g0 + 2.6 }) } }
   const stand = (g, o, dark = true, paint = solid) => {
-    const all = []; const body = new Body(g, o, o.solid); bodies.push(body); for (const [s, m, step] of [[scene, paint, 0], [glass, solidM, 2], ...(dark ? [[shade, solidS, 0]] : [])]) { const q = still(step || s === shade ? body.part(step) : g, m, 10); q.frustumCulled = true; q.matrix.makeScale(o.solid.half, o.solid.half, o.solid.half).setPosition(...o.solid.mid.map((c, i) => c + o.at[i])); q.matrixWorldNeedsUpdate = true; if (s === scene) { part('дома', [q]); homes.push({ body, mesh: q }) } if (s !== shade) all.push(q); s.add(q) } return all
+    const all = []; const body = new Body(g, o, o.solid); bodies.push(body); for (const [s, m, step] of [[scene, paint, 0], [glass, solidM, 2], ...(dark ? [[shade, solidS, 0]] : [])]) { const q = still(step || s === shade ? body.part(step) : g, m, 10); q.frustumCulled = true; q.matrix.makeScale(o.solid.half, o.solid.half, o.solid.half).setPosition(...o.solid.mid.map((c, i) => c + o.at[i])); q.matrixWorldNeedsUpdate = true; if (s === scene) { part('дома', [q]); homes.push({ id: o.id, body, mesh: q }) } if (s !== shade) all.push(q); s.add(q) } return all
   }
   // тела с чертой в имени меняет рассказ: «церковь/ветхая», «церковь/роспись»; что стоит сначала, говорит pamyat.js, standing
   const looks = new Map(); const show = id => { const [what] = id.split('/'); for (const [k, l] of looks) if (k.split('/')[0] === what) for (const m of l) m.visible = k === id }
@@ -205,7 +205,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
   const plant = (name, list, grove = false) => {
     const k = name.replace(/\d/, ''); const I = plants.head.kinds[name]; const K = name + '.'; const place = list.map(([x, y, z, s, rz]) => [x, y, z, rz, s]); const leaf = new Crowns(plants, name, list, look); const turns = !!look.seasons; const twig = turns ? new Crowns(plants, name, list, { ...look, bare: true, bud: null, shed: null, leaves: TWIGS }) : null; const defines = turns ? { SHED: 1 } : {}; const tone = col(look.leaves[k][0]).lerp(col(look.leaves[k][1]), 0.22); const bark = { uBark: { value: col(BARK[k]) }, uBirch: { value: k === 'birch' ? 1 : 0 } }; const ball = [I.oval[1], Math.hypot(I.oval[3], I.oval[4]) * 1.1]
     const g = f => geometry(plants, K + 'w', { aA: K + 'wa' }, Math.ceil(I.wood * f)); const wood = new Herd([[g(1), 55], [g(0.3), 130], [g(0.1), 420]], place, I.oval[1] * 0.6, I.ps, mat(WOOD_V, SOLID_F, { uniforms: bark }), 12); const coreU = { uTone: { value: tone }, ...(turns ? { uShed: leaf.u.uShed } : {}) }
-    const core = new Herd([[geometry(plants, K + 'b'), 60], [geometry(plants, K + 'f'), 1e9]], place, ...ball, mat(CORE_V, CORE_F, { uniforms: coreU, defines }), 24); crowns.push(leaf, ...(twig ? [twig] : [])); picks.push(wood, core); const live = turns ? new Float32Array(list.length).fill(1) : null; for (const q of [wood, core, leaf, twig]) if (q && live) q.live = live
+    const core = new Herd([[geometry(plants, K + 'b'), 60], [geometry(plants, K + 'f'), 1e9]], place, ...ball, mat(CORE_V, CORE_F, { uniforms: coreU, defines }), 24); crowns.push(leaf, ...(twig ? [twig] : [])); picks.push(wood, core); const live = turns ? new Float32Array(list.length).fill(1) : null; for (const q of [wood, core, leaf, twig]) if (q && live) q.live = live; if (twig) { leaf.dense = () => leaf.u.uShed.value > 1 ? 0 : 1; twig.dense = () => 0.25 + 0.75 * Math.min(1, leaf.u.uShed.value * 1.3) }      // сквозь густой лист веток почти не видно, а облетевший лист считать незачем
     add(...wood.levels.map(l => l.m), ...part('листва', [...naked(look, k) ? [] : core.levels.map(l => l.m), ...leaf.draws.map(b => b.m), ...(twig ? twig.draws.map(b => b.m) : [])])); const dark = { wood: [wood.all(naked(look, k) || turns ? 0 : 1, depth(WOOD_V, { uniforms: bark }))], leaf: leaf.all(0.3, leafShade), twig: twig ? twig.all(0.3, leafShade) : [], core: naked(look, k) ? [] : [core.all(1, depth(CORE_V, { uniforms: coreU }))] }; for (const l of Object.values(dark)) shade.add(...l)
     const wet = look.winter ? [] : [...naked(look, k) ? [] : [core.all(1, mirror(CORE_V, CORE_F, { uniforms: coreU, defines }))], ...leaf.all(Math.min(0.1, 260 / I.n), u => leafPaint(mirror, u))]; glass.add(...wet); const q = { k, list, grove, live, leaf, twig, core: coreU, dark, wet }; groves.push(q); return q
   }
@@ -262,7 +262,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     size (w_, h_) { w = w_; h = h_; if (!rt || rt.width !== w || rt.height !== h) { if (rt) { rt.depthTexture.dispose(); rt.dispose(); half.dispose() } rt = target(w, h); half = target(w, h, 0, false); post.u.uBlk.value = half.texture; post.u.uRes.value.set(w, h) } const s = Math.max(h / 1000 * D.oil, D.fine ? 0.55 : 0.75); step.value.set(s / w, s / h); shine.setSize(Math.round(w * D.glass), Math.round(h * D.glass)) },
     // настоящие люди: рисуются вместе со сценой, места и шаг считаются каждый кадр
     join (f) { crowd = f; f.tale = zoo?.chase; scene.add(...part('люди', f.meshes)) },
-    pick () { VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(VP); eye.copy(camera.position); for (const b of bodies) b.pick(eye, D.near); for (const p of picks) p.pick(eye, frustum, D.near); for (const f of fences) f.pick(eye, frustum); for (const g of grass) g.pick(eye, frustum, lush); for (const g of roofs) g.pick(eye, D.straw[0] * lush, D.straw[1]); for (const c of crowns) c.pick(eye, frustum, D.leaf[0] * lush, D.leaf[1]); lake.visible = !this.frozen && lakeOnScreen(); for (const q of waves) { if (lake.visible) q.pick(eye, frustum, lush); else q.m.visible = false } if (crowd) { crowd.update(U.uTime.value, eye, frustum); crowd.pick() } if (zoo) { zoo.near = D.near; zoo.update(U.uTime.value, eye, frustum, crowd, lake.visible); zoo.pick() } for (const s of sails) s.turn(U.uTime.value); flakes.step() },
+    pick () { VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(VP); eye.copy(camera.position); for (const b of bodies) b.pick(eye, D.near); for (const p of picks) p.pick(eye, frustum, D.near); for (const f of fences) f.pick(eye, frustum); for (const g of grass) g.pick(eye, frustum, lush); for (const g of roofs) g.pick(eye, D.straw[0] * lush, D.straw[1]); for (const c of crowns) { const k = c.dense?.() ?? 1; if (k > 0) c.pick(eye, frustum, D.leaf[0] * lush * k, D.leaf[1]); else for (const b of c.draws) b.m.visible = false } lake.visible = !this.frozen && lakeOnScreen(); for (const q of waves) { if (lake.visible) q.pick(eye, frustum, lush); else q.m.visible = false } if (this.empty) { for (const m of [...crowd?.meshes || [], ...zoo?.meshes || [], ...zoo?.mirrors || []]) m.visible = false } if (crowd && !this.empty) { crowd.update(U.uTime.value, eye, frustum); crowd.pick() } if (zoo && !this.empty) { zoo.near = D.near; zoo.update(U.uTime.value, eye, frustum, crowd, lake.visible); zoo.pick() } for (const s of sails) s.turn(U.uTime.value); flakes.step() },
     draw () { this.shoot(); if (off !== 'обработка') this.oil(rt) },
     /** сцена без обработки. x0 и x1: какую часть ширины рисовать, от 0 до 1, остальное закроет другой год */
     shoot (x0 = 0, x1 = 1) {
@@ -305,6 +305,8 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     },
     /** та же краска с прорезью: отдельная программа для видеокарты, поэтому её готовят заранее */
     holed () { return this.cut ??= new T.Mesh(homes[0].mesh.geometry, mat(SOLID_V, SOLID_F, { defines: { HOLE: 1 }, uniforms: { uHole: { value: new T.Vector4() }, uHoleN: { value: new T.Vector4() } } })) },
+    /** empty: true, и ни людей, ни скотины: пока перед нами проходят зима и весна (pora.js) */
+    empty: false,
     /** 1886 год, для pora.js: краски земли и травы, деревья, что лежит на земле */
     paint: { G, grass: grass.u, groves, bare },
     /** посчитать тень солнца заново: skip говорит, чьей тени в ней больше нет, wide: насколько дальше на восток её считать. Возвращает новую, прежнюю держит тот, кто звал */
@@ -314,7 +316,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
       const yards = new Map(); const near = (x, y) => yards.get(more.head.boxes.reduce((a, b) => Math.hypot(b[1] - x, b[2] - y) < Math.hypot(a[1] - x, a[2] - y) ? b : a).at(-1)); const { fence: wattle, smoke: puffs, trees, objects } = more.head
       for (const o of objects) {
         const id = o.id.split('/')[1]; const lamp = { value: 0 }; const from = shade.children.length; const g = geometry(more, o.id + '.', { aC: o.id + '.c', aU: o.id + '.u' }); g.boundingSphere = new T.Sphere(V(0, 0, 0), 1.74); const all = stand(g, o, true, mat(SOLID_V, SOLID_F, { uniforms: { uLamp: lamp } })); if (o.straw) { const r = roof(more, o.id, o); roofs.push(r); add(...part('дома', [r.m])); all.push(r.m) }
-        yards.set(id, { id, lamp, all, dark: shade.children.slice(from), panes: panes(more, o), trees: [], smoke: null }); await pause()
+        yards.set(id, { id, at: V(...o.solid.mid.map((c, i) => c + o.at[i])), lamp, all, dark: shade.children.slice(from), panes: panes(more, o), trees: [], smoke: null }); await pause()
       }
       for (const y of yards.values()) {
         const mine = wattle.filter(q => near(q[0], q[1]) === y); if (mine.length) { const f = y.wattle = new Wattle(mine); f.detail(D.fine ? 'beauty' : 'smooth'); fences.push(f); add(...f.draws.map(b => b.m)); const m = f.all(); shade.add(m); y.dark.push(m) }
@@ -324,8 +326,12 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
       }
       return yards
     },
-    /** где окна у всех домов года: чтобы вечером зажечь их по одному (ogni.js) */
-    windows () { const mine = new Set(here.map(r => r.id)); return pk.head.objects.filter(o => o.solid && (mine.has(o.id) || o.id.startsWith('общее'))).flatMap(o => panes(pk, o)) },
+    /** у каждого дома свой огонь: где у него окна и lamp, горят ли они. out: стёкла снова слушаются общего вечера (ogni.js) */
+    scene, glass, lamps () {
+      const mine = new Set(here.map(r => r.id)); return pk.head.objects.filter(o => o.solid && (mine.has(o.id) || o.id.startsWith('общее'))).flatMap(o => {
+        const list = panes(pk, o); const home = homes.find(h => h.id === o.id); if (!list.length || !home) return []; const lamp = { value: 0 }; const { mesh } = home; const was = mesh.material; const m = mesh.material = mat(SOLID_V, SOLID_F, { uniforms: { uLamp: lamp } }); return [{ id: o.id, at: home.body.mid, panes: list, lamp, out () { mesh.material = was; m.dispose() } }]
+      })
+    },
     get wet () { return lake.visible },
     // реже мазки, если ноутбук не успевает
     thin (k) { lush = k }
