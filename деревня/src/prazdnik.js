@@ -97,7 +97,7 @@ export class Prazdnik {
   async ready () { if (this.warm) return; this.warm = true; await programs(this.app.renderer, [...this.meshes, ...this.wet, ...this.fire.meshes], this.app.scene, this.app.camera) }
   /** зажечь или убрать. Звать, когда кадр всё равно меняется */
   light (on) {
-    if (on === this.on) return; const { app } = this; this.t = 0; this.k = on ? 1 : 0; this.show(on); this.bolt = null; this.when = FIRST.slice(); U.uFlash.value.z = 0
+    if (on === this.on) return; const { app } = this; this.t = 0; this.k = on ? 1 : 0; this.show(on); this.bolt = null; this.when = FIRST.slice(); U.uFlash.value.z = 0; U.uBolt.value.set(1, 1, 1, 5.5)
     for (const b of this.away.splice(0)) b.off = false; if (on) { this.deepen(); for (const b of app.view.zoo?.list || []) if (/^(cow|sheep|horse|goose|calf)/.test(b.kind) && !b.off && Math.hypot(b.x - FIRE[0], b.z + FIRE[1]) < 24) { b.off = true; this.away.push(b) } this.burn() } else { this.fire.set(0, { power: 0 }); this.fire.step(U.uTime.value); app.view.heaven() }
   }
   // темнее, чем просто вечер. Числа обычного вечера вернутся, когда на дворе снова будет день: тогда их смены не видно
