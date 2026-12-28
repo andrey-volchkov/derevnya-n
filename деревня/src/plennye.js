@@ -68,9 +68,14 @@ export class Plennye {
       nebo.evening = 0; this.reset(); choice.wait(AT, 8)
       if (!again && !shown) { choice.say('Двенадцать пленных отстали от своих'); this.fly(NEAR); await this.wait(this.app.calm ? 3.5 : 6.6); choice.say('До темноты час'); this.fly(FIVE_); await this.wait(this.app.calm ? 3 : 5.2) }
     }
-    this.app.chant?.('down'); choice.cloud(1); if (!nebo.on) this.fly(OVER); await this.wait(again ? 1.6 : 4.2)
+    this.chant(); choice.cloud(1); if (!nebo.on) this.fly(OVER); await this.wait(again ? 1.6 : 4.2)
     const { key, own } = await choice.ask({ line: 'Двенадцать пленных замерзают у дороги. Что сделает деревня?', places: PLACES, from: this.up(OVER), glow: true, byDefault: 'пустить', minute: 60, aim: k => this.turnTo(k) }); await this.go(key, own)
   }
+
+  /** музыка под вопросом: идёт дальше с фильма, только тише, а спросили заново, вступает сначала */
+  chant () { this.app.chant?.('in', () => {}) }
+  /** звук включили, пока вопрос уже на экране */
+  heard () { if (this.app.choice.on && this.state === 'у ворот') this.chant() }
 
   // к чему зритель присматривается, туда поворачиваются пятеро у ворот. Пленным всё равно
   turnTo (key) { this.five.forEach((m, i) => { const at = [m.pos.x, -m.pos.z]; this.led.look(m, key && key !== 'закрыть' ? azimuth(at, ANSWERS[key].at) + (i - 2) * 6 : FIVE[i].az, 0.08 + (i * 3 % 5) * 0.11) }) }

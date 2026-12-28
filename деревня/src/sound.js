@@ -8,7 +8,8 @@ import { PEOPLE } from './people.js'
 const $ = s => document.querySelector(s); const LICENSE = { CC0: 'https://creativecommons.org/publicdomain/zero/1.0/deed.ru', 'CC BY 3.0': 'https://creativecommons.org/licenses/by/3.0/deed.ru', 'CC BY-SA 3.0': 'https://creativecommons.org/licenses/by-sa/3.0/deed.ru' }
 const link = (href, text) => Object.assign(document.createElement('a'), { href, textContent: text, target: '_blank', rel: 'noopener' })
 
-const SONGS = { 1800: 'nachalo', 1812: 'plennye', 1837: 'parad', 1898: 'snop' }      // музыка внутри года, ключи PIECES в muzyka.js
+const SONGS = { 1800: 'nachalo', 1812: 'plennye', 1837: 'kizhe-1', 1898: 'snop' }      // музыка внутри года, ключи PIECES в muzyka.js
+const PARTS = { 1837: ['kizhe-2', 'kizhe-3'] }                                       // у фильма этого года музыка меняется по ходу
 const after = year => `posle-${year}`                                                // и после ответа, когда зритель просто смотрит на деревню
 
 export function sound (app) {
@@ -28,7 +29,7 @@ export function sound (app) {
     turn (year) { const old = app.zvuk; const z = app.zvuk = make(year, old?.ctx || null); if (z) { z.volume = +volume.value; z.scene('perehod'); if (old?.on) z.start(year).catch(e => console.error(e)) } old?.leave(old.on ? 5 : 0); $('#sound').hidden = !z; show() }
   }
   // музыка между годами (звук/muzyka.js): записи зрителя, вместе со звуком включается и выключается. Зовёт её переход (perehod.js)
-  const tune = app.tune = new Muzyka(); const next = () => { const y = app.leap?.next; if (y) tune.prepare(`${app.year}-${y}`); for (const k of [SONGS[app.year], after(app.year)]) if (PIECES[k]) tune.prepare(k) }; tune.open().then(next).catch(e => console.warn('Записи зрителя не открылись:', e.message))
+  const tune = app.tune = new Muzyka(); const next = () => { const y = app.leap?.next; if (y) tune.prepare(`${app.year}-${y}`); for (const k of [SONGS[app.year], ...PARTS[app.year] || [], after(app.year)]) if (PIECES[k]) tune.prepare(k) }; tune.open().then(next).catch(e => console.warn('Записи зрителя не открылись:', e.message))
   app.music = (year, step) => { if (step === 'in') { if (app.zvuk?.on) tune.play(`${app.year}-${year}`, app.zvuk.ctx, +volume.value); return } if (tune.now?.p.where) return; if (step === 'down') tune.down(); if (step === 'out') { tune.out(5); next() } }      // в году уже играет своя музыка: переходу её не гасить
   // музыка внутри года (SONGS): 'in' вступает, вернёт false, если записи нет или звук выключен; 'down' отступает; 'out' стихает за more секунд. Музыку перехода не трогает
   // 'in' с делом в more зовёт вопрос года: музыка под ним тише, дело на случай, когда она кончилась. Если она уже идёт с фильма, то идёт дальше. key: другая музыка года, например posle-1898
