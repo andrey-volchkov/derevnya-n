@@ -1,4 +1,4 @@
-// Проверяет 1800.json, 1812.json, 1861.json и 1873.json: пустой список молчит и не падает, а с пробными местами всё звучит, сцены включаются и стихают, годы сменяются на одном AudioContext.
+// Проверяет 1800.json, 1812.json, 1861.json, 1873.json и 1886.json: пустой список молчит и не падает, а с пробными местами всё звучит, сцены включаются и стихают, годы сменяются на одном AudioContext.
 //   python3 -m http.server 8123   (в папке звук), потом: node tools/gody.mjs [куда сложить wav]
 import { createRequire } from 'node:module'
 import { writeFileSync, mkdirSync } from 'node:fs'
@@ -30,6 +30,8 @@ const maj = await run('1861', { god: 1861, sec: 60 }); const own = ['zhuravli', 
 ok('1861: файлы на месте, переход и страницы сами молчат, без перегруза', !maj.lost.length && maj.ids.every(k => !maj.live[k] || !own.includes(k) && !/^[a-z]-/.test(k)) && maj.peak < 1)
 const apr = await run('1873', { god: 1873, sec: 60 }); const call = ['voz', 'poezd-mimo', 'gudok-dalniy']; const page = s => /^([a-z]-|pole-|sad-|pech-)/.test(s); console.log('1873', apr.db.join(' ')); console.log('за минуту молчали:', apr.ids.filter(k => !apr.live[k] && !call.includes(k) && !page(k) && !/^(pero|vedro)/.test(k)).join(', ') || 'никто')
 ok('1873: файлы на месте, переход, гудок и страницы сами молчат, без перегруза', !apr.lost.length && apr.ids.every(k => !apr.live[k] || !call.includes(k) && !page(k)) && apr.peak < 1)
+const okt = await run('1886', { god: 1886, sec: 60 }); const mute86 = okt.ids.filter(k => /^(vecher|noch|petuhi|zhrebiy|gudok-dalniy|osen|metel|kapel|f-tesno|[rsd]-.*)$/.test(k)); console.log('1886', okt.db.join(' ')); console.log('за минуту молчали:', okt.ids.filter(k => !okt.live[k] && !mute86.includes(k) && !/^(pero|vedro)/.test(k)).join(', ') || 'никто')
+ok('1886: файлы на месте, переход, жребий и страницы сами молчат, без перегруза', !okt.lost.length && mute86.length === 18 && mute86.every(k => !okt.live[k]) && okt.peak < 1)
 { // смена года вживую, на одном контексте
   const p = await b.newPage(); p.on('pageerror', e => fails.push(e.message)); await p.goto('http://localhost:8123/1812.json'); const r = await p.evaluate(async () => { const { Zvuk } = await import('./zvuk.js'); const a = new Zvuk('./'); await a.start(1800); const n = new Zvuk('./', { context: a.ctx }); const q = n.start(1812); await a.leave(1.5); await q; n.scene('perehod'); await new Promise(r => setTimeout(r, 1200)); return { state: a.ctx.state, empty: a.list.length, old: +a.out.gain.value.toFixed(2), now: +n.out.gain.value.toFixed(2), wind: n.list.find(s => s.id === 'perehod').level, cannon: n.once('pushka', 1), dead: a.once('kury') } })
   console.log(r); ok('год сменяется на том же AudioContext', r.state === 'running' && r.empty === 0 && r.old < 0.05 && r.now > 0.9 && r.wind > 0.5 && r.cannon && !r.dead)

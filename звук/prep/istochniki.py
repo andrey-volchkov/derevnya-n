@@ -6,17 +6,18 @@ from sobrat import HOME, MAKE as YEARS, __file__ as src
 from stranicy import MAKE as PAGES
 from god1861 import MAKE as Y1861
 from god1873 import MAKE as Y1873
+from god1886 import MAKE as Y1886
 from monolog import MAKE as SAID
-PAGES = {**PAGES, **Y1861, **Y1873, **SAID}
-MAKE = {**YEARS, **PAGES}; here = os.path.dirname(os.path.abspath(src)); code = open(src).read() + '\n\n\n' + open(here + '/stranicy.py').read() + '\n\n\n' + open(here + '/god1861.py').read() + '\n\n\n' + open(here + '/god1873.py').read() + '\n\n\n' + open(here + '/monolog.py').read(); lic = {}
+PAGES = {**PAGES, **Y1861, **Y1873, **Y1886, **SAID}
+MAKE = {**YEARS, **PAGES}; here = os.path.dirname(os.path.abspath(src)); code = open(src).read() + '\n\n\n' + open(here + '/stranicy.py').read() + '\n\n\n' + open(here + '/god1861.py').read() + '\n\n\n' + open(here + '/god1873.py').read() + '\n\n\n' + open(here + '/god1886.py').read() + '\n\n\n' + open(here + '/monolog.py').read(); lic = {}
 for l in open(HOME + '/karolpiczak/esc-50/LICENSE', encoding='utf-8', errors='replace'):
     m = re.match(r'^- \[(.*?)\.ogg\]: clip derived from (.*) \(http\S+?/sounds/(\d+)/\) by (.*) \[(.*)\]', l)
     if m: lic[m[1]] = (m[4], m[3], m[5])
-FN = {n: code[code.index(f'def {n}('):].split('\n\n\n')[0] for n in ('creaks', 'hoofs', 'walk', 'voz', 'brichka', 'kolokol', 'kuznica', 'stuki', 'kolodec', 'lyagushki_hor', 'malyj', 'hoe', 'pahar', 'zastup', 'shodka', 'vedro', 'sneg', 'raskat', 'idut', 'govor', 'plennye', 'sani', 'topor', 'dver', 'stuk', 'pustit', 'hleb', 'vorota') + tuple(re.findall(r'^def (\w+)\(', open(here + '/stranicy.py').read() + '\n' + open(here + '/god1861.py').read() + '\n' + open(here + '/god1873.py').read(), re.M))}; FN['creaks'] += ''.join(f"'1-51805-{k}'" for k in 'ABE')
+FN = {n: code[code.index(f'def {n}('):].split('\n\n\n')[0] for n in ('creaks', 'hoofs', 'walk', 'voz', 'brichka', 'kolokol', 'kuznica', 'stuki', 'kolodec', 'lyagushki_hor', 'malyj', 'hoe', 'pahar', 'zastup', 'shodka', 'vedro', 'sneg', 'raskat', 'idut', 'govor', 'plennye', 'sani', 'topor', 'dver', 'stuk', 'pustit', 'hleb', 'vorota') + tuple(re.findall(r'^def (\w+)\(', open(here + '/stranicy.py').read() + '\n' + open(here + '/god1861.py').read() + '\n' + open(here + '/god1873.py').read() + '\n\n\n' + open(here + '/god1886.py').read(), re.M))}; FN['creaks'] += ''.join(f"'1-51805-{k}'" for k in 'ABE')
 def text(t, seen=()): return t + ''.join(text(FN[n], seen + (n,)) for n in FN if n not in seen and re.search(rf'\b{n}\b', t))
 made = {'veter', 'listva', 'melnica', 'voz', 'brichka', 'valek-1', 'valek-2', 'pahar', 'kukushka-1', 'kukushka-2', 'kukushka-3', 'veter-zima', 'perehod', 'sani'}
-glued = {'kolokol', 'kuznica-1', 'kuznica-2', 'kolodec', 'kolokol-malyj', 'lyagushki-hor', 'shodka', 'vedro-derevnya', 'vedro-ovrag', 'zastup-1', 'zastup-2', 'zastup-3', 'raskat', 'plennye', 'sneg', 'topor-1', 'topor-2', 'pustit', 'hleb', 'vorota'} | {k for k in PAGES if k not in ('pole-zhavoronok', 'ruchey', 'voz-uhodit', 'f-pole', 'f-prutiki', 'f-pechi', 'pero', 'chitaet', 'zhuravli', 'pchely', 'metel', 'f-rospis', 'f-shkola', 'f-loshadi', 'f-nachalo', 'f-pustit', 'f-vorota', 'f-hleb', 'p-pesnya')}
-made |= {'voz-uhodit', 'f-pole', 'f-prutiki', 'f-pechi', 'metel', 'f-rospis', 'f-shkola', 'f-loshadi', 'f-nachalo', 'f-pustit', 'f-vorota', 'f-hleb'}
+glued = {'kolokol', 'kuznica-1', 'kuznica-2', 'kolodec', 'kolokol-malyj', 'lyagushki-hor', 'shodka', 'vedro-derevnya', 'vedro-ovrag', 'zastup-1', 'zastup-2', 'zastup-3', 'raskat', 'plennye', 'sneg', 'topor-1', 'topor-2', 'pustit', 'hleb', 'vorota'} | {k for k in PAGES if k not in ('f-tesno', 'osen', 'zamelo', 'r-pole', 'listva-suhaya', 'd-sani', 'pole-zhavoronok', 'ruchey', 'voz-uhodit', 'f-pole', 'f-prutiki', 'f-pechi', 'pero', 'chitaet', 'zhuravli', 'pchely', 'metel', 'f-rospis', 'f-shkola', 'f-loshadi', 'f-nachalo', 'f-pustit', 'f-vorota', 'f-hleb', 'p-pesnya')}
+made |= {'f-tesno', 'osen', 'zamelo', 'r-pole', 'listva-suhaya', 'd-sani', 'voz-uhodit', 'f-pole', 'f-prutiki', 'f-pechi', 'metel', 'f-rospis', 'f-shkola', 'f-loshadi', 'f-nachalo', 'f-pustit', 'f-vorota', 'f-hleb'}
 rows = []
 for name in MAKE:
     line = re.search(rf"'{re.escape(name)}': \((.*?), (?:None|-?\d+), \d+\)", code)[1]; t = text(line); s = []
