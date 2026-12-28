@@ -1,12 +1,12 @@
-// Деревья заново (проба «vid=krony»): не шар на палке, а ствол, сучья и отдельные шапки листвы, между которыми видно небо.
+// Деревья заново: не шар на палке, а ствол, сучья и отдельные шапки листвы, между которыми видно небо.
 // Прежняя крона одна: нормали смотрят от середины дерева, и свет ложится на неё как на мяч. Здесь у каждой шапки свой светлый верх и свой тёмный низ.
-//   plants = krony(plants)      // те же имена пород и тот же вид данных, что в trees.bin, остальной код разницы не видит
+//   plants = await krony(plants, pause)      // pause: отдать кадр, если на экране в это время что-то показывают. Те же имена пород и тот же вид данных, что в trees.bin, остальной код разницы не видит
 import { T, clamp, rng, smooth } from './core.js'
 
 // tall рост ствола с кроной, метры; low где крона начинается, доля роста; wide полуширина; form насколько крона к верху сужается; caps сколько шапок; cap их радиус; flat насколько шапка приплюснута; hang насколько листва свисает; stems стволов; leaves мазков; lean наклон
 const KIND = {
-  oak2: { seed: 11, tall: 9.4, low: 0.24, wide: 6.2, form: 0.55, caps: 26, cap: 1.65, flat: 0.72, hang: 0.1, stems: 1, leaves: 30000, trunk: 0.52, lean: 0.25 },
-  oak6: { seed: 23, tall: 9.0, low: 0.27, wide: 5.0, form: 0.75, caps: 21, cap: 1.55, flat: 0.75, hang: 0.1, stems: 1, leaves: 22000, trunk: 0.36, lean: 0.35 },
+  oak2: { seed: 11, tall: 9.8, low: 0.26, wide: 5.7, form: 0.7, caps: 26, cap: 1.5, flat: 0.86, hang: 0.1, stems: 1, leaves: 30000, trunk: 0.52, lean: 0.25 },
+  oak6: { seed: 23, tall: 9.6, low: 0.28, wide: 4.4, form: 0.9, caps: 21, cap: 1.35, flat: 0.88, hang: 0.1, stems: 1, leaves: 22000, trunk: 0.36, lean: 0.35 },
   apple1: { seed: 5, tall: 3.2, low: 0.30, wide: 1.9, form: 0.5, caps: 11, cap: 0.66, flat: 0.72, hang: 0.25, stems: 2, leaves: 5000, trunk: 0.11, lean: 0.45 },
   apple2: { seed: 8, tall: 3.5, low: 0.26, wide: 1.7, form: 0.8, caps: 10, cap: 0.68, flat: 0.78, hang: 0.2, stems: 3, leaves: 5000, trunk: 0.09, lean: 0.55 },
   apple3: { seed: 31, tall: 3.3, low: 0.34, wide: 2.1, form: 0.45, caps: 12, cap: 0.62, flat: 0.68, hang: 0.3, stems: 1, leaves: 5000, trunk: 0.13, lean: 0.6 },
@@ -27,13 +27,13 @@ function tube (out, line, r0, r1, sides) {
 }
 const curve = (a, m, b, n) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return mix(mix(a, m, t), mix(m, b, t), t) })
 
-// неровный шар для тёмной середины шапки
+// неровный шар для тёмной середины шапки. Вблизи, издали (f) и совсем простой для отражения в пруду (m): там его размывает вода
 function lump (out, C, R, flat, r, rough) {
   const g = new T.IcosahedronGeometry(1, rough); const P = g.attributes.position; const base = out.p.length / 3; const w = [ball(r), ball(r), ball(r)]
   for (let i = 0; i < P.count; i++) { const d = [P.getX(i), P.getY(i), P.getZ(i)]; const k = 1 + 0.16 * w.reduce((s, q) => s + Math.sin(3.1 * (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) + 7 * q[0]), 0) / 1.7; const y = d[1] * flat * (d[1] < 0 ? 0.62 : 1); out.p.push(C[0] + d[0] * R * k, C[1] + y * R * k, C[2] + d[2] * R * k); const n = norm([d[0], d[1] / flat, d[2]]); out.n.push(...n.map(q => Math.round(q * 127)), 0); out.i.push(base + i) }
 }
 
-function grow (o) {
+async function grow (o, rest) {
   const r = rng(o.seed); const H = o.tall; const wood = { p: [], n: [], a: [], i: [], r }; const caps = []; const base = H * o.low
   // стволы: от земли вверх, каждый чуть клонится в свою сторону
   const stems = Array.from({ length: o.stems }, (_, i) => { const a = r() * 6.28 + i * 6.28 / o.stems; const s = o.lean * (0.6 + 0.8 * r()) * (o.stems > 1 ? 1.5 : 1); const top = [Math.cos(a) * s * H * 0.16, H * (0.80 - 0.12 * i), Math.sin(a) * s * H * 0.16]; const mid = [Math.cos(a + 1.3) * s * H * 0.07, H * 0.4, Math.sin(a + 1.3) * s * H * 0.07]; return curve([Math.cos(a) * o.trunk * (o.stems > 1 ? 0.9 : 0), -0.15, Math.sin(a) * o.trunk * (o.stems > 1 ? 0.9 : 0)], mid, top, 9) })
@@ -50,23 +50,25 @@ function grow (o) {
   // листва: мазки по верху и бокам шапки, снизу редко; часть выбивается за край, у ивы и берёзы свисают пряди
   const n = o.leaves; const area = caps.map(q => q.R * q.R); const all = area.reduce((a, b) => a + b, 0); const pick = []; let s = 0; for (const a of area) pick.push(s += a / all); const L = { c: [], u: [], n: [], ao: [], v: [] }; const low = Math.min(...caps.map(q => q.c[1]))
   for (let i = 0; i < n; i++) {
+    if (i % 1500 === 1499) await rest()
     const x = r(); const q = caps[pick.findIndex(p => x <= p)] || caps[0]; let d = ball(r); if (d[1] < -0.15 && r() < 0.62) d[1] = -d[1]; const e = r(); const spread = e < 0.12 ? 1.04 + 0.34 * r() : 0.74 + 0.30 * Math.sqrt(r()); const lob = 1 + 0.13 * Math.sin(d[0] * 5 + q.c[0] * 9) * Math.sin(d[2] * 5 + q.c[2] * 7) + 0.08 * Math.sin(d[1] * 9 + q.c[1] * 5); let y = d[1] * o.flat * (d[1] < 0 ? 0.7 : 1) * spread * lob * q.R; let fall = 0
     if (o.hang > 1 && r() < 0.44 && d[1] < 0.55) { fall = r() ** 0.8 * o.hang * (0.55 + 0.6 * Math.abs(Math.sin(Math.atan2(d[2], d[0]) * 4 + q.c[1] * 3))) * Math.min(1, (q.c[1] - 0.9) / 2.2); y -= Math.max(0, fall) }
-    const c = [q.c[0] + d[0] * q.R * spread * lob, Math.max(q.c[1] + y, 0.35), q.c[2] + d[2] * q.R * spread * lob]; const whole = norm([c[0], (c[1] - (low + H) / 2) * 0.8, c[2]]); const nn = norm(mix(norm([d[0], d[1] / o.flat, d[2]]), whole, 0.22)); const out = Math.hypot(c[0], c[2]) / o.wide; const ao = clamp((0.34 + 0.66 * smooth(-0.55, 0.75, d[1])) * (0.62 + 0.38 * smooth(0.1, 0.9, out + q.h * 0.5)) * (spread > 1 ? 1.1 : 1) * (1 - 0.16 * Math.min(fall, 2)))
+    const c = [q.c[0] + d[0] * q.R * spread * lob, Math.max(q.c[1] + y, 0.35), q.c[2] + d[2] * q.R * spread * lob]; const whole = norm([c[0], (c[1] - (low + H) / 2) * 0.8, c[2]]); const nn = norm(mix(norm([d[0], d[1] / o.flat, d[2]]), whole, 0.22)); const out = Math.hypot(c[0], c[2]) / o.wide; const ao = clamp((0.42 + 0.58 * smooth(-0.6, 0.65, d[1])) * (0.62 + 0.38 * smooth(0.1, 0.9, out + q.h * 0.5)) * (spread > 1 ? 1.1 : 1) * (1 - 0.16 * Math.min(fall, 2)))
     const tan = norm(cross(nn, [0.3 * (r() - 0.5), 1, 0.3 * (r() - 0.5)])); const down = norm(cross(tan, nn)); const u = fall > 0 ? [0.14 * d[0], -1, 0.14 * d[2]] : norm(tan.map((t, k) => t * (r() - 0.5) * 1.6 + down[k] * (r() < 0.5 ? 1 : -1) + nn[k] * (0.25 + 0.5 * r()))); L.c.push(c); L.u.push(norm(u)); L.n.push(nn); L.ao.push(ao); L.v.push(r())
   }
-  const core = { p: [], n: [], i: [] }; const far = { p: [], n: [], i: [] }; for (const q of caps) { lump(core, q.c, q.R * 0.80, o.flat, r, 2); lump(far, q.c, q.R * 0.80, o.flat, r, 1) }
-  return { wood, core, far, L, H, low }
+  const core = { p: [], n: [], i: [] }; const far = { p: [], n: [], i: [] }; const pond = { p: [], n: [], i: [] }; for (const q of caps) { lump(pond, q.c, q.R * 0.86, o.flat, r, 0); lump(core, q.c, q.R * 0.80, o.flat, r, 2); lump(far, q.c, q.R * 0.80, o.flat, r, 1) }
+  return { wood, core, far, pond, L, H, low }
 }
 
-export function krony (old) {
+export async function krony (old, pause = null) {
+  const rest = async () => { if (pause) await pause() }
   const store = {}; const kinds = { ...old.head.kinds }; const put = (k, a, c, norm = false) => { store[k] = { a, c, norm } }
   for (const [name, o] of Object.entries(KIND)) {
-    const g = grow(o); const { wood, core, far, L } = g; const n = L.c.length; const ps = Math.max(...L.c.map(c => Math.max(Math.abs(c[0]), Math.abs(c[1]), Math.abs(c[2])))) * 1.001; const K = name + '.'
+    const g = await grow(o, rest); await rest(); const { wood, core, far, pond, L } = g; const n = L.c.length; const ps = Math.max(...L.c.map(c => Math.max(Math.abs(c[0]), Math.abs(c[1]), Math.abs(c[2])))) * 1.001; const K = name + '.'
     put(K + 'wp', new Float32Array(wood.p), 3); put(K + 'wn', new Int8Array(wood.n), 4, true); put(K + 'wa', new Uint8Array(wood.a), 2, true); put(K + 'wi', new Uint32Array(wood.i), 1)
     const lc = new Int16Array(n * 4); const lu = new Int8Array(n * 4); const ln = new Int8Array(n * 4); for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { lc[i * 4 + k] = Math.round(L.c[i][k] / ps * 32767); lu[i * 4 + k] = Math.round(L.u[i][k] * 127); ln[i * 4 + k] = Math.round(L.n[i][k] * 127) } lc[i * 4 + 3] = Math.round(L.ao[i] * 32767); lu[i * 4 + 3] = Math.round((L.v[i] * 2 - 1) * 127) }
     put(K + 'lc', lc, 4, true); put(K + 'lu', lu, 4, true); put(K + 'ln', ln, 4, true)
-    for (const [tag, q] of [['b', core], ['f', far]]) { put(K + tag + 'p', new Float32Array(q.p), 3); put(K + tag + 'n', new Int8Array(q.n), 4, true); put(K + tag + 'i', new Uint32Array(q.i), 1) }
+    for (const [tag, q] of [['b', core], ['f', far], ['m', pond]]) { put(K + tag + 'p', new Float32Array(q.p), 3); put(K + tag + 'n', new Int8Array(q.n), 4, true); put(K + tag + 'i', new Uint32Array(q.i), 1) }
     kinds[name] = { ...old.head.kinds[name], ps, n, all: n, wood: wood.i.length / 3, core: core.i.length / 3, far: far.i.length / 3, oval: [0, (g.low + g.H) / 2 - 0.2, 0, o.wide * 1.05, (g.H - g.low) / 2 + 0.6] }
   }
   return { head: { ...old.head, kinds }, has: k => k in store || old.has(k), arr: k => store[k]?.a ?? old.arr(k), at: (k, C = T.BufferAttribute) => store[k] ? new C(store[k].a, store[k].c, store[k].norm) : old.at(k, C) }
