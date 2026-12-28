@@ -4,6 +4,7 @@
 import { U, V, clamp, smooth } from './core.js'
 import { GRIPS, Led, azimuth } from './led.js'
 import { LONG, Sheaves } from './sheaf.js'
+import { Prazdnik, VIEW } from './prazdnik.js'
 
 const AT = [-52, 30]                                 // последний сноп на краю поля
 const FIELD = { x: [-66, -38], y: [18, 49] }         // полоса ржи, которую дожинают
@@ -45,7 +46,7 @@ const SHOCKS = [[-57.2, 33.6], [-46.2, 26.2]].flatMap(([x, y]) => [[0, 0.32], [0
 export class Snop {
   constructor (app) {
     this.app = app; this.answers = ANSWERS; const { folk } = app; this.led = folk.led = new Led(folk); [this.group, this.hosts] = [this.led.men.slice(0, GROUP.length), this.led.men.slice(GROUP.length)]; this.first = this.group[0]; this.mowers = folk.men.filter(m => m.act === m.head.acts.kosit)
-    this.sheaves = new Sheaves(app.land); app.scene.add(...this.sheaves.meshes); this.hand = folk.info.bones.indexOf('prop_a'); this.timers = []; this.state = ''; this.lift = this.raise = 0; this.lying = { p: V(0, 0, 0), up: V(0, 1, 0) }
+    this.sheaves = new Sheaves(app.land); app.scene.add(...this.sheaves.meshes); this.hand = folk.info.bones.indexOf('prop_a'); this.timers = []; this.state = ''; this.lift = this.raise = 0; this.lying = { p: V(0, 0, 0), up: V(0, 1, 0) }; this.fest = new Prazdnik(app)
   }
 
   // ---------------------------------------------------------------- время рассказа. Начали заново: всё, что ждало, забыто
@@ -55,7 +56,7 @@ export class Snop {
 
   lay ({ at: [x, y], up, lift = 0 }) { this.lying.p.set(x, this.app.land.height(x, -y) + lift + 0.02, -y); this.lying.up.set(up[0], up[1], up[2]).normalize() }
   reset () {
-    this.timers = []; this.state = 'сноп'; this.there = false; this.lift = this.raise = 0; this.answer = null; for (const m of this.mowers) m.gone = true; for (const m of this.hosts) m.gone = true
+    this.feast(false); this.timers = []; this.state = 'сноп'; this.there = false; this.lift = this.raise = 0; this.answer = null; for (const m of this.mowers) m.gone = true; for (const m of this.hosts) m.gone = true
     GROUP.forEach(({ who, at: [u, v] }, i) => { const at = [AT[0] + u, AT[1] + v]; this.led.put(this.group[i], { at, az: azimuth(at, AT) + (i * 37 % 23 - 11), walk: /muzhik|baba|starik|paren/.test(who) ? 'tolpa' : 'idti', stand: i % 4 === 3 ? 'govorit' : 'stoit' }) }); this.led.put(this.first, { at: [AT[0] + 0.62, AT[1] + 0.2], az: 205 }); this.first.grip = GRIPS.high
     this.lay({ at: AT, up: [0.02, 1, 0.02] }); SHOCKS.forEach((q, i) => this.sheaves.set(i + 1, V(q.at[0], this.app.land.height(q.at[0], -q.at[1]), -q.at[1]), V(...q.up), 0.92))
   }
@@ -64,7 +65,7 @@ export class Snop {
   last () { this.reset(); this.mow(); this.song(1) }
 
   async begin (again = false, shown = false) {
-    const { choice, stage, nebo, chas } = this.app; choice.close(true); choice.say(''); stage('ask'); chas.ready().catch(e => console.error(e))
+    const { choice, stage, nebo, chas } = this.app; choice.close(true); choice.say(''); stage('ask'); chas.ready().catch(e => console.error(e)); this.fest.ready().catch(e => console.error(e))
     // сноп уже отнесли: возвращаемся в поле так же, через небо
     if (this.there) { again = true; this.state = 'назад'; this.fadeSong(); await nebo.go({ to: OVER, swap: [() => this.reset()], evening: 0, pace: 1.35 }).seen } else { nebo.evening = 0; if (!shown || this.state !== 'сноп') this.reset() }
     this.song(1); choice.wait(AT, 7)
@@ -80,7 +81,13 @@ export class Snop {
   // ответ дан: сноп подняли, камера уходит в небо, песня приближается к тому месту, куда его несут
   async go (key, own) {
     const { choice, stage, nebo } = this.app; const a = this.answer = ANSWERS[key]; this.state = 'ответ'; this.first.grip = GRIPS[a.grip]; this.raise = 1; choice.wait(null); choice.say(''); this.song(a.song ? 1 : 0); await this.wait(0.45); choice.close(); this.state = 'небо'
-    const way = nebo.go({ to: a.view, lens: this.app.wide, ear: a.homes[0], evening: 1, swap: this.settle(key) }); await way.seen; this.state = 'готово'; choice.say(own ? a.line : 'Понесли барину. Так делали всегда'); await way.done; if (a.song) this.fadeSong(); await this.wait(6); stage('after', 'А если иначе?')
+    const way = nebo.go({ to: a.view, lens: this.app.wide, ear: a.homes[0], evening: 1, swap: this.settle(key) }); await way.seen; this.state = 'готово'; choice.say(own ? a.line : 'Понесли барину. Так делали всегда'); await way.done; if (a.song) this.fadeSong(); await this.wait(6)
+    // вечером праздник. Прежняя картина тает, под ней уже горит костёр; кто и как к нему пришёл, не показываем. Кнопки приходят после первой зарницы
+    choice.say(''); this.feast(true); await this.wait(3); choice.say('Вечером у пруда костёр, и спать никто не собирается'); await this.wait(11); stage('after', 'А если иначе?')
+  }
+  /** праздник у пруда (prazdnik.js). Пока он идёт, кадр «Пруд» стоит на нём; гаснет, когда начали заново */
+  feast (on) {
+    const { rig, kadry } = this.app; if (on === this.fest.on) return; if (on) { this.plain = rig.own; rig.own = { ...rig.own, prud: VIEW }; kadry.key = null; kadry.go('prud'); this.song(0) } else rig.own = this.plain; this.fest.light(on)
   }
 
   /** готовый итог: сноп на месте, люди вокруг */
@@ -91,6 +98,8 @@ export class Snop {
       () => { this.lay(a.rest); this.lift = this.raise = 0 }
     ]
   }
+  /** деревню сменил другой год */
+  gone () { this.feast(false) }
   /** зритель передумал смотреть: вечер возвращается, люди остаются, где были */
   end () { this.app.nebo.stop(); this.timers = []; this.app.choice.close(); this.raise = 0; this.state = 'вышли'; this.song(this.there ? 0.35 : 1); if (!this.there) this.app.nebo.evening = 0; this.app.stage('free') }
 
@@ -107,7 +116,7 @@ export class Snop {
   /** последняя полоса сжата. Разом и только на смене плана: пока рожь ложилась на глазах, было видно, как она пропадает рывками */
   mow () { this.app.land.mow([[(FIELD.x[0] + FIELD.x[1]) / 2, FIELD.y[0], FIELD.y[1], FIELD.x[1] - FIELD.x[0]]], true); this.mow = () => {} }
   step (dt) {
-    if (!this.state) return; const t = U.uTime.value; const F = this.app.folk; for (const q of this.timers.slice()) if ((q.left -= dt) <= 0) { this.timers.splice(this.timers.indexOf(q), 1); q.done() }
+    this.fest.step(dt); if (!this.state) return; const t = U.uTime.value; const F = this.app.folk; for (const q of this.timers.slice()) if ((q.left -= dt) <= 0) { this.timers.splice(this.timers.indexOf(q), 1); q.done() }
     this.lift += clamp(this.raise - this.lift, -dt / 1.3, this.state === 'ответ' ? dt / 0.6 : 1); this.first.arms = this.lift; this.led.step(dt)
     const m = this.first; F.where(m, t); const far = this.app.camera.position.distanceTo(m.at); const size = 1.12 + 0.95 * smooth(40, 150, far)      // издали сноп чуть больше настоящего, иначе его не разглядеть
     if (m.grip === GRIPS.back) { F.point(m, this.hand, P.set(0.02, -0.16, -0.30), hold); const s = Math.sin(m.yaw); const c = Math.cos(m.yaw); tip.set(-s * 0.78, 0.62, -c * 0.78).normalize(); hold.addScaledVector(tip, -LONG * size * 0.42) } else if (m.grip) { F.point(m, this.hand, P.set(0, 0.02, 0), hold); F.point(m, this.hand, P.set(0, 0.6, 0), tip).sub(hold).normalize(); tip.y += 1.2; tip.normalize(); hold.addScaledVector(tip, -LONG * size * 0.16) }

@@ -180,24 +180,24 @@ export const setMat = (face, root) => t => mat(SET_V, DAB_F, { ...LAY, uniforms:
 export const setShade = face => t => depth(SET_V, { uniforms: { uSet: { value: t }, uFace: { value: face }, uRoot: { value: 0 } }, cut: true })
 
 // ---------------------------------------------------------------- небо: сначала гладкое, поверх него широкие мазки того же неба
-export const SKY = /* glsl */`uniform vec3 uSkyD[14], uSkyE[14]; uniform vec2 uCover; uniform vec4 uFlash;
+export const SKY = /* glsl */`uniform vec3 uSkyD[14], uSkyE[14]; uniform vec2 uCover; uniform vec4 uFlash; uniform vec4 uBolt;
 // краски неба: у горизонта от солнца и к солнцу (0, 1), выше (2, 3), над головой 4, сияние 5, кучевые: тень 6, свет 7 и 8, перистые 9 и 10, облака над головой: тень 11, свет 12 и 13
 vec3 hue(int i) { return mix(uSkyD[i], uSkyE[i], uEve); }
 // uEve: день или закат. uDrift: облака и мазки плывут вокруг, цвет мазок уносит с собой
 vec3 heaven(vec3 d) {
   float el = d.y, az = atan(d.x, -d.z), E = uEve; float s = sat(dot(normalize(d.xz), normalize(uDawn.xz)) * .5 + .5);
   // вспышка вдали: её видно за тучами у горизонта, и снизу она подсвечивает сами тучи
-  float fl = 0.; if (uFlash.z > .001) { float da = abs(mod(az - uFlash.x + 3.14159, 6.28318) - 3.14159); fl = uFlash.z * exp(-da * da / uFlash.w) * exp(-max(el - uFlash.y, 0.) * 5.5); }
+  float fl = 0.; if (uFlash.z > .001) { float da = abs(mod(az - uFlash.x + 3.14159, 6.28318) - 3.14159); fl = uFlash.z * exp(-da * da / uFlash.w) * exp(-max(el - uFlash.y, 0.) * uBolt.w); }
   vec3 low = mix(hue(0), hue(1), pow(s, 1.5)), mid = mix(mix(uSkyD[2], uSkyD[3], pow(s, 2.2)), mix(uSkyE[2], uSkyE[3], pow(s, 1.8)), E), top = hue(4);
-  vec3 c = mix(low, mid, smoothstep(.0, .13 + .10 * E, el)); c = mix(c, top, smoothstep(.09, .60 + .12 * E, el)); c += hue(5) * pow(sat(dot(d, normalize(uDawn - vec3(0., .16 * E, 0.)))), 9. - 3. * E) * .55; c += vec3(1.5, .80, .42) * fl;
+  vec3 c = mix(low, mid, smoothstep(.0, .13 + .10 * E, el)); c = mix(c, top, smoothstep(.09, .60 + .12 * E, el)); c += hue(5) * pow(sat(dot(d, normalize(uDawn - vec3(0., .16 * E, 0.)))), 9. - 3. * E) * .55; c += vec3(1.5, .80, .42) * uBolt.rgb * fl;
   // кучевые облака у горизонта, свет слева и сверху
   vec2 p = vec2((az - uDrift) * 3.1 + 1.7, el * 8.5); float big = fbm(p + 4.2), den = big + .16 * (fbm(p * 3.1) - .5) - .565 + uCover.x + .16 * smoothstep(.02, .09, el) - .34 * smoothstep(.17, .34, el); float m = smoothstep(.0, .055, den);
-  vec2 q = p + vec2(-.16, .20); float lit = sat(.5 + 3.4 * (big + .16 * (fbm(p * 3.1) - .5) - fbm(q + 4.2) - .16 * (fbm(q * 3.1) - .5))); vec3 cl = mix(hue(6), mix(hue(7), hue(8), s), smoothstep(.20, .80, lit)) + vec3(1.25, .62, .30) * fl * (.25 + .9 * (1. - lit)); c = mix(c, mix(cl, low, smoothstep(.09, .0, el) * .75), m * .94);
+  vec2 q = p + vec2(-.16, .20); float lit = sat(.5 + 3.4 * (big + .16 * (fbm(p * 3.1) - .5) - fbm(q + 4.2) - .16 * (fbm(q * 3.1) - .5))); vec3 cl = mix(hue(6), mix(hue(7), hue(8), s), smoothstep(.20, .80, lit)) + vec3(1.25, .62, .30) * uBolt.rgb * fl * (.25 + .9 * (1. - lit)); c = mix(c, mix(cl, low, smoothstep(.09, .0, el) * .75), m * .94);
   // высокие перистые: на закате горят
   mat2 R = mat2(cos(uDrift), -sin(uDrift), sin(uDrift), cos(uDrift)); vec2 h = R * d.xz / (el + .10); float w = smoothstep(.50, .80, fbm(vec2(h.x * .55 + h.y * .2, h.y * 1.5))) * smoothstep(.16, .40, el); c = mix(c, mix(hue(9), hue(10), s), w * .55); if (el < .28) return c;
   // облака над головой: их видно, только когда камера смотрит в небо (nebo.js). Свет от солнца сбоку
   vec2 g = h * 2.1 + 5.3, l = R * normalize(uDawn.xz) * .17; float b = fbm(g) + .20 * (fbm(g * 2.9) - .5) + uCover.y, n = fbm(g + l) + .20 * (fbm((g + l) * 2.9) - .5) + uCover.y, a = smoothstep(.0, .05, b - .50) * smoothstep(.30, .50, el), f = smoothstep(.15, .85, sat(.42 + 3.6 * (b - n)));
-  return mix(c, mix(hue(11), mix(hue(12), hue(13), .35 + .65 * s), f) + vec3(1.1, .58, .32) * fl * (.2 + .8 * (1. - f)), a * .92); }
+  return mix(c, mix(hue(11), mix(hue(12), hue(13), .35 + .65 * s), f) + vec3(1.1, .58, .32) * uBolt.rgb * fl * (.2 + .8 * (1. - f)), a * .92); }
 `
 const SKY_V = SKY + DAB_V + /* glsl */`uniform sampler2D uSet;
 void main() { ${CORNER}int i = dabId(); vec4 iA = texelFetch(uSet, ivec2(i & 255, i >> 8), 0); float az = iA.x + uDrift, el = iA.y; vec3 d = vec3(sin(az) * cos(el), sin(el), -cos(az) * cos(el)), X = vec3(cos(az), 0., sin(az)), Y = cross(X, d); float a = (iA.z - .5) * .7; vec3 r = h13(iA.z * 917.); vec3 u = X * cos(a) + Y * sin(a), v = Y * cos(a) - X * sin(a); vec3 q = d + u * (corner.x * iA.w) + v * (corner.y * iA.w * .27);

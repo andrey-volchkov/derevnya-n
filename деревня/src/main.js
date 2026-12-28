@@ -89,7 +89,7 @@ async function raise (year, pause = null, apart = false) {
 }
 /** поставить собранный год на место прежнего */
 function enter (w) {
-  const { ground, ...rest } = w; Object.assign(app, rest); if (app.rig) app.rig.settle(w.land, ground); else { app.rig = new Rig(camera, w.land, ground); app.rig.still = CALM; app.rig.zoomed = () => app.lens() } const f = look(w.year); app.rig.own = f.points; app.wide = f.lens || 40
+  app.story?.gone?.(); const { ground, ...rest } = w; Object.assign(app, rest); if (app.rig) app.rig.settle(w.land, ground); else { app.rig = new Rig(camera, w.land, ground); app.rig.still = CALM; app.rig.zoomed = () => app.lens() } const f = look(w.year); app.rig.own = f.points; app.wide = f.lens || 40
   if (app.choice) { app.choice.renew(); app.nebo.renew(); app.chas.renew() } else { app.choice = new Choice(app); app.nebo = new Nebo(app); app.chas = new Chas(app); app.chas.step(0) } const had = app.veil?.meshes.length; app.story = QUESTIONS[w.year]?.make(app) || null; for (const q of app.veil?.meshes.slice(had) || []) app.scene.add(q)
   app.answered = false; document.title = `Деревня N: ${look(w.year).title}`
 }
