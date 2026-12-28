@@ -1891,6 +1891,11 @@
     "голоса Piper «denis» и «dmitri» (NabuCasa)",
     "https://github.com/NabuCasa/voice-datasets",
     "CC0"
+   ],
+   [
+    "Fritz Schlüter",
+    "https://archive.org/details/aporee_29057_33452",
+    "CC BY 3.0"
    ]
   ]
  },
@@ -1999,6 +2004,11 @@
     "голос Piper «gilles»",
     "https://www.kaggle.com/datasets/bryanpark/french-single-speaker-speech-dataset",
     "CC0"
+   ],
+   [
+    "Fritz Schlüter",
+    "https://archive.org/details/aporee_29057_33452",
+    "CC BY 3.0"
    ]
   ]
  },
@@ -2020,6 +2030,11 @@
     "Народный хор Травкина, «Уродилась», Петербург, 1907",
     "https://archive.org/details/TravkinFolkChorus-TwoRussianFolkSongs",
     "общественное достояние по давности"
+   ],
+   [
+    "Fritz Schlüter",
+    "https://archive.org/details/aporee_29057_33452",
+    "CC BY 3.0"
    ]
   ]
  },
@@ -2166,6 +2181,11 @@
     "голоса Piper «denis» и «dmitri» (NabuCasa)",
     "https://github.com/NabuCasa/voice-datasets",
     "CC0"
+   ],
+   [
+    "Fritz Schlüter",
+    "https://archive.org/details/aporee_29057_33452",
+    "CC BY 3.0"
    ]
   ]
  },
@@ -3771,6 +3791,213 @@
     "Lisa Redfern",
     "https://soundbible.com/2083-Crickets-Chirping-At-Night.html",
     "общественное достояние"
+   ]
+  ]
+ },
+ {
+  "file": "kareta-daleko",
+  "made": false,
+  "from": [
+   [
+    "Fritz Schlüter",
+    "https://archive.org/details/aporee_29057_33452",
+    "CC BY 3.0"
+   ]
+  ]
+ },
+ {
+  "file": "kareta-vnutri",
+  "made": false,
+  "from": [
+   [
+    "kyles",
+    "https://freesound.org/s/51805/",
+    "CC0"
+   ],
+   [
+    "colo777",
+    "https://freesound.org/s/251426/",
+    "CC0"
+   ],
+   [
+    "Fritz Schlüter",
+    "https://archive.org/details/aporee_29057_33452",
+    "CC BY 3.0"
+   ]
+  ]
+ },
+ {
+  "file": "kareta-mimo",
+  "made": false,
+  "from": [
+   [
+    "Fritz Schlüter",
+    "https://archive.org/details/aporee_29057_33452",
+    "CC BY 3.0"
+   ]
+  ]
+ },
+ {
+  "file": "grom",
+  "made": false,
+  "from": [
+   [
+    "csengeri",
+    "https://freesound.org/s/103051/",
+    "CC BY 3.0"
+   ]
+  ]
+ },
+ {
+  "file": "kapli-1",
+  "made": false,
+  "from": [
+   [
+    "soundman9826",
+    "https://freesound.org/s/193339/",
+    "CC0"
+   ],
+   [
+    "colo777",
+    "https://freesound.org/s/251426/",
+    "CC0"
+   ],
+   [
+    "kijjaz",
+    "https://freesound.org/s/16746/",
+    "CC BY 3.0"
+   ],
+   [
+    "Elfman-Rox",
+    "https://freesound.org/s/156907/",
+    "CC0"
+   ],
+   [
+    "jorickhoofd",
+    "https://freesound.org/s/160119/",
+    "CC BY 3.0"
+   ],
+   [
+    "kMoon",
+    "https://freesound.org/s/90797/",
+    "CC BY 3.0"
+   ],
+   [
+    "Adam_N",
+    "https://freesound.org/s/164594/",
+    "CC0"
+   ],
+   [
+    "asbestos bill",
+    "https://freesound.org/s/181286/",
+    "CC0"
+   ],
+   [
+    "klangfabrik",
+    "https://freesound.org/s/157149/",
+    "CC0"
+   ]
+  ]
+ },
+ {
+  "file": "liven",
+  "made": false,
+  "from": [
+   [
+    "kijjaz",
+    "https://freesound.org/s/16746/",
+    "CC BY 3.0"
+   ],
+   [
+    "Elfman-Rox",
+    "https://freesound.org/s/156907/",
+    "CC0"
+   ],
+   [
+    "jorickhoofd",
+    "https://freesound.org/s/160119/",
+    "CC BY 3.0"
+   ],
+   [
+    "kMoon",
+    "https://freesound.org/s/90797/",
+    "CC BY 3.0"
+   ],
+   [
+    "Adam_N",
+    "https://freesound.org/s/164594/",
+    "CC0"
+   ],
+   [
+    "soundman9826",
+    "https://freesound.org/s/193339/",
+    "CC0"
+   ],
+   [
+    "asbestos bill",
+    "https://freesound.org/s/181286/",
+    "CC0"
+   ],
+   [
+    "klangfabrik",
+    "https://freesound.org/s/157149/",
+    "CC0"
+   ],
+   [
+    "Wildfire Games, игра 0 A.D.",
+    "https://www.wildfiregames.com/",
+    "CC BY-SA 3.0"
+   ]
+  ]
+ },
+ {
+  "file": "kapli-2",
+  "made": false,
+  "from": [
+   [
+    "JarredGibb",
+    "https://freesound.org/s/233160/",
+    "CC0"
+   ],
+   [
+    "kijjaz",
+    "https://freesound.org/s/16746/",
+    "CC BY 3.0"
+   ],
+   [
+    "Elfman-Rox",
+    "https://freesound.org/s/156907/",
+    "CC0"
+   ],
+   [
+    "jorickhoofd",
+    "https://freesound.org/s/160119/",
+    "CC BY 3.0"
+   ],
+   [
+    "kMoon",
+    "https://freesound.org/s/90797/",
+    "CC BY 3.0"
+   ],
+   [
+    "Adam_N",
+    "https://freesound.org/s/164594/",
+    "CC0"
+   ],
+   [
+    "soundman9826",
+    "https://freesound.org/s/193339/",
+    "CC0"
+   ],
+   [
+    "colo777",
+    "https://freesound.org/s/251426/",
+    "CC0"
+   ],
+   [
+    "Wildfire Games, игра 0 A.D.",
+    "https://www.wildfiregames.com/",
+    "CC BY-SA 3.0"
    ]
   ]
  },

@@ -327,7 +327,8 @@ if __name__ == '__main__':
     from god1886 import MAKE as Y1886  # октябрь 1886 года
     from prazdnik import MAKE as FEST  # праздник, август 1898 года
     from izba import MAKE as DOM  # пустая изба, переход 1886 → 1898
+    from kareta import MAKE as FILM  # карета и дождь, фильм 1837 года
     from monolog import MAKE as SAID  # монолог, 1898 год
-    ALL = {**MAKE, **MORE, **Y1861, **Y1873, **Y1886, **FEST, **DOM, **SAID}
+    ALL = {**MAKE, **MORE, **Y1861, **Y1873, **Y1886, **FEST, **DOM, **FILM, **SAID}
     for name in sys.argv[1:] or ALL:
         make, db, kb = ALL[name]; x = make(); x = x if db is None else loud(x, db); save(x, f'{OUT}/{name}.mp3', kb); print(f'{name:12s} {len(x) / SR:5.1f} с')
