@@ -13,5 +13,5 @@ export const QUESTIONS = {
   1861: { name: 'Церковь', ask: 'На что пустить общие деньги?', things: true, cast: MEETING, make: app => new Tserkov(app) },
   1873: { name: 'Чем жить', ask: 'Чем деревне жить дальше?', things: true, cast: LIVING, make: app => new Chem(app) },
   1886: { name: 'Теснота', ask: 'Куда селить тех, кому не хватило?', things: true, cast: LOTS, make: app => new Tesno(app) },
-  1898: { name: 'Последний сноп', cast: CAST, make: app => new Snop(app) }
+  1898: { name: 'Последний сноп', ask: 'Кому нести последний сноп?', cast: CAST, make: app => new Snop(app) }
 }

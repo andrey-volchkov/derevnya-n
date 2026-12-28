@@ -97,9 +97,9 @@ export class Page {
   }
   leave () {
     const { app, t, sec } = this; const u = ease(clamp(t / sec)); const k = smooth(0, sec * 0.8, t); app.nebo.wear(blend(this.was, this.plain, k)); this.lit = this.o.keep ? 1 : 1 - smooth(0.05, 0.6, t / sec); this.focus(1 - smooth(0.05, 0.7, t / sec)); if (this.seen > 0) this.ink.show(this.seen, 1 - smooth(0, 1.3, t))
-    if (app.calm) { mist(app.nebo.air, 1 - Math.abs(t / sec * 2 - 1)); if (t > sec / 2) this.stand(...this.end, 40) } else this.stand(this.p(u), this.a(u), this.lens + (40 - this.lens) * u); if (t >= sec) this.finish()
+    if (app.calm) { mist(app.nebo.air, 1 - Math.abs(t / sec * 2 - 1)); if (t > sec / 2) this.stand(...this.end, app.wide) } else this.stand(this.p(u), this.a(u), this.lens + (app.wide - this.lens) * u); if (t >= sec) this.finish()
   }
-  finish () { const { app } = this; this.on = false; this.ink.gone(); this.focus(0); PAGE.uFocus.value.w = 1; this.fire.gone(); this.fire = null; app.nebo.mood = null; app.nebo.wear(this.plain); app.lens(40); app.rig.lock = false; app.rig.put(...this.end.map(q => q.clone())); document.body.classList.remove('page'); this.o.done?.(this); for (const q of this.o.words) q.told = false; this.done() }
+  finish () { const { app } = this; this.on = false; this.ink.gone(); this.focus(0); PAGE.uFocus.value.w = 1; this.fire.gone(); this.fire = null; app.nebo.mood = null; app.nebo.wear(this.plain); app.lens(app.wide); app.rig.lock = false; app.rig.put(...this.end.map(q => q.clone())); document.body.classList.remove('page'); this.o.done?.(this); for (const q of this.o.words) q.told = false; this.done() }
 
   /** убрать вещи страницы. Зовёт рассказ, когда начинается сначала */
   tidy () { for (const q of this.things) this.drop(q); this.things = []; const { grass, app } = this; this.grass = null; if (grass && grass.land === app.land) { app.land.cn.set(grass.cn); app.view.wear([]) } }

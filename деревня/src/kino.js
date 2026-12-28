@@ -51,7 +51,7 @@ export class Kino {
   skip () { if (!this.on) return; this.back(); this.end(false) }
   /** seen: досмотрели. Дальше вопрос года, а нет его, гуляем */
   end (seen) {
-    const { app } = this; this.on = false; app.rig.lock = false; app.lens(40); app.rig.put(app.rig.pos.clone(), this.at.clone()); this.say(''); document.body.classList.remove('film'); if (!this.sung) { this.sung = true; app.music?.(app.year, 'out') }
+    const { app } = this; this.on = false; app.rig.lock = false; app.lens(app.wide); app.rig.put(app.rig.pos.clone(), this.at.clone()); this.say(''); document.body.classList.remove('film'); if (!this.sung) { this.sung = true; app.music?.(app.year, 'out') }
     app.choice.wait(null); app.signed?.(); if (seen && app.story) { app.story.begin(false, true); return } app.stage('free'); if (!seen) app.rig.go('prud', app.calm)
   }
 }

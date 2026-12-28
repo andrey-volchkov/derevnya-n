@@ -42,7 +42,7 @@ const flare = t => t < 0 ? 0 : (1 - Math.exp(-t * 60)) * (Math.exp(-t * 5.2) + 0
 
 class Sky {
   constructor (app, year, note) {
-    const { rig, camera, nebo } = app; this.app = app; this.year = year; this.note = note; this.face = look(year); this.t = 0; this.rate = 1; this.length = END; this.from = camera.position.clone(); const d = camera.getWorldDirection(V(0, 0, 0)); rig.glide = null; const [p, at] = this.goal(); const e = at.clone().sub(p).normalize()
+    const { rig, camera, nebo } = app; this.app = app; this.year = year; this.note = note; this.face = look(year); this.t = 0; this.rate = 1; this.fell = false; this.length = END; this.from = camera.position.clone(); const d = camera.getWorldDirection(V(0, 0, 0)); rig.glide = null; const [p, at] = this.goal(); const e = at.clone().sub(p).normalize()
     const half = camera.fov * RAD / 2; this.el0 = Math.asin(d.y); this.az0 = Math.atan2(d.x, -d.z); const az1 = Math.atan2(e.x, -e.z); this.turn = Math.atan2(Math.sin(az1 - this.az0), Math.cos(az1 - this.az0)); this.el1 = Math.asin(e.y); this.top = half + OVER; this.end = p; this.at = at
     // небо сейчас: день, закат или то, что между ними
     const a = look(app.year).air; const k = this.k0 = nebo.k; this.now = { sky: a.day.map((c, i) => each([0, 0, 0], c, U.uSkyE.value[i].toArray(), k)), cover: a.cover }; this.sun0 = U.uDawn.value.clone(); this.sun1 = null; this.ran = U.uDrift.value; this.fall0 = U.uFall.value

@@ -65,7 +65,6 @@ button:focus-visible, a:focus-visible, #view:focus-visible, textarea:focus-visib
 #askOn { grid-column: 2; } #years { display: flex; gap: .7em; }
 #askOn[hidden] + #years { grid-column: 2; }
 #years:empty { display: none; }
-.svet #years { flex-wrap: wrap; max-width: calc(100vw - 2 * var(--edge) - 15em); }
 #hint { position: fixed; left: 50%; translate: -50% 0; bottom: calc(90 * var(--u)); width: max-content; max-width: 88vw; text-align: center; text-wrap: balance; }
 #hint.gone { opacity: 0 !important; } body:has(#after button:not([hidden])) #hint { bottom: calc(88 * var(--u) + max(26px, 50 * var(--u)) * 1.7); }
 

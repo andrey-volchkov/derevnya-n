@@ -1,5 +1,5 @@
 // «Последний сноп», вечер августа 1898 года. Задание: РЕШЕНИЯ-1898-1905.md, раздел 1. Здесь только сам выбор: дожали, решили, кому нести, и вот сноп уже там. Бег лет и картины 1905 года сюда ещё не вошли.
-// Как несут, не показываем: ходьбу Андрей попросил убрать 24 декабря 2026. Камера уходит в небо (nebo.js), песню слышно всё ближе, а внизу уже закат и готовый итог. Устроено так же, как kolodec.js
+// Как несут, не показываем: ходьбу Андрей попросил убрать 24 декабря 2026. Камера уходит в небо (nebo.js), песню слышно всё ближе, а внизу солнце уже село, в избах загораются огни (chas.js) и сноп стоит там, куда его решили отнести. Устроено так же, как kolodec.js
 // Метры карты: x на восток, y на север
 import { U, V, clamp, smooth } from './core.js'
 import { GRIPS, Led, azimuth } from './led.js'
@@ -61,12 +61,15 @@ export class Snop {
     this.lay({ at: AT, up: [0.02, 1, 0.02] }); SHOCKS.forEach((q, i) => this.sheaves.set(i + 1, V(q.at[0], this.app.land.height(q.at[0], -q.at[1]), -q.at[1]), V(...q.up), 0.92))
   }
 
-  async begin (again = false) {
-    const { choice, stage, nebo } = this.app; choice.close(true); choice.say(''); stage('ask')
+  /** последний план фильма года (filmy.js): дожинают полосу, гурьба уже у снопа */
+  last () { this.reset(); this.mown = 0; this.song(1) }
+
+  async begin (again = false, shown = false) {
+    const { choice, stage, nebo, chas } = this.app; choice.close(true); choice.say(''); stage('ask'); chas.ready().catch(e => console.error(e))
     // сноп уже отнесли: возвращаемся в поле так же, через небо
-    if (this.there) { again = true; this.own = false; this.state = 'назад'; this.fadeSong(); await nebo.go({ to: OVER, swap: [() => this.reset()], evening: 0, pace: 1.35 }).seen } else { nebo.evening = 0; this.reset() }
+    if (this.there) { again = true; this.own = false; this.state = 'назад'; this.fadeSong(); await nebo.go({ to: OVER, swap: [() => this.reset()], evening: 0, pace: 1.35 }).seen } else { nebo.evening = 0; if (!shown || this.state !== 'сноп') this.reset() }
     this.song(1); choice.wait(AT, 7)
-    if (!again) { this.mown = 0; choice.say('Последний сноп'); this.fly(NEAR); await this.wait(this.app.calm ? 4 : 8.5) }
+    if (!again && !shown) { this.mown = 0; choice.say('Последний сноп'); this.fly(NEAR); await this.wait(this.app.calm ? 4 : 8.5) }
     choice.cloud(1); if (!nebo.on) this.fly(OVER); await this.wait(again ? 1.6 : 4.2)
     this.chant()
     const { key, own } = await choice.ask({ line: 'Последний сноп. Кому его нести?', places: PLACES, from: OVER, glow: true, byDefault: 'barin', minute: 60, aim: k => this.turnTo(k), hold: (f, k) => { this.first.grip = GRIPS[ANSWERS[k].grip]; this.raise = f } }); await this.go(key, own)
@@ -78,7 +81,7 @@ export class Snop {
   // ответ дан: сноп подняли, камера уходит в небо, песня приближается к тому месту, куда его несут
   async go (key, own) {
     const { choice, stage, nebo } = this.app; const a = this.answer = ANSWERS[key]; this.own = false; this.state = 'ответ'; this.first.grip = GRIPS[a.grip]; this.raise = 1; choice.wait(null); choice.say(''); this.song(a.song ? 1 : 0); await this.wait(0.45); choice.close(); this.state = 'небо'
-    const way = nebo.go({ to: a.view, ear: a.homes[0], evening: 1, swap: this.settle(key) }); await way.seen; this.state = 'готово'; choice.say(own ? a.line : 'Понесли барину. Так делали всегда'); await way.done; if (a.song) this.fadeSong(); await this.wait(6); stage('after', 'А если иначе?')
+    const way = nebo.go({ to: a.view, lens: this.app.wide, ear: a.homes[0], evening: 1, swap: this.settle(key) }); await way.seen; this.state = 'готово'; choice.say(own ? a.line : 'Понесли барину. Так делали всегда'); await way.done; if (a.song) this.fadeSong(); await this.wait(6); stage('after', 'А если иначе?')
   }
 
   /** готовый итог: сноп на месте, люди вокруг */

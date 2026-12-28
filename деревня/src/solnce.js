@@ -15,5 +15,7 @@ export class Solnce {
     this.mesh = still(quads(1), mat(SUN_V, SUN_F, { uniforms: { uOrb: this.orb, uPale: this.pale }, depthWrite: false, transparent: true, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcColorFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor }), 71); this.mesh.visible = false; scene.add(this.mesh)
   }
   set (az, el, power, pale) { const d = sunDir(az, el); this.orb.value.set(d.x, d.y, d.z, power); this.pale.value = pale; this.mesh.visible = power > 0.002; return d }
+  /** то же, если солнце уже поставили: куда смотреть, одним вектором (chas.js) */
+  aim (d, power, pale) { this.orb.value.set(d.x, d.y, d.z, power); this.pale.value = pale; this.mesh.visible = power > 0.002 }
   gone () { this.scene.remove(this.mesh); this.mesh.geometry.index = null; this.mesh.geometry.dispose(); this.mesh.material.dispose() }
 }

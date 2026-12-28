@@ -49,7 +49,7 @@ const WOOD_V = HERD + 'in vec3 position; in vec4 aN; in vec2 aA; uniform vec3 uB
 const CORE_V = HERD + 'in vec3 position; in vec4 aN; uniform vec3 uTone; out vec3 vP, vN, vC; out float vA; void main() { vP = turn(position) * .93 * iT.w + iT.xyz; vN = turn(aN.xyz); vC = uTone; vA = 1.; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }'
 const CORE_F = 'in vec3 vP, vN, vC; in float vA; out vec4 o;\n#ifdef SHED\nuniform float uShed;\n#endif\nvoid main() {' + CLIP + '\n#ifdef SHED\nif (vn(vec2(vP.x * 1.3 + vP.y, vP.z * 1.3 - vP.y * .7) * 1.7) < uShed * 1.2 - .1) discard;\n#endif\nvec3 n = normalize(vN), k = texture(uDaub, vec2(vP.x + vP.z, vP.y) / 6.).rgb; o = vec4(paint(vC, n, sunAt(vP + n * .5) * .55 * cloud(vP.xz), .62, k.rb, vP), 1.); }'
 const POND_V = 'in vec3 position; out vec3 vP; out vec4 vQ; void main() { vP = position; vQ = projectionMatrix * viewMatrix * vec4(position, 1.); gl_Position = vQ; }'
-const POND_F = 'in vec3 vP; in vec4 vQ; out vec4 o; uniform sampler2D uMirror; uniform vec3 uDeep; void main() { vec2 u = vQ.xy / vQ.w * .5 + .5; vec3 k = daub(vP.xz * vec2(.35, 1.), distance(vP, uEye)), E = normalize(uEye - vP), r = vec3(0.); for (int i = -2; i <= 2; i++) r += textureLod(uMirror, clamp(u + vec2((k.r - .5) * .012, float(i) * .009 + (k.b - .5) * .03), .004, .996), 0.).rgb; o = vec4(mix(uDeep, r / 5., mix(.42, .92, pow(1. - sat(E.y), 3.))) * (.90 + .16 * k.g), 1.); if (uDamp > 0.) o.rgb = mix(o.rgb, toS(curve(airy(-E))), mistTo(-E, distance(vP, uEye))); }'
+const POND_F = 'in vec3 vP; in vec4 vQ; out vec4 o; uniform sampler2D uMirror; uniform vec3 uDeep; void main() { vec2 u = vQ.xy / vQ.w * .5 + .5; vec3 k = daub(vP.xz * vec2(.35, 1.), distance(vP, uEye)), E = normalize(uEye - vP), r = vec3(0.); for (int i = -2; i <= 2; i++) r += textureLod(uMirror, clamp(u + vec2((k.r - .5) * .012, float(i) * .009 + (k.b - .5) * .03), .004, .996), 0.).rgb; o = vec4(mix(uDeep, r / 5., mix(.42, .92, pow(1. - sat(E.y), 3.))) * (.90 + .16 * k.g), 1.); if (uMoist > 0.) o.rgb = mix(o.rgb, toS(curve(airy(-E))), mistTo(-E, distance(vP, uEye))); }'
 
 // обработка картинки в два прохода. Первый: средний цвет и пестрота квадрата вокруг каждой точки. Девять сглаженных проб дают то же, что двадцать пять отдельных
 // Живая страница (stranica.js): вблизи всё чётко, а дальше мазок крупнее. uFocus: до скольких метров чётко, с каких мазок самый крупный, насколько крупнее, яркость всей картины
@@ -150,11 +150,11 @@ function chimneys (list, head, bodies) {
   return list.map(q => { let best = null; let d = 6; for (const h of huts) { const e = Math.hypot(h.x - q[0], h.y - q[1]); if (h.pipe && e < d) { d = e; best = h.pipe } } return best || q })
 }
 
-export default async function village ({ renderer, scene, camera, year, pk, plants, rows, maps, dolls = true, mown = [], life = null, beasts = null, goods = null, things = [], trails = [], planted = [], pause = null, apart = false, keep = false }) {
+export default async function village ({ renderer, scene, camera, year, pk, plants, rows, maps, dolls = true, mown = [], life = null, beasts = null, goods = null, things = [], trails = [], planted = [], pause = null, apart = false }) {
   // pause: деревню собирают, пока зритель смотрит в небо (perehod.js). Между делами отдаём кадр, а небо и снегопад не трогаем: ими управляет переход.
   // apart: прежний год всё это время в кадре и останется там до конца перехода (oblet.js), поэтому небо и погода у нового сразу свои
   const rest = async () => { if (pause) await pause() }
-  const look = lookOf(year); const L = look.light; const v = a => V(...a); U.uSun.value.copy(sunDir(...look.sun)); U.uSunC.value = v(L.sun); U.uSkyC.value = v(L.sky); U.uLowC.value = v(L.low); U.uHazeA.value = v(L.hazeFar); U.uHazeB.value = v(L.hazeSun); U.uHaze.value = v(L.haze); U.uShade.value = L.shade; U.uSail.value.set(...L.clouds)
+  const look = lookOf(year); const L = look.light; const v = a => V(...a); U.uSun.value.copy(sunDir(...look.sun)); U.uSunC.value = v(L.sun); U.uSkyC.value = v(L.sky); U.uLowC.value = v(L.low); U.uHazeA.value = v(L.hazeFar); U.uHazeB.value = v(L.hazeSun); U.uHaze.value = v(L.haze); U.uShade.value = L.shade; U.uSail.value.set(...L.clouds); if (look.mist && !apart) U.uMist.value.set(...look.mist, 0)
   U.uSnow.value = look.winter ? 1 : 0; U.uEarth.value.set(...look.earth); U.uLamp.value = 0; if (!pause || apart) { U.uEve.value = 0; U.uFall.value = look.fall || 0; U.uPetal.value = look.petal || 0; U.uDawn.value.copy(U.uSun.value); air(look.air) }
   U.uBrush.value ??= tex(maps.brush, { wrap: T.ClampToEdgeWrapping, aniso: 4 }); U.uDaub.value ??= tex(maps.daub); U.uFluff.value ??= fluff()      // одни на все годы
   const land = new Land(pk); if (look.winter) land.freeze(); for (const [kind, x, y, s, a] of planted) (pk.head.trees[kind] ??= []).push([x, y, land.height(x, -y), s, a]); await rest(); land.mow(mown); const laid = things.length ? lay(goods, land, things) : null; if (laid) pk.head.boxes.push(...laid.boxes); for (const [x, y, u, v, a] of trails) land.trample(x, y, u * 0.8, v * 0.8, a, 0); const G = land.uniforms(laid || trails.length ? land.soil(maps.near, [...(laid ? laid.spots : []), ...trails]) : maps.near, maps.far, look.rich, look.green); const bare = [...(laid ? laid.spots : []), ...trails]; const wear = spots => { const old = G.uGn.value; G.uGn.value = tex(land.soil(maps.near, [...bare, ...spots]), { wrap: T.ClampToEdgeWrapping }); old.dispose(); land.crops.needsUpdate = true }; const shade = new T.Scene(); const glass = new T.Scene(); const picks = []; const add = (...m) => scene.add(...m); await rest()
@@ -249,7 +249,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
 
   // ---- тень солнца, один раз
   await rest()
-  let sh = await shadowMap(renderer, shade, BOUNDS, 4096, pause); if (!look.seasons && !keep) { shade.traverse(o => { if (o.isMesh) o.material.dispose() }); shade.clear() } await rest()
+  const sh = await shadowMap(renderer, shade, BOUNDS, 4096, pause); if (!look.seasons) { shade.traverse(o => { if (o.isMesh) o.material.dispose() }); shade.clear() } await rest()
 
   let rt = null; let half = null; const rn = rng(1); const noiseT = data(new Uint8Array(64 * 64 * 4).map(() => rn() * 256), 64, 64, { filter: T.LinearFilter, wrap: T.RepeatWrapping })
   const step = { value: new T.Vector2() }; const lens = { uDep: { value: null }, uLow: { value: null }, uInv: { value: new T.Matrix4() }, uFocus: PAGE.uFocus }; const less = new Pass(HALF, { uImg: { value: null }, uStep: { value: new T.Vector2() } }); let small = null; const block = new Pass(BLOCK, { ...lens, uImg: { value: null }, uStep: step }); const post = new Pass(POST, { ...lens, ...PAGE, ...KINO, uImg: { value: null }, uBlk: { value: null }, uNz: { value: noiseT }, uRes: { value: new T.Vector2() }, uStep: step })
@@ -259,9 +259,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     heaven () { stale = 'fast' },
     /** камера смотрит вверх, мазков там нужно больше */
     nebo (on) { vault.high(on); stale = 'fast' },
-    /** солнце переставили (svet.js): тень заново. Только у деревни, собранной с keep: остальным сцена для тени после сборки не нужна */
-    async reshade (pause = null) { const old = sh; sh = await shadowMap(renderer, shade, BOUNDS, 4096, pause); old.depthTexture.dispose(); old.dispose() },
-    land, look, here, crowns, bodies, get sh () { return sh }, shine, strips, zoo, sails, figures: pk.head.figures, later: pk.head.later,
+    land, look, here, crowns, bodies, sh, shine, strips, zoo, sails, figures: pk.head.figures, later: pk.head.later,
     detail (mode) { D = DETAIL[mode]; U.uFine.value = D.fine; for (const q of [...grass, ...waves, ...fences, vault]) q.detail(mode); if (w) this.size(w, h) },
     size (w_, h_) { w = w_; h = h_; if (!rt || rt.width !== w || rt.height !== h) { if (rt) { rt.depthTexture.dispose(); rt.dispose(); half.dispose() } rt = target(w, h); half = target(w, h, 0, false); post.u.uBlk.value = half.texture; post.u.uRes.value.set(w, h) } const s = Math.max(h / 1000 * D.oil, D.fine ? 0.55 : 0.75); step.value.set(s / w, s / h); shine.setSize(Math.round(w * D.glass), Math.round(h * D.glass)) },
     // настоящие люди: рисуются вместе со сценой, места и шаг считаются каждый кадр
