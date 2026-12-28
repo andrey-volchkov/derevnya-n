@@ -1,0 +1,60 @@
+@import '@fontsource/old-standard-tt/cyrillic-400.css';
+@import '@fontsource/old-standard-tt/latin-400.css';
+@import '@fontsource/golos-text/cyrillic-400.css';
+@import '@fontsource/golos-text/cyrillic-500.css';
+@import '@fontsource/golos-text/latin-400.css';
+
+/* Те же цвета и шрифты, что на странице деревни */
+:root { --azure: #2f6f9e; --lime: #f6eedd; --ochre: #e39a4f; --log: #2a1d12; --shade: rgb(24 16 9 / .74); --book: 'Old Standard TT', 'Times New Roman', serif; --text: 'Golos Text', system-ui, sans-serif; --edge: clamp(14px, 2.2vw, 30px); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #cfdbe0; color: var(--lime); font: 400 15px/1.4 var(--text); }
+[hidden] { display: none !important; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; outline: none; }
+#view.held { cursor: grabbing; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:disabled { cursor: progress; }
+button:focus-visible, #view:focus-visible, textarea:focus-visible { outline: 2px solid var(--lime); outline-offset: 4px; }
+#view:focus-visible { outline-offset: -4px; }
+
+#load { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; background: var(--azure); text-align: center; transition: opacity .9s ease, visibility 0s .9s; }
+#loadName { margin: 0; font: 400 clamp(34px, 6vw, 56px)/1.05 var(--book); }
+#loadNote { margin: 14px 0 0; max-width: 34ch; }
+#loadBar { display: block; width: 220px; height: 3px; margin-top: 20px; background: linear-gradient(var(--lime) 0 0) 0 / calc(var(--f, 0) * 100%) 100% no-repeat rgb(246 238 221 / .22); }
+#loadWhy { margin-top: 18px; width: min(560px, 86vw); padding: 10px 12px; border: 1px solid var(--lime); border-radius: 3px; background: transparent; color: var(--lime); font: 400 14px/1.45 var(--text); resize: vertical; }
+.ready #load { opacity: 0; visibility: hidden; }
+
+#ui::before, #ui::after { content: ''; position: fixed; inset: auto 0 0; height: 190px; background: linear-gradient(transparent, rgb(24 16 9 / .66)); pointer-events: none; z-index: -1; }
+#ui::after { inset: 0 0 auto; height: 130px; background: linear-gradient(rgb(24 16 9 / .62), transparent); }
+#ui, #ui > * { pointer-events: none; }
+#ui button { pointer-events: auto; }
+#ui header { position: fixed; left: var(--edge); top: calc(var(--edge) * .8); }
+#ui h1 { margin: 0; font: 400 clamp(26px, 3vw, 38px)/1 var(--book); }
+#ui header p { margin: 5px 0 0; }
+#rate { position: fixed; right: var(--edge); top: calc(var(--edge) * .8 + 50px); margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+#low { position: fixed; left: var(--edge); right: var(--edge); bottom: calc(var(--edge) * .9); }
+#note { margin: 0 0 8px; max-width: 60ch; }
+#points { display: flex; flex-wrap: wrap; gap: 0 clamp(16px, 2.4vw, 34px); font: 400 clamp(21px, 2.1vw, 28px)/1.15 var(--book); }
+#points button { white-space: nowrap; padding: 6px 0 8px; border-bottom: 2px solid transparent; transition: border-color .2s; }
+#points button:hover { border-color: rgb(246 238 221 / .5); }
+#points button[aria-current] { border-color: var(--ochre); }
+#tools { position: fixed; right: var(--edge); top: calc(var(--edge) * .8); display: flex; align-items: center; gap: 14px; }
+#modes { display: flex; background: var(--shade); border-radius: 3px; overflow: hidden; }
+#modes button { padding: 9px 15px; }
+#modes button:focus-visible { outline-offset: -4px; }
+#modes button[aria-checked='true'] { background: var(--lime); color: var(--log); }
+#test, #night { padding: 9px 16px; background: var(--azure); border-radius: 3px; font-weight: 500; }
+#night { background: var(--shade); }
+#night[aria-pressed='true'] { background: var(--lime); color: var(--log); }
+#test:hover, #copy:hover { background: #3a80b3; }
+
+dialog { width: min(94vw, 540px); padding: 26px 28px 24px; border: 0; border-top: 6px solid var(--azure); border-radius: 3px; background: var(--lime); color: var(--log); }
+dialog::backdrop { background: rgb(24 16 9 / .45); }
+dialog h2 { margin: 0 0 12px; font: 400 29px/1.1 var(--book); }
+#resultText { margin: 0 0 16px; }
+#resultLine { width: 100%; padding: 10px 12px; border: 1px solid rgb(42 29 18 / .35); border-radius: 3px; background: transparent; color: inherit; font: inherit; resize: vertical; }
+#resultActs { display: flex; gap: 12px; margin-top: 14px; }
+#resultActs button { padding: 9px 16px; border-radius: 3px; }
+#copy { background: var(--azure); color: var(--lime); font-weight: 500; }
+dialog button:focus-visible, dialog textarea:focus-visible { outline-color: var(--log); }
+
+@media (max-width: 620px) { #ui header p { display: none; } #tools { gap: 8px; } #modes button, #night { padding: 8px 10px; } #test { display: none; } #note { font-size: 14px; } }
