@@ -28,6 +28,9 @@ const GROUND_F = LAND + SOFT + 'in vec3 vP; out vec4 o; void main() {' + CLIP + 
 // постройки: цвет крупными мазками вдоль стены
 const SOLID_V = 'in vec4 position, aN, aC; in vec2 aU; out vec3 vP, vN, vC; out vec2 vU; out float vA, vK; void main() { vec4 w = modelMatrix * vec4(position.xyz, 1.); vP = w.xyz; vN = aN.xyz; vC = toLin(aC.rgb); vA = aC.a; vU = aU * .002; vK = position.w * 32.767; gl_Position = projectionMatrix * viewMatrix * w; }'
 export const SOLID_F = '\n#ifdef HOLE\nuniform vec4 uHole, uHoleN;\n#endif\nin vec3 vP, vN, vC; in vec2 vU; in float vA, vK; out vec4 o; void main() {' + CLIP + /* glsl */`
+#ifdef IZBA
+  if (hid(vP)) discard;
+#endif
   vec3 n = normalize(vN), E = uEye - vP; if (dot(n, E) < 0.) n = -n; vec2 q = abs(n.y) > .75 ? vP.xz : vec2(abs(n.x) > abs(n.z) ? vP.z : vP.x, vP.y); vec3 k = texture(uDaub, q / 4.2).rgb; float g = dot(vC, vec3(.33)); vec3 a = mix(vec3(g), vC, 1.18) * vec3(1.16, 1.06, 1.) + vec3(.012, .009, .016);
   int m = int(vK + .5);
 #ifdef HOLE
@@ -106,6 +109,12 @@ const part = (name, list) => { for (const m of list) m.layers.set(PART[name]); r
 
 // голые ветки октября (pora.js перекрашивает их к зиме и к весне) и какой кусок земли накрывает тень солнца
 const TWIGS = { oak: ['#3a2f2c', '#56473c', '#ffffff', 0], apple: ['#41362f', '#5e5044', '#ffffff', 0], willow: ['#463c30', '#6a5a42', '#ffffff', 0], birch: ['#4a3d38', '#6d5c54', '#ffffff', 0] }; const BOUNDS = new T.Box3(V(-150, -9, -240), V(155, 32, 130))
+// мостки с лодкой против ивы на карте стоят в шести метрах от берега, посреди воды: подвигаем к нему. Две сваи от них попали в соседний двор, н3-1
+const MOOR = [-0.6, 6.4]
+function moor (pk) {
+  const o = pk.head.objects.find(o => o.id === 'общее -1 -2'); if (!o || o.moored) return; o.moored = true; o.at = [o.at[0] + MOOR[0], o.at[1], o.at[2] - MOOR[1]]; const q = pk.head.objects.find(o => o.id === 'н3-1'); if (!q) return
+  const P = pk.arr(q.id + '.p'); const a = pk.head[q.id + '.p'].c; const g = q.solid.half / 32767; const [x0, z0] = [0, 2].map(i => q.solid.mid[i] + q.at[i]); for (let i = 0; i < P.length; i += a) { const x = P[i] * g + x0; const z = P[i + 2] * g + z0; if (x > -34 && x < -31.5 && z > 62.5 && z < 64.5) { P[i] += Math.round(MOOR[0] / g); P[i + 2] -= Math.round(MOOR[1] / g) } }
+}
 // окна постройки: собираем точки стекла в кучки. Возвращает [{ at, n }], метры браузера, n: куда окно смотрит
 function panes (pk, o) {
   const P = pk.arr(o.id + '.p'); const N = pk.arr(o.id + '.n'); const a = pk.head[o.id + '.p'].c; const b = pk.head[o.id + '.n'].c; const g = o.solid.half / 32767; const out = []; const at = [0, 1, 2].map(i => o.solid.mid[i] + o.at[i])
@@ -173,6 +182,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
   const grass = meadow(land, G, look); add(...part('трава', grass.map(r => r.m))); await rest()
 
   // ---- постройки: идём по списку, берём те, что стоят в этом году, и ставим их готовые тела
+  moor(pk)
   const here = rows.filter(r => !mills.some(q => q.id === r.id) && r['обычно'] && (r['с'] || 0) <= year && (r['по'] === null || year <= r['по'])); const model = new Map(pk.head.objects.map(o => [o.id, o])); const lost = here.filter(r => !model.has(r.id)); const bare_ = lost.filter(r => !/^(колодец|забор)$/.test(r['место'])); if (bare_.length) console.warn('Нет тел для построек:', bare_.map(r => r.id).join(', '))
   const solid = mat(SOLID_V, SOLID_F); const solidM = mirror(SOLID_V, SOLID_F); const solidS = depth(SOLID_V); const roofs = []; const bodies = []; const homes = []; const sails = []
   // что в этом году живое, то из готового тела вынимаем: неподвижное бельё, столбы остаются. Мельница из карты была коробкой с крышей домиком, вместо неё стоит вещь melnitsa

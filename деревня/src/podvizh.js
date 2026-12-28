@@ -5,7 +5,7 @@ import { own, wipe } from './ruka.js'
 import { Trail } from './zhivnost.js'
 
 const MOST = 32; const LIFT = 0.045
-const PIECE_V = 'uniform mat3 uTurn; in vec4 position, aN, aC; in vec2 aU; out vec3 vP, vN, vC; out vec2 vU; out float vA, vK; void main() { vec4 w = modelMatrix * vec4(position.xyz, 1.); vP = w.xyz; vN = normalize(uTurn * aN.xyz); vC = toLin(aC.rgb); vA = aC.a; vU = aU * .002; vK = position.w * 32.767; gl_Position = projectionMatrix * viewMatrix * w; }'
+const PIECE_V = 'uniform mat3 uTurn; in vec4 position, aN, aC; in vec2 aU; out vec3 vP, vN, vC; out vec2 vU; out float vA, vK; void main() { vec4 w = modelMatrix * vec4(position.xyz, 1.); vP = w.xyz; vN = normalize(uTurn * aN.xyz); vC = toLin(aC.rgb); vA = aC.a; vU = aU * .002; vK = position.w * 32.767; gl_Position = projectionMatrix * viewMatrix * w;\n#ifdef IZBA\ngl_Position = sunk(gl_Position);\n#endif\n}'
 // тень: четыре угла, куда падают четыре точки вещи; края мягкие
 const VEIL_V = /* glsl */`uniform vec4 uSpot[${MOST * 4}]; out vec2 vQ; out vec3 vP; flat out float vS; void main() { int t = gl_InstanceID, k = gl_VertexID & 3; vec4 A = uSpot[t * 4]; if (A.w <= 0.) { gl_Position = vec4(2., 2., 2., 1.); vQ = vec2(0.); vP = vec3(0.); vS = 0.; return; } vec3 P = uSpot[t * 4 + k].xyz; P.y += .03; vQ = vec2(k == 1 || k == 2 ? 1. : -1., k > 1 ? 1. : -1.); vP = P; vS = A.w;
   vec3 E = uEye - P; float d = length(E); vec4 near = projectionMatrix * viewMatrix * vec4(P + E / d * min(clamp(.13 / max(E.y / d, .03), .3, 2.2), d * .3), 1.); gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.); gl_Position.z = near.z / near.w * gl_Position.w; }`

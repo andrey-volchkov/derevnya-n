@@ -78,8 +78,20 @@ float fbm(vec2 p) { float s = 0., a = .5; for (int i = 0; i < 5; i++) { s += a *
 uvec3 pcg(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v; }
 vec3 daub(vec2 p, float d) { float l = max(log2(d / 34.), 0.), f = floor(l), t = smoothstep(.35, .65, l - f), s = 8. * exp2(f); mat2 R = mat2(.97, -.24, .24, .97); return mix(texture(uDaub, R * p / s + f * .37).rgb, texture(uDaub, R * p / (s * 2.) + (f + 1.) * .37).rgb, t); }
 vec3 rot(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+#ifdef IZBA
+// пустая изба (izba.js): солнце попадает сюда только сквозь щели забитого окна. uOkno: середина окна, полширины; uOknoN: куда смотрит нутро (x, z), полвысоты, половина длины доски; uDoski: доски, влево и вверх от середины окна, наклон, полширины
+uniform vec4 uOkno, uOknoN, uDoski[5], uGlaz, uVhod;
+// Пока камера на улице, комнату видно только сквозь первое окно. uVhod: его середина и полширины; uGlaz: глубина его плоскости в точке экрана, четвёртое: мы снаружи. Комната прижата к этой плоскости (sunk), поэтому ни стены самой избы, ни солома крыши её не закрывают
+bool hid(vec3 P) { if (uGlaz.w < .5) return false; vec3 F = vec3(uOknoN.x, 0., uOknoN.y), v = P - uEye, q = uEye + v * (dot(uVhod.xyz - uEye, F) / dot(v, F)) - uVhod.xyz; return abs(dot(q.xz, vec2(F.z, -F.x))) > uVhod.w || abs(q.y) > uOknoN.z + .02; }
+vec4 sunk(vec4 p) { if (uGlaz.w > .5) p.z = dot(uGlaz.xyz, p.xyw) - .004 * (p.w - p.z); return p; }
+float gate(vec2 a, float s) { float v = smoothstep(s, -s, abs(a.x) - uOkno.w) * smoothstep(s, -s, abs(a.y) - uOknoN.z); for (int i = 0; i < 5; i++) { vec4 b = uDoski[i]; if (b.w <= 0.) continue; vec2 d = a - b.xy, r = vec2(cos(b.z), sin(b.z)); v *= 1. - smoothstep(s, -s, abs(dot(d, vec2(-r.y, r.x))) - b.w) * smoothstep(s, -s, abs(dot(d, r)) - uOknoN.w); } return v; }
+float crack(vec3 p) { vec3 F = vec3(uOknoN.x, 0., uOknoN.y); float k = dot(uSun, F); if (k < .02) return 0.; float t = dot(uOkno.xyz - p, F) / k; if (t < 0.) return 1.; vec3 q = p + uSun * t - uOkno.xyz; return gate(vec2(dot(q.xz, vec2(F.z, -F.x)), q.y), .003 + .010 * t); }
+float sunAt(vec3 p) { return crack(p); }
+float sunSoft(vec3 p, float r) { return crack(p); }
+#else
 float sunAt(vec3 p) { vec3 q = (uShM * vec4(p, 1.)).xyz; vec2 e = abs(q.xy - .5); return max(e.x, e.y) < .499 && q.z < 1. ? texture(uSh, q) : 1.; }
 float sunSoft(vec3 p, float r) { vec3 q = (uShM * vec4(p, 1.)).xyz; vec2 e = abs(q.xy - .5); if (max(e.x, e.y) > .495 || q.z > 1.) return 1.; float s = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += texture(uSh, vec3(q.xy + vec2(x, y) * uShR * r, q.z)); return s / 9.; }
+#endif
 vec3 airy(vec3 v) { float s = pow(sat(dot(normalize(v.xz), normalize(uDawn.xz)) * .5 + .5), 2.); vec3 a = mix(uHazeA, uHazeB, s); return uAura.r > 0. ? a + uAura.rgb * pow(sat(dot(normalize(v), uDawn)), uAura.w) : a; }
 // сколько тумана по пути взгляда: он тем реже, чем выше над uMist.x
 float mistTo(vec3 v, float L) { float a = max((uEye.y - uMist.x) / uMist.y, 0.), b = max((uEye.y + v.y * L - uMist.x) / uMist.y, 0.), m = abs(b - a) < .01 ? exp(-a) : (exp(-a) - exp(-b)) / (b - a); return 1. - exp(-uMist.z * max(L - uClear, 0.) * m); }
@@ -89,7 +101,11 @@ vec3 curve(vec3 c) { return 1.06 * (1. - exp(-c * 1.18)); }
 vec3 dome(vec3 d) { vec3 c = textureLod(uDome, vec2(atan(d.x, -d.z) / 6.283185 + .5, (asin(clamp(d.y, -1., 1.)) + .15) / 1.7208), 0.).rgb; return uMist.z < 1e-5 ? c : mix(c, toS(curve(airy(d))), skyMist(d)); }
 // тени облаков медленно плывут над деревней. Во время выбора туча закрывает всё, кроме освещённых мест: gLit запоминает, насколько светло именно здесь
 float gLit = 0.;
-float cloud(vec2 p) { float n = textureLod(uFluff, p / 540. + vec2(uTime * -.0016, uTime * .0005) + uSail, 0.).r, c = mix(1., uShade, smoothstep(.52 - uMurk, .62 - uMurk, n)); if (uGloom < .001) return c;
+float cloud(vec2 p) {
+#ifdef IZBA
+  return 1.;
+#endif
+  float n = textureLod(uFluff, p / 540. + vec2(uTime * -.0016, uTime * .0005) + uSail, 0.).r, c = mix(1., uShade, smoothstep(.52 - uMurk, .62 - uMurk, n)); if (uGloom < .001) return c;
   vec2 q = p + (textureLod(uFluff, p / 70., 0.).rg - .5) * 10.; gLit = 0.; for (int i = 0; i < 5; i++) { vec4 a = uAsk[i]; gLit = max(gLit, a.w * (1. - smoothstep(a.z * .70, a.z * 1.12, length(q - a.xy)))); } return mix(mix(c, .07, uGloom), 1.30, sat(gLit * uGloom)); }
 vec3 haze(vec3 c, vec3 P) { vec3 v = P - uEye; float d = length(v), h = (1. - exp(-max(d - uHaze.x, 0.) / uHaze.y)) * uHaze.z; if (uMist.z > 1e-5) h = 1. - (1. - h) * (1. - mistTo(v / d, d) * (uClear > 0. ? 1. : (.80 + .40 * textureLod(uFluff, P.xz / 46. + uTime * .004, 0.).r) * (1. - .10 * uMoist))); return mix(c, airy(v), sat(h)); }
 const vec3 SNOW = vec3(.76, .81, .89);

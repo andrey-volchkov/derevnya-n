@@ -14,6 +14,7 @@ import { Oblet } from './oblet.js'
 import { Chugunka } from './chugunka.js'
 import { Sad } from './sad.js'
 import { Vecher } from './vecher.js'
+import { Izba } from './izba.js'
 
 const RAD = Math.PI / 180
 
@@ -32,9 +33,10 @@ const PAIRS = {
   '1812-1837': { by: 'dub' },
   '1837-1861': { by: 'sad' },
   '1861-1873': { by: 'poezd' },
-  '1873-1886': { by: 'ogni' }
+  '1873-1886': { by: 'ogni' },
+  '1886-1898': { by: 'izba' }
 }
-const WAYS = { nebo: (...a) => new Sky(...a), dub: (...a) => new Oblet(...a), sad: (...a) => new Sad(...a), poezd: (...a) => new Chugunka(...a), ogni: (...a) => new Vecher(...a) }
+const WAYS = { nebo: (...a) => new Sky(...a), dub: (...a) => new Oblet(...a), sad: (...a) => new Sad(...a), poezd: (...a) => new Chugunka(...a), ogni: (...a) => new Vecher(...a), izba: (...a) => new Izba(...a) }
 
 const mix = (a, b, k) => a + (b - a) * k; const each = (out, a, b, k) => out.map((q, i) => mix(a[i], b[i], k))
 // вспышка: сразу ярко, дрожит и гаснет

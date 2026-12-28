@@ -4,12 +4,14 @@
 import { left } from './pamyat.js'
 import { T, V } from './core.js'
 
+// чем забита снаружи крайняя изба, чьи хозяева уехали в Сибирь (izba.js): вещь, точка карты, высота над нулём карты, а не над землёй
+export const NAILED = [['okno_zabito', 24.17, 115.185, 4.5], ['dver_zabita', 26.01, 117.78, 4.0]]; const WALL = /^(okno_zabito|dver_zabita)$/
 const OIL = 24      // метров: сколько вещей склеиваем в одну сетку
 const DRAPE = /^(holsty|svinya|yama|sugrob|gorka|lapnik)/      // лежит по земле, повторяя её бугры
 const AFLOAT = /^(lodka|mostki|prorub)$/; const PLUMB = /^(golubyatnya|melnitsa|krest|versta|srub|stan|seti|gorshki|pugalo|kacheli|podsolnuhi|malvy|luk|konovyaz|lestnitsa|grabli|borona|koleso|soha|gnezdo|molbert|zontik|pavlin|tsaplya|beryozka|lyulka|lopata|snezhnaya_baba|vorota_\w+|zherdi|kolodec_dvor|fasad|truba|podpora|berezka)/; const GREEN = /^(podsolnuhi|malvy|tykvy|krest|pugalo|seti|gorshki|golubyatnya|konovyaz|kozly|molbert|holsty|beryozka|lyulka|tsaplya|vedro|koromyslo|lopata)/
-const CLEAN = /^(luk|gnezdo|zabor|podpora|truba|berezka|melnitsa)/      // трава под вещью не ложится
+const CLEAN = /^(luk|gnezdo|zabor|podpora|truba|berezka|melnitsa|okno_z|dver_z)/      // трава под вещью не ложится
 // насколько вещь мешает пройти: полуширины по её осям, высота. 0: не мешает. Чего здесь нет, берём по размерам самой вещи
-const BULK = { kolodec_dvor: 0, melnitsa: 0, koloda: [0.55, 0.55, 0.9], srub: [2.9, 2.4, 2.2], shalash: [1.6, 1.4, 2.3], kacheli: 0, luk: 0, gnezdo: 0, zontik: 0, malvy: [1.1, 0.25, 1.9], tykvy: [1.2, 1, 0.6], brevna: [2.8, 1, 1.2], mostki: 0, lodka: 0, krest: [0.55, 0.55, 3.8], stol: [1, 1, 1.3], stol_v_mae: [1, 1, 1.3], versta: [0.2, 0.2, 3.2], pugalo: [0.3, 0.9, 2.1], golubyatnya: [0.95, 0.85, 4.7], lestnitsa: 0, grabli: [0.8, 0.3, 1.8], koleso: [0.5, 0.2, 1], holsty: [4.6, 1.9, 0.3], beryozka: [0.35, 0.35, 4], lyulka: [0.9, 0.9, 2.3], tsaplya: 0, vedro: [0.2, 0.2, 0.3], koromyslo: 0, lopata: 0, pavlin: [0.6, 1.2, 1.6], vorota_otkryty: 0, vorota_zakryty: 0, zherdi: 0, salazki: 0, prorub: 0, lapnik: 0, truba_belaya: 0, holmik: 0, berezki: 0, berezka_a: [0.5, 0.5, 3.1], berezka_b: [0.5, 0.5, 3.1], podpora: [0.9, 1.5, 1.6], fasad: [4, 1.3, 4.6], hleb: 0, kiver: 0, bugorok: 0, sugrob: 0, snezhnaya_baba: [0.6, 0.6, 1.9], gorka: [3, 1, 1.4], sani_pustye: [1.7, 0.8, 0.8], drovni: [1.7, 0.8, 1.2], furgon: [2.4, 1.4, 2] }
+const BULK = { kolodec_dvor: 0, melnitsa: 0, koloda: [0.55, 0.55, 0.9], srub: [2.9, 2.4, 2.2], shalash: [1.6, 1.4, 2.3], kacheli: 0, luk: 0, gnezdo: 0, zontik: 0, malvy: [1.1, 0.25, 1.9], tykvy: [1.2, 1, 0.6], brevna: [2.8, 1, 1.2], mostki: 0, lodka: 0, okno_zabito: 0, dver_zabita: 0, krest: [0.55, 0.55, 3.8], stol: [1, 1, 1.3], stol_v_mae: [1, 1, 1.3], versta: [0.2, 0.2, 3.2], pugalo: [0.3, 0.9, 2.1], golubyatnya: [0.95, 0.85, 4.7], lestnitsa: 0, grabli: [0.8, 0.3, 1.8], koleso: [0.5, 0.2, 1], holsty: [4.6, 1.9, 0.3], beryozka: [0.35, 0.35, 4], lyulka: [0.9, 0.9, 2.3], tsaplya: 0, vedro: [0.2, 0.2, 0.3], koromyslo: 0, lopata: 0, pavlin: [0.6, 1.2, 1.6], vorota_otkryty: 0, vorota_zakryty: 0, zherdi: 0, salazki: 0, prorub: 0, lapnik: 0, truba_belaya: 0, holmik: 0, berezki: 0, berezka_a: [0.5, 0.5, 3.1], berezka_b: [0.5, 0.5, 3.1], podpora: [0.9, 1.5, 1.6], fasad: [4, 1.3, 4.6], hleb: 0, kiver: 0, bugorok: 0, sugrob: 0, snezhnaya_baba: [0.6, 0.6, 1.9], gorka: [3, 1, 1.4], sani_pustye: [1.7, 0.8, 0.8], drovni: [1.7, 0.8, 1.2], furgon: [2.4, 1.4, 2] }
 
 // [вещь, x, y, куда повёрнута (градусы против часовой, 0 на восток), рост, выше земли на столько метров]
 /** все вещи года: свои и те, что остались от прежних решений зрителя */
@@ -37,7 +39,7 @@ export const THINGS = {
     ['gorshki', 72.6, -27.8, 0],
     // у пруда: холсты белят, рыбацкий двор, лодка на починке
     ['holsty', 17.4, -43.6, 8], ['vedro_polnoe', 23.2, -45.4, 0], ['seti', -24, -52.4, 4, 1.2], ['vershi', -26.7, -42.7, 13], ['lodka_dnom', 59.8, -58.6, 24], ['koryto', -2.8, -52, 20],
-    ['uli', -39, -29.6, 150], ['koloda', 12.6, -21.4, 30], ['soha', -12, -27.7, -118], ['tachka_trava', 26.8, -21.2, 200], ['mostki', -79, -71.6, -90], ['lodka', -75.4, -72.6, -70],
+    ['uli', -39, -29.6, 150], ['koloda', 12.6, -21.4, 30], ['soha', -12, -27.7, -118], ['tachka_trava', 26.8, -21.2, 200], ['mostki', -79, -71.0, -90], ['lodka', -75.4, -72.6, -70],
     // длинная изба на две семьи: берёзка и вторая полоса холста на выгоне
     ['beryozka', -13.8, -15.2, 60], ['zhernova', -28.6, -16.4, 20], ['polennitsa', -20.2, -26.3, 8], ['holsty', -20.6, -1.4, 80],
     // за оврагом
@@ -97,7 +99,7 @@ export const THINGS = {
     // огород посреди деревни
     ['pugalo', 37.4, 42.6, 200, 1.2], ['tykvy', 31.4, 36.2, 0],
     // у пруда
-    ['seti', -24, -52.4, 4, 1.2], ['vershi', -26.7, -42.7, 13], ['lodka_dnom', 59.8, -58.6, 24], ['koryto', -2.8, -52, 20], ['koloda', 12.6, -21.4, 30], ['soha', -12, -27.7, -118], ['podsolnuhi', 1.4, -19.4, 200], ['mostki', -79, -71.6, -90], ['lodka', -75.4, -72.6, -70],
+    ['seti', -24, -52.4, 4, 1.2], ['vershi', -26.7, -42.7, 13], ['lodka_dnom', 59.8, -58.6, 24], ['koryto', -2.8, -52, 20], ['koloda', 12.6, -21.4, 30], ['soha', -12, -27.7, -118], ['podsolnuhi', 1.4, -19.4, 200], ['mostki', -79, -71.0, -90], ['lodka', -75.4, -72.6, -70],
     ['zhernova', -28.6, -16.4, 20], ['polennitsa', -20.2, -26.3, 8], ['uli', -39, -29.6, 150], ['holsty', -20.6, -1.4, 80],
     // за оврагом
     ['rozvalni', -87.6, -38.4, 30], ['koleso', -80.8, -42.4, -178], ['vershi', -74.4, -50.6, 0], ['tykvy', -84.6, -30, 0],
@@ -123,7 +125,7 @@ export const THINGS = {
     ['pugalo', 37.4, 42.6, 200, 1.2],
     // у пруда: май, холсты белят на траве
     ['holsty', 17.4, -43.6, 8], ['holsty', -20.6, -1.4, 80], ['vedro_polnoe', 23.2, -45.4, 0], ['seti', -24, -52.4, 4, 1.2], ['vershi', -26.7, -42.7, 13], ['lodka_dnom', 59.8, -58.6, 24], ['koryto', -2.8, -52, 20], ['koloda', 12.6, -21.4, 30], ['soha', -12, -27.7, -118],
-    ['mostki', -79, -71.6, -90], ['lodka', -75.4, -72.6, -70], ['polennitsa', -20.2, -26.3, 8], ['uli', -39, -29.6, 150],
+    ['mostki', -79, -71.0, -90], ['lodka', -75.4, -72.6, -70], ['polennitsa', -20.2, -26.3, 8], ['uli', -39, -29.6, 150],
     // за оврагом
     ['rozvalni', -87.6, -38.4, 30], ['koleso', -80.8, -42.4, -178], ['vershi', -74.4, -50.6, 0], ['soha', -86, -27.4, 110],
     // большая дорога: крест, верста, постоялый двор, кузница
@@ -145,7 +147,7 @@ export const THINGS = {
     ['pugalo', 37.4, 42.6, 200, 1.2],
     // у пруда
     ['holsty', 17.4, -43.6, 8], ['holsty', -20.6, -1.4, 80], ['vedro_polnoe', 23.2, -45.4, 0], ['seti', -24, -52.4, 4, 1.2], ['vershi', -26.7, -42.7, 13], ['lodka_dnom', 59.8, -58.6, 24], ['koryto', -2.8, -52, 20], ['koloda', 12.6, -21.4, 30], ['soha', -12, -27.7, -118],
-    ['mostki', -79, -71.6, -90], ['lodka', -75.4, -72.6, -70], ['polennitsa', -20.2, -26.3, 8],
+    ['mostki', -79, -71.0, -90], ['lodka', -75.4, -72.6, -70], ['polennitsa', -20.2, -26.3, 8],
     // за оврагом
     ['rozvalni', -87.6, -38.4, 30], ['vershi', -74.4, -50.6, 0], ['soha', -86, -27.4, 110],
     // большая дорога: у постоялого двора пусто, коновязь и ни одной телеги
@@ -165,7 +167,7 @@ export const THINGS = {
     ['kozly', 37.2, -22.8, -20], ['polennitsa', 71.8, 6.2, 139], ['kadki', 78.6, 1.6, 0], ['borona', 84.8, -1.6, 70],
     // у пруда
     ['holsty', 17.4, -43.6, 8], ['seti', -24, -52.4, 4, 1.2], ['vershi', -26.7, -42.7, 13], ['lodka_dnom', 59.8, -58.6, 24], ['koryto', -2.8, -52, 20], ['koloda', 12.6, -21.4, 30], ['soha', -12, -27.7, -118],
-    ['mostki', -79, -71.6, -90], ['lodka_dnom', -75.4, -68.6, -70], ['polennitsa', -20.2, -26.3, 8],
+    ['mostki', -79, -71.0, -90], ['lodka_dnom', -75.4, -68.6, -70], ['polennitsa', -20.2, -26.3, 8],
     // за оврагом
     ['rozvalni', -87.6, -38.4, 30], ['vershi', -74.4, -50.6, 0],
     // большая дорога
@@ -174,6 +176,7 @@ export const THINGS = {
     ['zhernova', -62.4, 79.6, 20], ['polennitsa', 14.2, 135.7, -115], ['kadki', -13.6, 153.6, 174], ['telega', 17.6, 167.8, 40], ['stupa', 23.7, 162.4, -96], ['kozly', 21.6, 130, 30]
   ],
   1898: [
+    ...NAILED.map(([name, x, y, h]) => [name, x, y, -34, 1, h]),      // изба уехавших в Сибирь
     ['kolodec_dvor', 66, -4, 22.9],      // колодец крайнего двора собран вместе с домами, это его мазки (Over в prep/veshchi.py)
     // первый двор, Жердевы: запасливый хозяин
     ['malvy', 4.7, -3.6, 2, 1.25], ['bochka', 3.1, -3.7, 2], ['polennitsa', 6.4, 0.6, 92], ['koloda', 8.9, 2.6, 40], ['lestnitsa', 7.2, 12.3, -90], ['kadki', 2.2, 6.6, 30, 1.15],
@@ -203,7 +206,7 @@ export const THINGS = {
     ['uli', 101.4, 63, -90], ['polennitsa', 75.6, 56, -1], ['gorshki', 50.6, 71.2, 0], ['soha', 81.7, 86, 33], ['podsolnuhi', 60, 92.6, 200],
     // у пруда: рыбак, баня
     ['seti', -24, -52.4, 4, 1.2], ['vershi', -26.7, -42.7, 13], ['lodka_dnom', 58.6, -59.6, 24], ['polennitsa', 17.2, -54.1, 29], ['kadki', 21.6, -49.6, 0], ['vershi', 61.2, -58, 40],
-    ['podsolnuhi', 1.4, -19.4, 200], ['stupa', 27, -42.1, -123], ['yabloki', 62.6, -48.6, 20], ['mostki', -79, -71.6, -90], ['lodka', -75.4, -72.6, -70],
+    ['podsolnuhi', 1.4, -19.4, 200], ['stupa', 27, -42.1, -123], ['yabloki', 62.6, -48.6, 20], ['mostki', -79, -71.0, -90], ['lodka', -75.4, -72.6, -70],
     // сад за оврагом и сторож
     ['shalash', -65.6, -10.2, 14], ['yabloki', -58, -8.6, 40], ['lestnitsa', -55.8, -6.3, -90],
     // за оврагом
@@ -230,7 +233,7 @@ function stand (land, box, [name, x, y, deg = 0, size = 1, up = 0]) {
   const a = deg * Math.PI / 180; const c = Math.cos(a); const s = Math.sin(a); const at = (u, v) => land.height(x + (u * c - v * s) * size, -(y + (u * s + v * c) * size)); const [[x0, y0], [x1, y1]] = box; const m = new T.Matrix4(); let h; let rx = 0; let ry = 0
   // звено забора стоит отвесно и концами сходится с соседями: по уклону не наклоняем, а сдвигаем доски вверх и вниз
   if (name === 'zabor') { const l = at(-0.956, 0); const r = at(0.956, 0); m.set(1, 0, 0, 0, (r - l) / 1.913 / size, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1).premultiply(new T.Matrix4().makeRotationY(a)).scale(V(size, 1, 1)).setPosition(x, (l + r) / 2 - 0.02, -y); return { name, x, y, a, size, m, h: (l + r) / 2 } }
-  if (AFLOAT.test(name)) h = land.water; else if (PLUMB.test(name) || DRAPE.test(name)) h = at(0, 0) - 0.02; else {
+  if (WALL.test(name)) h = 0; else if (AFLOAT.test(name)) h = land.water; else if (PLUMB.test(name) || DRAPE.test(name)) h = at(0, 0) - 0.02; else {
     const u = Math.min(1.6, x1, -x0) * 0.8 || 0.4; const v = Math.min(1.6, y1, -y0) * 0.8 || 0.4; const f = at(u, 0); const b = at(-u, 0); const l = at(0, v); const r = at(0, -v); h = (f + b + l + r) / 4; ry = Math.atan2(f - b, 2 * u * size); rx = Math.atan2(l - r, 2 * v * size)
   }
   // оси вещи в браузере: x вперёд, y вверх, z вправо

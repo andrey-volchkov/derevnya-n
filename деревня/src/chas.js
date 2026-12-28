@@ -13,6 +13,7 @@ import { look } from './years.js'
 
 const NET = { disc: 0, pale: 1, back: 0, over: 0, damp: 0, halo: [0, 0, 0, 20], glow: 0, rays: 0, olive: 0, sat: 1, tone: 0, deep: 0, cut: 0.72, cold: [1, 1, 1], warm: [1, 1, 1], ray: [1, 1, 1], sink: 0, turn: 0, fog: 1 }
 const own = (q, base) => Object.fromEntries(Object.keys(NET).map(n => [n, q[n] ?? base[n]]))
+export const EMPTY = /^з9-/; const GONE = 1887      // изба уехавших в Сибирь: с этого года в ней темно (izba.js)
 const COME = 6; const GO = 3; const LAMPS = { size: 1.7, least: 5, force: 1.05, round: 0.35, pull: 3, tone: [1, 0.50, 0.18] }      // за сколько секунд свет года проступает после перехода и уходит перед ним
 const seed = i => { const x = Math.sin(i * 91.7 + 17.3) * 43758.5453; return x - Math.floor(x) }
 
@@ -40,7 +41,7 @@ export class Chas {
 
   // ---------------------------------------------------------------- огни. Дома загораются не разом: одни ещё с неба, другие уже на глазах
   /** зажечь заранее всё, что нужно видеокарте, пока зритель думает над ответом */
-  async ready () { if (!this.on || !this.face.kino.eve?.ogni || this.ogni) return; const { app } = this; const { ogni } = this.face.kino.eve; this.ogni = new Ogni(app.view, { ...LAMPS, force: LAMPS.force * (ogni === true ? 1 : ogni) }); this.homes = this.ogni.houses.filter(h => !/церковь/.test(h.id)).map((h, i) => ({ h, k: 0, on: 0.4 + 11 * seed(i + 3), most: 0.62 + 0.38 * seed(i * 3 + 1) })); await programs(app.renderer, this.ogni.meshes, app.scene, app.camera) }
+  async ready () { if (!this.on || !this.face.kino.eve?.ogni || this.ogni) return; const { app } = this; const { ogni } = this.face.kino.eve; this.ogni = new Ogni(app.view, { ...LAMPS, force: LAMPS.force * (ogni === true ? 1 : ogni) }); this.homes = this.ogni.houses.filter(h => !/церковь/.test(h.id) && !(app.year >= GONE && EMPTY.test(h.id))).map((h, i) => ({ h, k: 0, on: 0.4 + 11 * seed(i + 3), most: 0.62 + 0.38 * seed(i * 3 + 1) })); await programs(app.renderer, this.ogni.meshes, app.scene, app.camera) }
   lamps (dt, e) {
     const out = 1 - (this.leaf?.k || 0); const dim = (this.face.kino.dim || 0) * out; if ((e > 0.02 || dim) && !this.ogni) this.ready().catch(q => console.error(q)); if (!this.homes) return; this.dark = e > 0.7 && out > 0.3 ? this.dark + dt : 0
     for (const q of this.homes) { const to = this.dark >= q.on ? q.most : q.on < 9.6 ? dim * q.most : 0; if (q.k === to) continue; q.k = Math.abs(q.k - to) < 0.004 ? to : q.k + (to - q.k) * (1 - Math.exp(-dt * (to ? 1.9 : 3))); this.ogni.light(q.h, q.k) } this.ogni.step()

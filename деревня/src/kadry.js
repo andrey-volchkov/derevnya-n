@@ -8,7 +8,7 @@ import { POINTS } from './camera.js'
 import { clamp } from './core.js'
 import { look } from './years.js'
 
-const ROW = ['prud', 'dvor', 'svoy', 'holm', 'usadba', 'verh']; const NEAR = 15; const STILL = 14; const BEAST = 13; const ASIDE = 0.95; const MELT = 1.5; const WAIT = 3      // порядок показа; ближе скольких метров не бывает прохожих и тех, кто стоит на месте, скотины; и насколько вбок от взгляда это считается (радианы); сколько секунд тает прежняя картина; сколько кадров новая набирается сил, пока её не видно
+const ROW = ['prud', 'dvor', 'svoy', 'holm', 'usadba', 'verh']; const NEAR = 15; const STILL = 14; const BEAST = 13; const RUN = 26; const ASIDE = 0.95; const MELT = 1.5; const WAIT = 3      // порядок показа; ближе скольких метров не бывает прохожих и тех, кто стоит на месте, скотины; и насколько вбок от взгляда это считается (радианы); сколько секунд тает прежняя картина; сколько кадров новая набирается сил, пока её не видно
 
 export class Kadry {
   constructor (app) { this.app = app; this.key = null; this.film = document.createElement('canvas'); this.film.id = 'was'; this.film.hidden = true; document.querySelector('#view').after(this.film); this.t = 0; this.left = 0; this.away = []; this.spare = new Vector3() }
@@ -27,6 +27,8 @@ export class Kadry {
     const close = (v, near = NEAR) => { const x = v.x - p.x; const z = v.z - p.z; const a = Math.atan2(x, z) - az; return Math.hypot(x, z) < near && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < ASIDE }
     // корова или овца вплотную, да ещё обрезанная краем картины, выглядит грубо: пусть пасётся там, где мы не стоим
     for (const b of view.zoo?.list || []) if (/^(cow|sheep|horse)/.test(b.kind) && !b.off && close(b.s, BEAST)) { b.off = true; this.away.push(b) }
+    // бег от гуся хорош издали
+    const run = view.zoo?.chase; if (run) run.near = run.way.at(0, q) && Array.from({ length: 20 }, (_, i) => run.way.at(i / 19 * run.way.long, q)).some(v => close(v, RUN))
     if (folk) for (const m of folk.men) { if (m.tale || m.led || m.ride || m.party) continue; if (!m.way) { folk.where(m, 0); if (close(m.at, STILL)) { m.off = true; this.away.push(m) } continue } for (let d = 0; d < m.way.long; d += 0.8) if (close(m.way.at(d, q))) { m.off = true; this.away.push(m); break } }
   }
   /** камера ушла с кадра сама: вопрос, ответ, фильм */
