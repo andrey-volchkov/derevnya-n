@@ -28,7 +28,7 @@ void main() {
 // искры: высоко, медленно, гаснут по одной
 const SPARK_V = DAB_V + /* glsl */`uniform vec4 uHeart; void main() { int i = dabId(); vec3 r = h13(float(i) * 1.91 + 2.3), z; float pace = .10 + .10 * r.y, t = fract(r.x + uTime * pace), life = floor(r.x + uTime * pace); z = h13(r.z * 57. + life * 4.1); if (uHeart.w < .02 || z.z > uHeart.w || t > .35 + .65 * z.x) { none(); return; }
   float w = .5 + 2.6 * t; vec3 A = uHeart.xyz + vec3((z.x - .5) * w + 2.2 * t * t + .30 * sin(uTime * 1.7 + z.y * 20. + t * 9.) * t, 1.2 + 8.5 * t * (.55 + .6 * z.y), (z.y - .5) * w + 1.1 * t * t); float blink = .6 + .4 * sin(uTime * 17. + r.z * 40.), d = distance(A, uEye), s = max(.030, 1.15 * uPx * d) * (1. - .5 * t);
-  vC = vec4(mix(vec3(1., .86, .50), vec3(1., .42, .10), t) * (.75 + .25 * blink), .06); put(dabCorner(), A, normalize(vec3(.3, 1., .1)), vec3(0., 0., 1.), s * 1.7, s, 1., .02, r.z, vec3(0.)); }`
+  vC = vec4(mix(vec3(1.25, .86, .36), vec3(1.25, .34, .02), t) * (.75 + .25 * blink), .06); put(dabCorner(), A, normalize(vec3(.3, 1., .1)), vec3(0., 0., 1.), s * 1.7, s, 1., .02, r.z, vec3(0.)); }`
 const SPARK_F = 'in vec2 vUv; in vec4 vC; in float vT, vS; out vec4 o; void main() { vec2 q = fract(vUv * vec2(4., 14.6666)) * 2. - 1.; float a = 1. - dot(q, q); if (a < .05) discard; o = vec4(vC.rgb * smoothstep(.0, .8, a), 0.); }'
 const GLOW = { depthWrite: false, transparent: true, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor }      // светится, а не закрашивает
 

@@ -14,7 +14,7 @@ const n = await page.evaluate(() => { const a = window.app; const k = a.kino; wi
 for (let i = 0; i < n; i++) {
   if (cfg.only && !cfg.only.includes(i)) continue
   const r = await page.evaluate(i => {
-    const a = window.app; const k = a.kino; a.U.uTime.value = 40 + i * 7; const q = window.list[i]; k.back(); q.on?.(a); const o = window.now = k.make(q); a.kino.at = o.t(0); const far = { wall: 99, floor: 99, men: 99, shut: 0 }; const P = a.camera.position; const R = a.rig
+    const a = window.app; const k = a.kino; a.U.uTime.value = 40 + i * 7; const q = window.list[i]; k.back(); q.on?.(a); k.fill(q.fill); const o = window.now = k.make(q); a.kino.at = o.t(0); const far = { wall: 99, floor: 99, men: 99, shut: 0 }; const P = a.camera.position; const R = a.rig
     a.draw(); k.clear(o); for (let j = 0; j <= 60; j++) {
       const u = o.pace(j / 60); const p = o.p(u); const at = o.t(u); const w = R.sdf(p.x, p.y, p.z); if (w < far.wall) { far.wall = w; far.when = j / 60 } far.floor = Math.min(far.floor, p.y - Math.max(a.land.height(p.x, p.z), a.land.water)); for (const m of a.folk?.men || []) if (!m.gone) far.men = Math.min(far.men, Math.hypot(p.x - m.at.x, p.y - m.at.y - 1, p.z - m.at.z))
       const d = at.clone().sub(p); const l = d.length(); d.normalize(); for (let s = 1.5; s < l - 2.5; s += 0.4) if (R.sdf(p.x + d.x * s, p.y + d.y * s, p.z + d.z * s) < -0.9) { far.shut++; break }

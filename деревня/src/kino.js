@@ -28,7 +28,7 @@ export class Kino {
   }
   /** следующий план */
   cut () {
-    const o = this.list[++this.i]; this.back(); this.road(o?.empty); if (!o) return this.end(true); o.on?.(this.app); this.now = this.make(o); this.t = 0; this.said = 0; this.say(''); this.clear(this.now)
+    const o = this.list[++this.i]; this.back(); this.road(o?.empty); if (!o) return this.end(true); o.on?.(this.app); this.fill(o.fill); this.now = this.make(o); this.t = 0; this.said = 0; this.say(''); this.clear(this.now)
     // песня из перехода тянется на первый план, дальше слышно деревню. song: на этом плане она ещё поёт
     if (this.i && !this.sung && !o.song) { this.sung = true; this.app.music?.(this.app.year, 'out') }
   }
@@ -38,7 +38,9 @@ export class Kino {
   clear (o) { const { folk } = this.app; if (!folk) return; const path = Array.from({ length: 9 }, (_, i) => o.p(i / 8)); for (const m of folk.men) if (m.way && !m.led && !m.gone && path.some(p => Math.hypot(p.x - m.at.x, p.y - m.at.y - 1, p.z - m.at.z) < CLOSE)) { m.gone = true; this.hidden.push(m) } }
   /** empty: на этом плане по дороге никто не едет, иначе воз прошёл бы вплотную */
   road (empty = false) { const { teams } = this.app; if (teams && empty !== !!this.quiet) teams.hush = this.quiet = empty }
-  back () { for (const m of this.hidden) m.gone = false; this.hidden = [] }
+  back () { for (const m of this.hidden) m.gone = false; this.hidden = []; this.fill() }
+  /** fill: во сколько раз светлее тень на этом плане. Нужно вещам вблизи, снятым против солнца. Со сменой плана всё возвращается */
+  fill (k) { const { uSkyC, uLowC } = this.app.U; if (this.plain) { uSkyC.value.copy(this.plain[0]); uLowC.value.copy(this.plain[1]); this.plain = null } if (k) { this.plain = [uSkyC.value.clone(), uLowC.value.clone()]; uSkyC.value.multiplyScalar(k); uLowC.value.multiplyScalar(k * 1.15) } }
   /** вещи, которые нужны фильму: их видно и потом, а уберёт их рассказ года, когда начнётся (stranica.js, tidy) */
   lay () { const { page } = this.app; page.tidy(); for (const o of this.films(this.app.year)) for (const [name, x, y, deg, more] of o.with || []) page.thing(name, x, y, deg, more) }
   /** новый год уже стоит, но его ещё не видно: разложить вещи и убрать прохожих с первого плана */
