@@ -57,8 +57,7 @@ export class Kolodec {
   // ---------------------------------------------------------------- время рассказа. Начали заново: всё, что ждало, забыто
   wait (left) { return new Promise(done => this.timers.push({ left, done })) }
   until (ready) { return new Promise(done => this.timers.push({ ready, done })) }
-  fly (view, long) { if (!this.own) this.app.rig.fly(...view, { calm: this.app.calm, long }) }
-  touched () { this.own = true; this.app.nebo.hurry() }
+  fly (view, long) { this.app.rig.fly(...view, { calm: this.app.calm, long }) }
   sound (name) { this.app.zvuk?.scene(name) }
 
   /** вещь в руках видна только за делом: глина у детей */
@@ -71,7 +70,7 @@ export class Kolodec {
   wear (a) { const { land, view, rig } = this.app; if (!a && !this.worn) return; this.grass ??= land.cn.slice(); land.cn.set(this.grass); this.worn = !!a; for (const [x, y, hu, hv, t] of a?.soil || []) land.trample(x, y, hu * 0.8, hv * 0.8, t, 0); view.wear(a?.soil || []); rig.extra(a ? [((q, h) => [q[0], q[1], h - 0.5, h + q[4], q[2], q[3], q[5]])(a.box, land.height(a.box[0], -a.box[1]))] : []) }
 
   reset () {
-    this.app.page?.tidy(); this.timers = []; this.state = 'сходка'; this.own = false; this.answer = null; for (const q of this.things) q.hide(); for (const m of this.men) { m.gone = true; m.task = null } for (const m of this.carriers) m.gone = false; if (this.app.rig) this.wear(null)
+    this.app.page?.tidy(); this.timers = []; this.state = 'сходка'; this.answer = null; for (const q of this.things) q.hide(); for (const m of this.men) { m.gone = true; m.task = null } for (const m of this.carriers) m.gone = false; if (this.app.rig) this.wear(null)
     GROUP.forEach(({ at: [u, v], az }, i) => this.place(this.group[i], i, [AT[0] + u, AT[1] + v], az)); EMPTY.forEach(([u, v], i) => this.pails[i].stand(AT[0] + u, AT[1] + v, 40 + i * 70, { size: 1.15, up: 0.07 })); this.yoke.stand(AT[0] - 0.4, AT[1] - 0.5, 24, { size: 1.1, up: 0.1 })
   }
 
@@ -79,7 +78,7 @@ export class Kolodec {
   async begin (again = false, shown = false) {
     const { choice, stage, nebo, page } = this.app; choice.close(true); choice.say(''); stage('ask'); this.sound(null); page.prepare().catch(e => console.error(e))
     // колодец уже стоит: день возвращаем так же, через небо
-    if (this.worn) { again = true; this.own = false; this.state = 'назад'; await nebo.go({ to: OVER, swap: [() => this.reset()], evening: 0, pace: 1.35 }).seen; this.sound('kolodec'); choice.wait(AT, 7) } else {
+    if (this.worn) { again = true; this.state = 'назад'; await nebo.go({ to: OVER, swap: [() => this.reset()], evening: 0, pace: 1.35 }).seen; this.sound('kolodec'); choice.wait(AT, 7) } else {
       nebo.evening = 0; this.reset(); this.sound('kolodec'); choice.wait(AT, 7)
       if (!again && !shown) { choice.say('Воду носят из пруда'); this.fly(POND); await this.wait(this.app.calm ? 3 : 5.6); this.fly(NEAR); await this.wait(this.app.calm ? 3 : 5.6) }
     }
@@ -92,7 +91,7 @@ export class Kolodec {
 
   // ответ дан: камера уходит в небо, снизу слышно, как копают, а когда опускается, колодец уже стоит
   async go (key, own) {
-    const { choice, stage, nebo } = this.app; const a = this.answer = ANSWERS[key]; this.own = false; this.state = 'ответ'; choice.wait(null); choice.say(''); const { page } = this.app; if (!page.has(1800, key)) this.sound('kopayut'); await this.wait(0.45); choice.close(); this.state = 'небо'
+    const { choice, stage, nebo } = this.app; const a = this.answer = ANSWERS[key]; this.state = 'ответ'; choice.wait(null); choice.say(''); const { page } = this.app; if (!page.has(1800, key)) this.sound('kopayut'); await this.wait(0.45); choice.close(); this.state = 'небо'
     if (await page.tell(this, key, { jobs: this.settle(key), view: a.view, ear: a.at === C ? C : R })) { this.state = 'готово'; await this.wait(2.5); stage('after', 'А если иначе?'); return }
     const dig = () => this.app.zvuk?.once('zastup', [...a.at === C ? C : R]); const way = nebo.go({ to: a.view, ear: a.at === C ? C : R, evening: 1, swap: this.settle(key), cues: [...DIG.map(t => [t, dig]), [WATER, () => this.sound(a.sound)]] })
     await way.seen; this.state = 'готово'; choice.say(own ? a.line : 'Решили там, где всем близко'); await way.done; await this.wait(6); stage('after', 'А если иначе?')

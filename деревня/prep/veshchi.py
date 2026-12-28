@@ -2048,6 +2048,104 @@ def voz_kadki():
     return voz(184, load)
 
 
+# ---------------------------------------------------------------- мельница. Её видно крупно с церковного холма, поэтому она собрана как настоящая столбовка, а не коробкой: ряж из брёвен, амбар из тёса на балках, крыша в два слоя, водило с лесенкой
+GREY = ('#6f6a62', '#7d776e', '#615c55', '#88817a', '#767064', '#67625a', '#918a7e')      # тёс, двадцать лет под дождём
+WARM = ('#8f7a5e', '#9c8566', '#7f6b52')
+ROOF_ = ('#6c655b', '#787064', '#5f594f', '#837a6b', '#6a6a55')
+
+
+@thing
+def melnitsa():
+    """столбовая мельница без крыльев: крылья отдельной вещью, они крутятся. x вперёд, к крыльям"""
+    k = Live(201, .30, .050, 1.0); g = k.g; X, Y, Z0, Z1, ZR = 2.10, 1.90, 2.72, 7.70, 10.35
+    old = lambda warm=.16: WARM if g.random() < warm else GREY
+    plank = lambda c, size, rot=None, col=None, n=8, m=5, wob=.012, **q: k.bar((0, 0, 0), size, k.near(col or old()), k.where(c, rot, None), wob, 5., n, m, kind=WOOD, **{**k.how, **q})
+    # ряж: дюжина венцов срубом, к верху уже; брёвна разной толщины, торчат по-разному. Внутри темно
+    for i in range(12):
+        t = i / 11; h = 2.45 - 1.05 * t; z = -.75 + i * .295; r = .195 - .025 * t
+        for s in (-1, 1):
+            o = g.uniform(.22, .52, 2); a = ((-h - o[0], s * h, z), (h + o[1], s * h, z)) if i % 2 == 0 else ((s * h, -h - o[0], z), (s * h, h + o[1], z)); k.log(*a, r * g.uniform(.9, 1.1), r * g.uniform(.82, 1.), ('#6f6455', '#7c7061', '#61574b', '#867967'), end='#8c7a61', n=10)
+    Kit.plain(k, (0, 0, .95), (3.0, 3.0, 2.7), '#17130f'); k.log((0, 0, 1.5), (0, 0, 3.4), .34, .32, ('#5d5347', '#675c4f'), n=12)      # столб, на котором она поворачивается
+    for x, y, r in ((2.9, -2.5, .34), (-2.8, 2.7, .38), (-2.6, -2.8, .30), (2.8, 2.6, .28), (3.2, .4, .24)): k.lump((x, y, .02), (r, r * .85, r * .62), ('#7b786f', '#8a867c', '#6b6961'), None, .10, (8, 12), .16, .05, 1.4)
+    k.touch(0, 0, .03, 3.2, 3.2, dark=.62)
+    # балки под полом: концы торчат из-под стен
+    for y in (-1.25, 0, 1.25): k.log((-X - .42 - g.uniform(0, .2), y, Z0 - .20), (X + .38 + g.uniform(0, .2), y, Z0 - .20), .17, .16, ('#6b6051', '#776b5b'), end='#93805f', n=10)
+    for x in (-1.5, 1.5): k.log((x, -Y - .34 - g.uniform(0, .15), Z0 + .06), (x, Y + .34 + g.uniform(0, .15), Z0 + .06), .15, .14, ('#6b6051', '#776b5b'), end='#93805f', n=10)
+    Kit.plain(k, (0, 0, (Z0 + Z1) / 2 + .1), (2 * X - .22, 2 * Y - .22, Z1 - Z0 - .1), '#1a1511')
+    # стены: тёсины разной ширины, снизу неровно, одна-две короче, между ними щели
+    def wall(length, place, turn, gap=None, high=None):
+        a = -length / 2 - .03
+        while a < length / 2 - .06:
+            w = min(g.uniform(.20, .34), length / 2 + .03 - a); c = a + w / 2; lo = Z0 - .10 - g.uniform(0, .20); hi = (Z1 + .06) if high is None else high(c) - .05; cuts = [(lo, hi)]
+            if gap and gap[0] < c < gap[1]: cuts = [(lo, gap[2]), (gap[3], hi)]
+            elif g.random() < .10: cuts = [(lo + g.uniform(.5, 1.4), hi)]
+            elif g.random() < .16: m = g.uniform(lo + 1.4, hi - 1.2); cuts = [(lo, m - .012), (m + .012, hi)]      # тёсина составная
+            for z0, z1 in cuts:
+                if z1 - z0 > .12: plank((*place(c, g.uniform(-.012, .02)), (z0 + z1) / 2), (.045, w - g.uniform(.012, .034), z1 - z0), (g.normal(0, .004), g.normal(0, .003), turn))
+            a += w
+    top = lambda c: ZR - .10 - abs(c) / (Y + .30) * (ZR - Z1 + .05)
+    wall(2 * Y, lambda c, o: (X + o, c), 0, None, top); wall(2 * Y, lambda c, o: (-X - o, c), 0, (-.42, .42, Z0 - .02, Z0 + 1.86), top)
+    wall(2 * X, lambda c, o: (c, Y + o), math.pi / 2, (.45, 1.0, 5.55, 6.15)); wall(2 * X, lambda c, o: (c, -Y - o), math.pi / 2, (-.95, -.35, 4.7, 5.3))
+    for sx in (-1, 1):
+        for sy in (-1, 1): plank((sx * (X + .03), sy * (Y + .03), (Z0 + Z1) / 2 - .06), (.17, .17, Z1 - Z0 + .24), None, WARM, 10, 6)      # угловые стойки
+    # пояса и раскосы поверх тёса: видно, на чём всё держится
+    for z in (Z0 + .02, 5.35, Z1 - .05):
+        for s in (-1, 1): plank((s * (X + .07), 0, z + g.normal(0, .02)), (.09, 2 * Y + .30, .17), None, ('#6d6254', '#7a6e5f')); plank((0, s * (Y + .07), z + g.normal(0, .02)), (2 * X + .30, .09, .17), None, ('#6d6254', '#7a6e5f'))
+    for s in (-1, 1): plank((-1.05, s * (Y + .075), 4.05), (.10, .07, 3.0), (0, .62 * 1, 0), ('#6d6254', '#7a6e5f')); plank((1.05, s * (Y + .075), 4.05), (.10, .07, 3.0), (0, -.62, 0), ('#6d6254', '#7a6e5f'))
+    # заплаты из свежего тёса
+    for c, sz, r in (((X + .055, -.95, 4.35), (.04, .74, .24), (.05, 0, 0)), ((X + .055, -.90, 4.62), (.04, .70, .22), (-.03, 0, 0)), ((.2, Y + .06, 3.55), (.86, .04, .23), (0, .04, 0)), ((-1.35, -Y - .06, 6.5), (.70, .04, .25), (0, -.05, 0))): plank(c, sz, r, ('#a68d69', '#b39a75'))
+    # окошки: рама и отставшая ставенка
+    for x, y, z, s in ((.725, Y + .05, 5.85, 1), (-.65, -Y - .05, 5.0, -1)):
+        for dz in (-.33, .33): plank((x, y + s * .03, z + dz), (.74, .07, .09), None, ('#847866', '#918472'))
+        for dx in (-.31, .31): plank((x + dx, y + s * .03, z), (.08, .07, .62), None, ('#847866', '#918472'))
+        plank((x + .52, y + s * .20, z), (.42, .04, .56), (0, 0, -s * .75), WARM)
+    # крыша: два слоя тёса, нижний торчит из-под верхнего, конёк чуть провис
+    L = X + .46; run = math.hypot(Y + .52, ZR - Z1 + .52); an = math.atan2(ZR - Z1 + .52, Y + .52)
+    for s in (-1, 1):
+        for layer in (0, 1):
+            a = -L + (.0 if layer == 0 else .10)
+            while a < L - .05:
+                w = min(g.uniform(.22, .33), L - a); c = a + w / 2; sag = -.13 * (1 - (c / L) ** 2) - .05 * math.sin(c * 2.1 + s); ln = run + .16 + g.uniform(-.10, .12) - .34 * layer; up = .02 + .055 * layer + g.uniform(0, .018)
+                if layer and g.random() < .07: ln *= .62
+                m = run - ln / 2 if False else ln / 2; y, z = s * (m * math.cos(an)), ZR - m * math.sin(an) + sag; plank((c, y + s * up * math.sin(an), z + up * math.cos(an)), (w - g.uniform(.006, .022), ln, .040), (-s * an + g.normal(0, .006), 0, 0), ROOF_, 8, 5, .014); a += w * (1. if layer == 0 else 1.22)
+    for s in (-1, 1): plank((0, s * .13, ZR - .02), (2 * L + .16, .30, .05), (-s * an, 0, 0), ('#847b6d', '#928878'), 8, 8, .02)
+    for x in (-L - .02, L + .02):
+        for s in (-1, 1): plank((x, s * (Y + .52) / 2, ZR - .05 - (ZR - Z1 + .52) / 2), (.06, run + .12, .20), (-s * an, 0, 0), ('#8b8171', '#978d7c'), 8, 6)      # причелины
+    g2 = np.random.default_rng(5); n = 260; q = g2.uniform(0, 1, (n, 3)); sd = np.where(q[:, 2] < .5, -1, 1); m = .25 + q[:, 1] ** .7 * (run - .35); keep = np.sin(q[:, 0] * 23) + np.sin(q[:, 1] * 9 + 2) > .15
+    k.dabs.append(np.c_[np.c_[(q[:, 0] * 2 - 1) * (L - .1), sd * (m * math.cos(an) + .10 * math.sin(an)), ZR - m * math.sin(an) + .10 * math.cos(an)], q[:, 2] * 37 % 1, np.zeros(n), sd * math.cos(an), np.full(n, -math.sin(an)), g2.uniform(.06, .15, n), np.zeros(n), sd * math.sin(an), np.full(n, math.cos(an)), g2.uniform(.035, .075, n), k.tone(('#5f6a3a', '#6f7844', '#4f5a36'))[g2.integers(0, 3, n)], np.full((n, 3), (1., 0., .05))][keep])      # мох
+    # вал: толстое бревно в железных обручах, над ним навес
+    k.log((X - .5, 0, 7.42), (X + 1.02, 0, 7.55), .27, .24, ('#5c5246', '#685d50'), end='#8c7a61', n=14); k.bar((0, 0, 0), (.50, .62, .62), k.near(('#5c5246', '#685d50')), k.where((X + .84, 0, 7.53), (0, -.085, 0), None), .015, 7., 12, kind=WOOD, **k.how)
+    for x in (.22, .46): k.pipe([(X + x + .02 * 0, .285 * math.cos(t), 7.42 + (x + .5) * .0855 + .285 * math.sin(t)) for t in np.linspace(0, TAU, 17)], .028, IRONS, **k.how)
+    for s in (-1, 1): plank((X + .34, s * .44, 8.12), (.86, .60, .045), (-s * .55, 0, 0), ROOF_)
+    # сзади: крылечко, лесенка до земли, водило, за которое мельницу поворачивают
+    plank((-X - .55, 0, Z0 - .04), (1.05, 1.9, .07), None, ('#857a6a', '#918575')); plank((-X + .02, 0, Z0 + .90), (.05, .82, 1.86), None, ('#54493d', '#5e5245'))
+    for y in (-.50, .50): plank((-X - .03, y, Z0 + .92), (.09, .13, 2.0), None, WARM)
+    plank((-X - .03, 0, Z0 + 1.93), (.09, 1.2, .15), None, WARM)
+    A_, B_ = np.array([-X - 1.05, 0, Z0 - .02]), np.array([-X - 3.25, 0, -.45]); d = B_ - A_
+    for y in (-.46, .46): k.log(A_ + (0, y, 0), B_ + (0, y, 0), .070, .065, OLD, n=8); k.log(A_ + (.05, y, 0), A_ + (.05, y, 1.02), .042, col=OLD, n=8); k.log(A_ + d * .92 + (0, y, 0), A_ + d * .92 + (0, y, .95), .042, col=OLD, n=8); k.log(A_ + (.05, y, .98), A_ + d * .94 + (0, y, .92), .036, col=OLD, n=8)
+    for t in np.linspace(.08, .94, 9): p = A_ + d * t; plank((p[0], 0, p[2] + .03), (.26, .98 + g.uniform(-.04, .06), .05), (0, g.normal(0, .03), g.normal(0, .02)), ('#8f8372', '#9b8f7d'))
+    for y in (-.86, .86): plank((-X - 1.02, y, Z0 + .46), (.08, .08, 1.0), None, OLD); plank((-X - .52, y, Z0 + .93), (1.1, .07, .08), None, OLD)
+    k.log((-X + .3, 1.35, Z0 - .30), (-X - 5.4, 1.02, -.12), .135, .085, ('#695e50', '#766a5b'), n=11, end='#8c7a61'); k.log((-X - .05, 1.42, Z1 - .8), (-X - 2.9, 1.18, 1.16), .055, .05, OLD, n=8); k.log((-X - 5.0, .30, -.35), (-X - 5.0, .34, .62), .10, .09, OLD, n=9); k.rope(ruka.curve([(-X - 5.0, .36, .42), (-X - 5.05, .72, .10), (-X - 5.1, 1.03, .02)], 7), .022)
+    return k
+
+
+@thing
+def krylya():
+    """крылья: маха, гребёнка из реек, на двух холсты, один свёрнут. Середина вала в нуле, плоскость поперёк x"""
+    k = Live(202, .26, .040, 1.0); g = k.g; R = 5.75
+    for i in range(4):
+        M = at(.10 if i % 2 else -.08, 0, 0, i * math.pi / 2 + (.0 if i % 2 else .015)); tw = .16      # лопасть чуть повёрнута к ветру
+        k.log((0, 0, -.35), (0, 0, R), .105, .055, ('#6a5f51', '#776b5c'), n=10, M=M); lo, hi, w = 1.45, R - .10, 1.28; out = lambda z, y: (y * math.sin(tw), y * math.cos(tw), z)
+        N = 11
+        for j in range(N): z = lo + (hi - lo) * j / (N - 1) + g.normal(0, .02); e = w + g.uniform(-.04, .07) - (.5 if (i, j) == (2, 7) else 0); k.log(out(z, -.20), out(z + g.normal(0, .02), e), .026, .021, ('#8b7f6e', '#978b79', '#7c7162'), n=7, M=M)      # рейки, одна обломана
+        for y, r in ((.42, .020), (.84, .020), (w - .04, .026)): k.log(out(lo - .08, y), out(hi + .08, y + g.normal(0, .02)), r, r * .9, ('#8b7f6e', '#978b79'), n=7, M=M)
+        k.bar((0, 0, 0), (.028, .30, hi - lo + .1), k.near(('#7f7566', '#8d8272')), M @ at(-.02, -.20, (lo + hi) / 2, 0, 0, -tw), .010, 5., 8, 7, kind=WOOD, **k.how)      # ветровая доска
+        if i in (0, 1):      # холст: выгорел, заплаты, провисает между рейками
+            a, b = np.linspace(0, 1, 17), np.linspace(0, 1, 6); top = hi - .02 if i == 0 else hi - 1.7; P = np.array([[np.array(out(lo + .05 + (top - lo) * u, .06 + (w - .10) * v)) + (.045 + .085 * math.sin(math.pi * v) * (.6 + .4 * abs(math.sin(u * N * math.pi * (top - lo) / (hi - lo)))), 0, 0) for v in b] for u in a]); k.size(.24, .055, 1.4); k.cloth(P, ('#93886f', '#a0947a', '#857a64'), M); k.size(.26, .040, 1.0)
+        if i == 2: k.pipe(ruka.put([out(z, w - .02 + .03 * math.sin(z * 5)) for z in np.linspace(lo, hi - .2, 15)], M) + (.07, 0, 0), .070 , ('#93886f', '#a0947a', '#857a64'), n=9, wob=.16, **k.how)      # свёрнутый
+    return k
+
+
 def finish(k):
     """нормали наружу: где с изнанки неба видно больше, там грань вывернута; мягкая тень по обе стороны"""
     m = arrays(k, KINDS); p, n, tri = m['p'], m['n'], m['i']; ao, f1 = occlusion(p, n, p, tri, 48); back, f2 = occlusion(p, -n, p, tri, 48); bad = f2 > f1 + .10; n = np.where(bad[:, None], -n, n); ao = np.where(bad, back, ao); wood = m['mat'] == WOOD

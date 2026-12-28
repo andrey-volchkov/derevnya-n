@@ -1,12 +1,14 @@
-// Камера: свободная, но с границами. Внутри черты вокруг деревни можно всё, наружу, под землю, в воду, сквозь стены и кроны нельзя.
+// Камера: показывает готовые кадры (kadry.js). Стоит на месте, медленно плывёт, зритель может чуть оглядеться и приблизить картину объективом, но с места не сходит. Так решено 28 декабря 2026: в свободном полёте в кадр попадало то, на что вблизи смотреть нельзя.
+// Переезды (ride) идут по дуге и ничего не задевают: под землю, в воду, сквозь стены и кроны камера не проходит.
 import * as T from 'three'
 
-const LOW = 1.5; const HIGH = 72; const NEAR = 3.4; const FAR = 190; const CELL = 16; const APART = 3      // к людям ближе трёх метров не подходим: лица у них только намечены
-const clamp = T.MathUtils.clamp; const ease = t => t * t * t * (t * (t * 6 - 15) + 10)
+const LOW = 1.5; const HIGH = 72; const CELL = 16
+const ROUND = 17 * Math.PI / 180; const UP = 8 * Math.PI / 180; const LOUPE = 1.9; const HOME = 7      // насколько можно повернуть голову вбок и вверх-вниз, во сколько раз приблизить, через сколько секунд взгляд сам возвращается к кадру
+const clamp = T.MathUtils.clamp; const soft = (x, l) => l * Math.tanh(x / l); const ease = t => t * t * t * (t * (t * 6 - 15) + 10)
 
 // Точки с лучшими видами, одни и те же во всех эпохах. Первые пять предложила «Деревня» (camera.json), «Через пруд» сдвинута на 19 метров, чтобы ивы не закрывали деревню. «С высоты» и «Усадьбу» добавил «Движок». Координаты карты: x на восток, y на север.
 // spare: кнопки у места нет, Андрей оставил пять (24 декабря 2026); для снимков, проверок и ссылки ?t= оно живо.
-// h: высота над землёй, az: куда смотрим от севера по часовой, pitch: наклон, far: на каком расстоянии точка, вокруг которой крутимся. Вместо них можно to и rise: место, на которое смотрим, и высота над землёй.
+// h: высота над землёй, az: куда смотрим от севера по часовой, pitch: наклон, far: на каком расстоянии точка, вокруг которой крутимся. Вместо них можно to и rise: место, на которое смотрим, и высота над землёй. move: куда камера плывёт, метры [вправо, вверх, вперёд], sec: за сколько секунд; look: насколько можно оглянуться влево и вправо, градусы; svoy: кадр, который у каждого года свой.
 export const POINTS = {
   prud: { name: 'Пруд', at: [-6, -165], h: 15, az: 17, pitch: -6.5, far: 125 },
   dvor: { name: 'Двор у избы', at: [18.5, -32], z: 13.2, az: -25, pitch: -9.3, far: 32 },
@@ -16,17 +18,18 @@ export const POINTS = {
   usadba: { name: 'Усадьба', at: [-29, 162], z: 21.8, az: -42, pitch: -1.5, far: 46 },
   stol: { spare: true, name: 'Стол у барского дома', at: [-51.9, 169.3], h: 1.7, az: -27, pitch: -14, far: 3.3 },
   lavochka: { spare: true, name: 'Бабушка у воды', at: [4, -124.1], h: 1.5, az: -34, pitch: -8, far: 6 },
-  verh: { name: 'С высоты', at: [-60, -116], z: 60, az: 30, pitch: -20, far: 140 }
+  verh: { name: 'С высоты', at: [-60, -116], z: 60, az: 30, pitch: -20, far: 140 },
+  svoy: { spare: true, name: 'Кадр года', at: [74, -112], h: 3.4, az: 1, pitch: -2.5, far: 46 }
 }
 
 export class Rig {
   constructor (camera, land, scene, crop = 0) {
-    this.cam = camera; this.crop = crop; this.pos = new T.Vector3(); this.tx = 0; this.tz = 0; this.th = 2; this.goal = { yaw: 0, pitch: 0.3, dist: 30, tx: 0, tz: 0, th: 2 }; this.yaw = 0; this.pitch = 0.3; this.dist = 30
-    this.t = new T.Vector3(); this.keys = new Set(); this.glide = null; this.free_ = 0; this.settle(land, scene)
+    this.cam = camera; this.crop = crop; this.pos = new T.Vector3(); this.tx = 0; this.tz = 0; this.th = 2; this.base = null
+    this.t = new T.Vector3(); this.glide = null; this.free_ = 0; this.gaze = { x: 0, y: 0, tx: 0, ty: 0, mx: 0, my: 0 }; this.loupe = this.near_ = 1; this.idle = 0; this.zoomed = () => {}; this.settle(land, scene)
   }
   // own: точки обзора этого года, если они у него свои (points в years.js)
   /** деревня другого года: своя земля, свои стены и деревья */
-  settle (land, scene) { this.land = land; this.folk = []; this.men = []; this.side_ = 0; this.edge = scene.edge.map(([x, y]) => [x, -y]); this.solids(scene) }
+  settle (land, scene) { this.land = land; this.side_ = 0; this.edge = scene.edge.map(([x, y]) => [x, -y]); this.solids(scene) }
 
   // ---------------------------------------------------------------- куда нельзя
   solids ({ boxes, trees, kinds, fence }) {
@@ -47,7 +50,6 @@ export class Rig {
       if (o.t === 0) { const dx = x - o.x; const dz = -(z - o.z); const u = Math.abs(dx * o.c + dz * o.s) - o.u; const v = Math.abs(-dx * o.s + dz * o.c) - o.v; const w = y - o.y1; if (o.flat) q = Math.max(u, v, w); else { const slope = (o.y1 - o.wall) / o.v; const n = 1 / Math.hypot(1, slope); q = Math.max(u, v, ((v + o.v) * slope + (y - o.y1)) * n) } if (q > 0) q = Math.hypot(Math.max(u, 0), Math.max(v, 0), Math.max(w, 0)) || q; q -= 0.8 } else if (o.t === 1) { const a = Math.hypot(x - o.x, z - o.z) / o.r; const b = (y - o.y) / o.k; q = (Math.hypot(a, b) - 1) * Math.min(o.r, o.k) } else if (o.t === 2) { const a = Math.hypot(x - o.x, z - o.z) - o.r; const c = y - o.y1; q = a > 0 && c > 0 ? Math.hypot(a, c) : Math.max(a, c) } else continue
       if (q < d) d = q
     }
-    for (const { at } of this.men) d = Math.min(d, Math.hypot(x - at.x, y - clamp(y, at.y, at.y + 1.5), z - at.z) - APART)
     return d
   }
 
@@ -85,22 +87,27 @@ export class Rig {
 
   // идём мелкими шагами: так камера скользит вдоль стены, а не проскакивает сквозь неё
   walk (to, reach) {
-    const p = this.pos; const was = p.clone(); if (this.men.length && this.sdf(p.x, p.y, p.z) < -0.01 && !this.solve(p)) p.copy(was)      // человек подошёл сам: отступаем
-    const d = new T.Vector3(); const st = clamp(reach / 60, 0.25, 0.7); const n = Math.min(160, Math.ceil(reach / st))
+    const p = this.pos; const was = p.clone(); const d = new T.Vector3(); const st = clamp(reach / 60, 0.25, 0.7); const n = Math.min(160, Math.ceil(reach / st))
     for (let i = 0; i < n; i++) { d.subVectors(to, p); const l = d.length(); if (l < 0.004) break; was.copy(p); p.addScaledVector(d, Math.min(1, st / l)); if (!this.solve(p)) { p.copy(was); break } if (p.distanceTo(was) < 0.002) break }
   }
 
   // ---------------------------------------------------------------- состояние
   target () { return this.t.set(this.tx, this.land.height(this.tx, this.tz) + this.th, this.tz) }
-  take () { const v = this.pos.clone().sub(this.target()); let l = v.length(); if (l < 0.5) { v.set(0, 0.2, 1); l = 1 } this.dist = l; this.pitch = Math.asin(clamp(v.y / l, -1, 1)); this.yaw = Math.atan2(v.x, v.z) }
-  sync () { Object.assign(this.goal, { yaw: this.yaw, pitch: this.pitch, dist: this.dist, tx: this.tx, tz: this.tz, th: this.th }) }
-  put (p, t) { this.pos.copy(p); this.tx = t.x; this.tz = t.z; this.th = t.y - this.land.height(t.x, t.z); this.take(); this.sync(); this.aim() }
+  /** встать здесь и смотреть туда: отсюда камера и поплывёт. o: move, sec, look, как у точек обзора */
+  put (p, t, o = {}) { this.pos.copy(p); this.tx = t.x; this.tz = t.z; this.th = t.y - this.land.height(t.x, t.z); this.hold(o); this.look_(0); this.loupe = this.near_ = 1; this.zoomed(); this.aim() }
+  look_ (x) { Object.assign(this.gaze, { x, y: x, tx: x, ty: x }) }
+  /** новый кадр начинается с того места, где камера стоит. Куда плыть, если не сказано: вбок и чуть вперёд, тем больше, чем дальше то, на что смотрим. Упёрлась бы в стену: плывёт меньше */
+  hold ({ move, sec = 34, look } = {}) {
+    const p = this.pos.clone(); const t = this.target().clone(); const d = t.clone().sub(p); const far = d.length() || 1; d.normalize(); const side = new T.Vector3(-d.z, 0, d.x).normalize(); const [r, u, a] = move || [clamp(far * 0.016, 0.35, 3), 0, clamp(far * 0.008, 0.15, 2)]
+    const way = side.multiplyScalar(r).addScaledVector(d, a); way.y = move ? way.y + u : 0; const clear = k => { for (let i = 1; i < 9; i++) { const q = p.clone().addScaledVector(way, k * i / 8); if (this.sdf(q.x, q.y, q.z) < 0 || q.y < Math.max(this.land.height(q.x, q.z), this.land.water) + 0.4) return false } return true }; let k = 1; if (!move) while (k > 0.1 && !clear(k)) k *= 0.6
+    this.base = { p, t, way: way.multiplyScalar(k > 0.1 ? k : 0), sec, look: look ? look.map(q => q * Math.PI / 180) : [ROUND, ROUND] }; this.w = 0
+  }
   spot (key) { const q = this.own?.[key] || POINTS[key]; const [x, y] = q.at; const p = new T.Vector3(x, q.z ?? this.land.height(x, -y) + q.h, -y); if (q.to) return [p, new T.Vector3(q.to[0], this.land.height(q.to[0], -q.to[1]) + q.rise, -q.to[1])]; const a = q.az * Math.PI / 180; const e = q.pitch * Math.PI / 180; return [p, p.clone().add(new T.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)).multiplyScalar(q.far))] }
-  jump (key) { this.glide = null; const [p, t] = this.spot(key); this.solve(p); this.put(p, t) }
+  note (key) { return this.own?.[key] || POINTS[key] }
+  jump (key) { this.glide = null; const [p, t] = this.spot(key); if (!this.own?.[key]) this.solve(p); this.put(p, t, this.note(key)) }
 
-  // плавный переезд к точке обзора или в любое место карты: дугой над крышами, высоту дуги подбираем так, чтобы ничего не задеть
-  go (key, calm = false) { this.ride(...this.spot(key), calm, key) }
-  fly ([x, y, z], [u, v, w], { calm = false, long = 6.5 } = {}) { this.ride(new T.Vector3(x, z, -y), new T.Vector3(u, w, -v), calm, null, long) }
+  // плавный переезд в любое место карты: дугой над крышами, высоту дуги подбираем так, чтобы ничего не задеть
+    fly ([x, y, z], [u, v, w], { calm = false, long = 6.5 } = {}) { this.ride(new T.Vector3(x, z, -y), new T.Vector3(u, w, -v), calm, null, long) }
   ride (p1, t1, calm, key = null, long = 6.5) {
     this.solve(p1); const p0 = this.pos.clone(); const t0 = this.target().clone(); if (calm) { this.put(p1, t1); return }
     const p = new T.Vector3(); let arc = 0; const at = k => { const e = ease(k); p.lerpVectors(p0, p1, e); p.y += arc * 4 * e * (1 - e); return p }
@@ -108,43 +115,37 @@ export class Rig {
     this.glide = { t: 0, len: clamp(1.4 + p0.distanceTo(p1) / 42, 1.6, long), at, t0, t1, key, fast: p0.distanceTo(p1) }
   }
 
-  aim () { this.cam.position.copy(this.pos); this.cam.up.set(0, 1, 0); this.cam.lookAt(this.target()); this.cam.updateMatrixWorld() }
-  stop () { if (this.glide) { this.glide = null; this.free_ = Math.max(0, this.pos.y - this.land.height(this.pos.x, this.pos.z) - HIGH); this.take(); this.sync() } }
+  aim () { const { x, y } = this.gaze; const d = this.target().clone().sub(this.pos).normalize(); const yaw = Math.atan2(d.x, d.z) - x; const e = clamp(Math.asin(clamp(d.y, -1, 1)) - y, -1.35, 1.35); this.cam.position.copy(this.pos); this.cam.up.set(0, 1, 0); this.cam.lookAt(this.pos.x + Math.sin(yaw) * Math.cos(e), this.pos.y + Math.sin(e), this.pos.z + Math.cos(yaw) * Math.cos(e)); this.cam.updateMatrixWorld() }
 
-  // ---------------------------------------------------------------- что делает зритель. lock: камеру ведёт фильм года (kino.js), рука её не трогает
-  turn (dx, dy) { if (this.lock) return; this.stop(); const g = this.goal; g.yaw -= dx * 0.0052; g.pitch = clamp(g.pitch + dy * 0.0042, -0.22, 1.35) }
-  zoom (k) { if (this.lock) return; this.stop(); const g = this.goal; const d = g.dist * k; if (d < NEAR && k < 1) this.pan(0, (NEAR - d) * 1.4); g.dist = clamp(d, NEAR, FAR) }
-  pan (right, ahead) { if (this.lock) return; this.stop(); const g = this.goal; const s = Math.sin(this.yaw); const c = Math.cos(this.yaw); const p = { x: g.tx + right * c - ahead * s, z: g.tz - right * s - ahead * c }; this.fence(p, 6); g.tx = p.x; g.tz = p.z }
+  // ---------------------------------------------------------------- что делает зритель: чуть повернуть голову и приблизить. lock: камеру ведёт фильм года (kino.js), рука её не трогает
+  turn (dx, dy) { if (this.lock || this.glide) return; const g = this.gaze; const k = this.cam.fov * Math.PI / 180 / innerHeight; const [l, r] = this.base?.look || [ROUND, ROUND]; g.tx = clamp(g.tx - dx * k, -l * 1.7, r * 1.7); g.ty = clamp(g.ty - dy * k, -UP * 1.7, UP * 1.7); this.idle = 0 }
+  zoom (k) { if (this.lock || this.glide) return; this.near_ = clamp(this.near_ / k, 1, LOUPE); this.idle = 0 }
+  /** камеру ведёт кто-то другой: взгляд и объектив понемногу становятся на место */
+  rest (dt) { this.idle = 0; if (this.loupe === 1 && this.near_ === 1) return; this.near_ = 1; this.lens(dt, 3) }
+  lens (dt, fast) { if (this.loupe === this.near_) return; this.loupe += (this.near_ - this.loupe) * (1 - Math.exp(-dt * fast)); if (Math.abs(this.loupe - this.near_) < 0.001) this.loupe = this.near_; this.zoomed() }
 
   update (dt) {
-    if (this.folk.length) this.men = this.folk.filter(m => !m.gone && Math.abs(m.at.x - this.pos.x) < 14 && Math.abs(m.at.z - this.pos.z) < 14)
-    this.free_ = Math.max(0, this.free_ - dt * 9)
+    this.free_ = Math.max(0, this.free_ - dt * 9); this.lens(dt, 5); const g = this.gaze
     if (this.glide) {
       // точка едет по дуге, а камера идёт за ней теми же мелкими шагами, поэтому и в переезде ничего не задевает
-      const g = this.glide; g.t += dt / g.len; const k = Math.min(g.t, 1); const to = g.at(k).clone(); this.free_ = 60; this.walk(to, Math.max(dt * (30 + g.fast * 0.9), 0.25)); const t = g.t0.clone().lerp(g.t1, ease(k)); this.tx = t.x; this.tz = t.z; this.th = t.y - this.land.height(t.x, t.z)
-      if (k === 1 && (this.pos.distanceTo(to) < 0.04 || g.t > 1.6)) { this.glide = null; this.take(); this.sync(); this.free_ = Math.max(0, this.pos.y - this.land.height(this.pos.x, this.pos.z) - HIGH) } this.aim(); return
+      const q = this.glide; q.t += dt / q.len; const k = Math.min(q.t, 1); const to = q.at(k).clone(); this.free_ = 60; this.walk(to, Math.max(dt * (30 + q.fast * 0.9), 0.25)); const t = q.t0.clone().lerp(q.t1, ease(k)); this.tx = t.x; this.tz = t.z; this.th = t.y - this.land.height(t.x, t.z); this.near_ = 1; const f = Math.exp(-dt * 3); g.x *= f; g.y *= f; g.tx = g.x; g.ty = g.y
+      if (k === 1 && (this.pos.distanceTo(to) < 0.04 || q.t > 1.6)) { this.glide = null; this.hold(q.key ? this.note(q.key) : {}); this.free_ = Math.max(0, this.pos.y - this.land.height(this.pos.x, this.pos.z) - HIGH) } this.aim(); return
     }
-    const K = this.keys; if (K.size) { const v = dt * clamp(this.dist * 0.5, 4, 42); const r = (K.has('right') ? 1 : 0) - (K.has('left') ? 1 : 0); const a = (K.has('up') ? 1 : 0) - (K.has('down') ? 1 : 0); if (r || a) this.pan(r * v, a * v); if (K.has('in')) this.zoom(1 - dt * 1.4); if (K.has('out')) this.zoom(1 + dt * 1.4) }
-    const g = this.goal; const k = 1 - Math.exp(-dt * 11); this.yaw += (g.yaw - this.yaw) * k; this.pitch += (g.pitch - this.pitch) * k; this.dist += (g.dist - this.dist) * k; this.tx += (g.tx - this.tx) * k; this.tz += (g.tz - this.tz) * k; this.th += (g.th - this.th) * k
-    const c = Math.cos(this.pitch); const to = this.target().clone().add(new T.Vector3(Math.sin(this.yaw) * c, Math.sin(this.pitch), Math.cos(this.yaw) * c).multiplyScalar(this.dist)); this.walk(to, Math.max(dt * Math.max(60, this.dist * 2.5), 0.25))
-    if (this.pos.distanceTo(to) > 0.03) { // упёрлись: запоминаем, где стоим на самом деле, чтобы движение не копилось за стеной
-      const y = this.yaw; const pi = this.pitch; const di = this.dist; this.take(); const turnBy = Math.atan2(Math.sin(this.yaw - y), Math.cos(this.yaw - y)); this.yaw = y + turnBy; g.yaw += turnBy; g.pitch += this.pitch - pi; g.dist = clamp(g.dist + this.dist - di, NEAR * 0.5, FAR)
-    }
-    this.aim()
+    const b = this.base; if (!b) return; this.idle += dt; if (this.held) this.idle = 0; if (this.idle > HOME) { const f = Math.exp(-dt * 0.35); g.tx *= f; g.ty *= f; this.near_ = 1 + (this.near_ - 1) * f }
+    // туда и обратно по одной линии: трогается и останавливается плавно. Взгляд держится того же места, поэтому ближнее едет мимо дальнего
+    if (!this.still) this.w += dt / b.sec; const s = (1 - Math.cos(Math.PI * this.w)) / 2; this.pos.copy(b.p).addScaledVector(b.way, s); this.tx = b.t.x; this.tz = b.t.z; this.th = b.t.y - this.land.height(b.t.x, b.t.z)
+    const [l, r] = b.look; const k = 1 - Math.exp(-dt * (this.held ? 9 : 2.6)); const f = 1 / this.loupe; g.x += (soft(g.tx, g.tx < 0 ? l : r) + g.mx * 0.030 * f - g.x) * k; g.y += (soft(g.ty, UP) + g.my * 0.016 * f - g.y) * k; this.aim()
   }
 
-  // ---------------------------------------------------------------- мышь, пальцы, клавиши
+  // ---------------------------------------------------------------- мышь и пальцы. Клавиши в ui.js: стрелки меняют кадр
   listen (el, onTouch) {
-    const pts = new Map(); let mode = ''
-    const mid = () => { const a = [...pts.values()]; return a.length > 1 ? { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) } : { ...a[0], d: 0 } }
-    el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); mode = e.button === 2 || e.button === 1 || e.shiftKey ? 'pan' : 'turn'; el.classList.add('held'); onTouch(); e.preventDefault() })
+    const pts = new Map(); const mid = () => { const a = [...pts.values()]; return a.length > 1 ? { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) } : { ...a[0], d: 0 } }
+    el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.held = true; el.classList.add('held'); onTouch(); e.preventDefault() })
     el.addEventListener('pointermove', e => {
-      if (!pts.has(e.pointerId)) return; const a = mid(); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); const b = mid(); const dx = b.x - a.x; const dy = b.y - a.y; const m = this.dist * 1.45 * Math.tan(this.cam.fov * Math.PI / 360) / innerHeight * 2
-      if (pts.size > 1) { if (a.d > 0) this.zoom(clamp(a.d / Math.max(b.d, 1), 0.8, 1.25)); this.pan(-dx * m, dy * m) } else if (mode === 'pan') this.pan(-dx * m, dy * m); else this.turn(dx, dy)
+      const g = this.gaze; if (!pts.has(e.pointerId)) { if (e.pointerType === 'mouse' && !this.still) { g.mx = e.clientX / innerWidth * 2 - 1; g.my = e.clientY / innerHeight * 2 - 1 } return }
+      const a = mid(); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); const b = mid(); if (pts.size > 1 && a.d > 0) this.zoom(clamp(a.d / Math.max(b.d, 1), 0.8, 1.25)); this.turn(b.x - a.x, b.y - a.y)
     })
-    const up = e => { pts.delete(e.pointerId); if (!pts.size) el.classList.remove('held') }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('contextmenu', e => e.preventDefault())
-    el.addEventListener('wheel', e => { e.preventDefault(); onTouch(); const d = clamp(e.deltaY * (e.deltaMode === 1 ? 30 : 1), -160, 160); this.zoom(Math.exp(d * 0.0016)) }, { passive: false })
-    const names = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Equal: 'in', NumpadAdd: 'in', Minus: 'out', NumpadSubtract: 'out' }
-    addEventListener('keydown', e => { const n = names[e.code]; if (!n || e.ctrlKey || e.metaKey || e.altKey) return; if (e.target.closest && e.target.closest('input, textarea')) return; this.keys.add(n); onTouch(); e.preventDefault() }); addEventListener('keyup', e => { this.keys.delete(names[e.code]) }); addEventListener('blur', () => this.keys.clear())
+    const up = e => { pts.delete(e.pointerId); if (!pts.size) { this.held = false; el.classList.remove('held') } }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', () => { if (!pts.size) this.gaze.mx = this.gaze.my = 0 }); el.addEventListener('contextmenu', e => e.preventDefault())
+    el.addEventListener('wheel', e => { e.preventDefault(); onTouch(); const d = clamp(e.deltaY * (e.deltaMode === 1 ? 30 : 1), -160, 160); this.zoom(Math.exp(d * 0.0011)) }, { passive: false })
   }
 }

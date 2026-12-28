@@ -38,7 +38,7 @@ const looks = new T.CatmullRomCurve3([V(24, 0, 2), V(24, 0, 2), V(6, 8, 3), V(0,
 
 // где облёт задел бы крышу или крону, приподнимаем его плавной дугой: маршрут один на все годы, а дома стоят по-разному
 function route (app) {
-  app.rig.men = []; const n = 700; const p = new T.Vector3(); const path = []; const lift = new Float32Array(n + 1)
+  const n = 700; const p = new T.Vector3(); const path = []; const lift = new Float32Array(n + 1)
   for (let i = 0; i <= n; i++) { eyes.getPoint(i / n, p); p.y = Math.max(p.y, Math.max(app.land.height(p.x, p.z), app.land.water) + 1.8); const y = p.y; while (app.rig.sdf(p.x, p.y, p.z) < 0.9 && p.y < y + 30) p.y += 0.2; lift[i] = p.y - y; p.y = y; path.push(p.clone()) }
   const up = lift.map((_, i) => { let m = 0; for (let j = 0; j <= n; j++) { const d = 1 - Math.abs(i - j) / 45; if (d > 0) m = Math.max(m, lift[j] * d * d * (3 - 2 * d) * 1.02) } return m })
   return (k, out) => { const i = Math.min(Math.floor(k * n), n - 1); const f = k * n - i; out.lerpVectors(path[i], path[i + 1], f); out.y += up[i] + (up[i + 1] - up[i]) * f }

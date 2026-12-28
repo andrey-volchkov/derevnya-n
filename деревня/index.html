@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#cfdbe0">
-  <meta name="description" content="Русская деревня с 1800 по 1950 год, написанная мазками. Живая сцена, которую можно обойти.">
+  <meta name="description" content="Русская деревня с 1800 по 1950 год, написанная мазками. Живая картина, в которую можно войти.">
   <title>Деревня N</title>
 </head>
 <body>
-  <canvas id="view" tabindex="0" aria-label="Деревня целиком. Стрелки двигают камеру, мышь поворачивает."></canvas>
+  <canvas id="view" tabindex="0" aria-label="Деревня. Стрелки влево и вправо меняют кадр, мышь поворачивает взгляд."></canvas>
 
   <div id="load" role="status" aria-live="polite">
     <p id="loadYear"></p>
@@ -19,8 +19,8 @@
 
   <main id="ui" hidden>
     <header><p id="year"></p><h1 id="name">Деревня N</h1><button type="button" id="askOn" hidden></button><nav id="years" aria-label="Другие годы"></nav></header>
-    <p id="hint">Тяни мышью, чтобы осмотреться. Колесо приближает, правая кнопка и стрелки двигают.</p>
-    <nav id="points" aria-label="Точки с лучшими видами"></nav>
+    <p id="hint">Стрелки меняют кадр. Мышью можно оглядеться, колесом приблизить.</p>
+    <nav id="points" aria-label="Кадры"></nav>
     <section id="ask" hidden>
       <div id="places"></div>
       <div id="foot"><p id="line" role="status"></p><p id="askHint"></p></div>

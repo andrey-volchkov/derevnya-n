@@ -56,20 +56,29 @@ async function grow (o, rest) {
     const c = [q.c[0] + d[0] * q.R * spread * lob, Math.max(q.c[1] + y, 0.35), q.c[2] + d[2] * q.R * spread * lob]; const whole = norm([c[0], (c[1] - (low + H) / 2) * 0.8, c[2]]); const nn = norm(mix(norm([d[0], d[1] / o.flat, d[2]]), whole, 0.22)); const out = Math.hypot(c[0], c[2]) / o.wide; const ao = clamp((0.42 + 0.58 * smooth(-0.6, 0.65, d[1])) * (0.62 + 0.38 * smooth(0.1, 0.9, out + q.h * 0.5)) * (spread > 1 ? 1.1 : 1) * (1 - 0.16 * Math.min(fall, 2)))
     const tan = norm(cross(nn, [0.3 * (r() - 0.5), 1, 0.3 * (r() - 0.5)])); const down = norm(cross(tan, nn)); const u = fall > 0 ? [0.14 * d[0], -1, 0.14 * d[2]] : norm(tan.map((t, k) => t * (r() - 0.5) * 1.6 + down[k] * (r() < 0.5 ? 1 : -1) + nn[k] * (0.25 + 0.5 * r()))); L.c.push(c); L.u.push(norm(u)); L.n.push(nn); L.ao.push(ao); L.v.push(r())
   }
+  // зимние ветки: у каждой шапки прутья от её сука наружу, каждый из трёх мазков с развилкой. У ветлы и берёзы концы свисают. ao здесь: далеко ли от ствола, к концу прут тоньше
+  const B = { c: [], u: [], n: [], ao: [], v: [] }; const many = Math.round(n * 0.10 / caps.length / 4)
+  for (const q of caps) for (let j = 0; j < many; j++) {
+    let d = ball(r); if (d[1] < -0.1 && r() < 0.8) d[1] = -d[1]; const step = q.R * (0.30 + 0.16 * r()) * (o.hang > 1 ? 1.1 : 1); let c = q.c.map((x, k) => x + d[k] * q.R * 0.12); let u = norm([d[0], d[1] * 0.8 + 0.35, d[2]])
+    for (let k = 0; k < 4; k++) {
+      const fork = k === 3; if (fork) { c = B.c.at(-2); u = norm(mix(u, ball(r), 0.55)) } else u = norm(o.hang > 1 && k ? [u[0] * 0.75 + 0.25 * (r() - 0.5), u[1] - (o.hang > 2 ? 0.85 : 0.45), u[2] * 0.75 + 0.25 * (r() - 0.5)] : mix(u, ball(r), 0.22)); const mid = c.map((x, i) => x + u[i] * step * 0.5)
+      if (mid[1] > 0.4) { B.c.push(mid); B.u.push(u); B.n.push(norm([mid[0] * 0.6 + d[0], 0.5, mid[2] * 0.6 + d[2]])); B.ao.push(clamp(0.25 + 0.25 * k + 0.15 * r())); B.v.push(r()) } c = c.map((x, i) => x + u[i] * step)
+    }
+  }
+  for (let i = B.c.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); for (const l of Object.values(B)) [l[i], l[j]] = [l[j], l[i]] }
   const core = { p: [], n: [], i: [] }; const far = { p: [], n: [], i: [] }; const pond = { p: [], n: [], i: [] }; for (const q of caps) { lump(pond, q.c, q.R * 0.86, o.flat, r, 0); lump(core, q.c, q.R * 0.80, o.flat, r, 2); lump(far, q.c, q.R * 0.80, o.flat, r, 1) }
-  return { wood, core, far, pond, L, H, low }
+  return { wood, core, far, pond, L, B, H, low }
 }
 
 export async function krony (old, pause = null) {
   const rest = async () => { if (pause) await pause() }
   const store = {}; const kinds = { ...old.head.kinds }; const put = (k, a, c, norm = false) => { store[k] = { a, c, norm } }
   for (const [name, o] of Object.entries(KIND)) {
-    const g = await grow(o, rest); await rest(); const { wood, core, far, pond, L } = g; const n = L.c.length; const ps = Math.max(...L.c.map(c => Math.max(Math.abs(c[0]), Math.abs(c[1]), Math.abs(c[2])))) * 1.001; const K = name + '.'
+    const g = await grow(o, rest); await rest(); const { wood, core, far, pond, L, B } = g; const n = L.c.length; const ps = [...L.c, ...B.c].reduce((m, c) => Math.max(m, Math.abs(c[0]), Math.abs(c[1]), Math.abs(c[2])), 0) * 1.001; const K = name + '.'
     put(K + 'wp', new Float32Array(wood.p), 3); put(K + 'wn', new Int8Array(wood.n), 4, true); put(K + 'wa', new Uint8Array(wood.a), 2, true); put(K + 'wi', new Uint32Array(wood.i), 1)
-    const lc = new Int16Array(n * 4); const lu = new Int8Array(n * 4); const ln = new Int8Array(n * 4); for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { lc[i * 4 + k] = Math.round(L.c[i][k] / ps * 32767); lu[i * 4 + k] = Math.round(L.u[i][k] * 127); ln[i * 4 + k] = Math.round(L.n[i][k] * 127) } lc[i * 4 + 3] = Math.round(L.ao[i] * 32767); lu[i * 4 + 3] = Math.round((L.v[i] * 2 - 1) * 127) }
-    put(K + 'lc', lc, 4, true); put(K + 'lu', lu, 4, true); put(K + 'ln', ln, 4, true)
+    for (const [tag, q] of [['l', L], ['t', B]]) { const m = q.c.length; const c = new Int16Array(m * 4); const u = new Int8Array(m * 4); const nn = new Int8Array(m * 4); for (let i = 0; i < m; i++) { for (let k = 0; k < 3; k++) { c[i * 4 + k] = Math.round(q.c[i][k] / ps * 32767); u[i * 4 + k] = Math.round(q.u[i][k] * 127); nn[i * 4 + k] = Math.round(q.n[i][k] * 127) } c[i * 4 + 3] = Math.round(q.ao[i] * 32767); u[i * 4 + 3] = Math.round((q.v[i] * 2 - 1) * 127) } put(K + tag + 'c', c, 4, true); put(K + tag + 'u', u, 4, true); put(K + tag + 'n', nn, 4, true) }
     for (const [tag, q] of [['b', core], ['f', far], ['m', pond]]) { put(K + tag + 'p', new Float32Array(q.p), 3); put(K + tag + 'n', new Int8Array(q.n), 4, true); put(K + tag + 'i', new Uint32Array(q.i), 1) }
-    kinds[name] = { ...old.head.kinds[name], ps, n, all: n, wood: wood.i.length / 3, core: core.i.length / 3, far: far.i.length / 3, oval: [0, (g.low + g.H) / 2 - 0.2, 0, o.wide * 1.05, (g.H - g.low) / 2 + 0.6] }
+    kinds[name] = { ...old.head.kinds[name], ps, n, all: n, twigs: B.c.length, wood: wood.i.length / 3, core: core.i.length / 3, far: far.i.length / 3, oval: [0, (g.low + g.H) / 2 - 0.2, 0, o.wide * 1.05, (g.H - g.low) / 2 + 0.6] }
   }
   return { head: { ...old.head, kinds }, has: k => k in store || old.has(k), arr: k => store[k]?.a ?? old.arr(k), at: (k, C = T.BufferAttribute) => store[k] ? new C(store[k].a, store[k].c, store[k].norm) : old.at(k, C) }
 }

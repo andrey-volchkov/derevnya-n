@@ -2,10 +2,10 @@
 // Стоят на месте: strokes(вещи года) одной пачкой на участок. Двигаются или живут на странице (podvizh.js): own(имя), мазки едут за вещью.
 import { DAB_F, DAB_V, Dabs, LAY, T, V, mat } from './core.js'
 
-const FAR = [34, 52]      // с какого и до какого расстояния мазки тают: дальше хватает самой сетки
+const FAR = [34, 52]      // с какого и до какого расстояния мазки тают: дальше хватает самой сетки. Крупный мазок (мельница) виден дальше мелкого
 const HAND_V = DAB_V + /* glsl */`uniform sampler2D uSet; uniform mat4 uAt;
 void main() { int i = dabId(); ivec2 t = ivec2((i & 255) * 4, i >> 8); vec4 iP = texelFetch(uSet, t, 0), iD = texelFetch(uSet, t + ivec2(1, 0), 0), iN = texelFetch(uSet, t + ivec2(2, 0), 0), iC = texelFetch(uSet, t + ivec2(3, 0), 0);
-  mat3 R = mat3(uAt); vec3 A = (uAt * vec4(iP.xyz, 1.)).xyz, E = uEye - A; float d = length(E), g = 1. - smoothstep(${FAR[0]}., ${FAR[1]}., d); vec3 X = normalize(R * iD.xyz), n = normalize(R * iN.xyz); E /= d; if (g < .02 || dot(n, E) < -.30) { none(); return; }
+  mat3 R = mat3(uAt); vec3 A = (uAt * vec4(iP.xyz, 1.)).xyz, E = uEye - A; float d = length(E), g = 1. - smoothstep(${FAR[0]}., ${FAR[1]}., d / clamp(iN.w / .030, 1., 2.2)); vec3 X = normalize(R * iD.xyz), n = normalize(R * iN.xyz); E /= d; if (g < .02 || dot(n, E) < -.30) { none(); return; }
   float k = length(R[0]), code = floor(iC.a), ao = fract(iC.a) * 1.02, shine = mod(code, 8.) / 7., face = floor(code / 8.) / 7.; vec3 r = h13(iP.w * 531.7 + 3.); vec2 corner = dabCorner();
   float vis = sunSoft(A + n * .05 + vec3(0., .02, 0.), .05) * cloud(A.xz); vec3 c = iC.rgb * 1.10; if (uSnow > .001) c = mix(c, SNOW, sat(uSnow * 1.5 - r.y * .5) * smoothstep(.28, .52, n.y + (r.x - .5) * .10) * smoothstep(.25, .5, ao));
   vec4 q = vec4(paint(c, n, vis, mix(.35, 1., ao), mix(vec2(.5), r.xy, .22), A), 0.);

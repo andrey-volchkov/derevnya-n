@@ -17,7 +17,7 @@ const COME = 6; const GO = 3; const LAMPS = { size: 1.7, least: 5, force: 1.05, 
 const seed = i => { const x = Math.sin(i * 91.7 + 17.3) * 43758.5453; return x - Math.floor(x) }
 
 export class Chas {
-  constructor (app) { this.app = app; this.view = document.querySelector('#view'); this.idle = 0; this.w = 0; this.renew() }
+  constructor (app) { this.app = app; this.renew() }
   /** деревня другого года. Переход между годами приводит её свет не спеша */
   renew () {
     const { app } = this; const f = this.face = look(app.year); this.on = !!f.kino; this.here = !!app.leap?.on; this.k = this.here ? 0 : 1; this.was = ''; this.ogni = this.homes = null; this.orb = null; this.dark = 0
@@ -38,11 +38,5 @@ export class Chas {
   lamps (dt, e) {
     if (e > 0.02 && !this.ogni) this.ready().catch(q => console.error(q)); if (!this.homes) return; this.dark = e > 0.7 ? this.dark + dt : 0
     for (const q of this.homes) { const to = this.dark >= q.on ? q.most : 0; if (q.k === to) continue; q.k = Math.abs(q.k - to) < 0.004 ? to : q.k + (to - q.k) * (1 - Math.exp(-dt * (to ? 1.9 : 3))); this.ogni.light(q.h, q.k) } this.ogni.step()
-  }
-
-  // ---------------------------------------------------------------- пока зритель ничего не трогает, камера чуть плывёт, не дальше семидесяти сантиметров в каждую сторону
-  sway (dt) {
-    if (!this.on) return; const { app } = this; const { rig } = app; const busy = rig.glide || rig.keys.size || app.choice.on || this.view.classList.contains('held') || document.body.classList.contains('asking') || document.body.classList.contains('entry'); this.idle = busy ? 0 : this.idle + dt; if (app.calm) return
-    const k = smooth(1.5, 5, this.idle); this.w += dt * 0.16 * k; rig.goal.yaw += Math.min(0.03, 0.7 / rig.dist) * Math.cos(this.w) * dt * 0.16 * k
   }
 }

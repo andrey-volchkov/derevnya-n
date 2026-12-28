@@ -45,8 +45,7 @@ export class Tesno {
   wait (left) { return new Promise(done => this.timers.push({ left, done })) }
   pause = () => new Promise(done => this.frames.push(done))
   up ([p, t]) { const h = ([x, y, z]) => [x, y, Math.max(this.app.land.height(x, -y), this.app.land.water) + z]; return [h(p), h(t)] }
-  fly (view, long) { if (!this.own) this.app.rig.fly(...this.up(view), { calm: this.app.calm, long }) }
-  touched () { this.own = true; this.app.nebo.hurry() }
+  fly (view, long) { this.app.rig.fly(...this.up(view), { calm: this.app.calm, long }) }
 
   /** времена года для этого ответа: привезти и собрать, по одному делу за кадр */
   async season (key, pause = this.pause) { const p = this.pora[key] ??= new Pora(this.app, key); if (!p.loaded) await (p.coming ??= p.ready(pause)); return p }
@@ -63,7 +62,7 @@ export class Tesno {
 
   reset () {
     const { rig, view, page, nebo } = this.app; page?.tidy(); this.ogni?.gone(); this.ogni = null; if (this.now) { this.now.back(); this.now = null } view.empty = false; this.fell(false); rig?.extra([]); if (nebo) nebo.mood = null
-    this.timers = []; this.state = 'жребий'; this.own = false; this.answer = null; this.street(true); this.crowd(true)
+    this.timers = []; this.state = 'жребий'; this.answer = null; this.street(true); this.crowd(true)
   }
   /** рощи больше нет: ни шума листвы, ни ворон, и камера её не обходит */
   fell (yes) { this.bare = yes; this.heard = null; this.app.rig?.without(yes ? o => o.t && GROVE([o.x, -o.z]) : null) }
@@ -72,7 +71,7 @@ export class Tesno {
   /** shown: подводку уже показал фильм года (filmy.js) */
   async begin (again = false, shown = false) {
     const { choice, stage, nebo, page } = this.app; choice.close(true); choice.say(''); stage('ask'); page.prepare().catch(e => console.error(e)); this.fetch()
-    if (this.answer) { again = true; this.own = false; this.state = 'назад'; await nebo.go({ to: this.up(OVER), swap: [() => this.reset()], evening: 0, pace: 1.35 }).seen; nebo.mood = null; choice.wait(AT, 7) } else {
+    if (this.answer) { again = true; this.state = 'назад'; await nebo.go({ to: this.up(OVER), swap: [() => this.reset()], evening: 0, pace: 1.35 }).seen; nebo.mood = null; choice.wait(AT, 7) } else {
       nebo.evening = 0; this.reset(); choice.wait(AT, 7)
       if (!again && !shown) { choice.say('Землю делят по жребию: полоски тянут из шапки'); this.fly(NEAR); await this.wait(this.app.calm ? 3.5 : 6.4); choice.say('Трём семьям достались пустые'); await this.wait(this.app.calm ? 3 : 4.4) }
     }
@@ -83,7 +82,7 @@ export class Tesno {
   async fetch () { for (const key of Object.keys(ANSWERS)) await fetch86(key).catch(() => {}) }
 
   async go (key) {
-    const { choice, stage, nebo, page, rig, zvuk } = this.app; const a = this.answer = ANSWERS[key]; this.own = false; this.state = 'ответ'; choice.wait(null); choice.say(''); this.street(false); const season = this.season(key); await this.wait(0.45); this.crowd(false); choice.close(); this.state = 'страница'
+    const { choice, stage, nebo, page, rig, zvuk } = this.app; const a = this.answer = ANSWERS[key]; this.state = 'ответ'; choice.wait(null); choice.say(''); this.street(false); const season = this.season(key); await this.wait(0.45); this.crowd(false); choice.close(); this.state = 'страница'
     const p = page.open(1886, key, this); page.near = true; rig.lock = true; document.body.classList.add('up'); zvuk?.scene(p.sound, { solo: true })
     // камера уходит туда прямо над крышами, без неба: вся перемена должна случиться у нас на глазах
     const [to, look] = p.way.to.map(([x, y, z]) => V(x, z, -y)); this.lens = { from: this.app.angle, to: p.way.lens, k: 0 }; rig.ride(to, look, this.app.calm, null, 7.5); this.dusk(p.way.mood)

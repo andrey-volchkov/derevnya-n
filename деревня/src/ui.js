@@ -1,5 +1,4 @@
 // Кнопки поверх сцены: точки обзора, годы, звук, вопрос года, проверка скорости.
-import { POINTS } from './camera.js'
 import { flight, summary } from './speed.js'
 import { sound } from './sound.js'
 import { QUESTIONS } from './questions.js'
@@ -30,21 +29,25 @@ function question (app, touched) {
 export function start (app, rig, first) {
   for (const [id, text] of Object.entries(WORDS)) coat($(id), text)
   app.calm = calm.matches; calm.addEventListener('change', () => { app.calm = calm.matches });
-  const ui = $('#ui'); const points = $('#points'); const mark = key => points.querySelectorAll('button').forEach(b => { if (b.dataset.point === key) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current') })
-  for (const [key, p] of Object.entries(POINTS)) { if (p.spare) continue; const b = document.createElement('button'); b.type = 'button'; b.dataset.point = key; coat(b, p.name); b.onclick = () => { rig.go(key, calm.matches); mark(key) }; points.append(b) } mark(first)
-  // другие годы: если мы на точке обзора, ссылка ведёт на то же место. Через пруд начинается любой год, поэтому там сначала вход
+  // кадры года внизу: названия и стрелки. Стрелки на клавиатуре делают то же
+  const ui = $('#ui'); const points = $('#points'); const mark = key => points.querySelectorAll('button').forEach(b => { if (b.dataset.point && b.dataset.point === key) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current') }); app.kadry.mark = mark
+  const row = () => { const make = (text, act, more = {}) => { const b = Object.assign(document.createElement('button'), { type: 'button' }); coat(b, text); b.onclick = () => { touched(); act() }; for (const [k, v] of Object.entries(more)) b.setAttribute(k, v); return b }; points.replaceChildren(make('‹', () => app.kadry.step(-1), { 'aria-label': 'Прошлый кадр', class: 'coat turn' }), ...app.kadry.list.map(([key, name]) => make(name, () => app.kadry.go(key), { 'data-point': key })), make('›', () => app.kadry.step(1), { 'aria-label': 'Следующий кадр', class: 'coat turn' })); mark(app.kadry.key) }
+  // другие годы: если мы на точке обзора, ссылка ведёт на то же место. С пруда начинается любой год, поэтому там сначала вход
   const years = $('#years'); const list = () => { years.replaceChildren(); for (const y of app.years) { if (y === app.year) continue; const a = coat(document.createElement('a'), String(y)); a.setAttribute('aria-label', `${y} год`); const to = () => { const p = points.querySelector('[aria-current]')?.dataset.point; a.href = `?god=${y}${p && p !== 'prud' ? '&t=' + p : ''}` }; to(); a.onpointerdown = a.onfocus = a.onmouseenter = to; years.append(a) } }; list()
-  const hint = $('#hint'); const touched = () => { if (app.kino.on || app.playing() || app.entry?.wait) return; hint.classList.add('gone'); mark(null); app.chas.idle = 0; app.entry?.leave(true); app.story?.touched(); app.leap.hurry() }; if (matchMedia('(pointer: coarse)').matches) hint.textContent = 'Веди пальцем, чтобы осмотреться. Двумя пальцами приближай и двигай.'; rig.listen($('#view'), touched)
+  const hint = $('#hint'); const touched = () => { if (app.kino.on || app.playing() || app.entry?.wait) return; hint.classList.add('gone'); app.entry?.leave(true); app.nebo.hurry(); app.leap.hurry() }; if (matchMedia('(pointer: coarse)').matches) hint.textContent = 'Веди пальцем, чтобы оглядеться. Названия внизу меняют кадр.'; rig.listen($('#view'), touched); app.kadry.key = first; row()
+  // клавиши: влево и вправо меняют кадр, вверх и вниз и буквы поворачивают голову, плюс и минус приближают
+  const HEAD = { ArrowUp: [0, 1], ArrowDown: [0, -1], KeyW: [0, 1], KeyS: [0, -1], KeyA: [1, 0], KeyD: [-1, 0] }; const roam = () => !(app.kino.on || app.playing() || app.entry || app.leap.on || app.nebo.on || rig.glide || document.body.classList.contains('asking'))
+  addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, dialog')) return; const by = { ArrowLeft: -1, ArrowRight: 1 }[e.code]; const near = { Equal: 0.9, NumpadAdd: 0.9, Minus: 1.1, NumpadSubtract: 1.1 }[e.code]; if (by && roam()) { touched(); app.kadry.step(by) } else if (HEAD[e.code]) { const [x, y] = HEAD[e.code]; rig.turn(x * innerHeight * 0.05, y * innerHeight * 0.05) } else if (near) rig.zoom(near); else return; e.preventDefault() })
   question(app, touched)
   // пришли в новый год своим ходом: адрес, угол с годом и список лет уже его
-  app.arrived = (place, film) => { $('#year').textContent = app.year; const at = new URLSearchParams(location.search); at.set('god', app.year); at.delete('t'); at.delete('vybor'); at.delete('dalshe'); at.delete('proba'); history.replaceState(null, '', '?' + at); list(); app.renew(); mark(place); if (!film) app.signed() }
+  app.arrived = (place, film) => { $('#year').textContent = app.year; const at = new URLSearchParams(location.search); at.set('god', app.year); at.delete('t'); at.delete('vybor'); at.delete('dalshe'); at.delete('proba'); history.replaceState(null, '', '?' + at); list(); row(); app.renew(); if (!film) app.kadry.go(place || 'prud', true); if (!film) app.signed() }
   // год и название в углу пишутся краской
   app.signed = () => { const { classList } = document.body; if (!app.calm) { classList.add('signing'); $('#name').addEventListener('animationend', () => classList.remove('signing'), { once: true }) } }
   // подсказка ждёт конца входа
   const tip = () => setTimeout(() => hint.classList.add('gone'), 12000); $('#skip').onclick = () => (app.playing() || app.kino).skip()
   // живая страница: нажал на картину, пробел или стрелку, следующая фраза приходит сразу
   $('#view').addEventListener('click', () => app.playing()?.hurry()); addEventListener('keydown', e => { if (!app.playing() || e.repeat || !['Space', 'Enter', 'ArrowRight', 'ArrowDown'].includes(e.code) || e.target.closest?.('button, a, input')) return; e.preventDefault(); app.playing().hurry() })
-  if (app.start) { mark(null); hint.classList.add('gone'); app.start.fetch(); const go = $('#begin'); go.hidden = false; go.focus({ preventScroll: true }); go.onclick = () => { go.hidden = true; $('#view').focus({ preventScroll: true }); app.start.go(); if (app.zvuk && !app.zvuk.on) $('#soundOn').click() } } else if (app.entry?.wait) { mark(null); hint.classList.add('gone'); const go = $('#begin'); go.hidden = false; go.onclick = () => { go.hidden = true; if (app.zvuk && !app.zvuk.on) $('#soundOn').click(); app.entry.leave(false); app.kino.start({ cold: true }) } } else if (app.entry) { mark(null); app.entry.then = own => { tip(); if (!own) { rig.go(first, app.calm); mark(first) } } } else tip()
+  if (app.start) { app.kadry.leave(); hint.classList.add('gone'); app.start.fetch(); const go = $('#begin'); go.hidden = false; go.focus({ preventScroll: true }); go.onclick = () => { go.hidden = true; $('#view').focus({ preventScroll: true }); app.start.go(); if (app.zvuk && !app.zvuk.on) $('#soundOn').click() } } else if (app.entry?.wait) { app.kadry.leave(); hint.classList.add('gone'); const go = $('#begin'); go.hidden = false; go.onclick = () => { go.hidden = true; if (app.zvuk && !app.zvuk.on) $('#soundOn').click(); app.entry.leave(false); app.kino.start({ cold: true }) } } else if (app.entry) { app.kadry.leave(); app.entry.then = () => { tip(); app.kadry.go(first) } } else tip()
 
   let shown = 0; app.onFrame = now => { if (now - shown < 500) return; shown = now; const n = Math.round(1000 / app.meter.ms); $('#rate').textContent = n }
 
@@ -55,7 +58,7 @@ export function start (app, rig, first) {
   $('#test').onclick = async () => {
     const p = rig.pos.clone(); const t = rig.target().clone(); stop = false; ui.hidden = true; run.hidden = false; $('#runStop').focus()
     const res = await flight(app, { stopped: () => stop, stage: (i, f) => { const text = $('#runText'); coat(text, ['Облетаем деревню', 'Смотрим, что сколько стоит'][i]); paint(text, f) } })
-    run.hidden = true; ui.hidden = false; rig.put(p, t); if (!res) { $('#test').focus(); return }
+    run.hidden = true; ui.hidden = false; rig.put(p, t); app.kadry.key = null; if (!res) { $('#test').focus(); return }
     const n = Math.round(res.fps); $('#resultFps').textContent = n; $('#resultWord').textContent = `${plural(n, 'кадр', 'кадра', 'кадров')} в секунду`; $('#resultLow').textContent = Math.round(res.low)
     $('#resultLine').value = summary(res, app); coat($('#copy'), WORDS['#copy']); $('#result').showModal()
   }

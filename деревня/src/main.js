@@ -22,6 +22,7 @@ import { Nebo } from './nebo.js'
 import { planted, remember, trails } from './pamyat.js'
 import { Perehod } from './perehod.js'
 import { OAK } from './oblet.js'
+import { Kadry } from './kadry.js'
 import { Kino } from './kino.js'
 import { Page } from './stranica.js'
 import { Nachalo } from './nachalo.js'
@@ -53,7 +54,7 @@ app.resize = () => {
   camera.aspect = w / h; if (!SHOT) app.lens(); app.view.size(renderer.domElement.width, renderer.domElement.height); app.both?.size(renderer.domElement.width, renderer.domElement.height)
 }
 // угол объектива в градусах при обычном экране, на узком шире. Обычный 40, фильм года берёт и меньше (kino.js)
-let lens = 40; app.wide = 40; app.lens = (f = lens) => { app.angle = lens = f; camera.fov = 2 * Math.atan(Math.tan(f * Math.PI / 360) * Math.min(Math.max(1, 1.45 / camera.aspect), 1.9)) * 180 / Math.PI; camera.updateProjectionMatrix() }
+let lens = 40; app.wide = 40; app.lens = (f = lens) => { app.angle = lens = f; camera.fov = 2 * Math.atan(Math.tan(f * Math.PI / 360) / (app.rig?.loupe || 1) * Math.min(Math.max(1, 1.45 / camera.aspect), 1.9)) * 180 / Math.PI; camera.updateProjectionMatrix() }
 // wide: обычный угол этого года (lens в years.js). У года со своим углом камера приходит к нему сама, а на вопросе чуть раскрывается, чтобы вошли все места
 app.ease = dt => { if (app.wide === 40) return; const to = document.body.classList.contains('asking') ? 40 : app.wide; if (Math.abs(to - lens) > 0.01) app.lens(lens + (to - lens) * (1 - Math.exp(-dt * 0.9))) }
 app.draw = () => {
@@ -89,7 +90,7 @@ async function raise (year, pause = null, apart = false) {
 }
 /** поставить собранный год на место прежнего */
 function enter (w) {
-  const { ground, ...rest } = w; Object.assign(app, rest); if (app.rig) app.rig.settle(w.land, ground); else app.rig = new Rig(camera, w.land, ground); const f = look(w.year); app.rig.own = f.points; app.wide = f.lens || 40; if (w.folk) app.rig.folk = [...w.folk.men, ...(w.teams ? w.teams.teams.flatMap(q => [q.horse, q.tail]) : [])]
+  const { ground, ...rest } = w; Object.assign(app, rest); if (app.rig) app.rig.settle(w.land, ground); else { app.rig = new Rig(camera, w.land, ground); app.rig.still = CALM; app.rig.zoomed = () => app.lens() } const f = look(w.year); app.rig.own = f.points; app.wide = f.lens || 40
   if (app.choice) { app.choice.renew(); app.nebo.renew(); app.chas.renew() } else { app.choice = new Choice(app); app.nebo = new Nebo(app); app.chas = new Chas(app); app.chas.step(0) } const had = app.veil?.meshes.length; app.story = QUESTIONS[w.year]?.make(app) || null; for (const q of app.veil?.meshes.slice(had) || []) app.scene.add(q)
   app.answered = false; document.title = `Деревня N: ${look(w.year).title}`
 }
@@ -103,7 +104,7 @@ app.turn = async (year, ready = () => true, apart = false) => {
 
 async function boot () {
   const show = SHOT ? () => {} : progress(); watch((__SIZES__[YEAR] || 14e6) + (PEOPLE[YEAR] ? __LYUDI__[YEAR] : 0) + (LIFE[YEAR] ? __ZVERI__ : 0), show); await app.load(YEAR); show(1); watch(1, () => {}); if (!SHOT) await new Promise(a => setTimeout(a, 60))
-  enter(await raise(YEAR)); app.leap = new Perehod(app); app.kino = new Kino(app); app.page = new Page(app); app.rig.jump(PLACE); if (!PLAIN) app.lens(app.wide); app.resize(); addEventListener('resize', () => { app.resize(); app.entry?.resize() })
+  enter(await raise(YEAR)); app.leap = new Perehod(app); app.kino = new Kino(app); app.page = new Page(app); app.kadry = new Kadry(app); app.rig.jump(PLACE); if (!PLAIN) app.lens(app.wide); app.resize(); addEventListener('resize', () => { app.resize(); app.entry?.resize() })
   // год в небе: только при обычном входе. Со ссылки на точку обзора или сразу на вопрос его нет
   if (FIRST) { await Promise.all([font(), hand()]); app.start = new Nachalo(app) } else if (PLAIN) { await font(); app.entry = new Entry(app, LINE, face.cream, !app.calm && app.kino.has()) }
   app.view.warm(); app.draw(); if (broken) throw new Error(broken)
@@ -113,7 +114,7 @@ const FALL = new T.Vector3(0.55, -1.25, 0.3)      // куда и как быст
 // шаг времени: камера, вопрос года и то, что за ним следует
 // что сейчас идёт само и ждёт только «дальше» или «Пропустить»: начало или живая страница
 app.playing = () => app.start?.on ? app.start : app.page.busy ? app.page : null
-app.stage = () => {}; app.chose = key => { remember(app.year, key); app.chant?.('out', app.year === 1898 ? 3 : 1) }; app.tick = dt => { for (const f of breaths.splice(0)) f(); PAGE.uEdge.value += ((app.leap.on || app.nebo.on || app.kino.on ? 0 : 1) - PAGE.uEdge.value) * (1 - Math.exp(-dt * 3)); U.uDrop.value.addScaledVector(app.wind || FALL, app.wind ? dt : dt * (1 - 0.62 * Math.min(U.uPetal.value, 1))); if (app.entry && !app.entry.step(dt)) app.entry = null; if (app.leap.on) { app.leap.move(dt); app.chas.step(dt); return } if (app.start?.on) app.start.move(dt); else if (app.kino.on) app.kino.move(dt); else if (app.page.on) app.page.move(dt); else if (app.nebo.on) app.nebo.move(dt); else { app.chas.sway(dt); app.rig.update(dt); app.ease(dt) } app.nebo.step(dt); app.chas.step(dt); app.leap.step(dt); app.story?.step(dt); app.choice.step(dt) }
+app.stage = () => {}; app.chose = key => { remember(app.year, key); app.chant?.('out', app.year === 1898 ? 3 : 1) }; app.tick = dt => { for (const f of breaths.splice(0)) f(); PAGE.uEdge.value += ((app.leap.on || app.nebo.on || app.kino.on ? 0 : 1) - PAGE.uEdge.value) * (1 - Math.exp(-dt * 3)); U.uDrop.value.addScaledVector(app.wind || FALL, app.wind ? dt : dt * (1 - 0.62 * Math.min(U.uPetal.value, 1))); if (app.entry && !app.entry.step(dt)) app.entry = null; app.kadry.move(dt); if (app.leap.on || app.start?.on || app.kino.on || app.page.on || app.nebo.on) { app.rig.rest(dt); app.kadry.leave() } if (app.leap.on) { app.leap.move(dt); app.chas.step(dt); return } if (app.start?.on) app.start.move(dt); else if (app.kino.on) app.kino.move(dt); else if (app.page.on) app.page.move(dt); else if (app.nebo.on) app.nebo.move(dt); else { app.rig.update(dt); app.ease(dt) } app.nebo.step(dt); app.chas.step(dt); app.leap.step(dt); app.story?.step(dt); app.choice.step(dt) }
 const loop = now => {
   const dt = app.meter.tick(now); U.uTime.value += dt;      // часы деревни идут тем же шагом, что и камера: случилась заминка, все постояли, а не прыгнули вперёд
   if (app.fly) app.fly(); else app.tick(dt)

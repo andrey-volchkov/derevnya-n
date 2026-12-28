@@ -1,5 +1,6 @@
 // Что шевелит ветер: бельё на верёвках, половики на плетнях, крылья мельниц. Где что висит и какие мельницы крутятся: LIFE в melochi.js, по годам.
 import { T, U, V, lin, mat, mirror, rng, still } from './core.js'
+import { own } from './ruka.js'
 
 const TO = 'out vec3 vP, vN, vC; out vec2 vU; out float vA, vK; '
 // ткань: верх держится на верёвке, низ ходит. aN.w где порыв, position.w насколько точка свободна
@@ -44,21 +45,21 @@ const THINGS = {
 }
 
 // ---------------------------------------------------------------- крылья мельниц
-const SAIL_V = TO + /* glsl */`uniform vec3 uHub, uAxis; uniform vec4 uBody; uniform float uTurn; in vec4 position, aN, aC; in vec2 aU; vec3 spin(vec3 d) { float c = cos(uTurn), s = sin(uTurn); return d * c + cross(uAxis, d) * s + uAxis * dot(uAxis, d) * (1. - c); }
-void main() { vP = uHub + spin(position.xyz * uBody.w + uBody.xyz - uHub); vN = spin(aN.xyz); vC = toLin(aC.rgb); vA = aC.a; vU = aU * .002; vK = position.w * 32.767; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`
-
 /** вынуть из готовой постройки грани, у которых все точки подходят под test(x, y, z) в метрах мира. Их номера возвращаются, в самой постройке (и в её списках для дали) они схлопываются в точку */
 export function cut (g, { at, solid: { half, mid, n } }, test) {
   const p = g.attributes.position; const ix = g.index.array; const hit = new Uint8Array(p.count); for (let i = 0; i < p.count; i++) hit[i] = test(p.getX(i) * half + mid[0] + at[0], p.getY(i) * half + mid[1] + at[1], p.getZ(i) * half + mid[2] + at[2]) ? 1 : 0
   const out = []; for (let k = 0; k < ix.length; k += 3) if (hit[ix[k]] && hit[ix[k + 1]] && hit[ix[k + 2]]) { if (k < n[0] * 3) out.push(ix[k], ix[k + 1], ix[k + 2]); ix[k] = ix[k + 1] = ix[k + 2] = 0 } return out }
 
-/** крылья одной мельницы. at, face, size: как она стоит (из карты), turns: оборотов в минуту */
+// где у мельницы (prep/veshchi.py, melnitsa) конец вала: вперёд и вверх, метры самой вещи; насколько вал задран
+const HUB = [2.96, 7.53]; const TILT = 0.085
+const WING_V = 'uniform mat3 uTurn; in vec4 position, aN, aC; in vec2 aU; out vec3 vP, vN, vC; out vec2 vU; out float vA, vK; void main() { vec4 w = modelMatrix * vec4(position.xyz, 1.); vP = w.xyz; vN = normalize(uTurn * aN.xyz); vC = toLin(aC.rgb); vA = aC.a; vU = aU * .002; vK = position.w * 32.767; gl_Position = projectionMatrix * viewMatrix * w; }'
+/** крылья одной мельницы: вещь krylya на конце вала, мазки едут за ней. m: как стоит сама мельница (stand в veshchi.js), turns: оборотов в минуту, start: с какого угла */
 export class Sails {
-  constructor (g, o, { at: [x, y], face, size = 1, turns = 5 }, land, frag) {
-    const c = Math.cos(face); const s = Math.sin(face); const y0 = land.height(x, -y); const local = (X, Y, Z) => { const e = (X - x) / size; const n = (-Z - y) / size; return [e * c + n * s, -e * s + n * c, (Y - y0) / size] }      // поперёк, вглубь, вверх
-    const ids = cut(g, o, (X, Y, Z) => { const [, v, h] = local(X, Y, Z); return v < -2.78 && v > -3.08 && h > 1.2 }); this.n = ids.length / 3; if (!this.n) { console.warn('Не нашлись крылья мельницы', o.id); return }
-    const q = new T.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) q.setAttribute(k, a); q.setIndex(ids); this.u = { uHub: { value: V(x + s * 2.95 * size, y0 + 7.35 * size, -(y - c * 2.95 * size)) }, uAxis: { value: V(s, 0, c) }, uBody: { value: new T.Vector4(...o.solid.mid.map((v, i) => v + o.at[i]), o.solid.half) }, uTurn: { value: 0 } }; this.pace = turns / 60 * Math.PI * 2
-    q.boundingSphere = new T.Sphere(this.u.uHub.value.clone(), 6.6 * size); this.main = still(q, mat(SAIL_V, frag, { uniforms: this.u }), 10); this.main.frustumCulled = true; this.glass = still(q, mirror(SAIL_V, frag, { uniforms: this.u }), 10) }
+  constructor (pk, m, { turns = 5, start = 0 }, frag) {
+    const I = pk.head.veshchi.krylya; const g = new T.BufferGeometry(); for (const [a, k] of [['position', 'p'], ['aN', 'n'], ['aC', 'c'], ['aU', 'u']]) g.setAttribute(a, pk.at(`krylya.${k}`)); g.setIndex(pk.at('krylya.i')); g.setDrawRange(0, I.n[0] * 3)
+    this.pace = turns / 60 * Math.PI * 2; this.start = start; this.at = new T.Matrix4(); this.base = m.clone().multiply(new T.Matrix4().makeTranslation(HUB[0], HUB[1], 0)).multiply(new T.Matrix4().makeRotationZ(TILT)); this.r = new T.Matrix4(); this.n3 = new T.Matrix3(); this.size = new T.Vector3(I.half, I.half, I.half); const u = { uniforms: { uTurn: { value: this.n3 } } }
+    this.main = still(g, mat(WING_V, frag, u), 10); this.glass = still(g, mirror(WING_V, frag, u), 10); this.hand = own(pk, 'krylya', this.at, true); this.turn(0)
+  }
   // ветер неровный: крылья то чуть быстрее, то чуть медленнее, но никогда не назад
-  turn (t) { if (this.u) this.u.uTurn.value = (this.pace * (t + 1.6 * Math.sin(t * 0.21) + 0.7 * Math.sin(t * 0.47))) % (Math.PI * 2) }
+  turn (t) { this.at.copy(this.base).multiply(this.r.makeRotationX(this.start + this.pace * (t + 1.6 * Math.sin(t * 0.21) + 0.7 * Math.sin(t * 0.47)) % (Math.PI * 2))); this.n3.setFromMatrix4(this.at); for (const m of [this.main, this.glass]) { m.matrix.copy(this.at).scale(this.size); m.matrixWorldNeedsUpdate = true } }
 }

@@ -40,8 +40,7 @@ export class Chem {
   // ---------------------------------------------------------------- время рассказа. Начали заново: всё, что ждало, забыто
   wait (left) { return new Promise(done => this.timers.push({ left, done })) }
   up ([p, t]) { const h = ([x, y, z]) => [x, y, Math.max(this.app.land.height(x, -y), this.app.land.water) + z]; return [h(p), h(t)] }      // высоты у видов от земли
-  fly (view, long) { if (!this.own) this.app.rig.fly(...this.up(view), { calm: this.app.calm, long }) }
-  touched () { this.own = true; this.app.nebo.hurry() }
+  fly (view, long) { this.app.rig.fly(...this.up(view), { calm: this.app.calm, long }) }
 
   put (m, o, q) { if (!q) { m.gone = true; return } this.led.put(m, { at: q.at, az: q.az, walk: 'idti', stand: q.stand || o.act, lift: q.lift }) }
   /** улица: кто ходит, на странице не виден */
@@ -50,14 +49,14 @@ export class Chem {
   reset () {
     // школа, если её открыли в 1861-м, для камеры такая же стена, как и любая изба
     const { rig, view } = this.app; const box = standing(1873).includes('школа/изба') && Object.values(view.later || {})[0]; rig?.extra(box ? [box.slice(1)] : [])
-    this.app.page?.tidy(); this.timers = []; this.state = 'сход'; this.own = false; this.answer = null; this.street(true)
+    this.app.page?.tidy(); this.timers = []; this.state = 'сход'; this.answer = null; this.street(true)
     this.group.forEach((m, i) => this.put(m, GROUP[i], { at: [AT[0] + GROUP[i].at[0], AT[1] + GROUP[i].at[1]], az: GROUP[i].az })); for (const m of this.later) m.gone = true
   }
 
   /** shown: подводку уже показал фильм года (filmy.js) */
   async begin (again = false, shown = false) {
     const { choice, stage, nebo, page } = this.app; choice.close(true); choice.say(''); stage('ask'); page.prepare().catch(e => console.error(e))
-    if (this.answer) { again = true; this.own = false; this.state = 'назад'; await nebo.go({ to: this.up(over()), swap: [() => this.reset()], evening: 0, pace: 1.35 }).seen; choice.wait(AT, 7) } else {
+    if (this.answer) { again = true; this.state = 'назад'; await nebo.go({ to: this.up(over()), swap: [() => this.reset()], evening: 0, pace: 1.35 }).seen; choice.wait(AT, 7) } else {
       nebo.evening = 0; this.reset(); choice.wait(AT, 7)
       if (!again && !shown) { choice.say('Извоз забрала чугунка, а земли на всех не хватает'); this.fly(NEAR); await this.wait(this.app.calm ? 3.5 : 6.4); choice.say('Сошлись на меже решать, чем жить дальше'); await this.wait(this.app.calm ? 3 : 4.4) }
     }
@@ -69,7 +68,7 @@ export class Chem {
   turnTo (key) { this.group.forEach((m, i) => { const at = [m.pos.x, -m.pos.z]; this.led.look(m, key ? azimuth(at, ANSWERS[key].at) + (i % 3 - 1) * 7 : GROUP[i].az, 0.08 + (i * 3 % 7) * 0.10) }) }
 
   async go (key, own) {
-    const { choice, stage, nebo } = this.app; const a = this.answer = ANSWERS[key]; this.own = false; this.state = 'ответ'; choice.wait(null); choice.say(''); await this.wait(0.45); choice.close(); this.state = 'небо'
+    const { choice, stage, nebo } = this.app; const a = this.answer = ANSWERS[key]; this.state = 'ответ'; choice.wait(null); choice.say(''); await this.wait(0.45); choice.close(); this.state = 'небо'
     if (await this.app.page.tell(this, key, { jobs: this.settle(key), view: this.up(a.view), ear: a.ear })) { this.state = 'готово'; await this.wait(2.5); stage('after', 'А если иначе?'); return }
     const way = nebo.go({ to: this.up(a.view), ear: a.ear, evening: 1, swap: this.settle(key) }); await way.seen; this.state = 'готово'; choice.say(a.line); await way.done; await this.wait(7); stage('after', 'А если иначе?')
   }
