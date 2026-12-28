@@ -35,7 +35,15 @@ export const SOLID_F = '\n#ifdef HOLE\nuniform vec4 uHole, uHoleN;\n#endif\nin v
   float near = uFine * (1. - smoothstep(26., 80., length(E)));
   // вблизи у дерева видны волокна, трещины и сучки, у соломы под крышей стебли
   if (near > .01 && (m == 1 || m == 6)) { float f = near * (m == 1 ? 1. : .45); vec3 t = texture(uDaub, vU * vec2(.21, 1.7)).rgb; a *= 1. + f * ((t.r - .5) * .60 + (t.b - .5) * .30); a *= 1. - f * (.45 * smoothstep(.70, .88, vn(vU * vec2(1.3, 42.))) + .40 * smoothstep(.84, .94, vn(vU * vec2(3.1, 11.) + 17.))); }
+  if (m == 3) a = mix(a, vec3(.26, .20, .125), .62);      // под верхними снопами видны нижние, а не чёрная дыра
   if (near > .01 && m == 3) a *= 1. + near * (vn(vec2((q.x + q.y * .2) * 26., q.y * 2.)) - .5) * .7;
+  // торец бревна: серый от дождей, кольца, трещины от середины, по краю тёмная кора. vU здесь метры от сердцевины, поэтому и гранёное бревно выглядит круглым
+  if (m == 2) {
+    float r = length(vU), old = vn(vP.xz * 1.9 + vP.y * 2.7), w = atan(vU.y, vU.x), turn = vn(vec2(w * 1.4 + old * 9., old * 7.)); a = mix(vec3(.235, .195, .155), vec3(.36, .285, .20), old) * (.86 + .3 * k.r);
+    a *= 1. - near * .30 * smoothstep(.1, .9, sin((r + turn * .012) * 390.)) * smoothstep(.012, .03, r); a *= 1. - .55 * near * smoothstep(.80, .93, vn(vec2(w * 3.2 + old * 40., r * 5.))) * smoothstep(.012, .05, r); a *= 1. - .62 * smoothstep(.088, .110, r + (turn - .5) * .014);
+  }
+  // крашеное дерево: краска выгорела и облезла, кое-где видно серую доску
+  if (near > .01 && m == 6) { float peel = vn(vU * vec2(5., 38.)) * .6 + k.g * .55; a = mix(a, vec3(dot(a, vec3(.33))), .22) * (.80 + .4 * k.r); a = mix(a, vec3(.27, .24, .20), near * .75 * smoothstep(.70, .84, peel)); }
   // снег лежит на всём, что смотрит вверх и открыто небу
   float sn = uSnow > .001 && m != 4 && m != 8 ? sat(uSnow * 1.6 - k.b * .6) * smoothstep(.40, .62, n.y + (k.g - .5) * .3) * smoothstep(.22, .50, vA + (k.b - .5) * .25) : 0.; a = mix(a, SNOW * (.95 + .1 * k.r), sn); n = normalize(mix(n, vec3(0., 1., 0.), sn * .5));
   float vis = sunSoft(vP + n * .12, .07) * cloud(vP.xz); vec3 c = paint(a, n, vis, mix(.45, 1., vA), mix(vec2(.5), k.rb, .85 - .4 * sn), vP);
