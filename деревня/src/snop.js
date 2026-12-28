@@ -101,7 +101,7 @@ export class Snop {
   heard () { if (this.app.choice.on && this.state === 'сноп') this.chant() }
   song (k) { this.sings = k; this.tune() }
   fadeSong () { this.sings = 0.35; this.tune() }
-  tune () { const s = this.app.zvuk?.list.find(q => q.id === 'pesnya'); if (!s) return; if (!this.score) { this.score = s; this.loud = s.gainTo; s.at = [[...AT]]; s.spot = null; s.next = Math.min(s.next, this.app.zvuk.ctx.currentTime + 0.5); s.went = true; s.wait = [3, 7] } s.gainTo = this.loud * this.sings; const { nebo } = this.app; const k = nebo.on && this.state === 'небо' ? smooth(0.8, 7, nebo.t) : this.there ? 1 : 0; const to = this.answer?.homes[0] || AT; for (const i of [0, 1]) s.at[0][i] = AT[i] + (to[i] - AT[i]) * k }
+  tune () { const s = this.app.zvuk?.list.find(q => q.id === 'pesnya'); if (!s) return; if (!this.score) { this.score = s; this.loud = s.gainTo; s.at = [[...AT]]; s.spot = null; s.next = Math.min(s.next, this.app.zvuk.ctx.currentTime + 0.5); s.went = true; s.wait = [3, 7] } s.gainTo = this.app.tune?.now?.p.where ? 0 : this.loud * this.sings;      /* играет музыка зрителя: в поле молчат */ const { nebo } = this.app; const k = nebo.on && this.state === 'небо' ? smooth(0.8, 7, nebo.t) : this.there ? 1 : 0; const to = this.answer?.homes[0] || AT; for (const i of [0, 1]) s.at[0][i] = AT[i] + (to[i] - AT[i]) * k }
 
   // ---------------------------------------------------------------- каждый кадр
   /** последняя полоса сжата. Разом и только на смене плана: пока рожь ложилась на глазах, было видно, как она пропадает рывками */

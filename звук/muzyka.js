@@ -1,27 +1,48 @@
-// Музыка между годами: у каждой пары лет свой кусок одной записи. Сами записи на сайте и в репозитории не лежат.
-// Их выбирает зритель кнопкой «Моя музыка», хранит их только его браузер (IndexedDB) и никуда не отправляет. Записи нет: переход идёт без музыки.
+// Музыка между годами и внутри лет: у каждого места свой кусок записи. Сами записи на сайте и в репозитории не лежат.
+// Их выбирает зритель кнопкой «Моя музыка», хранит их только его браузер (IndexedDB) и никуда не отправляет. Записи нет: место идёт без музыки.
 //   const m = new Muzyka(); await m.open()
-//   await m.add(files)                         // { took: ['1800-1812'], unknown: ['имя.mp3'] }
+//   await m.add(files)                         // { took: ['metel'], unknown: ['имя.mp3'] }, took: ключи из RECORDS
 //   m.play('1800-1812', ctx, 1)                // в начале перехода; ctx общий со звуком деревни, 1 это громкость
 //   m.down()                                   // камера пошла вниз: музыка отступает, под ней проступают звуки года
 //   m.out(5)                                   // зритель в деревне: стихла за 5 секунд
-//   m.show('1800-1812', ctx, 1)                // послушать кусок отдельно от перехода
+//   m.show('1800-1812', ctx, 1)                // послушать кусок отдельно от перехода, без тишины перед ним
+//   m.at()                                     // которая секунда куска идёт сейчас, null: ничего не играет
 
-// from, to: секунды записи. gain: во сколько раз громче. in: за сколько секунд нарастает. down: до какой доли стихает на спуске и за сколько секунд
-// far: 0 рядом, 1 издалека (без верха, с отзвуком). words: по каким словам в имени файла узнаём запись, long: её длина. ride: громкость и даль меняются по ходу песни, [секунда записи, громкость, far], тогда gain, in и down не нужны. wait: столько секунд перехода проходит до первого слова, from стоит на столько же раньше. mark: пауза между строками, на неё переход ставит свой звук. tail: за сколько секунд стихает в конце куска, обычно 2.5
-// Совпали имя и длина: точно она, лишний файл с похожим именем её не затрёт. Имя другое: узнаём по длине до долей секунды
+// Файлы зрителя. Один файл служит нескольким местам. Секунды кусков сняты с этих самых файлов, поэтому другая запись той же вещи не подходит: узнаём по имени и длине вместе, а с чужим именем по длине до долей секунды
+export const RECORDS = {
+  rassvet: { name: 'Мусоргский, «Рассвет на Москве-реке»', words: ['мусоргск', 'рассвет на моск'], long: 399.45 },
+  bogorodice: { name: 'Рахманинов, «Богородице Дево, радуйся»', words: ['богородиц'], long: 139.6 },
+  grezy: { name: 'Чайковский, симфония «Зимние грёзы»', words: ['грез', 'winter dreams'], long: 2493.52 },
+  metel: { name: 'Свиридов, «Метель»', words: ['метел'], long: 1773.7 },
+  koncert: { name: 'Рахманинов, Концерт № 2', words: ['concerto no', 'концерт'], long: 2078.65 },
+  borodin: { name: 'Бородин, «Ноктюрн»', words: ['borodin', 'бородин', 'notturno', 'ноктюрн'], long: 440.04 },
+  kalinnikov: { name: 'Калинников, Симфония № 1, часть 2', words: ['калинников', 'kalinnikov'], long: 389.26 },
+  horovod: { name: 'Хороводная плясовая', words: ['хороводн'], long: 205.38 }
+}
+
+// rec: из какого файла. from, to: секунды записи. gain: во сколько раз громче. in: за сколько секунд нарастает. down: до какой доли стихает на спуске и за сколько секунд
+// far: 0 рядом (обычно), 1 издалека (без верха, с отзвуком). tail: за сколько секунд стихает в конце куска, обычно 2.5
+// Дальше секунды считаются от начала куска, вместе с lag. lag: столько тишины перед первой нотой. ride: громкость меняется по ходу, [секунда, громкость], тогда gain и in не нужны, а down это доля от неё. mark: сюда переход ставит свой звук
+// jump: [откуда, куда], секунды записи: доиграли до первой, продолжаем со второй. Место для шва выбирать в паузе и сводить к нему ride до нуля
 export const PIECES = {
-  '1800-1812': { name: 'Бортнянский, «Херувимская песнь № 7»', from: 9.8, to: 35.6, gain: 1.3, in: 0.4, down: [0.4, 5], far: 0, words: ['херувимск', 'бортнянск'], long: 283.8 },
-  '1812-1837': { name: '«Не шуми ты, мати зелёная дубравушка»', from: 4, to: 40.8, gain: 0.6, in: 2, down: [0.6, 5], far: 0.55, words: ['дубрав', 'не шуми'], long: 166.6 },
-  '1837-1861': { name: 'Лирический романс', from: 9.3, to: 49, gain: 0.8, in: 1.2, down: [0.7, 6], far: 0, words: ['романс'], long: 210.8 },
-  // едет издалека вместе с бричкой, на гудке выходит вперёд и держится над поездом, поёт под годом в небе и кончает строку сама, когда камера уже в деревне: минута целиком
-  '1861-1873': { name: '«Рассказ ямщика»', from: 40.3, wait: 3.2, mark: 65.5, to: 104.3, tail: 0.5, far: 0.7, ride: [[43.4, 0, 0.7], [43.7, 0.4, 0.7], [65.3, 0.4, 0.7], [66.6, 0.62, 0.35], [69.5, 0.62, 0.3], [71, 0.85, 0.3], [76, 0.85, 0.25], [78.4, 1.15, 0.2], [90, 1.15, 0.35]], words: ['ямщик'], long: 347.6 },
-  '1873-1886': { name: 'Чайковский, «Октябрь. Осенняя песнь»', from: 2.3, to: 38, gain: 5, in: 0.3, down: [0.6, 5], far: 0.6, words: ['октябр', 'осенн', 'чайковск'], long: 285.7 },
-  '1886-1898': { name: 'Южнорусский плясовой наигрыш', from: 3.66, to: 34, gain: 0.95, in: 0, down: [0.6, 6], far: 0, words: ['плясовой наигрыш'], long: 381.1 },
+  // тихая половина молитвы, вершина хора над пушками, спуск на последних словах
+  '1800-1812': { rec: 'bogorodice', name: 'Рахманинов, «Богородице Дево, радуйся»', from: 68.6, to: 112, gain: 0.62, in: 0.8, down: [0.8, 6] },
+  '1812-1837': { rec: 'metel', name: 'Свиридов, «Метель», «Романс»', from: 658.5, to: 706, gain: 6.5, in: 0.6, down: [0.7, 6] },
+  // осень со скрипкой до снега, в метели пауза, с садом вступает весна с флейтой
+  '1837-1861': { rec: 'metel', name: 'Свиридов, «Метель», «Весна и осень»', from: 544.6, jump: [565.5, 473.8], to: 508, ride: [[0, 0], [1, 6.5], [18, 6.5], [20.9, 0], [21.2, 0], [23, 3.4], [34, 3], [44, 2.4]], down: [0.8, 6] },
+  // рояль бьёт колоколом, пока едем и садимся в траву. На 27,2 прямо перед нами паровоз, и вступает весь оркестр. Гудок ложится на последний удар перед ним. Тема кончает фразу, когда камера уже в деревне
+  '1861-1873': { rec: 'koncert', name: 'Рахманинов, Концерт № 2, часть 1', from: 0, to: 72, lag: 1.8, mark: 25.2, ride: [[0, 3.4], [12, 2.6], [22, 1.4], [27, 0.9], [44, 0.9], [52, 0.75], [64, 0.75], [68, 1]] },
+  '1873-1886': { rec: 'borodin', name: 'Бородин, «Ноктюрн»', from: 2, to: 55, gain: 1.6, in: 0.3, down: [0.75, 4] },
+  '1886-1898': { rec: 'kalinnikov', name: 'Калинников, Симфония № 1, часть 2', from: 4.4, to: 36, ride: [[0, 6.5], [4.5, 6.5], [5.5, 3]], down: [0.8, 5] },
   // не переходы, а места внутри года. where: где звучит, этой строкой их и показывать в списке
-  nachalo: { where: 'Рассвет в начале, 1800 год', name: '«Ты взойди, ясное солнышко»', from: 1.7, to: 58.4, gain: 0.55, in: 0.3, down: [0.45, 10], far: 0, words: ['взойди'], long: 335.6 },
-  snop: { where: 'Вопрос про последний сноп, 1898 год', name: '«Ой, то не вечер»', from: 213.2, to: 265, gain: 0.55, in: 0.8, down: [0.4, 4], far: 0.6, words: ['не вечер'], long: 265.8 },
-  plennye: { where: 'Двенадцать отставших у дороги, 1812 год', name: '«Не для меня»', from: 5.9, to: 26.4, gain: 0.42, in: 0.2, down: [0.55, 5], far: 0, words: ['не для меня'], long: 190.1 }
+  nachalo: { rec: 'rassvet', where: 'Рассвет в начале, 1800 год', name: 'Мусоргский, «Рассвет на Москве-реке»', from: 19.2, to: 81, gain: 1, in: 0.3, down: [0.45, 10] },
+  plennye: { rec: 'grezy', where: 'Двенадцать отставших у дороги, 1812 год', name: 'Чайковский, «Зимние грёзы», часть 2', from: 764, to: 812, gain: 4, in: 1, down: [0.55, 5] },
+  parad: { rec: 'metel', where: 'Ждут наследника у дороги, 1837 год', name: 'Свиридов, «Метель», «Военный марш»', from: 1106.9, to: 1150, gain: 0.8, in: 0, down: [0.5, 3] },
+  'posle-1861': { rec: 'metel', where: 'После ответа, 1861 год', name: 'Свиридов, «Метель», «Пастораль»', from: 977.6, to: 1103, ride: [[0, 0], [1.5, 3], [45, 2.2], [66, 1.3], [92, 1.2], [96, 2.2], [125, 2.2]] },
+  'posle-1873': { rec: 'metel', where: 'После ответа, 1873 год', name: 'Свиридов, «Метель», «Тройка»', from: 20.6, to: 118, ride: [[0, 0], [1.5, 6], [8, 4], [66, 3.4], [76, 1.8], [90, 1.4]] },
+  // светло и беззаботно: с середины фильма до ответа
+  snop: { rec: 'metel', where: 'Август и последний сноп, 1898 год', name: 'Свиридов, «Метель», «Вальс»', from: 187.4, to: 449, ride: [[0, 1], [104, 1], [107, 2.8], [151, 2.8], [152.6, 1], [262, 1]], down: [0.45, 5] },
+  'posle-1898': { rec: 'horovod', where: 'Хоровод вечером, 1898 год', name: 'Хороводная плясовая', from: 4.6, to: 203, gain: 0.24, in: 3, far: 0.55 }
 }
 
 const plain = s => s.normalize('NFC').toLowerCase().replaceAll('ё', 'е').replace(/[_\s]+/g, ' ')
@@ -31,52 +52,57 @@ const length = file => new Promise(yes => { const a = new Audio(); const url = U
 // бывает, что внутри файла .mp3 лежит m4a: говорим браузеру правду, иначе он может его не открыть
 const honest = async f => { const head = new TextDecoder('latin1').decode(await f.slice(4, 8).arrayBuffer()); return head === 'ftyp' ? new File([f], f.name, { type: 'audio/mp4' }) : f }
 
-// насколько файл похож на запись этого перехода: 3 имя и длина, 2 только имя, 1 только длина, 0 не она
-const rate = (key, name, long) => { const p = PIECES[key]; const n = p.words.some(w => plain(name).includes(w)); const d = Math.abs(p.long - long); return !(long > p.from + 5) ? 0 : n ? (d < 1.2 ? 3 : 2) : d < 0.4 ? 1 : 0 }
+// тот ли это файл: 2 имя и длина, 1 только длина, 0 не он
+const rate = (id, name, long) => { const r = RECORDS[id]; const d = Math.abs(r.long - long); return d < 1.2 && r.words.some(w => plain(name).includes(w)) ? 2 : d < 0.4 ? 1 : 0 }
 
-// громкость и даль на этой секунде записи
-const ride = (points, sec) => { const i = points.findIndex(q => q[0] > sec); if (i < 1) return points.at(i).slice(1); const [a, b] = [points[i - 1], points[i]]; const k = (sec - a[0]) / (b[0] - a[0]); return [1, 2].map(j => a[j] + (b[j] - a[j]) * k) }
+// громкость на этой секунде куска
+const ride = (points, sec) => { const i = points.findIndex(q => q[0] > sec); if (i < 1) return points.at(i)[1]; const [a, b] = [points[i - 1], points[i]]; return a[1] + (b[1] - a[1]) * (sec - a[0]) / (b[0] - a[0]) }
+const span = p => (p.lag || 0) + (p.jump ? p.jump[0] - p.from + p.to - p.jump[1] : p.to - p.from)
 const dull = far => 18000 * (1700 / 18000) ** far
 
 export class Muzyka {
-  constructor () { this.files = {}; this.set = {}; this.now = null; document.addEventListener('visibilitychange', () => { const el = this.now?.el; if (!el) return; if (document.hidden) el.pause(); else el.play().catch(() => {}) }) }
+  constructor () { this.files = {}; this.set = {}; this.now = null; document.addEventListener('visibilitychange', () => { const el = this.now?.el; if (!el) return; if (document.hidden) el.pause(); else if (!(this.now.lag > 0)) el.play().catch(() => {}) }) }
 
   // ---- записи в браузере
-  async open () { const r = indexedDB.open('derevnya-muzyka', 1); r.onupgradeneeded = () => r.result.createObjectStore('zapisi'); this.db = await done(r); const s = this.store(); const [keys, all] = await Promise.all([done(s.getAllKeys()), done(s.getAll())]); this.rates = {}; await Promise.all(keys.map(async (k, i) => { if (!PIECES[k]) return; const v = rate(k, all[i].name, await length(all[i])); if (v) { this.files[k] = all[i]; this.rates[k] = v } })) }
+  async open () { const r = indexedDB.open('derevnya-muzyka', 1); r.onupgradeneeded = () => r.result.createObjectStore('zapisi'); this.db = await done(r); const s = this.store(); const [keys, all] = await Promise.all([done(s.getAllKeys()), done(s.getAll())]); keys.forEach((k, i) => { if (RECORDS[k]) this.files[k] = all[i] }) }      // под другими ключами лежат записи прежнего списка, их не трогаем: уберёт clear
   store (mode = 'readonly') { return this.db.transaction('zapisi', mode).objectStore('zapisi') }
-  has (key) { return !!this.files[key] }
+  has (key) { return !!this.files[PIECES[key]?.rec] }
   async add (files) {
     const took = []; const unknown = []; navigator.storage?.persist?.().catch(() => {})
     for (const raw of files) {
       const f = await honest(raw)
-      const long = await length(f); let key = null; let v = 0; for (const k of Object.keys(PIECES)) { const q = rate(k, f.name, long); if (q > v) { v = q; key = k } }
-      if (!key || v < (this.rates[key] || 0)) { unknown.push(f.name); continue }
-      await done(this.store('readwrite').put(f, key)); this.files[key] = f; this.rates[key] = v; this.drop(key); if (!took.includes(key)) took.push(key)
+      const long = await length(f); const [id, v] = Object.keys(RECORDS).map(k => [k, rate(k, f.name, long)]).sort((a, b) => b[1] - a[1])[0]
+      if (!v) { unknown.push(f.name); continue }
+      await done(this.store('readwrite').put(f, id)); this.files[id] = f; for (const k in PIECES) if (PIECES[k].rec === id) this.drop(k); if (!took.includes(id)) took.push(id)
     }
     return { took, unknown }
   }
-  async clear () { this.out(0.2); await done(this.store('readwrite').clear()); for (const k of Object.keys(this.set)) this.drop(k); this.files = {}; this.rates = {} }
+  async clear () { this.out(0.2); await done(this.store('readwrite').clear()); for (const k of Object.keys(this.set)) this.drop(k); this.files = {} }
   drop (key) { const el = this.set[key]; delete this.set[key]; if (el && el !== this.now?.el) { el.removeAttribute('src'); URL.revokeObjectURL(el.url) } }
 
   // запись ставим на нужное место заранее, чтобы она вступила без задержки
-  prepare (key) { if (!this.has(key)) return null; if (this.set[key]) return this.set[key]; const el = this.set[key] = new Audio(); el.preload = 'auto'; el.url = el.src = URL.createObjectURL(this.files[key]); el.currentTime = PIECES[key].from; return el }
+  prepare (key) { if (!this.has(key)) return null; if (this.set[key]) return this.set[key]; const el = this.set[key] = new Audio(); el.preload = 'auto'; el.url = el.src = URL.createObjectURL(this.files[PIECES[key].rec]); el.currentTime = PIECES[key].from; return el }
 
   // ---- игра
-  play (key, ctx, volume = 1, on = () => {}) {
+  play (key, ctx, volume = 1, on = () => {}, lag = PIECES[key]?.lag || 0) {
     this.out(0.4); const el = this.prepare(key); if (!el || !ctx) return false; const p = PIECES[key]; delete this.set[key]
-    const src = ctx.createMediaElementSource(el); const tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = dull(p.far); const gain = ctx.createGain(); const level = ctx.createGain(); level.gain.value = volume; const guard = ctx.createDynamicsCompressor(); guard.threshold.value = -5; guard.knee.value = 4; guard.ratio.value = 12; guard.attack.value = 0.003
+    const src = ctx.createMediaElementSource(el); const tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = dull(p.far || 0); const gain = ctx.createGain(); const level = ctx.createGain(); level.gain.value = volume; const guard = ctx.createDynamicsCompressor(); guard.threshold.value = -5; guard.knee.value = 4; guard.ratio.value = 12; guard.attack.value = 0.003
     let wet = null; src.connect(tone); tone.connect(gain); if (p.far) { const hall = ctx.createConvolver(); hall.buffer = this.hall(ctx); wet = ctx.createGain(); wet.gain.value = p.far * 0.7; tone.connect(hall); hall.connect(wet); wet.connect(gain) } gain.connect(level); level.connect(guard); guard.connect(ctx.destination)
-    const t = ctx.currentTime; gain.gain.setValueAtTime(p.ride ? ride(p.ride, p.from)[0] : p.in ? 0 : p.gain, t); if (p.in) gain.gain.linearRampToValueAtTime(p.gain, t + p.in)
-    const n = this.now = { key, p, el, ctx, gain, level, guard, on, ends: Infinity }; n.watch = setInterval(() => {
-      const left = p.to - el.currentTime; if (left <= (p.tail ?? 2.5) || el.ended) { this.out(Math.max(0.3, left)); return }
-      if (p.ride) { const [g, far] = ride(p.ride, el.currentTime); const now = ctx.currentTime; gain.gain.setTargetAtTime(g, now, 0.05); tone.frequency.setTargetAtTime(dull(far), now, 0.05); wet.gain.setTargetAtTime(far * 0.7, now, 0.05) }
+    const start = () => el.play().catch(e => { console.warn('Музыка не включилась:', e.message); this.free(n) })
+    const t = ctx.currentTime; gain.gain.setValueAtTime(p.ride ? ride(p.ride, 0) : p.in ? 0 : p.gain, t); if (p.in) gain.gain.linearRampToValueAtTime(p.gain, t + p.in)
+    const n = this.now = { key, p, el, ctx, gain, level, guard, on, ends: Infinity, lag, was: performance.now(), share: 1 }; n.watch = setInterval(() => {
+      const time = performance.now(); const dt = Math.min(1, (time - n.was) / 1000); n.was = time; if (n.lag > 0) { if (document.hidden) return; n.lag -= dt; if (n.lag <= 0) start() }
+      if (p.jump && !n.over && el.currentTime >= p.jump[0]) { n.over = true; el.currentTime = p.jump[1] }
+      const at = this.at(n); const left = span(p) - at; if (left <= (p.tail ?? 2.5) || el.ended) { this.out(Math.max(0.3, left)); return }
+      if (p.ride) { if (n.low) n.share = Math.max(p.down[0], n.share - dt * (1 - p.down[0]) / p.down[1]); gain.gain.setTargetAtTime(ride(p.ride, at) * n.share, ctx.currentTime, 0.05) }
     }, 40)
-    if (Math.abs(el.currentTime - p.from) > 0.05) el.currentTime = p.from; el.play().catch(e => { console.warn('Музыка не включилась:', e.message); this.free(n) }); return true
+    if (Math.abs(el.currentTime - p.from) > 0.05) el.currentTime = p.from; if (!(lag > 0)) start(); return true
   }
-  show (key, ctx, volume, on) { return this.play(key, ctx, volume, on) }
+  show (key, ctx, volume, on) { const yes = this.play(key, ctx, volume, on, 0); if (yes) this.now.trial = true; return yes }
+  at (n = this.now) { if (!n) return null; const { p, el } = n; return n.lag > 0 ? (p.lag || 0) - n.lag : (p.lag || 0) + (n.over ? p.jump[0] - p.from + el.currentTime - p.jump[1] : Math.max(0, el.currentTime - p.from)) }
   setVolume (v) { const n = this.now; if (n) n.level.gain.setTargetAtTime(v, n.ctx.currentTime, 0.05) }
   hold (n) { const g = n.gain.gain; const t = n.ctx.currentTime; const v = g.value; g.cancelScheduledValues(t); g.setValueAtTime(v, t); return t }
-  down () { const n = this.now; if (!n?.p.down || n.ends !== Infinity) return; const t = this.hold(n); n.gain.gain.linearRampToValueAtTime(n.p.gain * n.p.down[0], t + n.p.down[1]) }
+  down () { const n = this.now; if (!n?.p.down || n.ends !== Infinity || n.low) return; n.low = true; if (n.p.ride) return; const t = this.hold(n); n.gain.gain.linearRampToValueAtTime(n.p.gain * n.p.down[0], t + n.p.down[1]) }
   out (sec = 5) { const n = this.now; if (!n) return; this.now = null; n.ends = sec; const t = this.hold(n); n.gain.gain.linearRampToValueAtTime(0, t + sec); clearInterval(n.watch); setTimeout(() => this.free(n), sec * 1000 + 80) }
   free (n) { if (n.free) return; n.free = true; if (this.now === n) this.now = null; clearInterval(n.watch); n.el.pause(); n.guard.disconnect(); n.gain.disconnect(); n.el.removeAttribute('src'); URL.revokeObjectURL(n.el.url); n.on() }
 
