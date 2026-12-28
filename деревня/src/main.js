@@ -6,7 +6,7 @@ import village, { PAGE, SOLID_F } from './village.js'
 import { POINTS, Rig } from './camera.js'
 import { Meter } from './speed.js'
 import { opening, start, progress, fail } from './ui.js'
-import { draft, look } from './years.js'
+import { look } from './years.js'
 import { Entry, font } from './kraska.js'
 import { MOWN, PEOPLE } from './people.js'
 import { things } from './veshchi.js'
@@ -28,11 +28,10 @@ import { Page } from './stranica.js'
 import { Nachalo } from './nachalo.js'
 import { hand } from './chernila.js'
 import { Chas } from './chas.js'
-import { DRAFTS } from './svet.js'
 import { krony } from './krony.js'
 import { bereg, sady } from './bereg.js'
 
-const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const READY = Object.keys(__SIZES__).map(Number); const YEAR = READY.find(y => y === +q.get('god')) || READY[0]; if (q.has('svet')) draft(DRAFTS); const canvas = document.querySelector('#view')
+const q = new URLSearchParams(location.search); const SHOT = q.has('shot'); const READY = Object.keys(__SIZES__).map(Number); const YEAR = READY.find(y => y === +q.get('god')) || READY[0]; const canvas = document.querySelector('#view')
 const PLACE = POINTS[q.get('t')] ? q.get('t') : 'prud'; const face = look(YEAR); const LINE = face.line || 'Деревня N'; const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches
 // фильм открывается с первого года: чёрный экран вместо неба (nachalo.js). Со ссылки на точку обзора или сразу на вопрос его нет
 const ON = q.has('dalshe') || q.has('proba'); const PLAIN = !SHOT && !ON && !q.has('t') && !q.has('vybor'); const FIRST = PLAIN && YEAR === 1800 && !CALM; opening(YEAR, LINE, face.cream, FIRST)
