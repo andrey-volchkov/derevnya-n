@@ -36,7 +36,7 @@ export const SOLID_F = '\n#ifdef HOLE\nuniform vec4 uHole, uHoleN;\n#endif\nin v
   if (near > .01 && (m == 1 || m == 6)) { float f = near * (m == 1 ? 1. : .45); vec3 t = texture(uDaub, vU * vec2(.21, 1.7)).rgb; a *= 1. + f * ((t.r - .5) * .60 + (t.b - .5) * .30); a *= 1. - f * (.45 * smoothstep(.70, .88, vn(vU * vec2(1.3, 42.))) + .40 * smoothstep(.84, .94, vn(vU * vec2(3.1, 11.) + 17.))); }
   if (near > .01 && m == 3) a *= 1. + near * (vn(vec2((q.x + q.y * .2) * 26., q.y * 2.)) - .5) * .7;
   // снег лежит на всём, что смотрит вверх и открыто небу
-  float sn = uSnow > .5 && m != 4 && m != 8 ? smoothstep(.40, .62, n.y + (k.g - .5) * .3) * smoothstep(.22, .50, vA + (k.b - .5) * .25) : 0.; a = mix(a, SNOW * (.95 + .1 * k.r), sn); n = normalize(mix(n, vec3(0., 1., 0.), sn * .5));
+  float sn = uSnow > .001 && m != 4 && m != 8 ? sat(uSnow * 1.6 - k.b * .6) * smoothstep(.40, .62, n.y + (k.g - .5) * .3) * smoothstep(.22, .50, vA + (k.b - .5) * .25) : 0.; a = mix(a, SNOW * (.95 + .1 * k.r), sn); n = normalize(mix(n, vec3(0., 1., 0.), sn * .5));
   float vis = sunSoft(vP + n * .12, .07) * cloud(vP.xz); vec3 c = paint(a, n, vis, mix(.45, 1., vA), mix(vec2(.5), k.rb, .85 - .4 * sn), vP);
   if (near > .01 && m == 4) { vec3 R = reflect(-normalize(E), n); R.y = abs(R.y); c = mix(c, dome(R), near * (.28 + .5 * pow(1. - sat(dot(n, normalize(E))), 3.))); }      // в стёклах вечернее небо
   if (m == 4 && uLamp > .001) c = mix(c, vec3(1., .70, .30) * (.82 + .3 * k.g), uLamp);      // в избах зажгли лучину
@@ -46,7 +46,7 @@ const HERD = 'in vec4 iT; in vec2 iR; vec3 turn(vec3 p) { return vec3(p.x * iR.x
 const FOLK_V = HERD + 'in vec3 position; in vec4 aN, aC; out vec3 vP, vN, vC; out vec2 vU; out float vA, vK; void main() { vP = turn(position) * iT.w + iT.xyz; vN = turn(aN.xyz); vC = toLin(aC.rgb) * 1.25; vA = 1.; vU = vec2(0.); vK = 0.; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }'
 const WOOD_V = HERD + 'in vec3 position; in vec4 aN; in vec2 aA; uniform vec3 uBark; uniform float uBirch; out vec3 vP, vN, vC; out vec2 vU; out float vA, vK; void main() { vP = turn(position) * iT.w + iT.xyz; vN = turn(aN.xyz); vU = vec2(position.y * 1.6, atan(aN.x, aN.z) * .30); vK = 1. - uBirch; float s = step(.62, vn(vec2(position.y * 3.1, atan(aN.x, aN.z) * 1.4))) * uBirch; vC = uBark * (.7 + .6 * aA.x) * (1. - .75 * s); vA = aA.y * .8; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }'
 const CORE_V = HERD + 'in vec3 position; in vec4 aN; uniform vec3 uTone; out vec3 vP, vN, vC; out float vA; void main() { vP = turn(position) * .93 * iT.w + iT.xyz; vN = turn(aN.xyz); vC = uTone; vA = 1.; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }'
-const CORE_F = 'in vec3 vP, vN, vC; in float vA; out vec4 o; void main() {' + CLIP + 'vec3 n = normalize(vN), k = texture(uDaub, vec2(vP.x + vP.z, vP.y) / 6.).rgb; o = vec4(paint(vC, n, sunAt(vP + n * .5) * .55 * cloud(vP.xz), .62, k.rb, vP), 1.); }'
+const CORE_F = 'in vec3 vP, vN, vC; in float vA; out vec4 o;\n#ifdef SHED\nuniform float uShed;\n#endif\nvoid main() {' + CLIP + '\n#ifdef SHED\nif (vn(vec2(vP.x * 1.3 + vP.y, vP.z * 1.3 - vP.y * .7) * 1.7) < uShed * 1.2 - .1) discard;\n#endif\nvec3 n = normalize(vN), k = texture(uDaub, vec2(vP.x + vP.z, vP.y) / 6.).rgb; o = vec4(paint(vC, n, sunAt(vP + n * .5) * .55 * cloud(vP.xz), .62, k.rb, vP), 1.); }'
 const POND_V = 'in vec3 position; out vec3 vP; out vec4 vQ; void main() { vP = position; vQ = projectionMatrix * viewMatrix * vec4(position, 1.); gl_Position = vQ; }'
 const POND_F = 'in vec3 vP; in vec4 vQ; out vec4 o; uniform sampler2D uMirror; uniform vec3 uDeep; void main() { vec2 u = vQ.xy / vQ.w * .5 + .5; vec3 k = daub(vP.xz * vec2(.35, 1.), distance(vP, uEye)), E = normalize(uEye - vP), r = vec3(0.); for (int i = -2; i <= 2; i++) r += textureLod(uMirror, clamp(u + vec2((k.r - .5) * .012, float(i) * .009 + (k.b - .5) * .03), .004, .996), 0.).rgb; o = vec4(mix(uDeep, r / 5., mix(.42, .92, pow(1. - sat(E.y), 3.))) * (.90 + .16 * k.g), 1.); }'
 
@@ -93,6 +93,15 @@ const geometry = (pk, key, extra = {}, count = 0) => { const g = new T.BufferGeo
 const PART = { 'трава': 1, 'листва': 2, 'дома': 3, 'люди': 4 }
 const part = (name, list) => { for (const m of list) m.layers.set(PART[name]); return list }
 
+// голые ветки октября (pora.js перекрашивает их к зиме и к весне) и какой кусок земли накрывает тень солнца
+const TWIGS = { oak: ['#3a2f2c', '#56473c', '#ffffff', 0], apple: ['#41362f', '#5e5044', '#ffffff', 0], willow: ['#463c30', '#6a5a42', '#ffffff', 0], birch: ['#4a3d38', '#6d5c54', '#ffffff', 0] }; const BOUNDS = new T.Box3(V(-150, -9, -240), V(155, 32, 130))
+// окна постройки: собираем точки стекла в кучки. Возвращает [{ at, n }], метры браузера, n: куда окно смотрит
+function panes (pk, o) {
+  const P = pk.arr(o.id + '.p'); const N = pk.arr(o.id + '.n'); const a = pk.head[o.id + '.p'].c; const b = pk.head[o.id + '.n'].c; const g = o.solid.half / 32767; const out = []; const at = [0, 1, 2].map(i => o.solid.mid[i] + o.at[i])
+  for (let i = 0, k = 0; i < P.length; i += a, k += b) { if (Math.round(P[i + 3] / 1000) !== 4) continue; const p = V(P[i] * g + at[0], P[i + 1] * g + at[1], P[i + 2] * g + at[2]); let q = out.find(q => q.p.distanceToSquared(p) < 0.6); if (!q) out.push(q = { p, lo: p.clone(), hi: p.clone(), n: V(0, 0, 0) }); q.lo.min(p); q.hi.max(p); q.n.x += N[k]; q.n.y += N[k + 1]; q.n.z += N[k + 2] }
+  return out.map(q => ({ at: q.lo.add(q.hi).multiplyScalar(0.5), n: q.n.setY(0).normalize() }))
+}
+
 /** краски неба этого года. to и k: на какую долю небо уже стало небом другого года (perehod.js) */
 export function air (a, to = a, k = 0) { for (const [u, name] of [[U.uSkyD, 'day'], [U.uSkyE, 'eve']]) u.value.forEach((v, i) => v.set(...a[name][i]).lerp(TO.set(...to[name][i]), k)); U.uCover.value.set(a.cover[0] + (to.cover[0] - a.cover[0]) * k, a.cover[1] + (to.cover[1] - a.cover[1]) * k) }
 const TO = new T.Vector3()
@@ -115,7 +124,7 @@ class Herd {
     })
   }
   put (l) { const key = l.ids.join(); if (key !== l.key) { l.key = key; l.ids.forEach((i, k) => { l.at.set(this.list[i].at, k * 4); l.r.set(this.list[i].r, k * 2) }); l.at.needsUpdate = l.r.needsUpdate = true; l.m.geometry.instanceCount = l.ids.length } l.m.visible = l.ids.length > 0 }
-  pick (eye, frustum, near = 1) { for (const l of this.levels) l.ids.length = 0; this.list.forEach((t, i) => { if (!frustum.intersectsSphere(t.ball)) return; const d = t.ball.center.distanceTo(eye) - t.ball.radius; const l = this.levels.find((q, j) => d < (j < this.levels.length - 1 ? q.far * near : q.far)); if (l) l.ids.push(i) }); for (const l of this.levels) this.put(l) }
+  pick (eye, frustum, near = 1) { for (const l of this.levels) l.ids.length = 0; this.list.forEach((t, i) => { if ((this.live && this.live[i] < 0.5) || !frustum.intersectsSphere(t.ball)) return; const d = t.ball.center.distanceTo(eye) - t.ball.radius; const l = this.levels.find((q, j) => d < (j < this.levels.length - 1 ? q.far * near : q.far)); if (l) l.ids.push(i) }); for (const l of this.levels) this.put(l) }
   all (level, material) { const h = new Herd([[this.levels[level].m.geometry, 1e9]], [], 0, 0, material, 10); h.list = this.list; const l = h.levels[0]; l.at.array = new Float32Array(this.list.length * 4); l.at.count = this.list.length; l.r.array = new Float32Array(this.list.length * 2); l.r.count = this.list.length; l.ids = this.list.map((_, i) => i); h.put(l); return l.m }
 }
 
@@ -139,14 +148,14 @@ function chimneys (list, head, bodies) {
   return list.map(q => { let best = null; let d = 6; for (const h of huts) { const e = Math.hypot(h.x - q[0], h.y - q[1]); if (h.pipe && e < d) { d = e; best = h.pipe } } return best || q })
 }
 
-export default async function village ({ renderer, scene, camera, year, pk, plants, rows, maps, dolls = true, mown = [], life = null, beasts = null, goods = null, things = [], trails = [], pause = null, apart = false }) {
+export default async function village ({ renderer, scene, camera, year, pk, plants, rows, maps, dolls = true, mown = [], life = null, beasts = null, goods = null, things = [], trails = [], planted = [], pause = null, apart = false }) {
   // pause: деревню собирают, пока зритель смотрит в небо (perehod.js). Между делами отдаём кадр, а небо и снегопад не трогаем: ими управляет переход.
   // apart: прежний год всё это время в кадре и останется там до конца перехода (oblet.js), поэтому небо и погода у нового сразу свои
   const rest = async () => { if (pause) await pause() }
   const look = lookOf(year); const L = look.light; const v = a => V(...a); U.uSun.value.copy(sunDir(...look.sun)); U.uSunC.value = v(L.sun); U.uSkyC.value = v(L.sky); U.uLowC.value = v(L.low); U.uHazeA.value = v(L.hazeFar); U.uHazeB.value = v(L.hazeSun); U.uHaze.value = v(L.haze); U.uShade.value = L.shade; U.uSail.value.set(...L.clouds)
   U.uSnow.value = look.winter ? 1 : 0; U.uEarth.value.set(...look.earth); U.uLamp.value = 0; if (!pause || apart) { U.uEve.value = 0; U.uFall.value = look.fall || 0; U.uPetal.value = look.petal || 0; U.uDawn.value.copy(U.uSun.value); air(look.air) }
   U.uBrush.value ??= tex(maps.brush, { wrap: T.ClampToEdgeWrapping, aniso: 4 }); U.uDaub.value ??= tex(maps.daub); U.uFluff.value ??= fluff()      // одни на все годы
-  const land = new Land(pk); if (look.winter) land.freeze(); await rest(); land.mow(mown); const laid = things.length ? lay(goods, land, things) : null; if (laid) pk.head.boxes.push(...laid.boxes); for (const [x, y, u, v, a] of trails) land.trample(x, y, u * 0.8, v * 0.8, a, 0); const G = land.uniforms(laid || trails.length ? land.soil(maps.near, [...(laid ? laid.spots : []), ...trails]) : maps.near, maps.far, look.rich, look.green); const bare = [...(laid ? laid.spots : []), ...trails]; const wear = spots => { const old = G.uGn.value; G.uGn.value = tex(land.soil(maps.near, [...bare, ...spots]), { wrap: T.ClampToEdgeWrapping }); old.dispose(); land.crops.needsUpdate = true }; const shade = new T.Scene(); const glass = new T.Scene(); const picks = []; const add = (...m) => scene.add(...m); await rest()
+  const land = new Land(pk); if (look.winter) land.freeze(); for (const [kind, x, y, s, a] of planted) (pk.head.trees[kind] ??= []).push([x, y, land.height(x, -y), s, a]); await rest(); land.mow(mown); const laid = things.length ? lay(goods, land, things) : null; if (laid) pk.head.boxes.push(...laid.boxes); for (const [x, y, u, v, a] of trails) land.trample(x, y, u * 0.8, v * 0.8, a, 0); const G = land.uniforms(laid || trails.length ? land.soil(maps.near, [...(laid ? laid.spots : []), ...trails]) : maps.near, maps.far, look.rich, look.green); const bare = [...(laid ? laid.spots : []), ...trails]; const wear = spots => { const old = G.uGn.value; G.uGn.value = tex(land.soil(maps.near, [...bare, ...spots]), { wrap: T.ClampToEdgeWrapping }); old.dispose(); land.crops.needsUpdate = true }; const shade = new T.Scene(); const glass = new T.Scene(); const picks = []; const add = (...m) => scene.add(...m); await rest()
 
   // ---- земля
   const ground = await land.meshes(mat(GROUND_V, GROUND_F, { uniforms: G }), 0.08, rest); await rest(); add(...ground); const groundM = mirror(GROUND_V, GROUND_F, { uniforms: G }); for (const g of ground) glass.add(still(g.geometry, groundM, 60))
@@ -159,8 +168,8 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
   const alive = (g, o) => {
     const mill = life.mills?.find(q => q.id === o.id); if (mill) sails.push(new Sails(g, o, mill, land, SOLID_F)); const { half, mid } = o.solid
     for (const { bare, from: [x0, y0], to: [x1, y1] } of life.wash?.lines || []) { if (!bare || Math.hypot((x0 + x1) / 2 - mid[0] - o.at[0], (y0 + y1) / 2 + mid[2] + o.at[2]) > half * 1.5) continue; const L = Math.hypot(x1 - x0, y1 - y0); const c = (x1 - x0) / L; const s = (y1 - y0) / L; const g0 = land.height(x0, -y0); cut(g, o, (x, y, z) => { const u = (x - x0) * c + (-z - y0) * s; const v = -(x - x0) * s + (-z - y0) * c; return Math.abs(v) < 0.3 && u > 0.09 && u < L - 0.09 && y > g0 + 0.35 && y < g0 + 2.6 }) } }
-  const stand = (g, o, dark = true) => {
-    const all = []; const body = new Body(g, o, o.solid); bodies.push(body); for (const [s, m, step] of [[scene, solid, 0], [glass, solidM, 2], ...(dark ? [[shade, solidS, 0]] : [])]) { const q = still(step || s === shade ? body.part(step) : g, m, 10); q.frustumCulled = true; q.matrix.makeScale(o.solid.half, o.solid.half, o.solid.half).setPosition(...o.solid.mid.map((c, i) => c + o.at[i])); q.matrixWorldNeedsUpdate = true; if (s === scene) { part('дома', [q]); homes.push({ body, mesh: q }) } if (s !== shade) all.push(q); s.add(q) } return all
+  const stand = (g, o, dark = true, paint = solid) => {
+    const all = []; const body = new Body(g, o, o.solid); bodies.push(body); for (const [s, m, step] of [[scene, paint, 0], [glass, solidM, 2], ...(dark ? [[shade, solidS, 0]] : [])]) { const q = still(step || s === shade ? body.part(step) : g, m, 10); q.frustumCulled = true; q.matrix.makeScale(o.solid.half, o.solid.half, o.solid.half).setPosition(...o.solid.mid.map((c, i) => c + o.at[i])); q.matrixWorldNeedsUpdate = true; if (s === scene) { part('дома', [q]); homes.push({ body, mesh: q }) } if (s !== shade) all.push(q); s.add(q) } return all
   }
   // тела с чертой в имени меняет рассказ: «церковь/ветхая», «церковь/роспись»; что стоит сначала, говорит pamyat.js, standing
   const looks = new Map(); const show = id => { const [what] = id.split('/'); for (const [k, l] of looks) if (k.split('/')[0] === what) for (const m of l) m.visible = k === id }
@@ -177,7 +186,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
   if (life) { const wash = new Wash(land, life.wash || {}, pk.head.fence).meshes(SOLID_F, depth); if (wash) { add(...part('дома', [wash.main])); shade.add(wash.shade); glass.add(wash.glass) } if (sails.length) { add(...part('дома', sails.map(q => q.main))); glass.add(...sails.map(q => q.glass)) } } await rest()
 
   // ---- плетни
-  const fence = new Wattle(pk.head.fence); add(...fence.draws.map(b => b.m)); shade.add(fence.all())
+  const fence = new Wattle(pk.head.fence); const fences = [fence]; add(...fence.draws.map(b => b.m)); shade.add(fence.all())
 
   // ---- грядки: всходы рядами по тёмной земле. Капуста, лук, свёкла, репа, конопля
   const r = rng(5); const cell = q => (x, z) => Math.floor(x / q) * 1000 + Math.floor(z / q); const beds = new Dabs()
@@ -188,16 +197,20 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
       for (let j = 0; j < f.n; j++) { const q = (j + r() * 0.6) / f.n * 6.283; const X = [Math.cos(q) * f.open, 1 - 0.55 * f.open, Math.sin(q) * f.open]; const l = f.len * g; beds.add(x + X[0] * l * 0.8, y + X[1] * l * 0.8, z + X[2] * l * 0.8, ...X, 0.1, 0.9, 0.3, l, f.wid * g, tone[Math.floor(r() * 3)], r(), 0.75 + 0.25 * r()) }
     }
   }
-  if (beds.p.length && !look.winter) add(...beds.tiles(setMat(0.9, 0.3), 26, cell(64)))
+  if (beds.p.length && !look.winter && !look.seasons) add(...beds.tiles(setMat(0.9, 0.3), 26, cell(64)))
 
   // ---- деревья: ствол, тёмная сердцевина, мазки листвы
-  const crowns = []; const BARK = { oak: '#5d4c3c', apple: '#6d5d4b', willow: '#6e604c', birch: '#ddd8ca' }
-  for (const [name, list] of Object.entries(pk.head.trees)) {
-    await rest(); const k = name.replace(/\d/, ''); const I = plants.head.kinds[name]; const K = name + '.'; const place = list.map(([x, y, z, s, rz]) => [x, y, z, rz, s]); const tone = col(look.leaves[k][0]).lerp(col(look.leaves[k][1]), 0.22); const bark = { uBark: { value: col(BARK[k]) }, uBirch: { value: k === 'birch' ? 1 : 0 } }; const ball = [I.oval[1], Math.hypot(I.oval[3], I.oval[4]) * 1.1]
-    const g = f => geometry(plants, K + 'w', { aA: K + 'wa' }, Math.ceil(I.wood * f)); const wood = new Herd([[g(1), 55], [g(0.3), 130], [g(0.1), 420]], place, I.oval[1] * 0.6, I.ps, mat(WOOD_V, SOLID_F, { uniforms: bark }), 12); const coreU = { uTone: { value: tone } }
-    const core = new Herd([[geometry(plants, K + 'b'), 60], [geometry(plants, K + 'f'), 1e9]], place, ...ball, mat(CORE_V, CORE_F, { uniforms: coreU }), 24); const leaf = new Crowns(plants, name, list, look); crowns.push(leaf); picks.push(wood, core)
-    add(...wood.levels.map(l => l.m), ...part('листва', [...naked(look, k) ? [] : core.levels.map(l => l.m), ...leaf.draws.map(b => b.m)])); shade.add(wood.all(naked(look, k) ? 0 : 1, depth(WOOD_V, { uniforms: bark })), ...leaf.all(0.3, leafShade)); if (!naked(look, k)) shade.add(core.all(1, depth(CORE_V, { uniforms: coreU }))); if (!look.winter) glass.add(...naked(look, k) ? [] : [core.all(1, mirror(CORE_V, CORE_F, { uniforms: coreU }))], ...leaf.all(Math.min(0.1, 260 / I.n), u => leafPaint(mirror, u)))
+  // look.seasons: год, где осень на глазах сменяется зимой (pora.js). Тогда у каждого дерева две кроны, лист и голые ветки под ним, а live говорит, стоит ли ещё само дерево
+  const crowns = []; const groves = []; const BARK = { oak: '#5d4c3c', apple: '#6d5d4b', willow: '#6e604c', birch: '#ddd8ca' }
+  const plant = (name, list, grove = false) => {
+    const k = name.replace(/\d/, ''); const I = plants.head.kinds[name]; const K = name + '.'; const place = list.map(([x, y, z, s, rz]) => [x, y, z, rz, s]); const leaf = new Crowns(plants, name, list, look); const turns = !!look.seasons; const twig = turns ? new Crowns(plants, name, list, { ...look, bare: true, bud: null, shed: null, leaves: TWIGS }) : null; const defines = turns ? { SHED: 1 } : {}; const tone = col(look.leaves[k][0]).lerp(col(look.leaves[k][1]), 0.22); const bark = { uBark: { value: col(BARK[k]) }, uBirch: { value: k === 'birch' ? 1 : 0 } }; const ball = [I.oval[1], Math.hypot(I.oval[3], I.oval[4]) * 1.1]
+    const g = f => geometry(plants, K + 'w', { aA: K + 'wa' }, Math.ceil(I.wood * f)); const wood = new Herd([[g(1), 55], [g(0.3), 130], [g(0.1), 420]], place, I.oval[1] * 0.6, I.ps, mat(WOOD_V, SOLID_F, { uniforms: bark }), 12); const coreU = { uTone: { value: tone }, ...(turns ? { uShed: leaf.u.uShed } : {}) }
+    const core = new Herd([[geometry(plants, K + 'b'), 60], [geometry(plants, K + 'f'), 1e9]], place, ...ball, mat(CORE_V, CORE_F, { uniforms: coreU, defines }), 24); crowns.push(leaf, ...(twig ? [twig] : [])); picks.push(wood, core); const live = turns ? new Float32Array(list.length).fill(1) : null; for (const q of [wood, core, leaf, twig]) if (q && live) q.live = live
+    add(...wood.levels.map(l => l.m), ...part('листва', [...naked(look, k) ? [] : core.levels.map(l => l.m), ...leaf.draws.map(b => b.m), ...(twig ? twig.draws.map(b => b.m) : [])])); const dark = { wood: [wood.all(naked(look, k) || turns ? 0 : 1, depth(WOOD_V, { uniforms: bark }))], leaf: leaf.all(0.3, leafShade), twig: twig ? twig.all(0.3, leafShade) : [], core: naked(look, k) ? [] : [core.all(1, depth(CORE_V, { uniforms: coreU }))] }; for (const l of Object.values(dark)) shade.add(...l)
+    const wet = look.winter ? [] : [...naked(look, k) ? [] : [core.all(1, mirror(CORE_V, CORE_F, { uniforms: coreU, defines }))], ...leaf.all(Math.min(0.1, 260 / I.n), u => leafPaint(mirror, u))]; glass.add(...wet); const q = { k, list, grove, live, leaf, twig, core: coreU, dark, wet }; groves.push(q); return q
   }
+  for (const [name, list] of Object.entries(pk.head.trees)) { await rest(); plant(name, list) }
+  for (const [name, list] of Object.entries(pk.head.grove || {})) { await rest(); plant(name, list, true) }
 
   // ---- скотина и птица: живые, если для года есть список мелочей, иначе простыми фигурами; люди фигурами, пока для года нет настоящих (dolls)
   await rest(); const zoo = life && beasts ? new Zoo(beasts, land, pk.head.figures, life, freedom(pk.head)) : null; if (zoo) { add(...part('люди', zoo.meshes)); for (const m of zoo.shades()) shade.add(m); for (const m of zoo.mirrors) glass.add(m) }
@@ -234,7 +247,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
 
   // ---- тень солнца, один раз
   await rest()
-  const sh = await shadowMap(renderer, shade, new T.Box3(V(-150, -9, -240), V(155, 32, 130)), 4096, pause); shade.traverse(o => { if (o.isMesh) o.material.dispose() }); shade.clear(); await rest()
+  const sh = await shadowMap(renderer, shade, BOUNDS, 4096, pause); if (!look.seasons) { shade.traverse(o => { if (o.isMesh) o.material.dispose() }); shade.clear() } await rest()
 
   let rt = null; let half = null; const rn = rng(1); const noiseT = data(new Uint8Array(64 * 64 * 4).map(() => rn() * 256), 64, 64, { filter: T.LinearFilter, wrap: T.RepeatWrapping })
   const step = { value: new T.Vector2() }; const lens = { uDep: { value: null }, uLow: { value: null }, uInv: { value: new T.Matrix4() }, uFocus: PAGE.uFocus }; const less = new Pass(HALF, { uImg: { value: null }, uStep: { value: new T.Vector2() } }); let small = null; const block = new Pass(BLOCK, { ...lens, uImg: { value: null }, uStep: step }); const post = new Pass(POST, { ...lens, ...PAGE, uImg: { value: null }, uBlk: { value: null }, uNz: { value: noiseT }, uRes: { value: new T.Vector2() }, uStep: step })
@@ -245,11 +258,11 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     /** камера смотрит вверх, мазков там нужно больше */
     nebo (on) { vault.high(on); stale = 'fast' },
     land, look, here, crowns, bodies, sh, shine, strips, zoo, sails, figures: pk.head.figures, later: pk.head.later,
-    detail (mode) { D = DETAIL[mode]; U.uFine.value = D.fine; for (const q of [...grass, ...waves, fence, vault]) q.detail(mode); if (w) this.size(w, h) },
+    detail (mode) { D = DETAIL[mode]; U.uFine.value = D.fine; for (const q of [...grass, ...waves, ...fences, vault]) q.detail(mode); if (w) this.size(w, h) },
     size (w_, h_) { w = w_; h = h_; if (!rt || rt.width !== w || rt.height !== h) { if (rt) { rt.depthTexture.dispose(); rt.dispose(); half.dispose() } rt = target(w, h); half = target(w, h, 0, false); post.u.uBlk.value = half.texture; post.u.uRes.value.set(w, h) } const s = Math.max(h / 1000 * D.oil, D.fine ? 0.55 : 0.75); step.value.set(s / w, s / h); shine.setSize(Math.round(w * D.glass), Math.round(h * D.glass)) },
     // настоящие люди: рисуются вместе со сценой, места и шаг считаются каждый кадр
     join (f) { crowd = f; f.tale = zoo?.chase; scene.add(...part('люди', f.meshes)) },
-    pick () { VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(VP); eye.copy(camera.position); for (const b of bodies) b.pick(eye, D.near); for (const p of picks) p.pick(eye, frustum, D.near); fence.pick(eye, frustum); for (const g of grass) g.pick(eye, frustum, lush); for (const g of roofs) g.pick(eye, D.straw[0] * lush, D.straw[1]); for (const c of crowns) c.pick(eye, frustum, D.leaf[0] * lush, D.leaf[1]); lake.visible = lakeOnScreen(); for (const q of waves) { if (lake.visible) q.pick(eye, frustum, lush); else q.m.visible = false } if (crowd) { crowd.update(U.uTime.value, eye, frustum); crowd.pick() } if (zoo) { zoo.near = D.near; zoo.update(U.uTime.value, eye, frustum, crowd, lake.visible); zoo.pick() } for (const s of sails) s.turn(U.uTime.value); flakes.step() },
+    pick () { VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(VP); eye.copy(camera.position); for (const b of bodies) b.pick(eye, D.near); for (const p of picks) p.pick(eye, frustum, D.near); for (const f of fences) f.pick(eye, frustum); for (const g of grass) g.pick(eye, frustum, lush); for (const g of roofs) g.pick(eye, D.straw[0] * lush, D.straw[1]); for (const c of crowns) c.pick(eye, frustum, D.leaf[0] * lush, D.leaf[1]); lake.visible = !this.frozen && lakeOnScreen(); for (const q of waves) { if (lake.visible) q.pick(eye, frustum, lush); else q.m.visible = false } if (crowd) { crowd.update(U.uTime.value, eye, frustum); crowd.pick() } if (zoo) { zoo.near = D.near; zoo.update(U.uTime.value, eye, frustum, crowd, lake.visible); zoo.pick() } for (const s of sails) s.turn(U.uTime.value); flakes.step() },
     draw () { this.shoot(); if (off !== 'обработка') this.oil(rt) },
     /** сцена без обработки. x0 и x1: какую часть ширины рисовать, от 0 до 1, остальное закроет другой год */
     shoot (x0 = 0, x1 = 1) {
@@ -277,7 +290,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     },
     /** деревня больше не нужна: отдать видеокарте всё, что занимала только она. Общие кисти, холст и список граней мазка остаются */
     gone () {
-      const own = new Set(); for (const s of [scene, glass]) { s.traverse(o => { if (!o.isMesh) return; const g = o.geometry; if (g.index === links()) g.index = null; if (g !== TRI) g.dispose(); for (const [k, u] of Object.entries(o.material.uniforms || {})) if (u !== U[k]) for (const t of [u?.value].flat()) if (t?.isTexture) own.add(t); o.material.dispose() }); s.clear() }
+      const own = new Set(); for (const s of [scene, glass, shade]) { s.traverse(o => { if (!o.isMesh) return; const g = o.geometry; if (g.index === links()) g.index = null; if (g !== TRI) g.dispose(); for (const [k, u] of Object.entries(o.material.uniforms || {})) if (u !== U[k]) for (const t of [u?.value].flat()) if (t?.isTexture) own.add(t); o.material.dispose() }); s.clear() }
       own.delete(shine.texture); for (const t of own) t.dispose(); for (const q of [sh, rt, half, shine, small]) { q?.depthTexture?.dispose(); q?.dispose() } for (const p of [less, block, post]) p.m.dispose(); noiseT.dispose()
     },
     // спрятать одну часть картинки на время замера; без имени всё возвращается
@@ -292,6 +305,27 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
     },
     /** та же краска с прорезью: отдельная программа для видеокарты, поэтому её готовят заранее */
     holed () { return this.cut ??= new T.Mesh(homes[0].mesh.geometry, mat(SOLID_V, SOLID_F, { defines: { HOLE: 1 }, uniforms: { uHole: { value: new T.Vector4() }, uHoleN: { value: new T.Vector4() } } })) },
+    /** 1886 год, для pora.js: краски земли и травы, деревья, что лежит на земле */
+    paint: { G, grass: grass.u, groves, bare },
+    /** посчитать тень солнца заново: skip говорит, чьей тени в ней больше нет, wide: насколько дальше на восток её считать. Возвращает новую, прежнюю держит тот, кто звал */
+    async bake (skip, pause, wide = 0) { const off = new Set(shade.children.filter(skip)); for (const o of off) shade.remove(o); const box = BOUNDS.clone(); box.max.x += wide; const out = await shadowMap(renderer, shade, box, 4096, pause); for (const o of off) shade.add(o); return out },
+    /** дворы, которых в начале года ещё нет: их приносит ответ (1886-sklon.bin). Пока двор не показали, его не видно. panes: где у него окна, lamp: горят ли они */
+    async bring (more, pause) {
+      const yards = new Map(); const near = (x, y) => yards.get(more.head.boxes.reduce((a, b) => Math.hypot(b[1] - x, b[2] - y) < Math.hypot(a[1] - x, a[2] - y) ? b : a).at(-1)); const { fence: wattle, smoke: puffs, trees, objects } = more.head
+      for (const o of objects) {
+        const id = o.id.split('/')[1]; const lamp = { value: 0 }; const from = shade.children.length; const g = geometry(more, o.id + '.', { aC: o.id + '.c', aU: o.id + '.u' }); g.boundingSphere = new T.Sphere(V(0, 0, 0), 1.74); const all = stand(g, o, true, mat(SOLID_V, SOLID_F, { uniforms: { uLamp: lamp } })); if (o.straw) { const r = roof(more, o.id, o); roofs.push(r); add(...part('дома', [r.m])); all.push(r.m) }
+        yards.set(id, { id, lamp, all, dark: shade.children.slice(from), panes: panes(more, o), trees: [], smoke: null }); await pause()
+      }
+      for (const y of yards.values()) {
+        const mine = wattle.filter(q => near(q[0], q[1]) === y); if (mine.length) { const f = y.wattle = new Wattle(mine); f.detail(D.fine ? 'beauty' : 'smooth'); fences.push(f); add(...f.draws.map(b => b.m)); const m = f.all(); shade.add(m); y.dark.push(m) }
+        const from = puffs.filter(q => q[3] === y.id); if (from.length) { y.smoke = smoke(from); y.smoke.material.uniforms.uPuff.value = 0; add(y.smoke) }
+        for (const [name, list] of Object.entries(trees)) { const own = list.filter(t => near(t[0], t[1]) === y); if (own.length) { const q = plant(name, own); y.trees.push(q); y.dark.push(...Object.values(q.dark).flat()) } }
+        y.show = on => { y.on = on; for (const q of y.all) q.visible = on; if (y.wattle) y.wattle.off = !on; if (y.smoke) y.smoke.visible = on; for (const t of y.trees) t.live.fill(on ? 1 : 0) }; y.show(false); await pause()
+      }
+      return yards
+    },
+    /** где окна у всех домов года: чтобы вечером зажечь их по одному (ogni.js) */
+    windows () { const mine = new Set(here.map(r => r.id)); return pk.head.objects.filter(o => o.solid && (mine.has(o.id) || o.id.startsWith('общее'))).flatMap(o => panes(pk, o)) },
     get wet () { return lake.visible },
     // реже мазки, если ноутбук не успевает
     thin (k) { lush = k }

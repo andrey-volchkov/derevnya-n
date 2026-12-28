@@ -151,6 +151,22 @@ export const PEOPLE = {
     // пруд, лавки
     { who: 'baba', act: 'voda', way: lane(TRACK, 0.7), late: 6 }, { who: 'devochka', act: 'idti', way: lane(TRACK, 0.5), late: 64 }, { who: 'starik', act: 'udit', at: [8.6, -120.5], az: 8, late: 0 }, { who: 'starik', act: 'sidit', at: [-14.86, 17.26], az: 180, bench: false, late: 3 }, { who: 'starik', act: 'sidit', at: [-3.4, -3.43], az: 180, bench: false, late: 0 }
   ],
+  // октябрь: одеты тепло, у колодцев греют руки. Народу больше, чем в любом году до того: дворов стало втрое
+  1886: [
+    { who: 'muzhik', act: 'meshok', way: lane(ROAD, 1.4), late: 0 }, { who: 'baba', act: 'meshok', way: lane(ROAD, 1.4), late: 4 },
+    { who: 'baba', act: 'govorit', at: [29.4, 51.6], az: 72, late: 0 }, { who: 'baba', act: 'govorit', at: [30.6, 52], az: 252, late: 5.83 }, { who: 'baba', act: 'zhdet_voda', at: [28.6, 53.6], az: 120, late: 3 },
+    // та же лавка у дороги и тот же синий платок
+    { who: 'baba', act: 'sidit', at: [91.2, -37.4], az: 118, late: 2, gaze: [90, -66], dye: { top: '#cfc6b4', hat: '#7f9ad0', hair: '#ece8e0' } },
+    // улицы
+    { who: 'muzhik', act: 'idti', way: lane(LONGWAY, 1.5), late: 10 }, { who: 'baba', act: 'voda', way: lane(LONGWAY, 1.5), late: 52 }, { who: 'paren', act: 'meshok', way: lane(LONGWAY, 1.3), late: 80 }, { who: 'baba', act: 'idti', way: lane(LONGWAY, 1.7), late: 104 },
+    { who: 'starik', act: 'idti', way: lane(HILL, 2), late: 0 }, { who: 'baba', act: 'idti', way: lane(HILL, 2.4), late: 19 }, { who: 'baba', act: 'idti', way: lane(SIDE, 2.2), late: 60 }, { who: 'muzhik', act: 'meshok', way: lane(SIDE, 2.2), late: 12 }, { who: 'paren', act: 'idti', way: lane(SIDE, 1.6), late: 86 },
+    { who: 'muzhik', act: 'idti', way: lane(YARDS, 1.8), late: 34 }, { who: 'devochka', act: 'idti', way: lane(YARDS, 1.4), late: 118 }, { who: 'baba', act: 'voda', way: lane(YARDS, 2.2), late: 70 }, { who: 'devochka', act: 'bezhit', way: CHASE, late: 3 }, { who: 'malchik', act: 'bezhit', tall: 1.076, way: CHASE, late: 1.2 },
+    { who: 'paren', act: 'govorit', at: [47.6, 27.4], az: 60, late: 2 }, { who: 'muzhik', act: 'greetsya', at: [49, 28.2], az: 244, late: 5 },
+    // барский сад у оврага: сторож у шалаша уже зябнет
+    { who: 'starik', act: 'greetsya', at: [-62.6, -8.2], az: 40, late: 1 },
+    // пруд, лавки
+    { who: 'baba', act: 'voda', way: lane(TRACK, 0.7), late: 6 }, { who: 'devochka', act: 'idti', way: lane(TRACK, 0.5), late: 64 }, { who: 'starik', act: 'sidit', at: [-14.86, 17.26], az: 180, bench: false, late: 3 }, { who: 'starik', act: 'sidit', at: [-3.4, -3.43], az: 180, bench: false, late: 0 }
+  ],
   1898: [
     // двор у избы и улица рядом
     { who: 'baba', act: 'voda', way: [[-9.4, -8.6], [-3, -8.9], [3, -7.9], [8.6, -6], [11.4, -2.6], [13.2, -3.4], [10.6, -8], [4, -10], [-3, -10], [-9.4, -10]], late: 10 },

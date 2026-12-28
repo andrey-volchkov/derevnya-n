@@ -46,6 +46,11 @@ export const ROAD = {
     { to: -1, at: 372, load: 'korob', horse: GREY, duga: '#2f6a78', man: { who: 'muzhik', act: 'idti' } }, { to: 1, at: 205, load: 'seno', horse: BAY, duga: '#8d7350', man: { who: 'muzhik', act: 'spit', dye: { top: '#ead9b8', low: '#8f9bb8', hat: '#6b5a4c' } } },
     { to: 1, at: 690, load: 'meshki', horse: DUN, duga: '#8a4a36', man: { who: 'starik', act: 'sidit' } }
   ],
+  1886: [
+    // к зиме: сено, мешки на мельницу, короб с городским товаром
+    { to: -1, at: 372, load: 'meshki', horse: GREY, duga: '#8d7350', man: { who: 'muzhik', act: 'idti' } }, { to: -1, at: 362, load: 'korob', horse: BAY, duga: '#8a4a36', man: { who: 'muzhik', act: 'idti' } },
+    { to: 1, at: 205, load: 'seno', horse: DARK, duga: '#8d7350', man: { who: 'muzhik', act: 'pravit' } }, { to: 1, at: 690, load: 'meshki', horse: DUN, duga: '#8a4a36', man: { who: 'starik', act: 'idti' } }
+  ],
   1898: [
     // снопы с дальнего поля
     { to: 1, at: 512, load: 'snopy', horse: BAY, duga: '#b5472a', man: { who: 'muzhik', act: 'idti' } }, { to: 1, at: 502.6, load: 'snopy', horse: DUN, duga: '#8d7350', man: { who: 'baba', act: 'sidit' } }, { to: 1, at: 493, load: 'snopy', horse: DARK, duga: '#2f6a78', man: { who: 'paren', act: 'idti' } },

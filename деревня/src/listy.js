@@ -11,6 +11,7 @@
 import { U, V, smooth } from './core.js'
 import { frost, frosted } from './ogon.js'
 import { Track } from './led.js'
+import { HILL73, ROWS73 } from './pamyat.js'
 
 // небо: четырнадцать красок вечера этого года, помноженные на свет. even: насколько они сведены к одной, в метель облаков почти не видно
 export const tint = (list, [r, g, b], { shine = 1, even = 0 } = {}) => { const use = list.filter((c, i) => i !== 5); const mean = [0, 1, 2].map(k => use.reduce((s, c) => s + c[k], 0) / use.length); return list.map((c, i) => i === 5 ? c.map(x => x * shine) : [r, g, b].map((m, k) => (c[k] + (mean[k] - c[k]) * even) * m)) }
@@ -36,9 +37,6 @@ const MILK = (plain, z) => ({ ...MORNING(plain, z), uSunC: [1.9, 1.22, 0.78], uS
 const VAULT = plain => ({ ...plain, uSunC: [0, 0, 0], uSkyC: [0.050, 0.066, 0.115], uLowC: [0.030, 0.027, 0.030], uHazeA: [0.012, 0.010, 0.014], uHazeB: [0.012, 0.010, 0.014], uHaze: [3.5, 16, 0.86], uLamp: 0, uFall: 0, uShade: 1, uMist: [0, 1, 0], sky: tint(plain.sky, [0.01, 0.01, 0.015], { shine: 0, even: 1 }) })
 // южная стена церкви: пол, середина стены на полу и поворот. Леса стоят вдоль неё, wall(вправо, от стены) точка на настиле
 const FLOOR61 = 15.9; const DOOR = [-24.6, 96.1]; const wall = (x, y) => [DOOR[0] + x * 0.9928 - y * 0.1197, DOOR[1] - x * 0.1197 - y * 0.9928]
-
-// где стоят прутики 1873 года, по четыре в каждой связке: место и поворот. Сад на косогоре за церковью, рядом с барским, и связки по деревне
-const HILL73 = [[-39.4, 151, 20], [-34.6, 153.4, 14], [-29.6, 155.4, 22], [-37.2, 144.6, 18], [-32.4, 146.8, 25], [-27.2, 149.2, 16], [-41.6, 158, 24], [-36.4, 160.4, 12], [-31.2, 162.6, 20], [-35, 138.4, 22]]; const ROWS73 = [[33, 62.4, 5], [27, 60.6, 9], [36.4, 56.6, 12], [30.4, 68.6, 4]]
 
 // needs: чьи программы для видеокарты готовить заранее
 export const LEAVES = {
