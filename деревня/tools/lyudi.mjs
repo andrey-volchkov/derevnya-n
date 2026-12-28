@@ -1,4 +1,4 @@
-// Проверка расстановки людей: проводим каждого по всему пути и смотрим, не идёт ли он сквозь стену, плетень, ствол, пруд, скотину или к самой камере на точке обзора.
+// Проверка расстановки людей: проводим каждого по всему пути и смотрим, не идёт ли он сквозь стену, плетень, ствол, пруд, скотину.
 // Потом звери и птицы из LIFE: полчаса жизни каждого, не заходят ли они в стены, плетни и воду и не идёт ли кто сквозь бельё.
 //   npx vite build && node tools/lyudi.mjs 1898
 import { fileURLToPath } from 'node:url'
@@ -10,7 +10,8 @@ const res = await page.evaluate(() => {
   const a = window.app; const R = a.rig; const F = a.folk; const herd = Object.entries(a.view.figures).filter(([k]) => !/^(man|hen|goose)/.test(k)).flatMap(([k, l]) => l.map(q => [k, q[0], -q[1], /cow|horse/.test(k) ? 1.3 : 0.7]));
   const zoo = a.view.zoo; for (const b of zoo?.list || []) if (b.kind === 'dogs' || b.kind === 'konura') herd.push([b.kind === 'dogs' ? 'спящая собака' : 'конура', b.x, b.z, 0.75])
   const ropes = (zoo?.life.wash?.lines || []).map(q => [q.from[0], -q.from[1], q.to[0], -q.to[1]]); const rope = (x, z) => { let d = 9; for (const [x0, z0, x1, z1] of ropes) { const ax = x1 - x0; const az = z1 - z0; const k = Math.min(1, Math.max(0, ((x - x0) * ax + (z - z0) * az) / (ax * ax + az * az))); d = Math.min(d, Math.hypot(x - x0 - ax * k, z - z0 - az * k)) } return d }
-  const spots = Object.keys(a.points).map(k => [k, R.spot(k)[0]]); const out = []
+  const spots = []      // кто подходит к камере кадра, смотрит kadry.mjs: там лишних прячут
+  const out = []
   F.men.forEach((m, i) => {
     if (m.ride || m.led || m.party) return // эти едут или идут при возе, их путь проверяется вместе с возом; а люди рассказа стоят, где их поставили
     const bad = {}; const note = (k, d, p) => { if (!bad[k] || d < bad[k][0]) bad[k] = [+d.toFixed(2), +p.x.toFixed(1), +(-p.z).toFixed(1)] }; const long = m.tale ? F.tale.turn : m.way ? m.way.long / (m.act.speed * m.tall) : 0; let steep = 0; let last = null

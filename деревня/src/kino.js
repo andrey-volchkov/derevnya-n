@@ -28,7 +28,7 @@ export class Kino {
   }
   /** следующий план */
   cut () {
-    const o = this.list[++this.i]; this.back(); if (!o) return this.end(true); o.on?.(this.app); this.now = this.make(o); this.t = 0; this.said = 0; this.say(''); this.clear(this.now)
+    const o = this.list[++this.i]; this.back(); this.road(o?.empty); if (!o) return this.end(true); o.on?.(this.app); this.now = this.make(o); this.t = 0; this.said = 0; this.say(''); this.clear(this.now)
     // песня из перехода тянется на первый план, дальше слышно деревню. song: на этом плане она ещё поёт
     if (this.i && !this.sung && !o.song) { this.sung = true; this.app.music?.(this.app.year, 'out') }
   }
@@ -36,6 +36,8 @@ export class Kino {
 
   // ---------------------------------------------------------------- прохожие у самой камеры
   clear (o) { const { folk } = this.app; if (!folk) return; const path = Array.from({ length: 9 }, (_, i) => o.p(i / 8)); for (const m of folk.men) if (m.way && !m.led && !m.gone && path.some(p => Math.hypot(p.x - m.at.x, p.y - m.at.y - 1, p.z - m.at.z) < CLOSE)) { m.gone = true; this.hidden.push(m) } }
+  /** empty: на этом плане по дороге никто не едет, иначе воз прошёл бы вплотную */
+  road (empty = false) { const { teams } = this.app; if (teams && empty !== !!this.quiet) teams.hush = this.quiet = empty }
   back () { for (const m of this.hidden) m.gone = false; this.hidden = [] }
   /** вещи, которые нужны фильму: их видно и потом, а уберёт их рассказ года, когда начнётся (stranica.js, tidy) */
   lay () { const { page } = this.app; page.tidy(); for (const o of this.films(this.app.year)) for (const [name, x, y, deg, more] of o.with || []) page.thing(name, x, y, deg, more) }
@@ -48,7 +50,7 @@ export class Kino {
     const L = o.lines || []; if (this.said < L.length && this.t >= L[this.said][0]) this.say(L[this.said++][1]); const till = this.said < L.length ? L[this.said][0] : o.sec; if (this.said && till - this.t < 0.45) $('#line').classList.add('off')
     if (this.t >= o.sec) this.cut()
   }
-  skip () { if (!this.on) return; this.back(); this.end(false) }
+  skip () { if (!this.on) return; this.back(); this.road(); this.end(false) }
   /** seen: досмотрели. Дальше вопрос года, а нет его, гуляем */
   end (seen) {
     const { app } = this; this.on = false; app.rig.lock = false; app.lens(app.wide); app.rig.put(app.rig.pos.clone(), this.at.clone()); this.say(''); document.body.classList.remove('film'); if (!this.sung) { this.sung = true; app.music?.(app.year, 'out') }

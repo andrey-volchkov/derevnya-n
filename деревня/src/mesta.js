@@ -15,7 +15,7 @@ const base = { prud: PRUD, dvor: DVOR, holm: HOLM, usadba: DOM, verh: VERH }
 export const MESTA = {
   1800: { ...base, holm: VNIZ, svoy: { name: 'Старый дуб', at: [-54, 8], h: 1.7, to: [-16, 24], rise: 6 } },
   1812: { ...base, holm: VNIZ, svoy: { name: 'Большая дорога', at: [80, -106], h: 1.8, to: [93, -10], rise: 6 } },
-  1837: { ...base, svoy: { name: 'Большая дорога', at: [97, -36], h: 2, to: [64, -4], rise: 7, near: 1.25, move: [-0.9, 0, 0.8] } },
+  1837: { ...base, svoy: { name: 'Большая дорога', at: [93, -34], h: 2, to: [64, -4], rise: 7, near: 1.25, move: [-0.9, 0, 0.8] } },
   1861: { ...base, svoy: { name: 'Сады', at: [-31, -8], h: 1.7, to: [-19, 32], rise: 6.5 } },
   1873: { ...base, svoy: { name: 'Пашня', at: [92, -28], h: 1.9, to: [73, 10], rise: 6 } },
   1886: { ...base, svoy: { name: 'Старый дуб', at: [-46, 28], h: 1.7, to: [-10, 22], rise: 7 } },
