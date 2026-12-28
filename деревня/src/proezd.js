@@ -18,30 +18,32 @@ const HOUSE = ROW[1]; const BY = (u, v) => [HOUSE[1] + u * 0.2756 - v * 0.9613, 
 const by = (u, v, h) => [...BY(u, v), h]
 
 export const PLANS = [
-  { zero: 0, empty: true, cam: [[107.4, -13.5, 0.95], [109.0, -7.5, 1.05]], at: [[126, 25, 4.2], [127, 27, 4.0]], sec: 9, lens: [40, 38], move: 'both', lines: [[0.9, 'Сказали, что проедет наследник, будущий царь'], [4.9, 'За ночь побелили избы и воткнули вдоль дороги берёзки']] },
-  { zero: 9, empty: true, cam: [[105.9, -2.9, 1.46], [106.2, -2.5, 1.46]], at: [[111.4, 8.0, 1.5], [111.6, 8.0, 1.5]], sec: 13, lens: [38, 37], move: 'both', lines: [[1.0, 'Хлеб-соль вынесли к дороге с утра'], [8.0, 'К обеду за хлеб взялись куры']] },
-  { zero: 22, empty: true, cam: [[110.4, -16, 1.2], [110.6, -15.4, 1.2]], at: [[125.6, 45, 2.6], [124.9, 42, 2.2]], sec: 6.5, lens: [14, 11.5], lines: [[2.3, 'Едет!']] },
+  { zero: 0, empty: true, cam: [[97.5, 45, 1.25], [101.2, 44.7, 1.85], [104.6, 44.2, 2.2]], at: [[137, 36.4, 3.0], [137, 36, 3.2]], sec: 9, lens: [30, 32], move: 'both', lines: [[0.9, 'Сказали, что проедет наследник, будущий царь'], [4.9, 'За ночь побелили избы и воткнули вдоль дороги берёзки']] },
+  { zero: 9, empty: true, cam: [[105.9, -2.9, 0.98], [106.15, -2.55, 1.0]], at: [[111.4, 8.0, 1.35], [111.6, 8.0, 1.38]], sec: 13, lens: [38, 37], move: 'both', lines: [[1.0, 'Хлеб-соль вынесли к дороге с утра'], [8.0, 'К обеду за хлеб взялись куры']] },
+  { zero: 22, empty: true, cam: [[110.4, -16, 1.2], [110.6, -15.4, 1.2]], at: [[125.6, 45, 2.6], [124.9, 42, 2.2]], sec: 6.5, lens: [13, 8], lines: [[2.3, 'Едет!']] },
   { zero: 28.5, empty: true, cam: [[132, 74, 2], [104, -22, 2]], at: [[150, 60, 2], [120, -30, 2]], sec: 12.5, lens: 48, ride: true },
-  { zero: 41, empty: true, cam: [[104.0, -2.6, 1.5], [104.3, -2.2, 1.45]], at: [[111.4, 5.6, 1.3], [112.6, 2.6, 1.2]], sec: 6, lens: 42 },
-  { zero: 47, empty: true, cam: [by(-1.0, 9.6, 1.55), by(4.8, 7.4, 1.6), by(7.2, 1.6, 1.75), by(6.4, -4.2, 1.8), by(3.6, -7.4, 1.65)], at: [by(-0.4, 0, 1.9), by(0.6, 0, 1.8), by(1.6, -0.4, 1.7), by(0.4, -0.4, 1.8), by(-0.9, 0, 2.0)], sec: 9, lens: [40, 42], move: 'both', lines: [[0.6, 'Кто-то разглядел рукав, кто-то только занавеску']] },
-  { zero: 56, empty: true, cam: [[105.5, -1.0, 1.42], [105.8, -0.6, 1.36]], at: [[108.6, 4.4, 0.72], [108.4, 4.0, 0.72]], sec: 5.5, lens: [36, 33] },
+  { zero: 41, empty: true, cam: [[104.0, -2.6, 1.1], [104.2, -2.3, 1.1]], at: [[111.4, 5.4, 1.5], [112.4, 3.6, 1.5], [112.2, 3.2, 1.45]], sec: 6, lens: 42 },
+  { zero: 47, empty: true, cam: [by(-1.0, 9.6, 1.55), by(4.8, 7.4, 1.6), by(7.2, 1.6, 1.75), by(6.4, -4.2, 1.8), by(3.6, -7.4, 1.65)], at: [by(0.5, 0, 1.9), by(0.8, 0, 1.8), by(1.6, -0.4, 1.7), by(0.4, -0.4, 1.8), by(-0.9, 0, 2.0)], sec: 9, lens: [38, 42], move: 'both', lines: [[0.6, 'Кто-то разглядел рукав, кто-то только занавеску']] },
+  { zero: 56, empty: true, cam: [[106.0, -0.6, 1.14], [106.15, -0.35, 1.12]], at: [[107.9, 2.6, 0.98], [107.8, 2.4, 0.96]], sec: 5.5, lens: [38, 36] },
   { zero: 61.5, empty: true, cam: [by(-3.4, 7.4, 1.5), by(-2.6, 6.2, 1.5)], at: [by(-0.4, 0, 1.75), by(-0.2, 0, 1.7)], sec: 6, lens: [40, 38] },
   { zero: 67.5, empty: true, cam: [[43.6, -20.6, 1.8], [44.8, -18.4, 1.9]], at: [[52, 4, 3], [52.4, 4, 3]], sec: 6.5, lens: 40 },
-  { zero: 74, empty: true, cam: [[105.9, -2.9, 1.46], [106.3, -2.3, 1.5]], at: [[111.4, 8.0, 1.5], [111.6, 8.0, 1.6]], sec: 8, lens: [37, 38], move: 'out', lines: [[1.6, 'Берёзки пошли на веники']] }
+  { zero: 74, empty: true, cam: [[105.9, -2.9, 0.98], [106.3, -2.3, 1.05]], at: [[111.4, 8.0, 1.35], [111.6, 8.0, 1.42]], sec: 8, lens: [37, 38], move: 'out', lines: [[1.6, 'Берёзки пошли на веники']] }
 ]
 // что зовём у «Звука» и когда. Музыка: файлы зрителя, без них молчит
 const CUES = [[0, a => { a.zvuk?.scene('film'); a.chant?.('in', undefined, 'kizhe-1') }], [23.5, a => { a.zvuk?.once('kareta-daleko'); a.chant?.('in', undefined, 'kizhe-2') }], [28.5, a => a.zvuk?.once('kareta-vnutri')], [41, a => a.zvuk?.once('kareta-mimo')], [53, a => a.zvuk?.once('grom')], [57.5, a => { a.zvuk?.once('kapli-1'); a.chant?.('in', undefined, 'kizhe-3') }], [61.5, a => a.zvuk?.once('liven')], [74, a => a.zvuk?.once('kapli-2')]]
 
 // ---------------------------------------------------------------- свет: ключи по времени, между ними плавно
 const dome = (low, lowM, mid, midM, top, glow, shade, light, lightM) => [low, lowM, mid, midM, top, glow, shade, light, lightM, light, lightM, shade, light, lightM].map((c, i) => i === 9 || i === 10 ? c.map(x => x * 0.8) : c)
-const DAWN = { uSunC: [2.5, 1.18, 0.50], uSkyC: [0.21, 0.27, 0.48], uLowC: [0.12, 0.12, 0.17], uHazeA: [0.34, 0.36, 0.50], uHazeB: [1.25, 0.72, 0.40], uHaze: [22, 230, 0.90], uShade: 0.5, uLamp: 0, uMist: [0.9, 1.3, 0.016], uFall: 0, sky: dome([0.52, 0.42, 0.46], [1.75, 0.98, 0.50], [0.30, 0.37, 0.55], [0.92, 0.66, 0.52], [0.08, 0.15, 0.36], [0.75, 0.36, 0.12], [0.27, 0.27, 0.40], [0.74, 0.54, 0.50], [1.75, 1.02, 0.58]) }
+const DAWN = { uSunC: [2.1, 0.98, 0.40], uSkyC: [0.16, 0.21, 0.40], uLowC: [0.09, 0.09, 0.14], uHazeA: [0.24, 0.27, 0.40], uHazeB: [0.74, 0.44, 0.27], uHaze: [26, 300, 0.90], uShade: 0.42, uLamp: 0, uMist: [0.9, 1.3, 0.020], uFall: 0, sky: dome([0.36, 0.30, 0.36], [1.02, 0.56, 0.30], [0.20, 0.26, 0.42], [0.52, 0.38, 0.36], [0.06, 0.11, 0.28], [0.34, 0.15, 0.05], [0.17, 0.18, 0.30], [0.50, 0.37, 0.38], [1.15, 0.66, 0.38]) }
 const MORN = { uSunC: [3.6, 2.45, 1.35], uSkyC: [0.25, 0.34, 0.62], uLowC: [0.17, 0.16, 0.16], uHazeA: [0.42, 0.52, 0.70], uHazeB: [1.10, 0.86, 0.60], uHaze: [60, 480, 0.88], uShade: 0.32, uLamp: 0, uMist: [0.9, 1.3, 0.002], uFall: 0, sky: dome([0.66, 0.68, 0.74], [1.50, 1.12, 0.74], [0.32, 0.50, 0.74], [0.78, 0.74, 0.70], [0.07, 0.20, 0.50], [0.46, 0.28, 0.10], [0.36, 0.40, 0.56], [0.98, 0.88, 0.78], [1.50, 1.20, 0.86]) }
 const EVE = { uSunC: [4.5, 2.60, 1.10], uSkyC: [0.27, 0.34, 0.62], uLowC: [0.23, 0.17, 0.13], uHazeA: [0.44, 0.46, 0.60], uHazeB: [1.30, 0.86, 0.48], uHaze: [90, 620, 0.88], uShade: 0.42, uLamp: 0, uMist: [0.9, 1.3, 0], uFall: 0, sky: dome([0.62, 0.60, 0.66], [1.65, 1.08, 0.55], [0.30, 0.44, 0.68], [0.95, 0.76, 0.54], [0.07, 0.17, 0.42], [0.55, 0.30, 0.10], [0.36, 0.36, 0.50], [0.98, 0.80, 0.68], [1.70, 1.16, 0.72]) }
 const COVER = { uSunC: [0.34, 0.30, 0.26], uSkyC: [0.50, 0.55, 0.66], uLowC: [0.20, 0.19, 0.18], uHazeA: [0.40, 0.44, 0.52], uHazeB: [0.50, 0.50, 0.52], uHaze: [60, 420, 0.90], uShade: 0.8, uLamp: 0, uMist: [0.9, 1.3, 0], uFall: 0, sky: dome([0.52, 0.54, 0.58], [0.66, 0.62, 0.58], [0.34, 0.38, 0.46], [0.42, 0.44, 0.48], [0.20, 0.24, 0.32], [0.04, 0.03, 0.02], [0.20, 0.22, 0.28], [0.44, 0.47, 0.54], [0.58, 0.57, 0.56]) }
 const RAIN = { uSunC: [0.10, 0.10, 0.10], uSkyC: [0.44, 0.50, 0.60], uLowC: [0.17, 0.17, 0.17], uHazeA: [0.36, 0.40, 0.46], uHazeB: [0.38, 0.42, 0.47], uHaze: [8, 130, 0.92], uShade: 0.9, uLamp: 0, uMist: [0.9, 1.3, 0], uFall: 0, sky: dome([0.40, 0.44, 0.50], [0.44, 0.47, 0.52], [0.30, 0.34, 0.40], [0.33, 0.37, 0.43], [0.19, 0.22, 0.28], [0, 0, 0], [0.22, 0.25, 0.30], [0.36, 0.40, 0.46], [0.42, 0.45, 0.50]) }
 // обработка картины к этому свету, поля как kino в svet.js
-const KINO = { DAWN: { glow: 0.42, cut: 0.70, rays: 0.55, ray: [1, 0.66, 0.36], back: 0.8, halo: [0.55, 0.26, 0.10, 14], sat: 1.0, deep: 0.30, cold: [0.93, 0.98, 1.08], warm: [1.05, 1, 0.93] }, EVE: { glow: 0.34, cut: 0.74, rays: 0.45, ray: [1, 0.72, 0.40], back: 0.7, halo: [0.45, 0.24, 0.09, 12], sat: 1.04, deep: 0.36, cold: [0.93, 0.98, 1.08], warm: [1.05, 1, 0.93] }, RAIN: { glow: 0.10, cut: 0.85, rays: 0, back: 0, halo: [0, 0, 0, 20], sat: 0.86, deep: 0.30, cold: [0.96, 1, 1.05], warm: [1, 1, 1] } }
+const KINO = { DAWN: { glow: 0.24, cut: 0.78, rays: 0.30, ray: [1, 0.66, 0.36], back: 0.5, halo: [0.30, 0.14, 0.05, 18], sat: 1.0, deep: 0.30, cold: [0.93, 0.98, 1.08], warm: [1.05, 1, 0.93] }, EVE: { glow: 0.34, cut: 0.74, rays: 0.45, ray: [1, 0.72, 0.40], back: 0.7, halo: [0.45, 0.24, 0.09, 12], sat: 1.04, deep: 0.36, cold: [0.93, 0.98, 1.08], warm: [1.05, 1, 0.93] }, RAIN: { glow: 0.10, cut: 0.85, rays: 0, back: 0, halo: [0, 0, 0, 20], sat: 0.86, deep: 0.30, cold: [0.96, 1, 1.05], warm: [1, 1, 1] } }
 
+/** тот же свет, но темнее: до восхода */
+const dim = (m, k) => ({ ...m, uSunC: m.uSunC.map(x => x * k * k), uSkyC: m.uSkyC.map((x, i) => x * mix([0.62, 0.72, 0.86][i], 1, k)), uLowC: m.uLowC.map(x => x * k), uHazeA: m.uHazeA.map((x, i) => x * mix([0.45, 0.55, 0.75][i], 1, k)), uHazeB: m.uHazeB.map(x => x * k), sky: m.sky.map(c => c.map((x, i) => x * mix([0.28, 0.38, 0.62][i], 1, k))) })
 const KEEP = ['uSun', 'uDawn', 'uSunC', 'uSkyC', 'uLowC', 'uHazeA', 'uHazeB', 'uHaze', 'uShade', 'uSail', 'uSh', 'uShM', 'uShR', 'uEve', 'uDrift', 'uSkyE', 'uCover', 'uLamp', 'uFall', 'uMist']
 const REGION = [74, 166, -42, 98]      // откуда на дорогу могут лечь тени: x, x, y, y карты
 const box = (x0, x1, y0, y1, top = 9) => new T.Box3(V(x0, -2, -y1), V(x1, top, -y0)); const NEARBY = box(92, 152, -24, 62); const EVENING = box(90, 156, -34, 84); const PASSING = box(98, 146, -16, 46); const CREST = box(98, 142, -18, 80)
@@ -98,17 +100,17 @@ export class Proezd {
     this.teni = new Teni(app, [...this.car.dark, ...this.shades]); U.uEve.value = 1; this.lit = true
   }
   /** где солнце в секунду t: азимут и высота */
-  sunAt (t) { if (t < 9) return [mix(39, 43, t / 9), mix(2.6, 7.5, t / 9)]; if (t < 22) { const w = this.hour(t); return [mix(76, 277, w), mix(17, 13, w) + 35 * Math.sin(Math.PI * w) ** 0.9] } return t < 73.5 ? [277, 13] : [128, 36] }
+  sunAt (t) { if (t < 9) return [mix(97, 100, t / 9), mix(1.2, 8.5, t / 9)]; if (t < 22) { const w = this.hour(t); return [mix(98, 277, w), mix(17, 13, w) + 35 * Math.sin(Math.PI * w) ** 0.9] } return t < 73.5 ? [277, 13] : [128, 36] }
   /** какая доля дня прошла за план «Ожидание» */
   hour (t) { const u = clamp((t - 9) / 13); return clamp(u * u * (3 - 2 * u) * 0.86 + u * 0.14) }
   mood (t) {
-    const { day, film, kino } = this; if (t < 9) return [blend(DAWN, MORN, 0.35 * smooth(2, 9, t)), kino.DAWN]
+    const { day, film, kino } = this; if (t < 9) return [blend(dim(DAWN, mix(0.42, 1, smooth(0, 5, t))), MORN, 0.25 * smooth(4, 9, t)), kino.DAWN]
     if (t < 22) { const w = this.hour(t); return w < 0.35 ? [blend(MORN, day, smooth(0, 0.35, w)), blend(kino.DAWN, film, smooth(0, 0.35, w))] : [blend(day, EVE, smooth(0.55, 0.96, w)), blend(film, kino.EVE, smooth(0.55, 0.96, w))] }
     if (t < 62) { const a = smooth(52.8, 57.5, t); const b = smooth(57.5, 62, t); return [blend(blend(EVE, COVER, a), RAIN, b), blend(kino.EVE, kino.RAIN, a)] }
     const a = smooth(72, 75.5, t); const b = smooth(75.2, 81, t); return [blend(blend(RAIN, COVER, a), day, b), blend(kino.RAIN, film, b)]
   }
   light (t) {
-    const { app } = this; const [m, k] = this.mood(t); app.nebo.wear(m); app.chas.wear(k); U.uEve.value = 1; const sun = sunDir(...this.sunAt(t)); U.uSun.value.copy(sun); U.uDawn.value.copy(sun); const { saved } = this
+    const { app } = this; const [m, k] = this.mood(t); app.nebo.wear(m); app.chas.wear(k); U.uEve.value = 1; const [az, el] = this.sunAt(t); const sun = sunDir(az, el); U.uSun.value.copy(sunDir(az, Math.max(el, 4))); U.uDawn.value.copy(sun); const { saved } = this
     const go = this.hour(t); U.uDrift.value = saved.uDrift + 0.85 * go + 0.012 * Math.max(0, t - 22); U.uSail.value.set(saved.uSail.x + 1.5 * go, saved.uSail.y + 0.35 * go); const cover = smooth(50, 58, t) * (1 - smooth(74, 81, t)); U.uCover.value.set(saved.uCover.x + 0.24 * cover, saved.uCover.y + 0.30 * cover); U.uMurk.value = k.over + 0.30 * cover
     const disc = t < 9 ? 1 : t < 22 ? 1 - smooth(0.05, 0.2, go) + smooth(0.8, 0.95, go) : 1 - smooth(52, 55, t); this.sun.aim(sun, clamp(disc) * (t < 60 ? 1 : 0), t < 9 ? 0.25 + 0.4 * t / 9 : 0.7)
   }
@@ -136,7 +138,7 @@ export class Proezd {
   /** из окна кареты: смотрим на восток, где поставили парадные избы */
   ride (t) {
     const { app, y } = this; const { camera } = app; const p = lane(y); const s = sway(t); const h = app.land.height(p.x, -p.y); const r = V(p.fx, 0, -p.fy); const out = V(-r.z, 0, r.x).multiplyScalar(-1); if (out.x < 0) out.negate(); const up = V(0, 1, 0).addScaledVector(r, s.pitch).addScaledVector(out, s.roll).normalize(); const right = r.clone().addScaledVector(up, -r.dot(up)).normalize()
-    const seat = V(p.x, h + 1.86 + s.up, -p.y); const eye = seat.clone().add(V(0, 0.010 * Math.sin(t * 12.1 + 1), 0)).addScaledVector(right, 0.012 * Math.sin(t * 3.7)); camera.position.copy(eye); camera.up.copy(up); camera.lookAt(eye.clone().addScaledVector(out, 10).addScaledVector(right, -0.7).addScaledVector(up, -0.32)); camera.updateMatrixWorld(); app.rig.pos.copy(eye)
+    const seat = V(p.x, h + 1.86 + s.up, -p.y); const eye = seat.clone().add(V(0, 0.010 * Math.sin(t * 12.1 + 1), 0)).addScaledVector(right, 0.012 * Math.sin(t * 3.7)); camera.position.copy(eye); camera.up.copy(up); camera.lookAt(eye.clone().addScaledVector(out, 10).addScaledVector(right, -0.22).addScaledVector(up, -0.25)); camera.updateMatrixWorld(); app.rig.pos.copy(eye)
     this.salon.set(seat.clone().addScaledVector(out, NEAR), right, up, t, smooth(36.5, 38.1, t), (74 - y) * 1.0463, 1); return this.at = eye.clone().addScaledVector(out, 10)
   }
 

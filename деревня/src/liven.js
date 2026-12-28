@@ -3,12 +3,12 @@ import { T, mat, quads, still } from './core.js'
 import { LAND } from './land.js'
 import { PARAD } from './pobelka.js'
 
-const N = 2600; const SPLASH = 420; const DROPS = 90
+const N = 5200; const SPLASH = 560; const DROPS = 90
 const CORNER = 'int dabId() { return gl_VertexID >> 2; } vec2 dabCorner() { int k = gl_VertexID & 3; return vec2(k == 1 || k == 2 ? 1. : -1., k > 1 ? 1. : -1.); } uniform float uClock; uniform vec2 uLiven; out vec2 vQ; out vec4 vD;\n'
 const FRAG = 'in vec2 vQ; in vec4 vD; out vec4 o; void main() { float a = vD.w * smoothstep(1., .3, abs(vQ.y)) * smoothstep(1., .55, abs(vQ.x)); if (a < .004) discard; o = vec4(vD.rgb, a); }'
 const LIGHT = 'vec3 lit(vec3 P, float k) { return toS(curve(haze((uSkyC * 1.25 + uLowC * .4 + uSunC * .10) * k, P))); }\n'
 const RAIN_V = CORNER + LIGHT + /* glsl */`void main() { vec2 c = dabCorner(); float i = float(dabId()); vQ = c; vec3 r = h13(i * .731 + 3.), z = h13(i * .417 + 11.), B = i < ${N * 0.6}. ? vec3(9., 7., 9.) : vec3(24., 13., 24.), F = vec3(1.1 + .4 * z.x, -(9. + 2.5 * r.y), .5); vec3 A = uEye + mod(r * B + F * uClock - uEye, B) - B * .5; float d = distance(A, uEye), k = smoothstep(.7, 2.2, d) * (1. - smoothstep(B.x * .34, B.x * .5, d)); if (z.z > uLiven.x || k < .01) { gl_Position = vec4(2., 2., 2., 1.); vD = vec4(0.); return; }
-  vec3 E = normalize(uEye - A), X = normalize(F), Y = normalize(cross(E, X)); float len = .13 + .15 * z.y + .012 * d, wid = max(.0016, uPx * d * .85); vec3 P = A + X * (c.x * len) + Y * (c.y * wid); vD = vec4(lit(A, .95), k * (.20 + .16 * z.x)); gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.); }`
+  vec3 E = normalize(uEye - A), X = normalize(F), Y = normalize(cross(E, X)); float len = .16 + .20 * z.y + .016 * d, wid = max(.0022, uPx * d * 1.05); vec3 P = A + X * (c.x * len) + Y * (c.y * wid); vD = vec4(lit(A, .95), k * (.26 + .26 * z.x)); gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.); }`
 // брызги: капля ударила, встал венчик и пропал. Каждые полсекунды на новом месте
 const SPLASH_V = LAND + CORNER + LIGHT + /* glsl */`void main() { vec2 c = dabCorner(); float i = float(dabId()), beat = uClock * 2.6 + h21(vec2(i, 3.)), n = floor(beat), t = beat - n; vec3 r = h13(i * .731 + n * 1.37); vQ = c; vec2 B = i < ${SPLASH * 0.5}. ? vec2(9.) : vec2(26.), w = uEye.xz + mod(r.xy * B - uEye.xz, B) - B * .5; float h = relief(w).x, d = distance(vec3(w.x, h, w.y), uEye); if (r.z > uLiven.x || t > .42 || d < 1.4) { gl_Position = vec4(2., 2., 2., 1.); vD = vec4(0.); return; }
   float k = t / .42, s = (.022 + .030 * r.z) * (.5 + 1.1 * k) + uPx * d; vec3 A = vec3(w.x, h + .015 + s * .9, w.y), E = normalize(uEye - A), X = normalize(cross(vec3(0., 1., 0.), E)); vD = vec4(lit(A, 1.2), (1. - k) * .55); gl_Position = projectionMatrix * viewMatrix * vec4(A + X * c.x * s * 1.5 + vec3(0., c.y * s, 0.) + E * .03, 1.); }`
