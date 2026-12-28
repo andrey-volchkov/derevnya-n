@@ -75,9 +75,9 @@ function circle (ground) {
 }
 
 // После ответа кадр «Пруд» у 1898 года вечерний: у самой воды левее камыша, чтобы костёр отражался целиком, а искры летели в небо, не на фоне крыши. Объектив длиннее, поэтому люди читаются, оставаясь на том берегу
-export const VIEW = { name: 'Пруд', at: [-14, -113], z: -4.1, to: [-2.4, -47], rise: -0.2, near: 1.3 }
+export const VIEW = { name: 'Пруд', at: [-14, -113], z: -4.1, to: [-2.4, -47], rise: -2.2, near: 1.3 }
 // насколько вечер праздника темнее обычного вечера года: свет неба и дымка, краски неба (по номерам из strokes.js: горизонт темнеет меньше верха)
-const DEEP = { uSkyC: 0.62, uLowC: 0.62, uHazeA: 0.62, uHazeB: 0.70 }; const SKY = [0.80, 0.86, 0.66, 0.74, 0.62, 0.8, 0.60, 0.62, 0.74, 0.62, 0.72, 0.60, 0.60, 0.66]
+const DEEP = { uSkyC: 0.80, uLowC: 0.80, uHazeA: 0.74, uHazeB: 0.80 }; const SKY = [0.88, 0.92, 0.80, 0.84, 0.78, 0.9, 0.74, 0.76, 0.84, 0.76, 0.82, 0.74, 0.74, 0.80]
 // зарницы: когда первые две, потом через сколько секунд, где (азимут, радианы: правее костра, там за деревней восток) и какого цвета: холодная, против рыжего костра
 const FIRST = [12.5, 17.5]; const NEXT = [13, 24]; const WHERE = [0.27, 0.48]; const COLD = [0.46, 0.84, 2.1]
 const FULL = 10; const SETTLE = 40; const LOW = 0.55      // сколько секунд костёр горит в полную силу, за сколько оседает и до чего
@@ -110,9 +110,9 @@ export class Prazdnik {
     const f = U.uFlash.value; if (this.t > this.when[0]) { this.when.shift(); if (!this.when.length) this.when.push(this.t + NEXT[0] + (NEXT[1] - NEXT[0]) * Math.random()); this.bolt = { t: 0, az: WHERE[0] + (WHERE[1] - WHERE[0]) * Math.random(), k: 1.15 + 0.4 * Math.random() }; this.hush = 1 }
     const b = this.bolt; if (!b) return; b.t += dt; const k = b.k * (0.55 * pulse(b.t, 0, 0.05, 0.09) + pulse(b.t, 0.19, 0.04, 0.12) + 0.45 * pulse(b.t, 0.52, 0.05, 0.22)); f.set(b.az, 0.05, b.t > 2 ? 0 : k, 0.045); U.uBolt.value.set(...COLD, 10); this.app.view.heaven(); if (b.t > 2) { this.bolt = null; U.uBolt.value.set(1, 1, 1, 5.5) }
   }
-  // песня и треск слышны, только пока горит; к зарницам гуляние тише. Имена из ../звук/1898.json
+  // песня и треск слышны, только пока горит; к зарницам гуляние тише. Имена из ../звук/1898.json. Играет плясовая зрителя (posle-1898 в ../звук/muzyka.js): наша песня молчит, двух хороводов сразу не надо
   sound (dt) {
-    this.hush = Math.max(0, (this.hush || 0) - dt / 3); const level = { gulyanie: this.on ? smooth(0, 2.5, this.t) * (0.55 + 0.45 * (this.k - LOW) / (1 - LOW)) : 0, koster: this.on ? this.k : 0, kuznechiki: 1 - 0.85 * smooth(0, 0.5, this.hush), deti: this.app.nebo.ground > 0.3 || this.app.nebo.on ? 0 : 1 }
+    const { now } = this.app.tune || {}; const his = now?.key === 'posle-1898' && !now.trial; this.hush = Math.max(0, (this.hush || 0) - dt / 3); const level = { gulyanie: this.on && !his ? smooth(0, 2.5, this.t) * (0.55 + 0.45 * (this.k - LOW) / (1 - LOW)) : 0, koster: this.on ? this.k : 0, kuznechiki: 1 - 0.85 * smooth(0, 0.5, this.hush), deti: this.app.nebo.ground > 0.3 || this.app.nebo.on ? 0 : 1 }
     for (const s of this.app.zvuk?.list || []) if (s.id in level) { s.full ??= s.gainTo; s.gainTo = s.full * level[s.id] }
   }
 

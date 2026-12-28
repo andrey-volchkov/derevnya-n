@@ -42,9 +42,14 @@ for (const P of Object.values(ZAPAS)) { const b = P.plan.find(p => 'bed' in p &&
 // Лавочка у воды, 1898 год: идём к ней, слушаем, уходим. Место здесь пробное, настоящее ставит сцена
 export const LAVKA = { god: 1898, sec: 150, eye: [-38, -14, 2, 180], places: { chitaet: [[-38, -57, 1.2]] }, plan: [{ t: 0, scene: null }, ...Array.from({ length: 41 }, (_, i) => ({ t: 1 + i * 0.25, hear: [-38, -14 - i * 0.75, 2, 180] })), ...Array.from({ length: 41 }, (_, i) => ({ t: 128 + i * 0.25, hear: [-38, -44 + i * 0.75, 2, 0] }))] }
 
-// Песни зрителя на своих местах, song это вызов в muzyka.js. Рассвет начинается на 31-й секунде, солнце показывается на 38-й, с 52-й камера идёт по улице
+// Музыка зрителя на своих местах внутри лет, song это вызов в muzyka.js. Рассвет начинается на 31-й секунде, солнце показывается на 38-й, с 52-й камера идёт по улице
+const LUG = [12, 20, 2, 0]
 export const PESNI = {
-  nachalo: { god: 1800, sec: 94, eye: [12, 20, 2, 0], plan: [...PLANS.nachalo.plan, { t: 31.3, song: 'in' }, { t: 62, song: 'down' }] },
-  snop: { god: 1898, sec: 64, eye: [12, 20, 12, 335], plan: [{ t: 0, scene: null }, { t: 4, song: 'in' }] },
-  plennye: { god: 1812, sec: 32, eye: [104, -27, 2, 300], plan: [{ t: 0, scene: null }, { t: 4, song: 'in' }, { t: 17.6, song: 'down' }] }
+  nachalo: { god: 1800, sec: 96, eye: LUG, plan: [...PLANS.nachalo.plan, { t: 31.3, song: 'in' }, { t: 62, song: 'down' }] },
+  plennye: { god: 1812, sec: 54, eye: [104, -27, 2, 300], plan: [{ t: 0, scene: null }, { t: 4, song: 'in' }, { t: 17.6, song: 'down' }] },
+  parad: { god: 1837, sec: 40, eye: [86, -28, 3, 20], plan: [{ t: 0, scene: null }, { t: 3, song: 'in' }, { t: 35, song: 'out' }] },
+  'posle-1861': { god: 1861, sec: 132, eye: LUG, plan: [{ t: 0, scene: null }, { t: 3, song: 'in' }] },
+  'posle-1873': { god: 1873, sec: 104, eye: LUG, plan: [{ t: 0, scene: null }, { t: 3, song: 'in' }] },
+  snop: { god: 1898, sec: 90, eye: [12, 20, 12, 335], plan: [{ t: 0, scene: null }, { t: 3, song: 'in' }, { t: 55, song: 'down' }] },
+  'posle-1898': { god: 1898, sec: 90, eye: [-20, -120, 4, 10], plan: [{ t: 0, scene: null }, { t: 3, song: 'in' }] }
 }
