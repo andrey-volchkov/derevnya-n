@@ -9,6 +9,7 @@ import { blend } from './stranica.js'
 import { slide } from './nebo.js'
 import { look } from './years.js'
 import { Solnce } from './solnce.js'
+import { Nochnoe } from './nochnoe.js'
 import { PAGE } from './village.js'
 
 const DARK = 8; const HUSH = 3.2                  // сколько секунд темнота до первой строки, со звуком и без него
@@ -50,7 +51,7 @@ export class Nachalo {
   constructor (app) {
     this.app = app; this.on = true; this.phase = 'ждём'; this.t = 0; this.owed = []; this.hidden = []; app.rig.lock = true; PAGE.uFocus.value.set(0, 1, 0, 0); this.ink = app.page.ink; document.body.classList.add('tma')
     const curve = points => new T.CatmullRomCurve3(points.map(q => app.page.spot(q)), false, 'centripetal'); this.path = curve(PATH); this.gaze = curve(GAZE); this.long = this.path.getLength(); this.far = FAR.map(l => l.map(q => app.page.spot(q)))
-    const day = this.day = app.nebo.bright(); this.moods = lights(day, 0.4); this.az = look(app.year).sun[0]; this.sun = new Solnce(app.scene); programs(app.renderer, [this.sun.mesh], app.scene, app.camera); this.stand(0); for (const q of WORDS) q.done = false
+    const day = this.day = app.nebo.bright(); this.moods = lights(day, 0.4); this.az = look(app.year).sun[0]; this.sun = new Solnce(app.scene); this.night = new Nochnoe(app); programs(app.renderer, [this.sun.mesh, ...this.night.meshes, ...this.night.fire.meshes], app.scene, app.camera); this.stand(0); for (const q of WORDS) q.done = false
   }
   /** записи начала везём, пока зритель читает «Начать»: тогда темнота сразу звучит */
   fetch () { for (const f of ['f-nachalo', ...CUES.map(q => q[1])]) fetch(`zvuk/sounds/${f}.mp3`).then(r => r.arrayBuffer()).catch(() => {}) }
@@ -68,10 +69,10 @@ export class Nachalo {
   gone (t) { return slide(0, ENTER, this.long, 0, WALK, t) }
   /** секунда рассвета: свет, солнце и камера вдали */
   dawn (t) {
-    this.mood(t); const u = (t - RISE[0]) / (RISE[1] - RISE[0]); const el = ORB[0] + (ORB[1] - ORB[0]) * (u < 0 ? 0 : 1.25 * u - 0.25 * u * u); U.uDawn.value.copy(this.sun.set(this.az, el, smooth(-0.02, 0.10, u), smooth(0.15, 1, u))); const k = t / DAWN; const [p, at] = this.far; this.see(p[0].clone().lerp(p[1], k), at[0].clone().lerp(at[1], k), 40)
+    this.mood(t); this.night?.step(t); const u = (t - RISE[0]) / (RISE[1] - RISE[0]); const el = ORB[0] + (ORB[1] - ORB[0]) * (u < 0 ? 0 : 1.25 * u - 0.25 * u * u); U.uDawn.value.copy(this.sun.set(this.az, el, smooth(-0.02, 0.10, u), smooth(0.15, 1, u))); const k = t / DAWN; const [p, at] = this.far; this.see(p[0].clone().lerp(p[1], k), at[0].clone().lerp(at[1], k), 40)
   }
   /** солнце на своём месте, как весь день */
-  noon () { this.sun?.gone(); this.sun = null; U.uDawn.value.copy(U.uSun.value) }
+  noon () { this.sun?.gone(); this.sun = null; this.night?.gone(); this.night = null; U.uDawn.value.copy(U.uSun.value) }
 
   /** темно, ничего не видно: отводим с дороги прохожих, которые попались бы у самой камеры */
   set () {

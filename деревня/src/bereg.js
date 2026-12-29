@@ -6,6 +6,8 @@ import { MESTA, PRUD } from './mesta.js'
 
 // камыш у ног: [x, y, сколько стеблей, разброс]
 const REEDS = [[11.1, -115.9, 170, 1.0], [8.8, -113.6, 130, 1.4], [13.2, -113.4, 60, 0.9]]
+// дальний берег пруда: редкие кусты камыша крупнее, вблизи к ним не подходят.
+const FAR = [[-55.4, -57.2, 34, 1.5], [-50.6, -57.4, 40, 1.9], [-45.2, -57.7, 20, 1.2], [-33.4, -57.4, 36, 1.8], [-12.8, -59.2, 30, 1.6], [5.4, -59, 34, 1.9]]
 export function bereg (land) {
   const r = rng(77); const d = new Dabs(); const tone = (land.ice ? ['#4b3d2c', '#6a573b', '#857049', '#9c8860'] : ['#1f2c22', '#2c3a26', '#3f4a2a', '#5a5a30']).map(lin);      // зимой камыш сухой
   const cat = lin('#160d09')
@@ -15,6 +17,7 @@ export function bereg (land) {
     let p = [x, y, z]; for (let k = 0; k < 3; k++) { const b = 0.15 + k * 0.5; const X = V(lx * b * 2, 1 - 0.18 * k, lz * b * 2).normalize(); const l = h * 0.36; d.add(p[0] + X.x * l * 0.5, p[1] + X.y * l * 0.5, p[2] + X.z * l * 0.5, X.x, X.y, X.z, 0.2, 0.5, 0.8, l * 0.62, 0.017 * (1 - 0.25 * k), c, r(), 0.5 + 0.2 * k); p = [p[0] + X.x * l, p[1] + X.y * l, p[2] + X.z * l] }
     if (r() < 0.07) { const t = h * 0.95; for (let k = 0; k < 4; k++) d.add(x, y + t * (0.125 + k * 0.25), z, 0.02, 1, 0, 0.2, 0.5, 0.8, t * 0.16, 0.014, tone[1], r(), 0.6); d.add(x + 0.02, y + t + 0.08, z, 0.04, 1, 0, 0.2, 0.5, 0.8, 0.10, 0.026, cat, r(), 0.9) }
   }
+  for (const [cx, cy, n, s] of FAR) for (let i = 0; i < n; i++) { const a = r() * 6.28; const q = Math.sqrt(r()) * s; const x = cx + Math.cos(a) * q; const z = -(cy + Math.sin(a) * q * 0.45); const y = Math.max(land.height(x, z), land.water - 0.1); const h = 1.3 + 1.1 * r(); d.add(x, y + h * 0.5, z, (r() - 0.35) * 0.35, 1, (r() - 0.5) * 0.3, 0.2, 0.5, 0.8, h * 0.52, 0.035 + 0.03 * r(), tone[Math.floor(r() * 4)], r(), 0.7) }
   return d.tiles(setMat(0.9, 0.2), 27, () => 0)
 }
 

@@ -96,7 +96,10 @@ export const PEOPLE = {
     { who: 'baba', act: 'idti', way: lane([[62, -110], [69, -98.6], [76, -87.4]], 1.6), late: 14 },
     // пастух у оврага; на лавках
     { who: 'starik', act: 'stoit', at: [-37.2, 27.6], az: 230, late: 6 }, { who: 'starik', act: 'sidit', at: [-3.4, -3.43], az: 180, bench: false, late: 0 },
-    { who: 'muzhik', act: 'sidit', at: [117.81, -17.59], az: 286, bench: false, late: 2 }, { who: 'devochka', act: 'lepit', at: [6.4, -5.6], az: 235, late: 2 }
+    { who: 'muzhik', act: 'sidit', at: [117.81, -17.59], az: 286, bench: false, late: 2 }, { who: 'devochka', act: 'lepit', at: [6.4, -5.6], az: 235, late: 2 },
+    // ночное, только на рассвете в начале фильма (nochnoe.js): мальчишки у костра, старик с удочкой в лодке
+    ...[['malchik', -49.0, -49.7, 122], ['paren', -46.0, -49.6, 240]].map(([who, x, y, az], i) => ({ who, act: who === 'paren' ? 'stoit' : 'sidit', at: [x, y], az, bench: false, down: who === 'paren' ? 0 : 0.26, late: 3 * i, dawn: true, gone: true })),
+    { who: 'starik', act: 'udit', at: [-22, -72], az: 170, late: 4, dawn: 'lodka', gone: true }
   ],
   1837: [
     // женщина в синем платке на той же лавке, что и в 1812-м, на двадцать пять лет старше. Одна из всех смотрит не туда, а на юг, вслед ушедшим
