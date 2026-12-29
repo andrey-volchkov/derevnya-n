@@ -98,7 +98,7 @@ export const PEOPLE = {
     { who: 'starik', act: 'stoit', at: [-37.2, 27.6], az: 230, late: 6 }, { who: 'starik', act: 'sidit', at: [-3.4, -3.43], az: 180, bench: false, late: 0 },
     { who: 'muzhik', act: 'sidit', at: [117.81, -17.59], az: 286, bench: false, late: 2 }, { who: 'devochka', act: 'lepit', at: [6.4, -5.6], az: 235, late: 2 },
     // ночное, только на рассвете в начале фильма (nochnoe.js): мальчишки у костра, старик с удочкой в лодке
-    ...[['malchik', -49.0, -49.7, 122], ['paren', -46.0, -49.6, 240]].map(([who, x, y, az], i) => ({ who, act: who === 'paren' ? 'stoit' : 'sidit', at: [x, y], az, bench: false, down: who === 'paren' ? 0 : 0.26, late: 3 * i, dawn: true, gone: true })),
+    ...[['malchik', -49.0, -49.7, 122], ['paren', -46.9, -49.0, 203]].map(([who, x, y, az], i) => ({ who, act: who === 'paren' ? 'stoit' : 'sidit', at: [x, y], az, bench: false, down: who === 'paren' ? 0 : 0.26, late: 3 * i, dawn: true, gone: true })),
     { who: 'starik', act: 'udit', at: [-22, -72], az: 170, late: 4, dawn: 'lodka', gone: true }
   ],
   1837: [
