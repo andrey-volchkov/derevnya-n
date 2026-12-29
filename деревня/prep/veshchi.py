@@ -2527,6 +2527,34 @@ def dvor_belyi():
     return k
 
 
+@thing
+def lesenka():
+    """лесенка из оврага: плахи врублены в два бревна, с одного боку жердь на столбиках. x вперёд, в гору; ноль у нижнего конца. Длина и подъём те же, что LADDER в src/kolodec.js"""
+    k = Live(401, .16, .026, 1.2); g = k.g; RUN, UP = 5.6, 5.1; n = 17; CL = np.array(lin('#96523a')); T = np.array([RUN, 0, UP]); l = np.linalg.norm(T); d = T / l; N = np.array([-d[2], 0, d[0]]); LOGS = ('#8d7a60', '#9a8569', '#806d55'); PLAHA = ('#a88f6a', '#b59b75', '#9c835f', '#ad9068')
+    for s in (-1, 1): k.log(np.array([-.28, s * .50, -.30]) - N * .10, T + d * .35 + [0, s * .50, 0] - N * .10, .095, .080, LOGS, n=11, bend=.02)
+    for i in range(n):
+        x, z = (i + .5) * RUN / n, (i + .5) * UP / n; m = at(x, g.normal(0, .012), z, g.normal(0, .012), g.normal(0, .015), g.normal(0, .012)); w_ = 1.24 + g.uniform(-.05, .06); c = k.near(PLAHA); dirt = max(0, .75 - i / n * .9)
+        k.bar((0, 0, 0), (.30, w_, .075), c * (1 - dirt * .5) + CL * dirt * .5, m, .010, 6., 10, 7, L=.22, W=.032, kind=WOOD)
+        for _ in range(int(9 * dirt)): k.stroke(ruka.put((g.uniform(-.12, .12), g.normal(0, .22), .041), m), (g.normal(0, 1), g.normal(0, 1), 0), (0, 0, 1), (CL * g.uniform(.7, 1.15))[None], .13, .034, 0, 0.)      # глина с лаптей
+    for t, h in ((.16, .55), (.42, 1.1), (.68, 1.2), (.90, .8)):      # подпорки
+        for s in (-1, 1): p = T * t + [0, s * .50, 0] - N * .14; k.log(p - [0, 0, h], p, .062, .056, LOGS, n=8)
+    posts = [T * t + [0, .60, 0] for t in (.02, .27, .52, .77, 1.0)]
+    for p in posts: k.log(p - [0, 0, .25], p + [g.normal(0, .02), g.normal(0, .02), .98], .040, .034, LOGS, n=8)
+    top = [p + [0, .03, .90] for p in posts]; k.pipe([top[0] - d * .35, *[q + [0, 0, g.normal(0, .015)] for q in top], top[-1] + d * .30], [.036, .036, .035, .034, .032, .030, .028], k.near(LOGS), None, 9, WOOD, .02, .22, .026)
+    for q in top: k.pipe([q + [.05 * math.cos(a), .02 + .05 * math.sin(a), .01 * a] for a in np.linspace(0, 9, 14)], .009, ROPE, L=.06, W=.012)
+    for i in range(3): k.bar((RUN + .16 + i * .24, 0, UP + .02), (.22, 1.3, .06), k.near(PLAHA), None, .008, 6., 10, 7, L=.22, W=.032, kind=WOOD)
+    for i, (x, y) in enumerate(((-.30, .05), (-.62, -.22), (-.60, .30))): k.blob((x, y, .0), (.20, .16, .06), '#7d7a74', (5, 9), wob=.10)
+    k.touch(-.1, 0, .02, .5, .7, dark=.5); return k
+
+
+@thing
+def brevno():
+    """бревно у костра: на нём сидят. Лежит на двух чурках, верх на полуметре"""
+    k = Live(402, .16, .026, 1.3); g = k.g; k.log((-.02, -1.0, .27), (.02, 1.02, .28), .185, .170, ('#7a6650', '#6b5846', '#86705a'), end='#7c5f42', n=13, bend=.015)
+    for y in (-.62, .64): k.log((-.24, y, .06), (.24, y + .02, .06), .07, col=BARK, n=8)
+    k.log((.02, .55, .40), (.10, .62, .56), .035, .02, BARK, n=7); k.touch(0, 0, .02, .30, 1.1, dark=.55); return k
+
+
 def finish(k):
     """нормали наружу: где с изнанки неба видно больше, там грань вывернута; мягкая тень по обе стороны"""
     m = arrays(k, KINDS); p, n, tri = m['p'], m['n'], m['i']; ao, f1 = occlusion(p, n, p, tri, 48); back, f2 = occlusion(p, -n, p, tri, 48); bad = f2 > f1 + .10; n = np.where(bad[:, None], -n, n); ao = np.where(bad, back, ao); wood = m['mat'] == WOOD

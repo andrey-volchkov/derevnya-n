@@ -1,7 +1,8 @@
 // «Где копать колодец», май 1800 года. Задание: РЕШЕНИЯ-1800.md, показ после ответа переделан по слову Андрея 24 декабря 2026: работу не показываем, её слышно, пока камера смотрит в небо (nebo.js), а внизу уже вечер и готовый колодец.
 // Метры карты: x на восток, y на север. Новому выбору хватит такого же файла: сходка, два-четыре места и для каждого итог (люди, вещи, земля, откуда смотрим).
 import { T, U, V, clamp, smooth } from './core.js'
-import { Led, Track, azimuth } from './led.js'
+import { Led, azimuth } from './led.js'
+import { Fires } from './ogon.js'
 import { Piece } from './podvizh.js'
 
 // В задании сходка в (-4, 28), но там на карте огороженный огород, поэтому собрались на семь метров западнее, у дороги
@@ -23,7 +24,11 @@ const EMPTY = [[0.35, 0.05], [0.9, 0.35]]             // пустые вёдра
 const C = [33.6, 57]; const R = [-42.6, -0.6]
 // место у колодца: угол от севера по часовой и расстояние
 const by = ([x, y], az, r) => [x + r * Math.sin(az * Math.PI / 180), y + r * Math.cos(az * Math.PI / 180)]
-const CLIMB = new Track([[-41.3, -3.9], [-39.7, -5.2], [-38.9, -4.2], [-38, -2], [-37, -0.7], [-35.4, -0.7], [-33.2, 0]])      // ступеньки из оврага
+// лесенка из оврага: одна вещь, lesenka в prep/veshchi.py, long и high те же, что там. at: нижний конец, up: насколько он выше воды в пруду нуля карты, deg: куда ведёт
+const LADDER = { at: [-42.1, -6.3], deg: 24.3, long: 5.6, high: 5.1, steps: 17 }
+const rung = i => { const a = LADDER.deg * Math.PI / 180; const d = (i + 0.5) / LADDER.steps; return { at: [LADDER.at[0] + Math.cos(a) * LADDER.long * d, LADDER.at[1] + Math.sin(a) * LADDER.long * d], up: LADDER.high * d + 0.04 } }
+// костерок в овраге: к вечеру у него сидят те, кто копал. Горит, только когда деревня живая, а не страница
+const HEARTH = [-44.5, -2.9]
 // Итог. men: по порядку GROUP и HOSTS, где кто стоит, куда смотрит и как; null: его здесь нет. things: вещь, место, поворот, размер. soil: вытоптанная земля. view: откуда смотрим
 export const ANSWERS = {
   posredi: {
@@ -33,10 +38,10 @@ export const ANSWERS = {
     soil: [[33.6, 57, 2.9, 2.9, 0, 0.8], [30.6, 58.6, 3, 0.9, 2.6, 0.6], [35.4, 52.8, 3.4, 0.9, -1.1, 0.6]], box: [33.6, 57, 0.95, 0.95, 1.2, 0.785]
   },
   ovrag: {
-    words: ['В овраге', 'Вода близко, выкопают быстро,', 'но носить в гору каждый день'], at: [-41, 1], r: 9, up: 3, sound: 'ovrag', line: 'Вода чистая, а вёдра от здешней глины красные', view: [[-46.2, -14.4, -1.5], [-40.6, -1.4, -2.7]],
-    men: [{ at: by(R, 62, 1.9), az: 240 }, { at: by(R, 300, 1.9), az: 130 }, { at: [-44.6, 1.2], az: 140 }, { at: [-37.8, 1.6], az: 236, stand: 'stoit' }, { at: 4.4, az: 40 }, { at: by(R, 128, 1.75), az: 300, stand: 'govorit' }, { at: [-40.4, -3.5], az: 205, stand: 'lepit' }, { at: [-39.3, -3.0], az: 236, stand: 'lepit' }, null, null, null],
-    things: [['kolodec_ovrag', R, 262], ['kucha_glina', [-39.9, 0.2], 150, 1.35, -0.12], ['syrec', [-45.4, -1.9], 100], ['vedro_polnoe', by(R, 158, 1.9), 20, 1, 0.12], ['vedro', by(R, 176, 2.1), 80, 1, 0.12]], steps: true,
-    soil: [[-42.4, -1.2, 3.2, 2.8, 0, 0.9, CLAY], [-39.8, -4.6, 1.8, 1.4, 0, 0.85, CLAY], [-38, -2.4, 1.2, 2.6, -0.3, 0.85, CLAY], [-35.6, -0.7, 2.4, 1, 0.1, 0.7, CLAY], [-45.7, -10.6, 1.7, 3.2, -0.45, 0.9, CLAY], [-43.6, -5.6, 2.0, 3.4, -0.35, 0.9, CLAY]], box: [-42.6, -0.6, 0.95, 0.95, 1.7, 0]
+    words: ['В овраге', 'Вода близко, выкопают быстро,', 'но носить в гору каждый день'], at: [-41, 1], r: 9, up: 3, sound: 'ovrag', line: 'Вода чистая, а вёдра от здешней глины красные', view: [[-46.6, -15.0, -1.3], [-40.9, -1.4, -3.0]],
+    men: [{ at: [-45.75, -2.15], az: 122, stand: 'sidit', bare: true }, { at: by(R, 78, 1.75), az: 215, stand: 'govorit', bare: true }, { at: [-43.05, -3.0], az: 268, stand: 'sidit', bare: true }, { at: [-45.1, -1.5], az: 150, stand: 'sidit' }, { rung: 9, az: 65.7 }, { at: by(R, 124, 1.75), az: 318, stand: 'govorit' }, { at: [-45.95, -3.35], az: 74, stand: 'lepit' }, { at: [-45.45, -4.15], az: 40, stand: 'lepit' }, null, null, null],
+    things: [['kolodec_ovrag', R, 262], ['kucha_glina', [-39.9, 0.2], 150, 1.35, -0.12], ['syrec', [-41.0, -3.1], 24], ['brevno', [-45.43, -1.83], 135 + 180], ['brevno', [-43.0, -3.05], 182, 0.85], ['golovni', HEARTH, 20, 0.8], ['lopata', [-40.7, -0.9], 200], ['lopata', [-40.4, -0.3], 150, 0.96], ['vedro_polnoe', by(R, 158, 1.9), 20, 1, 0.12], ['vedro', by(R, 176, 2.1), 80, 1, 0.12]], steps: true, fire: HEARTH,
+    soil: [[-42.4, -1.2, 3.2, 2.8, 0, 0.9, CLAY], [-39.6, -5.2, 3.3, 1.0, 0.424, 0.85, CLAY], [-36.0, -3.4, 1.7, 0.9, 0.45, 0.8, CLAY], [-34.0, -2.0, 2.0, 0.7, 0.75, 0.6, CLAY], [-44.5, -2.9, 1.9, 1.6, 0.3, 0.8, '96,74,58'], [-45.7, -10.6, 1.7, 3.2, -0.45, 0.9, CLAY], [-43.6, -5.6, 2.0, 3.4, -0.35, 0.9, CLAY]], box: [-42.6, -0.6, 0.95, 0.95, 1.7, 0]
   }
 }
 // когда слышны удары заступа, пока деревни не видно, и когда плеснёт вода: секунды перехода
@@ -50,8 +55,8 @@ export class Kolodec {
   constructor (app) {
     this.app = app; this.answers = ANSWERS; const { folk, goods, veil } = app; this.led = folk.led = new Led(folk); this.men = this.led.men; this.group = this.men.slice(0, GROUP.length); this.timers = []; this.state = ''
     this.carriers = folk.men.filter(m => !m.led && m.act === m.head.acts.voda); const piece = name => new Piece(goods, name, veil, SHADE[name]); this.pails = [piece('vedro'), piece('vedro')]; this.yoke = piece('koromyslo')
-    this.ends = Object.fromEntries(Object.entries(ANSWERS).map(([k, a]) => [k, a.things.map(([name, at, deg, size = 1, up = 0]) => ({ q: piece(name), at, deg, size, up }))])); this.stairs = Array.from({ length: Math.floor((CLIMB.long - 0.5) / 0.72) }, () => piece('stupen'))
-    this.things = [...this.pails, this.yoke, ...Object.values(this.ends).flat().map(e => e.q), ...this.stairs]; this.reset()
+    this.ends = Object.fromEntries(Object.entries(ANSWERS).map(([k, a]) => [k, a.things.map(([name, at, deg, size = 1, up = 0]) => ({ q: piece(name), at, deg, size, up }))])); this.ladder = piece('lesenka'); this.fire = new Fires(app.scene); this.warm = 0
+    this.things = [...this.pails, this.yoke, ...Object.values(this.ends).flat().map(e => e.q), this.ladder]; this.reset()
   }
 
   // ---------------------------------------------------------------- время рассказа. Начали заново: всё, что ждало, забыто
@@ -64,7 +69,7 @@ export class Kolodec {
   hold (m, yes) { m.kit ??= m.parts.slice(); m.parts = yes ? m.kit : m.kit.slice(0, 1) }
   /** плавно перейти от одного занятия на месте к другому */
   change (m, name) { const to = m.head.acts[name]; if (m.rest === to) return; m.act = m.rest; m.rest = to; m.go = 1 }
-  place (m, i, at, az, stand) { const q = GROUP[i] || HOSTS[i - GROUP.length]; this.led.put(m, { at, az, walk: q.act === 'voda' || q.act === 'lopata' ? q.act : 'tolpa', stand: stand || q.stand }); if (q.act === 'lepit') this.hold(m, stand === 'lepit') }
+  place (m, i, at, az, stand, lift = 0) { const q = GROUP[i] || HOSTS[i - GROUP.length]; this.led.put(m, { at, az, walk: q.act === 'voda' || q.act === 'lopata' ? q.act : 'tolpa', stand: stand || q.stand, lift }); if (q.act === 'lepit') this.hold(m, stand === 'lepit'); if (q.act === 'lopata') this.hold(m, true) }
 
   // вытоптать землю у колодца или вернуть траву
   wear (a) { const { land, view, rig } = this.app; if (!a && !this.worn) return; this.grass ??= land.cn.slice(); land.cn.set(this.grass); this.worn = !!a; for (const [x, y, hu, hv, t] of a?.soil || []) land.trample(x, y, hu * 0.8, hv * 0.8, t, 0); view.wear(a?.soil || []); rig.extra(a ? [((q, h) => [q[0], q[1], h - 0.5, h + q[4], q[2], q[3], q[5]])(a.box, land.height(a.box[0], -a.box[1]))] : []) }
@@ -99,11 +104,11 @@ export class Kolodec {
 
   /** готовый итог: вечер, колодец, люди вокруг. Четыре дела, по одному за кадр: разом была бы заминка */
   settle (key) {
-    const a = ANSWERS[key]; const deep = (d, n = V(0, 0, 0)) => CLIMB.at(d, n)
+    const a = ANSWERS[key]; const { land } = this.app; const foot = land.height(LADDER.at[0], -LADDER.at[1]) + 0.05
     return [
-      () => { for (const q of [...this.pails, this.yoke]) q.hide(); for (const m of this.carriers) m.gone = true; this.men.forEach((m, i) => { const q = a.men[i]; if (!q) { m.gone = true; return } const at = typeof q.at === 'number' ? (p => [p.x, -p.z])(deep(q.at)) : q.at; this.place(m, i, at, q.az, q.stand) }) },
+      () => { for (const q of [...this.pails, this.yoke]) q.hide(); for (const m of this.carriers) m.gone = true; this.men.forEach((m, i) => { const q = a.men[i]; if (!q) { m.gone = true; return } const s = q.rung && rung(q.rung); const at = s ? s.at : q.at; this.place(m, i, at, q.az, q.stand, s ? foot + s.up - land.height(at[0], -at[1]) : 0); if (q.bare) this.hold(m, false) }) },
       () => { for (const { q, at, deg, size, up } of this.ends[key]) q.stand(...at, deg, { size, up }) },
-      () => { if (a.steps) this.stairs.forEach((q, i) => { const p = deep(0.4 + i * 0.72); const n = deep(0.7 + i * 0.72); q.stand(p.x, -p.z, Math.atan2(-(n.z - p.z), n.x - p.x) * 180 / Math.PI, { up: 0.05 }) }) },
+      () => { if (!a.steps) return; const t = LADDER.deg * Math.PI / 180; this.ladder.pose(V(LADDER.at[0], foot, -LADDER.at[1]), V(Math.cos(t), 0, -Math.sin(t)), V(-Math.sin(t), 0, -Math.cos(t)), V(0, 1, 0)) },
       () => this.wear(a)
     ]
   }
@@ -113,6 +118,13 @@ export class Kolodec {
 
   step (dt) {
     for (const q of this.timers.slice()) { if (q.left !== undefined) q.left -= dt; if (q.left !== undefined ? q.left <= 0 : q.ready()) { this.timers.splice(this.timers.indexOf(q), 1); q.done() } }
-    this.led.step(dt); for (const q of this.things) q.far(this.app.camera.position)
+    this.led.step(dt); for (const q of this.things) q.far(this.app.camera.position); this.burn(dt)
   }
+
+  // пока идёт живая страница, огни держит она (stranica.js), костёр ждёт
+  burn (dt) {
+    const at = this.worn && this.answer?.fire; const { page, nebo, land } = this.app; const want = at && !page?.on ? clamp(nebo.evening) : 0; if (!want && !this.warm) return
+    this.warm = want > this.warm ? Math.min(want, this.warm + dt * 0.5) : Math.max(want, this.warm - dt * 1.5); const k = this.warm; if (at) this.fire.set(0, { at: [...at, land.height(at[0], -at[1]) + 0.10], color: [1, 0.44, 0.14], reach: 8 }); this.fire.set(0, { power: 5.5 * k, flame: 0.62 * k, halo: 2.6 * k, glow: 0.5 }); this.fire.step(U.uTime.value)
+  }
+  gone () { this.fire.gone() }
 }
