@@ -156,7 +156,7 @@ def bell(mb, M, z, r):
 
 def steps(mb, M, hw, z, n, run=.36, col=STONE, low=0.):
     """ступени от стены наружу: верхняя на высоте z, нижняя у земли на высоте low"""
-    for i in range(n): box(mb, M, -hw - i * .06, hw + i * .06, -(i + 1) * run, .1, low - .6, low + (z - low) * (n - i) / n - .012 * (i % 2), col)
+    for i in range(n): box(mb, M, -hw - i * .06, hw + i * .06, -(i + 1) * run, .1, low - .6 if i == n - 1 else low + (z - low) * (n - i - 1) / n - .06, low + (z - low) * (n - i) / n - .012 * (i % 2), col)      # до верха следующей: грань, у которой низ закопан, сборка выбросила бы целиком
 
 
 def beam(mb, M, x, a, b, w, h, mat):
@@ -218,12 +218,13 @@ def tilt(a, z):
 DYE = {'ветхая': ('#cfc5ae', '#dad1bc', '#64796a', '#c4bba6'), 'роспись': ('#f0ebdf', '#fbf8ee', '#3f7d62', '#6ea2c2'), 'побелка': ('#f5f2ea', '#fffdf7', '#3c8263', '#f1eee6')}
 
 
-def church(mb, part, M, vid='белёная', low=(0., 0.)):
+def church(mb, part, M, vid='белёная', low=(0., 0.), more=None):
     """церковь нужного вида. Форма у всех одна, меняются краска, роспись и то, что отвалилось"""
-    if vid not in DYE: return church_(mb, part, M, vid, low)
+    more = more or (lambda *a: None)
+    if vid not in DYE: church_(mb, part, M, vid, low); return more(mb, part, M, vid)
     new = dict(zip((WALL, TRIM, GREEN, '#e2e0d8'), DYE[vid])); add = mb.add; pick = lambda c: new.get(c, c) if isinstance(c, str) else c
     mb.add = lambda *a, **k: add(*map(pick, a), **{n: pick(v) for n, v in k.items()})
-    try: church_(mb, part, M, vid, low)
+    try: church_(mb, part, M, vid, low); more(mb, part, M, vid)
     finally: mb.add = add
 
 
@@ -248,9 +249,9 @@ def church_(mb, part, M, vid, low):
         pediment(mb, A, 3.75, 9.05, 1.75, .28, oval=.95 if not west else None, **(dict(field='#6ea2c2') if bright else {}))
     belt(mb, M, W2, W2, 7.75, ((.10, .26), (.05, .40), (.20, .14), (.42, .20), (.52, .10)), dent=(.33, 8.24, .46)); hip(mb, M, W2, W2, 8.85, 1.75, .01, GREEN, .45, rust=rust)
     # ---- барабан и купол
-    r = 3.25; mb.lathe([(r + .35, 9.0), (r + .35, 10.0), (r + .12, 10.15), (r, 10.2), (r, 12.7), (r + .14, 12.75), (r + .14, 12.95), (r + .34, 13.05), (r + .44, 13.2), (r + .44, 13.3), (r - .1, 13.32)], 32, P, col=WALL, M=M)
+    r = 3.25; mb.lathe([(r + .35, 9.0), (r + .35, 10.0), (r + .12, 10.15), (r, 10.2), (r, 12.7), (r + .3, 12.72), (r + .3, 12.95), (r + .36, 13.05), (r + .44, 13.2), (r + .44, 13.3), (r - .1, 13.32)], 32, P, col=WALL, M=M)
     for k in range(8):
-        A = M @ place(0, 0, 0, k * TAU / 8 + TAU / 16) @ place(0, -r + .03); window(mb, A, 0, 10.55, .86, 1.8, bars=(2, 2), t=.13, out=.1); B = M @ place(0, 0, 0, k * TAU / 8) @ place(0, -r + .02); pilaster(mb, B, 0, 10.2, 12.72, .42, .13)
+        A = M @ place(0, 0, 0, k * TAU / 8 + TAU / 16) @ place(0, -r + .03); window(mb, A, 0, 10.55, .86, 1.8, bars=(2, 2), t=.13, out=.1); B = M @ place(0, 0, 0, k * TAU / 8) @ place(0, -r + .02); column(mb, B, 0, -.13, 10.18, 12.74, .15, n=10)
     p, z = dome(mb, M, r + .22, 13.3, 3.25, '#3f70a8' if bright else GREEN); bright and rospis.stars(mb, M, r + .22, 13.3, 3.25); mb.lathe([(p + .3, z - .12), (p + .22, z + .02), (.62, z + .1), (.62, z + 1.05), (.80, z + 1.12), (.80, z + 1.24), (.3, z + 1.26)], 16, P, col=TRIM, M=M)
     for k in range(4): A = M @ place(0, 0, 0, k * TAU / 4 + TAU / 8) @ place(0, -.60); window(mb, A, 0, z + .28, .28, .6, t=.05, out=.03, bars=(1, 0))
     g = z + 1.24; mb.lathe([(.60, g), (.90, g + .38), (.96, g + .66), (.80, g + 1.05), (.42, g + 1.45), (.16, g + 1.85), (.06, g + 2.3)], 20, mi['gold'], M=M); cross(mb, M @ tilt(.13, g + 2.35) if old else M, g + 2.35, 1.9)
@@ -285,18 +286,18 @@ def church_(mb, part, M, vid, low):
             for i, (x, z, w, h, c) in enumerate(((-.22, 6.25, .24, .3, '#d3d6d2'), (.24, 6.3, .2, .34, '#ddd2c2'), (0, 6.62, .2, .14, '#d9cfae'))): blot(mb, A, x, z, w, h, c, 40 + i, .026)
         else: window(mb, A, 0, 2.6, 1.05, 2.5, key=True); window(mb, A, 0, 5.75, .8, .8, True, .12, .1, (2, 1))
     belt(mb, B, b, b, 7.0, ((.10, .22), (.05, .32), (.22, .14), (.42, .18), (.50, .08)), dent=(.32, 7.36, .44))
-    c = 2.45; zf = 7.94; part('church', B); box(mb, B, -c - .08, c + .08, -c - .08, c + .08, zf, zf + .55, TRIM); zs, top = 11.05, 13.0
+    c = 2.45; zf = 7.94; part('church', B); box(mb, B, -c - .62, c + .62, -c - .62, c + .62, zf - .02, zf + .42, WALL); box(mb, B, -c - .68, c + .68, -c - .68, c + .68, zf + .42, zf + .55, TRIM); zs, top = 11.05, 13.0
     for sx in (-1, 1):
         for sy in (-1, 1): box(mb, B, min(sx * c, sx * 1.2), max(sx * c, sx * 1.2), min(sy * c, sy * 1.2), max(sy * c, sy * 1.2), zf + .5, top, WALL)
     for k in range(4):
         A = side(B, k, c, c); arcade(mb, A, 2.4, zs, top, c, 1.1); strip(mb, A, outline(2.4, zs + 1.2 - zf - .5, True) + [0, zf + .5], outline(2.72, zs + 1.36 - zf - .5, True) + [0, zf + .5], -.10, .02, TRIM); box(mb, A, -.14, .14, -.16, .05, zs + 1.12, zs + 1.55, TRIM)
-        for s in (-1, 1): pilaster(mb, A, s * 1.95, zf + .55, 12.5, .5, .15)
+        for x in (-2.72, -1.72, 1.72, 2.72): column(mb, A, x, -.34, zf + .55, 12.5, .165, n=10)      # угловые стоят на обеих сторонах сразу
         box(mb, A, -1.2, 1.2, .12, .20, zf + 1.35, zf + 1.43, '#5a4632')      # перила в проёме
         for x in np.linspace(-1.0, 1.0, 6): box(mb, A, x - .03, x + .03, .13, .19, zf + .5, zf + 1.36, '#5a4632')
     box(mb, B, -c, c, -c, c, top - .12, top, WALL); mb.box((0, 0, 12.25), (.22, 4.2, .22), mi['wood'], M=B); mb.box((0, 0, 12.25), (4.2, .18, .18), mi['wood'], M=B); bell(mb, B, 12.0, .92)
     for x, y, r_ in ((1.45, .1, .36), (-1.45, -.1, .28)):      # шесть новых повесят только в 1908 году
         bell(mb, B @ place(x, y), 12.0, r_)
-    belt(mb, B, c, c, 12.5, ((.08, .2), (.05, .3), (.2, .14), (.38, .18), (.46, .08)), dent=(.30, 12.84, .42)); hip(mb, B, c, c, 13.4, .5, .01, GREEN, .36, 1.2, rust=rust // 3)
+    belt(mb, B, c, c, 12.5, ((.60, .2), (.55, .3), (.70, .14), (.86, .18), (.94, .08)), dent=(.72, 12.84, .42)); hip(mb, B, c, c, 13.4, .5, .01, GREEN, .84, 1.2, rust=rust // 3)
     r = 1.75; mb.lathe([(r + .16, 13.4), (r + .16, 14.0), (r, 14.05), (r, 16.3), (r + .12, 16.35), (r + .12, 16.5), (r + .34, 16.65), (r + .34, 16.75), (.2, 16.78)], 8, P, col=WALL, M=B @ place(0, 0, 0, TAU / 16), smooth=False)
     for k in range(4): A = B @ place(0, 0, 0, k * TAU / 4) @ place(0, -r * math.cos(TAU / 16) + .02); window(mb, A, 0, 14.35, .72, 1.6, kind='dark', t=.13, out=.1)
     a = np.linspace(0, 1, 9); mb.lathe([((r + .28) * (1 - q) ** .55 * (1 + .25 * math.sin(q * math.pi)) + .42 * q, 16.75 + 1.95 * q) for q in a] + [(.46, 18.72), (.46, 19.2), (.58, 19.25), (.58, 19.35), (.34, 19.4), (.22, 21.8), (.07, 25.2)], 16, P, col=GREEN, M=B); mb.lathe([(.04, 25.1), (.24, 25.4), (.04, 25.7)], 10, mi['gold'], M=B); cross(mb, B, 25.75, 1.7)
@@ -306,15 +307,15 @@ def church_(mb, part, M, vid, low):
     if old:      # сорок лет не чинили: потёки из-под карниза и подоконников, штукатурка до кирпича, мох у земли
         for K, hx, hy, ks, top in ((M, W2, W2, (0, 2), 7.7), (T, 3.4, 3.9, (0, 2), 4.9), (B, b, b, (0, 2, 3), 7.0)):
             for k in ks:
-                A = side(K, k, hx, hy)
+                A = side(K, k, hx, hy) @ place(0, -.05 if K is B else 0)
                 for _ in range(9): x, h, w = g61.uniform(-hx + .3, hx - .3), g61.uniform(.6, 2.2), g61.uniform(.10, .26); blot(mb, A, x, top - h * .8, w, h, ['#b5ad98', '#a9a48f', '#beb49c'][g61.integers(3)], int(g61.integers(1e6)), .009)
                 for _ in range(6): blot(mb, A, g61.uniform(-hx + .4, hx - .4), z0 + g61.uniform(.1, .5), g61.uniform(.5, 1.2), g61.uniform(.25, .6), ['#97a083', '#a3a58c', '#8d957c'][g61.integers(3)], int(g61.integers(1e6)), .010)
-        for K, hx, hy, k, x, z, a_, b_ in ((M, W2, W2, 0, -3.1, 1.75, .75, .42), (M, W2, W2, 0, 3.55, 5.95, .52, .32), (M, W2, W2, 0, -2.2, 5.9, .30, .55), (T, 3.4, 3.9, 0, -1.1, 1.7, .62, .46), (T, 3.4, 3.9, 0, 2.7, 3.9, .34, .62), (B, b, b, 0, .9, 4.9, .62, .50), (B, b, b, 3, -1.9, 3.3, .34, .75), (B, b, b, 3, 1.5, 6.4, .50, .30), (M, W2, W2, 2, 2.4, 2.1, .55, .8), (T, 3.4, 3.9, 2, 1.1, 2.2, .5, .7)): bare(mb, side(K, k, hx, hy), x, z, a_, b_, int(abs(x) * 100) + 7)
+        for K, hx, hy, k, x, z, a_, b_ in ((M, W2, W2, 0, -3.1, 1.75, .75, .42), (M, W2, W2, 0, 3.55, 5.95, .52, .32), (M, W2, W2, 0, -2.2, 5.9, .30, .55), (T, 3.4, 3.9, 0, -1.1, 1.7, .62, .46), (T, 3.4, 3.9, 0, 2.7, 3.9, .34, .62), (B, b, b, 0, .9, 4.9, .62, .50), (B, b, b, 3, -1.9, 3.3, .34, .75), (B, b, b, 3, 1.5, 6.4, .50, .30), (M, W2, W2, 2, 2.4, 2.1, .55, .8), (T, 3.4, 3.9, 2, 1.1, 2.2, .5, .7)): bare(mb, side(K, k, hx, hy) @ place(0, -.05 if K is B and z < 5.2 else 0), x, z, a_, b_, int(abs(x) * 100) + 7)
     for K, hx, hy, ks in ((M, W2, W2, (0, 2)), (T, 3.4, 3.9, (0, 2)), (B, b, b, (0, 2, 3))):
         for k in ks:
-            A = side(K, k, hx, hy)
+            A = side(K, k, hx, hy) @ place(0, -.05 if K is B else 0)
             for _ in range(5): blot(mb, A, g.uniform(-hx + .5, hx - .5), z0 + g.uniform(.15, .5), g.uniform(.4, 1.0), g.uniform(.2, .45), ['#d5d3c4', '#c8c9b8', '#dcd6c6'][g.integers(3)], int(g.integers(1e6)), .008)
-    for K, hx, hy, k, x, z, a_, b_ in ((M, W2, W2, 0, 3.75, 1.72, .34, .42), (B, b, b, 0, -1.55, 1.8, .42, .5), (B, b, b, 2, 1.6, 1.6, .4, .4)): bare(mb, side(K, k, hx, hy), x, z, a_, b_, int(abs(x) * 100))
+    for K, hx, hy, k, x, z, a_, b_ in ((M, W2, W2, 0, 3.75, 1.72, .34, .42), (B, b, b, 0, -1.55, 1.8, .42, .5), (B, b, b, 2, 1.6, 1.6, .4, .4)): bare(mb, side(K, k, hx, hy) @ place(0, -.05 if K is B else 0), x, z, a_, b_, int(abs(x) * 100))
 
 
 def railing(mb, part, path, H, gates=(), tall=1.55):
@@ -358,10 +359,10 @@ def manor(mb, part, M, vid='ветхая'):
         if k == 0: door(mb, A, 0, f, 1.7, 3.1, True, '#6a5443' if worn else '#6e4c38', trim=white)
         if k == 2: door(mb, A, 0, f, 1.8, 3.1, True, '#cfc6b2', trim=white)
     belt(mb, M, X, Y, 7.2, ((.08, .22), (.04, .34), (.18, .12), (.42, .18), (.50, .08)), white, dent=(.32, 7.58, .5)); hip(mb, M, X, Y, 8.14, 2.05, 2.6, ROOF, .5, .62, rust, 3)
-    for x, y in ((-2.4, .9), (2.4, .9)): box(mb, M, x - .42, x + .42, y - .32, y + .32, 8.9, 11.0, '#a8664f'); box(mb, M, x - .5, x + .5, y - .4, y + .4, 11.0, 11.14, white); box(mb, M, x - .3, x + .3, y - .2, y + .2, 11.14, 11.18, '#1a1614')
+    for x, y in ((-4.3, .9), (4.3, .9)): box(mb, M, x - .42, x + .42, y - .32, y + .32, 8.6, 11.0, '#a8664f'); box(mb, M, x - .5, x + .5, y - .4, y + .4, 11.0, 11.14, white); box(mb, M, x - .3, x + .3, y - .2, y + .2, 11.14, 11.18, '#1a1614')
     # ---- портик: шесть колонн, балкон, фронтон
     O = M @ place(0, -Y); part('manor', O @ place(0, -1.5)); d = 3.0; box(mb, O, -5.15, 5.15, -d - .35, .1, -2.4, f, STONE); cols = np.linspace(-4.55, 4.55, 6)
-    for i in range(5): box(mb, O, -4.2, 4.2, -d - .35 - (i + 1) * .36, -d - .3 - i * .36, -2., f * (4 - i) / 5, STONE if not worn or i != 2 else '#948a78')
+    for i in range(5): box(mb, O, -4.2, 4.2, -d - .35 - (i + 1) * .36, -d - .3 - i * .36, -2. if i == 4 else f * (3 - i) / 5 - .05, f * (4 - i) / 5, STONE if not worn or i != 2 else '#948a78')
     for s in (-1, 1): box(mb, O, min(s * 4.2, s * 5.15), max(s * 4.2, s * 5.15), -d - 2.3, -d - .3, -2., f - .15, white); mb.lathe([(.1, f - .15), (.32, f - .1), (.18, f + .1), (.16, f + .3), (.46, f + .62), (.52, f + .8), (.40, f + .82), (.3, f + .7)], 12, P, col=white, M=O @ place(s * 4.67, -d - 1.75))
     for x in cols: column(mb, O, x, -d + .1, f, 7.0, .41, white)
     for x in (-4.55, 4.55): pilaster(mb, O, x, f + .06, 7.0, .62, .18, white)
@@ -398,13 +399,13 @@ def manor(mb, part, M, vid='ветхая'):
     if not worn: return
     # ---- с 1886 года дом не чинят: отвалилась штукатурка, внизу сырость, на краске выгоревшие пятна
     part('manor', M)
-    for K, hx, hy, k, x, z, a, b in ((M, X, Y, 0, -5.95, 1.55, .6, .42), (M, X, Y, 0, 4.4, 4.75, .5, .34), (M, X, Y, 3, 1.9, 2.0, 1.1, .8), (M, X, Y, 1, -1.8, 6.2, .9, .5), (M, X, Y, 2, 4.35, 1.7, .6, .55)): bare(mb, side(K, k, hx, hy), x, z, a, b, int(abs(x) * 71 + k))
+    for K, hx, hy, k, x, z, a, b in ((M, X, Y, 0, -5.95, 1.55, .6, .42), (M, X, Y, 0, 4.4, 4.75, .5, .34), (M, X, Y, 3, 1.9, 2.0, 1.1, .8), (M, X, Y, 1, -1.8, 6.2, .9, .5), (M, X, Y, 2, 4.35, 1.7, .6, .55)): bare(mb, side(K, k, hx, hy) @ place(0, -.045 if z < 4.3 else 0), x, z, a, b, int(abs(x) * 71 + k))
     for s, k, x, z, a, b in ((-1, 0, -4.9, 1.65, .75, .5), (-1, 0, .1, 4.35, .8, .32), (-1, 0, 3.0, 1.5, .7, .36), (-1, 3, .2, 3.0, 1.0, 1.1), (1, 0, 5.1, 1.6, .5, .5), (1, 1, -.1, 1.9, .8, .7), (-1, 2, -.1, 2.1, .8, .9)): bare(mb, side(M @ place(s * (X + 5.75), .5), k, 5.9, 3.95), x, z, a, b, int(abs(x) * 83 + s + k * 5))
     for K, hx, hy, ks, H in ((M, X, Y, (0, 1, 2, 3), 6.6), (M @ place(-X - 5.75, .5), 5.9, 3.95, (0, 2, 3), 4.4), (M @ place(X + 5.75, .5), 5.9, 3.95, (0, 1, 2), 4.4)):
         for k in ks:
             A = side(K, k, hx, hy); L = (hx if k % 2 == 0 else hy) - .8
-            for _ in range(7): blot(mb, A, g.uniform(-L, L), g.uniform(1.4, H), g.uniform(.4, 1.1), g.uniform(.3, .9), ['#e2c88c', '#ccaa66', '#e6d2a2'][g.integers(3)], int(g.integers(1e6)), .008)
-            for _ in range(6): blot(mb, A, g.uniform(-L, L), f + .3, g.uniform(.4, .9), g.uniform(.2, .4), ['#a99a6b', '#9c9568', '#b8a26c'][g.integers(3)], int(g.integers(1e6)), .010)
+            for _ in range(7): blot(mb, A @ place(0, -.04 if K is M else 0), g.uniform(-L, L), g.uniform(1.4, H), g.uniform(.4, 1.1), g.uniform(.3, .9), ['#e2c88c', '#ccaa66', '#e6d2a2'][g.integers(3)], int(g.integers(1e6)), .008)
+            for _ in range(6): blot(mb, A @ place(0, -.04 if K is M else 0), g.uniform(-L, L), f + .3, g.uniform(.4, .9), g.uniform(.2, .4), ['#a99a6b', '#9c9568', '#b8a26c'][g.integers(3)], int(g.integers(1e6)), .010)
     for x, z in ((cols[1], 2.0), (cols[4], 1.6)): O2 = O @ place(x, -d + .1 - .40); blot(mb, O2, 0, z, .2, .5, '#937062', int(z * 10), .012)
 
 

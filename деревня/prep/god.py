@@ -16,6 +16,19 @@ from models import detail, euler_axes, quat
 import village as V
 ANSWER = sys.argv[sys.argv.index('--otvet') + 1] if '--otvet' in sys.argv else None
 if YEAR == 1886: import otvet1886 as OT; OT.ready(V, ANSWER)
+# Тёсовая крыша в исходнике поставлена как соломенная, толстая: доски тонкие, и между ними и верхним бревном оставалось полметра воздуха. Кладём вдоль длинных стен ещё одно бревно и опускаем скаты на него
+def seat(old):
+    def roof(mb, M, L, W, z0, h, over=.65, dens=60, seed=0, **kw):
+        if V.ROOF[0] != 'plank': return old(mb, M, L, W, z0, h, over=over, dens=dens, seed=seed, **kw)
+        M = np.asarray(M); a, b = L / 2 + over, W / 2 + over; k = h / b; z = z0 - k * over; sl, an = math.hypot(b, h), math.atan2(h, b); X = lambda q: [[1, 0, 0], [0, math.cos(q), -math.sin(q)], [0, math.sin(q), math.cos(q)]]
+        st = V.R.bit_generator.state; [mb.cyl((-L / 2 - .17, q * W / 2, z0 - .1), (L / 2 + .17, q * W / 2, z0 - .1), .125, .115, 7, V.mi['grey'], V.mi['end'], M=M) for q in (-1, 1)]; V.R.bit_generator.state = st     # случайные числа те же, остальная деревня не сдвигается
+        for sg in (-1, 1):
+            n = int(2 * a / .24); R = np.eye(4); R[:3, :3] = X(-sg * an)
+            for i in range(n): T = R.copy(); T[:3, 3] = -a + 2 * a * (i + .5) / n, sg * b / 2, z + h / 2; mb.box((0, 0, .06 + .03 * (i % 2)), (2 * a / n * .97, sl + .15 + V.R.normal(0, .05), .05), V.mi['grey'], M=M @ T)
+            mb.poly([(-W / 2, z0 - .1), (W / 2, z0 - .1), (0, z0 + k * W / 2)], .1, V.mi['wood'], M=M @ lib.place(sg * (L / 2 - .05), 0, 0, math.pi / 2))
+        mb.box((0, 0, z + h + .08), (2 * a + .1, .3, .12), V.mi['wood'], M=M)
+    return roof
+V.roof = V.A0.thatch = seat(V.roof)
 V.CO['забор'] = None      # жердей к дубу нет ни в одном году: вместе с общей историей ушёл и забор между братьями
 from legche import STEPS, lighter
 from models import refine
@@ -25,7 +38,7 @@ K.OUT = DEST; P, L = V.P, V.LST; STONE = barskoe.Stone(V, YEAR)      # каме�
 # ---------------------------------------------------------------- краски месяца: чем заменить цвета исходника
 # Правило для всех лет, пока крыши соломенные: трава и склоны не жёлтые, иначе с высоты крыши в них теряются.
 # grass: трава двух тонов, низина, глина в овраге. turf: какую долю оврага затянуло травой. Поля: рожь, залежь или жнивьё, конопля, гречиха, пар, овёс, картошка, клевер
-MONTH = {1800: 'май', 1812: 'декабрь', 1861: 'май', 1873: 'апрель', 1886: 'октябрь'}.get(YEAR, 'август'); WINTER = MONTH == 'декабрь'
+MONTH = {1800: 'май', 1812: 'декабрь', 1861: 'май', 1873: 'апрель', 1886: 'октябрь'}.get(YEAR, 'август'); WINTER = MONTH == 'декабрь'; STONE.look = MONTH
 PAINTS = {
     # май: озимая рожь зелёная, овёс взошёл, конопля и гречиха только посеяны
     'май': dict(grass=('#547d33', '#76984b', '#478038', '#6a5142'), turf=.85, crops=dict(rye='#4f8549', stub='#749052', hemp='#66593d', buck='#725a42', fallow='#46362b', oat='#7c8c56', potato='#669660', clover='#6b9750')),
