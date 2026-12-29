@@ -29,9 +29,9 @@ const SHADE = [[-1.35, -0.45, 0.1], [1.35, -0.45, 0.1], [1.25, 0.45, 1.6], [-1.2
 
 // view: откуда видно в конце, высоты от земли
 export const ANSWERS = {
-  'роща': { words: ['Вырубить рощу', 'Земля выйдет добрая, на всех,', 'но в беду укрыться будет негде'], at: [-88, 54], r: 26, up: 6, view: [[-40, 14, 12], [-92, 58, 4]] },
-  'склон': { words: ['Занять склон оврага', 'Близко и к воде, и к своим,', 'но земля там ползёт'], at: [-41, -4], r: 19, up: 1, view: [[-30, -8, 11], [-44, 50, 5]] },
-  'дорога': { words: ['Отселить за дорогу', 'Места много, хоть целая улица,', 'но кто бы ни ехал, первыми встретят их'], at: [152, 60], r: 27, up: 2, view: [[120, -4, 14.5], [152, 60, 0]] }
+  'роща': { words: ['Вырубить рощу', 'Земля выйдет добрая, на всех,', 'но в беду укрыться будет негде'], at: [-88, 54], r: 26, up: 6, view: [[-97.4, 32.8, 2.1], [-78, 75, 2.4]] },
+  'склон': { words: ['Занять склон оврага', 'Близко и к воде, и к своим,', 'но земля там ползёт'], at: [-41, -4], r: 19, up: 1, view: [[-57.4, 17.8, 2.1], [-43.4, 36, 2.6]] },
+  'дорога': { words: ['Отселить за дорогу', 'Места много, хоть целая улица,', 'но кто бы ни ехал, первыми встретят их'], at: [152, 60], r: 27, up: 2, view: [[126.7, 93.1, 2.2], [158.4, 62.6, 2.4]] }
 }
 const places = () => Object.entries(ANSWERS).map(([key, { words, at, r, up }]) => ({ key, words, at, r, up }))
 const GROVE = ([x, y]) => x < -56 && x > -120 && y > 36 && y < 72
@@ -85,9 +85,9 @@ export class Tesno {
   async go (key) {
     const { choice, stage, nebo, page, rig, zvuk } = this.app; const a = this.answer = ANSWERS[key]; this.state = 'ответ'; choice.wait(null); choice.say(''); this.street(false); const season = this.season(key); await this.wait(0.45); this.crowd(false); choice.close(); this.state = 'страница'
     const p = page.open(1886, key, this); page.near = true; rig.lock = true; document.body.classList.add('up'); zvuk?.scene(p.sound, { solo: true })
-    // камера уходит туда прямо над крышами, без неба: вся перемена должна случиться у нас на глазах
-    const [to, look] = p.way.to.map(([x, y, z]) => V(x, z, -y)); this.lens = { from: this.app.angle, to: p.way.lens, k: 0 }; rig.ride(to, look, this.app.calm, null, 7.5); this.dusk(p.way.mood)
-    for (const f of p.swap) { f(); await this.pause() } this.now = await season; this.now.sky(page.o.sky); this.now.mist = page.o.gale; page.o.ready?.(this.now)
+    // камера уходит прямо над крышами, без неба, к одной близкой вещи: год пройдёт на ней (listy86.js)
+    const [to, look] = p.way.to.map(([x, y, z]) => V(x, z, -y)); this.lens = { from: this.app.angle, to: p.way.lens, k: 0 }; rig.ride(to, look, this.app.calm); if (rig.glide) { rig.glide.len *= 1.32; this.lens.long = rig.glide.len }; this.dusk(p.way.mood)
+    for (const f of p.swap) { const more = f(); while (more?.next && !more.next().done) await this.pause(); await this.pause() } this.now = await season; this.now.sky(page.o.sky); this.now.mist = page.o.gale; page.o.ready?.(this.now)
     while (rig.glide && !page.cut) await this.pause(); rig.glide = null; this.lens = null; rig.lock = false; page.near = false; document.body.classList.remove('up'); nebo.sky(1); nebo.light(1); nebo.evening = 1
     await page.play(this.up(a.view).map(([x, y, z]) => V(x, z, -y))); this.spring(); this.state = 'готово'; await this.wait(2.5); stage('after', 'А если иначе?')
   }
@@ -101,6 +101,6 @@ export class Tesno {
 
   step (dt) {
     for (const f of this.frames.splice(0)) f(); for (const q of this.timers.slice()) { q.left -= dt; if (q.left <= 0) { this.timers.splice(this.timers.indexOf(q), 1); q.done() } } this.led.step(dt); this.hush()
-    const l = this.lens; if (l) { l.k = Math.min(1, l.k + dt / 6.5); this.app.lens(l.from + (l.to - l.from) * l.k * l.k * (3 - 2 * l.k)) }
+    const l = this.lens; if (l) { l.k = Math.min(1, l.k + dt / (l.long || 6.5)); this.app.lens(l.from + (l.to - l.from) * l.k * l.k * (3 - 2 * l.k)) }
   }
 }

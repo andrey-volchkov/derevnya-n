@@ -13,8 +13,8 @@ import { KINO, KINO_F, Siyanie } from './siyanie.js'
 import { doroga, dust } from './doroga.js'
 import { PARAD, SOIL_A, SOIL_B, SOIL_HEAD, WALL, WALL_HEAD } from './pobelka.js'
 
-// Живая страница: чем управляет stranica.js. Одно на все годы, в обычной деревне всё выключено. uEdge: темнеют ли края картины, 1 да, в небе, в переходах и в фильме года 0 (main.js). uNook: темнота в том углу картины, где лежат слова: середина, радиус, сила
-export const PAGE = { uFocus: { value: new T.Vector4(0, 1, 0, 1) }, uWords: { value: null }, uInk: { value: new T.Vector4(0, 0.6, 0, 1) }, uPlace: { value: new T.Vector4(0, 0, 1, 1) }, uNook: { value: new T.Vector4(0, 0, 1, 0) }, uEdge: { value: 1 } }
+// Живая страница: чем управляет stranica.js. Одно на все годы, в обычной деревне всё выключено. uEdge: темнеют ли края картины, 1 да, в небе, в переходах и в фильме года 0 (main.js). uPen: чернила 0 светлые, 1 тёмные, для снега и неба. uNook: темнота в том углу картины, где лежат слова: середина, радиус, сила
+export const PAGE = { uFocus: { value: new T.Vector4(0, 1, 0, 1) }, uWords: { value: null }, uInk: { value: new T.Vector4(0, 0.6, 0, 1) }, uPlace: { value: new T.Vector4(0, 0, 1, 1) }, uNook: { value: new T.Vector4(0, 0, 1, 0) }, uEdge: { value: 1 }, uPen: { value: 0 } }
 
 // Насколько подробно рисуем. leaf и straw: насколько гуще кроны и крыши и предел густоты, near: до какого расстояния подробные фигуры и стволы,
 // oil: крупность размывки краски, glass: чёткость отражения в пруду. Мельчат мазки земли, воды, плетней и неба в strokes.js.
@@ -89,7 +89,7 @@ float coarse(vec2 u) { if (uFocus.z < .01) return 1.; vec4 h = uInv * vec4(vec3(
 const HALF = 'uniform sampler2D uImg; uniform vec2 uStep; void main() { vec3 c = vec3(0.); for (int y = -1; y <= 1; y += 2) for (int x = -1; x <= 1; x += 2) c += textureLod(uImg, vUv + vec2(x, y) * uStep, 0.).rgb; o = vec4(c * .25, 1.); }'
 const BLOCK = COARSE + /* glsl */`uniform sampler2D uImg; uniform vec2 uStep;
 void main() { vec3 m = vec3(0.), q = vec3(0.); float r = coarse(vUv), w = 0.; if (r > 1.2) { for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { vec2 u = vUv + vec2(x, y) * uStep * .86 * r; float f = max(1. - abs(coarse(u) - r) / (r * .22), .002); vec3 c = mix(textureLod(uImg, u, 0.).rgb, textureLod(uLow, u, 0.).rgb, sat(r * .5 - .6) * f); m += c * f; q += c * c * f; w += f; } m /= w; q = abs(q / w - m * m) + max(0., 14. - w) * .02; o = vec4(m, sat(log2(1. + 1400. * (q.r + q.g + q.b)) / 8.)); return; } for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 c = textureLod(uImg, vUv + vec2(x, y) * uStep * 1.72, 0.).rgb; m += c; q += c * c; } m /= 9.; q = abs(q / 9. - m * m); o = vec4(m, sat(log2(1. + 1400. * (q.r + q.g + q.b)) / 8.)); }`
-const POST = COARSE + KINO_F + /* glsl */`uniform sampler2D uImg, uBlk, uNz, uWords; uniform vec2 uRes, uStep; uniform float uEdge; uniform vec4 uInk, uPlace, uNook;
+const POST = COARSE + KINO_F + /* glsl */`uniform sampler2D uImg, uBlk, uNz, uWords; uniform vec2 uRes, uStep; uniform float uEdge, uPen; uniform vec4 uInk, uPlace, uNook;
 vec3 px(vec2 u) { return textureLod(uImg, u, 0.).rgb; }
 // второй: из четырёх квадратов вокруг точки берём самый ровный. Внутри мазка гладко, край мазка остаётся
 vec3 oil(vec2 u, float r) { vec3 b = vec3(0.); float w = 0.; for (int s = 0; s < 4; s++) { vec2 g = u + vec2(s % 2 == 0 ? -2. : 2., s < 2 ? -2. : 2.) * uStep * r; vec4 k = textureLod(uBlk, g, 0.); float x = exp2(k.a * 8.) - 1., f = 1. / (1. + x * x * x); if (r > 1.2) f *= max(1. - abs(coarse(g) - r) / (r * .22), .0005); b += k.rgb * f; w += f; } return b / w; }
@@ -106,7 +106,7 @@ vec3 beams(vec3 c) { vec4 h = uInv * vec4(vec3(vUv, textureLod(uDep, vUv, 0.).r)
 // Чернила (chernila.js): слова проступают прямо в краске. В картинке слов: сама буква, насколько далеко она в своей фразе, буква с размытым краем, номер фразы. uInk: докуда дошло, мягкость края, видно ли, приглушить ли прежние
 vec3 ink(vec3 c, vec2 g) { vec2 q = (vUv - uPlace.xy) / uPlace.zw; q.y = 1. - q.y; if (min(q.x, q.y) < 0. || max(q.x, q.y) > 1.) return c; vec4 t = texture(uWords, q); float fine = vn(g * .55), wide = vn(g * .075), n = fine * .45 + wide * .55, k = floor(t.a * 16. + .5) - 1., go = uInk.x - k; if (go <= 0. || t.b + t.r < .004) return c;
   float a = sat((sat(go) * (1. + uInk.y) - t.g) / uInk.y * 1.25 - n * .25), old = smoothstep(0., .8, go - 1.) * uInk.w; float body = smoothstep(1. - a * .86, 1.12 - a * .62, t.r * .74 + t.b * .30 + (fine - .5) * .10) * smoothstep(0., .25, a), damp = t.b * a * (1. - a) * .9;
-  vec3 pen = mix(vec3(.97, .925, .82), vec3(.90, .83, .69), wide) * (1. - .42 * old) * (.94 + .10 * fine); return mix(c, pen, sat(body * .95 + damp * .30) * uInk.z); }
+  vec3 pen = mix(mix(vec3(.97, .925, .82), vec3(.90, .83, .69), wide) * (1. - .42 * old), mix(vec3(.13, .14, .21), vec3(.21, .20, .27), wide) + .30 * old, uPen) * (.94 + .10 * fine); return mix(c, pen, sat(body * .95 + damp * .30) * uInk.z); }
 void main() { vec2 e = 1. / uRes; float sc = uRes.y / 1200., r = coarse(vUv); vec2 g = gl_FragCoord.xy / sc, u = vUv + wobble(sc * e) * sc * e * (1. - .4 * uFine) * (1. + (r - 1.) * .5); vec3 c = oil(u, r);
   // рельеф краски: свет ложится сбоку на край мазка
   vec3 W = vec3(.3, .59, .11); float a = dot(px(u + vec2(-1.3, 1.3) * sc * e), W), b = dot(px(u + vec2(1.3, -1.3) * sc * e), W); c *= 1. + clamp((b - a) * .55, -.10, .13) / (r * r);

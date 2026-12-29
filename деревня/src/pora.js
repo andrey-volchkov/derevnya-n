@@ -43,7 +43,7 @@ export class Pora {
     // голая земля под вещами: утоптанное у столов и телег есть в любое время года
     const near = [znear]; near.push(paint.bare.length ? land.soil(vnear, paint.bare) : vnear); await pause()
     this.maps = []; for (const [i, u, from, z, v, half] of [[0, 'uGn', this.was.near, near[0], near[1], land.half], [1, 'uGf', this.was.far, zfar, vfar, land.far]]) { const b = picture(z); const c = picture(v); const rt = ground(); const pass = new Pass(GROUND, { uA: { value: from }, uB: { value: b }, uC: { value: c }, uHalf: { value: new T.Vector2(half, i) }, uK: { value: 0 }, uTurn: { value: 0 } }); this.maps.push({ u, from, b, c, rt, pass, done: '' }); for (const t of [b, c]) { this.app.renderer.initTexture(t); await pause() } pass.run(this.app.renderer, rt); await pause() }
-    this.cover = pack.arr('cover_near').slice(); if (pack.head.objects?.length) { this.yards = await this.view.bring(pack, pause); this.trees = paint.groves.map(q => this.trees.find(t => t.q === q) || this.tree(q)) }
+    this.cover = pack.arr('cover_near').slice(); if (pack.head.objects?.length) { this.yards = await this.view.bring(pack, pause); for (const y of this.yards.values()) for (const q of y.trees) q.yard = true; this.trees = paint.groves.map(q => this.trees.find(t => t.q === q) || this.tree(q)) }
     this.loaded = true
   }
   /** посчитать тень заново, пока солнца нет: облетевший лист, вырубленная роща, новые дворы */
@@ -101,5 +101,6 @@ export class Pora {
     this.sown = undefined; if (this.cover) { this.land.cn.set(this.was.cn); this.sown = false; this.land.crops.needsUpdate = true } this.told = -1; this.put(true); for (const t of this.trees) t.q.leaf.u.uShed.value = t.shed; G.uGn.value = this.was.near; G.uGf.value = this.was.far; if (this.maps) for (const m of this.maps) m.done = ''
     U.uSh.value = this.was.sh; U.uShM.value.copy(this.was.m); U.uShR.value.copy(this.was.r); for (const rt of this.shades) { rt.depthTexture.dispose(); rt.dispose() } this.shades = []; U.uFall.value = this.was.fall; U.uPetal.value = this.was.petal; this.app.wind = null; U.uGust.value.set(0, 0, 0); this.view.frozen = false
   }
-  mine (q) { for (const y of this.yards.values()) if (y.trees.includes(q)) return true; return false }
+  /** дерево нового двора, своего или от другого ответа: его показывает только сам двор */
+  mine (q) { return !!q.yard }
 }
