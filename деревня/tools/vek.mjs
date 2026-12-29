@@ -13,7 +13,7 @@ const fault = await page.evaluate(() => window.app.ready.then(() => '', e => Str
 await page.evaluate(() => {
   const a = window.app; document.querySelector('#load')?.remove(); window.__t = performance.now(); window.__draw = a.draw; a.draw = () => {}
   // в фильме 1837 года тени считаются заново каждый кадр, без видеокарты это минуты, поэтому там шаг крупнее
-  window.__run = async (sec, dt = a.kino.on && a.kino.now?.zero != null ? 0.2 : 1 / 30) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) { window.__t += dt * 1000; a.meter.last = window.__t; a.U.uTime.value = window.__t / 1000; a.camera.updateMatrixWorld(); if (a.folk) for (const m of a.folk.men) a.folk.where(m, a.U.uTime.value); a.tick(dt); for (let k = 0; k < 6; k++) await Promise.resolve(); if (a.leap.on || i % 40 === 0) await new Promise(r => setTimeout(r, a.leap.on ? 4 : 0)) } }
+  window.__run = async (sec, dt = a.kino.on && a.kino.now?.zero != null ? 0.1 : 1 / 30) => { const n = Math.round(sec / dt); for (let i = 0; i < n; i++) { window.__t += dt * 1000; a.meter.last = window.__t; a.U.uTime.value = window.__t / 1000; a.camera.updateMatrixWorld(); if (a.folk) for (const m of a.folk.men) a.folk.where(m, a.U.uTime.value); a.tick(dt); for (let k = 0; k < 6; k++) await Promise.resolve(); if (a.leap.on || i % 40 === 0) await new Promise(r => setTimeout(r, a.leap.on ? 4 : 0)) } }
   // часть показа, в которой мы сейчас
   window.__part = () => a.start?.on ? 'начало' : a.leap.on ? 'переход' : a.kino.on ? `фильм ${a.kino.i}` : a.page.on ? 'страница' : a.nebo.on ? 'небо' : a.choice.on ? 'вопрос' : a.rig.glide ? 'подлёт' : a.story?.state || 'прогулка'
 })
