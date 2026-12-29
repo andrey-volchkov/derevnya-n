@@ -2575,16 +2575,27 @@ def cap(k, a, b, h, seed=0, cx=0., cy=0., p=2.6, dent=None, n=(9, 29)):
 @thing
 def pen_duba():
     """широкий пень дуба у края рощи: тёмная кора, лапы корней, светлый срез с кольцами, подруб и отщеп"""
-    k = Live(501, .075, .0135, 1.5); g = k.g; H = .46
-    k.pipe([(0, 0, -.25), (0, 0, .02), (.0, .01, .14), (.01, .01, .30), (.01, .0, H)], [.60, .47, .385, .345, .335], OAK, n=26, wob=.05, **k.how)
+    k = Live(501, .075, .0135, 1.5); g = k.g; H = .46; D = nrm(np.array([.05, -.03, 1.])); top = np.array([.01, 0, H]); prof = ([-.25, .02, .14, .30, H - .10, H + .012], [.60, .47, .385, .347, .338, .336])
+    # верх ствола срезан той же плоскостью, что и спил: иначе кора и спил расходятся и между ними видно насквозь
+    k.pipe([(0, 0, -.25), (0, 0, .02), (.0, .005, .14), (.003, .004, .30), top - D * .10, top + D * .012], prof[1], OAK, n=30, wob=.014, **k.how)
     for i, a in enumerate((.2, 1.35, 2.5, 3.6, 4.6, 5.5)):
         d = np.array([math.cos(a), math.sin(a), 0]); r = .115 + .03 * g.uniform(-1, 1); k.pipe(ruka.curve([d * .24 + [0, 0, .25], d * .44 + [0, 0, .09], d * (.68 + .1 * (i % 2)) + [0, 0, -.02], d * (.98 + .1 * (i % 3)) + [0, 0, -.14]], 8), np.linspace(r, .035, 8), OAK, n=11, **k.how)
-    # борозды коры
-    for i in range(44): a = i * TAU / 44 + g.uniform(-.05, .05); r = lambda z: np.interp(z, [0, .14, .30, H], [.485, .398, .357, .345]); z = np.linspace(.02 + .1 * g.random(), H - .02, 6); k.trail(np.c_[r(z) * np.cos(a + .10 * np.sin(z * 9 + i)), .01 + r(z) * np.sin(a + .10 * np.sin(z * 9 + i)), z], np.tile([math.cos(a), math.sin(a), 0], (6, 1)), ('#2b231d', '#33291f'), .05, .0055, .25, lay=.006)
-    ring = lambda u, v, c: c * (.86 + .16 * np.sin(u * 46 + 1.5 * np.sin(v * TAU * 2)) + .10 * u - .22 * (u < .12) - .25 * (u > .94))[:, None]
-    k.slab((.01, 0, H), (.05, -.03, 1.), .335, ('#c49c66', '#b88f5b', '#d0ab76', '#ad8453'), None, .03, 28, 7, L=.050, W=.0105, cover=2.8, paint=ring)
-    for a in (.7, 2.2, 3.9, 5.2): k.trail(np.array([(.02 * math.cos(a) + .01, .02 * math.sin(a), H + .004), (.15 * math.cos(a + .06) + .01, .15 * math.sin(a + .06), H + .004), (.27 * math.cos(a) + .01, .27 * math.sin(a), H + .004)]), np.tile([0, 0, 1.], (3, 1)), ('#6d4f33',), .05, .0045, .1, lay=.004)      # трещины от середины
+    # кора: рёбра с разрывами, между ними тёмные борозды
+    R = lambda z: np.interp(z, *prof); wall = lambda a, z, o=0.: np.stack([np.interp(z, [0, H], [0, .01]) + (R(z) + o) * np.cos(a), (R(z) + o) * np.sin(a), z + (z > .3) * (z - .3) / .16 * -(R(z) * (np.cos(a) * D[0] + np.sin(a) * D[1]))], -1); n = 46
+    for i in range(n):
+        a = (i + .5) * TAU / n + g.uniform(-.04, .04); z = np.linspace(.0, H - .004, 9); b = a + .035 * np.sin(z * 9 + i * .7) + .012 * np.sin(z * 27 + 2 * i); k.trail(wall(b, z, .001), np.stack([np.cos(b), np.sin(b), 0 * b], -1), ('#241d18', '#2c231c'), .06, .0075, .2, lay=.004)
+        z0 = g.uniform(-.02, .05); a = i * TAU / n + g.uniform(-.03, .03)
+        while z0 < H - .03:
+            z1 = min(H - .002, z0 + g.uniform(.18, .40)); z1 = H - .002 if z1 > H - .07 else z1; z = np.linspace(z0, z1, 6); b = a + .035 * np.sin(z * 9 + i * .7) + g.normal(0, .010); q = np.linspace(0, 1, 6); k.pipe(wall(b, z, -.003), np.maximum(.0035, (.0125 + .004 * g.random()) * np.where(z1 > H - .01, np.minimum(1, q * 3.5 + .1), np.sin(np.pi * np.clip(q * .94 + .03, 0, 1)) ** .8)), [OAK, OAK, ('#6a5a48', '#5c4d3e', '#776652')][g.integers(3)], n=7, L=.055, W=.0125, cover=1.7); z0 = z1 - g.uniform(-.004, .03)
+    # спил: светлая заболонь, тёмная середина, вокруг кромка коры
+    ring = lambda u, v, c: c * (.86 + .13 * np.sin(u * 46 + 1.5 * np.sin(v * TAU * 2)) + .16 * u - .20 * (u < .12))[:, None]
+    k.slab(top, D, .330, ('#c49c66', '#b88f5b', '#d0ab76', '#ad8453'), None, .010, 32, 7, L=.050, W=.0105, cover=2.8, paint=ring)
+    t = np.linspace(0, TAU, 41); e1 = nrm(np.cross(np.cross(D, [1., 0, 0]), D)); e2 = np.cross(D, e1); rim = lambda r, up: top + D * up + r[:, None] * (np.cos(t)[:, None] * e1 + np.sin(t)[:, None] * e2); w = .337 + .004 * np.sin(5 * t + 1) + .003 * np.sin(9 * t); k.pipe(rim(w, .002), .0135, ('#4a3c30', '#574738', '#3d3128'), n=7, wob=.16, L=.05, W=.011, cover=1.9); k.pipe(rim(w - .018, .001), .0055, ('#8a6a45', '#7d5f3d'), n=6, wob=.10, L=.05, W=.008, cover=1.6)
+    for a, l in ((.75, .27), (2.15, .20), (3.7, .30), (4.6, .13), (5.45, .22)):      # трещины от середины: кривые, к краю сходят на нет
+        q = np.linspace(.03, l, 9); b = a + np.cumsum(g.normal(0, .035, 9)); P = top + D * .004 + (q * np.cos(b))[:, None] * e1 + (q * np.sin(b))[:, None] * e2
+        for m, c in ((9, .0030), (6, .0052), (4, .0070)): k.trail(P[:m], np.tile(D, (m, 1)), ('#4d3622', '#59402a'), .05, c, .1, lay=.004)
     a = np.linspace(2.35, 3.25, 22); k.stems(np.c_[.01 + .305 * np.cos(a), .305 * np.sin(a), np.full(22, H - .02)], np.c_[g.normal(0, .10, 22), g.normal(0, .10, 22), np.ones(22)], np.c_[np.cos(a), np.sin(a), np.zeros(22)], .13, .013, ('#c79f69', '#b88f5b', '#d4b07c'), kind=FLAT)      # отщеп: тут дерево сломалось само
+    for _ in range(150): a, z = g.normal(4.1, .55), abs(g.normal(0, .11)); q = z + np.linspace(0, .03, 3); k.trail(wall(np.full(3, a) + g.normal(0, .02), q, .014), np.tile([math.cos(a), math.sin(a), .2], (3, 1)), ('#5d6b34', '#4d5a2c', '#6f7a3e'), .03, .011, .3, lay=.004)      # мох у корней
     k.touch(0, 0, .02, .62, .60, dark=.9); return k
 
 
