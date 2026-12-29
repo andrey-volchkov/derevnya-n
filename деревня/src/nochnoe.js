@@ -33,7 +33,7 @@ export class Nochnoe {
     this.lodka = new Piece(app.goods, 'lodka', app.veil, null, true); this.meshes = [this.mist, this.wake, this.smoke, this.lodka.mesh]; scene.add(...this.meshes); this.men = (folk?.men || []).filter(m => m.dawn); for (const m of this.men) m.gone = false; this.old = this.men.find(m => m.dawn === 'lodka'); this.step(0)
   }
   step (t) {
-    const { land } = this.app; const k = 1 - smooth(...EMBER, t); this.thin.value = 0.62 * smooth(0, 5, t) * (1 - 0.45 * smooth(13, 21, t)); this.smoke.material.uniforms.uPuff.value = 0.9
+    const { land } = this.app; const k = 1 - smooth(...EMBER, t); this.thin.value = 0.62 * smooth(0, 5, t) * (1 - 0.45 * smooth(13, 21, t)); this.smoke.material.uniforms.uPuff.value = 0.55 + 0.35 * k
     this.fire.set(0, { power: 6 * k, flame: 0.8 * k, halo: 3.6 * k, glow: 0.55 }); this.fire.step(U.uTime.value)
     // лодку сносит, она чуть покачивается; старик стоит на корме
     const u = t / LONG; const px = FROM[0] + (TO[0] - FROM[0]) * u; const py = FROM[1] + (TO[1] - FROM[1]) * u; const a = Math.atan2(TO[1] - FROM[1], TO[0] - FROM[0]); const c = Math.cos(a); const s = Math.sin(a); const rock = 0.022 * Math.sin(t * 1.1); const lift = land.water + 0.02 * Math.sin(t * 0.9)

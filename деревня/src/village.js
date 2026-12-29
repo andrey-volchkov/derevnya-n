@@ -6,10 +6,11 @@ import { look as lookOf } from './years.js'
 import { Zoo } from './zhivnost.js'
 import { Sails, Wash, cut } from './veter.js'
 import { freedom } from './melochi.js'
-import { glue, lay } from './veshchi.js'
+import { INN, glue, inn, lay } from './veshchi.js'
 import { strokes } from './ruka.js'
 import { standing } from './pamyat.js'
 import { KINO, KINO_F, Siyanie } from './siyanie.js'
+import { doroga, dust } from './doroga.js'
 import { PARAD, SOIL_A, SOIL_B, SOIL_HEAD, WALL, WALL_HEAD } from './pobelka.js'
 
 // Живая страница: чем управляет stranica.js. Одно на все годы, в обычной деревне всё выключено. uEdge: темнеют ли края картины, 1 да, в небе, в переходах и в фильме года 0 (main.js). uNook: темнота в том углу картины, где лежат слова: середина, радиус, сила
@@ -204,11 +205,11 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
   const look = lookOf(year); const L = look.light; const v = a => V(...a); U.uSun.value.copy(sunDir(...look.sun)); U.uSunC.value = v(L.sun); U.uSkyC.value = v(L.sky); U.uLowC.value = v(L.low); U.uHazeA.value = v(L.hazeFar); U.uHazeB.value = v(L.hazeSun); U.uHaze.value = v(L.haze); U.uShade.value = L.shade; U.uCalm.value = look.calm || 0; U.uSail.value.set(...L.clouds); if (look.mist && !apart) U.uMist.value.set(...look.mist, 0)
   U.uSnow.value = look.winter ? 1 : 0; U.uEarth.value.set(...look.earth); U.uLamp.value = 0; if (!pause || apart) { U.uEve.value = 0; U.uFall.value = look.fall || 0; U.uPetal.value = look.petal || 0; U.uDawn.value.copy(U.uSun.value); air(look.air) }
   U.uBrush.value ??= tex(maps.brush, { wrap: T.ClampToEdgeWrapping, aniso: 4 }); U.uDaub.value ??= tex(maps.daub); U.uFluff.value ??= fluff()      // одни на все годы
-  const land = new Land(pk); if (look.winter) land.freeze(); for (const [kind, x, y, s, a] of planted) (pk.head.trees[kind] ??= []).push([x, y, land.height(x, -y), s, a]); await rest(); land.mow(mown); const mills = life?.mills || []; if (mills.length) things = [...things, ...mills.map(q => ['melnitsa', ...q.at, q.face, q.size || 1])]; const laid = things.length ? lay(goods, land, things) : null; if (laid) pk.head.boxes.push(...laid.boxes); for (const [x, y, u, v, a] of trails) land.trample(x, y, u * 0.8, v * 0.8, a, 0); const G = land.uniforms(laid || trails.length ? land.soil(maps.near, [...(laid ? laid.spots : []), ...trails]) : maps.near, maps.far, look.rich, look.green); const bare = [...(laid ? laid.spots : []), ...trails]; const wear = spots => { const old = G.uGn.value; G.uGn.value = tex(land.soil(maps.near, [...bare, ...spots]), { wrap: T.ClampToEdgeWrapping }); old.dispose(); land.crops.needsUpdate = true }; const shade = new T.Scene(); const glass = new T.Scene(); const picks = []; const add = (...m) => scene.add(...m); await rest()
+  const land = new Land(pk); if (look.winter) land.freeze(); for (const [kind, x, y, s, a] of planted) (pk.head.trees[kind] ??= []).push([x, y, land.height(x, -y), s, a]); await rest(); land.mow(mown); for (const q of look.bald || []) land.sow(...q); const mills = life?.mills || []; if (mills.length) things = [...things, ...mills.map(q => ['melnitsa', ...q.at, q.face, q.size || 1])]; const laid = things.length ? lay(goods, land, things) : null; if (laid) pk.head.boxes.push(...laid.boxes); for (const [x, y, u, v, a] of trails) land.trample(x, y, u * 0.8, v * 0.8, a, 0); if (dust(year).length) trails = [...dust(year), ...trails]; const dirt = doroga(land, year, look, trails.length ? land.soil(maps.near, trails) : maps.near); const G = land.uniforms(laid || trails.length ? land.soil(maps.near, [...(laid ? laid.spots : []), ...trails]) : maps.near, maps.far, look.rich, look.green); const bare = [...(laid ? laid.spots : []), ...trails]; const wear = spots => { const old = G.uGn.value; G.uGn.value = tex(land.soil(maps.near, [...bare, ...spots]), { wrap: T.ClampToEdgeWrapping }); old.dispose(); land.crops.needsUpdate = true }; const shade = new T.Scene(); const glass = new T.Scene(); const picks = []; const add = (...m) => scene.add(...m); await rest()
 
   // ---- земля
   const fresh = look.proezd ? { defines: { PARAD: 1 }, uniforms: PARAD } : {}; const ground = await land.meshes(mat(GROUND_V, GROUND_F, { ...fresh, uniforms: { ...G, ...fresh.uniforms } }), 0.08, rest); await rest(); add(...ground); const groundM = mirror(GROUND_V, GROUND_F, { uniforms: G }); for (const g of ground) glass.add(still(g.geometry, groundM, 60))
-  const grass = meadow(land, G, look); add(...part('трава', grass.map(r => r.m))); await rest()
+  const grass = meadow(land, G, look); add(...part('трава', grass.map(r => r.m))); if (dirt) add(...part('трава', dirt.list)); await rest()
 
   // ---- постройки: идём по списку, берём те, что стоят в этом году, и ставим их готовые тела
   moor(pk)
@@ -225,7 +226,7 @@ export default async function village ({ renderer, scene, camera, year, pk, plan
   const looks = new Map(); const show = id => { const [what] = id.split('/'); for (const [k, l] of looks) if (k.split('/')[0] === what) for (const m of l) m.visible = k === id }
   let turn = 0; for (const o of [...here.map(r => model.get(r.id)).filter(Boolean), ...pk.head.objects.filter(o => o.id.includes('/') || o.id.startsWith('общее'))]) {
     if (++turn % 6 === 0) await rest()
-    const key = o.id; if (o.solid) { fronton(pk, o); const g = geometry(pk, key + '.', { aC: key + '.c', aU: key + '.u' }); g.boundingSphere = new T.Sphere(V(0, 0, 0), 1.74); if (life) alive(g, o); const l = stand(g, o, !key.includes('/') || standing(year).includes(key)); if (key.includes('/')) looks.set(key, l) }
+    const key = o.id; if (o.solid) { fronton(pk, o); const g = geometry(pk, key + '.', { aC: key + '.c', aU: key + '.u' }); g.boundingSphere = new T.Sphere(V(0, 0, 0), 1.74); if (life) alive(g, o); if (o.id === INN.id) cut(g, o, (x, y, z) => inn(x, -z)); const l = stand(g, o, !key.includes('/') || standing(year).includes(key)); if (key.includes('/')) looks.set(key, l) }
     if (o.straw) { const r = roof(pk, key, o); roofs.push(r); add(...part('дома', [r.m])); looks.get(key)?.push(r.m) }
   }
   if (looks.size) for (const id of standing(year)) show(id)

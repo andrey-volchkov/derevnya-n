@@ -2,7 +2,7 @@
 // Стоят на месте: strokes(вещи года) одной пачкой на участок. Двигаются или живут на странице (podvizh.js): own(имя), мазки едут за вещью.
 import { DAB_F, DAB_V, Dabs, LAY, T, V, mat } from './core.js'
 
-const FAR = [34, 52]      // с какого и до какого расстояния мазки тают: дальше хватает самой сетки. Крупный мазок (мельница) виден дальше мелкого
+const FULL = 1e5; const FAR = [34, 52]      // с какого и до какого расстояния мазки тают: дальше хватает самой сетки. Крупный мазок (мельница) виден дальше мелкого
 const HAND_V = DAB_V + /* glsl */`uniform sampler2D uSet; uniform mat4 uAt;
 #ifdef IZBA
 out vec3 vD, vW; out float vS2;
@@ -58,7 +58,10 @@ function pour (pk, name, m, dabs, spots) {
 const meshes = (dabs, spots, at, key) => { const u = t => ({ uSet: { value: t }, uAt: { value: at } }); return [...(dabs.p.length ? dabs.tiles(t => mat(HAND_V, HAND_F, { ...LAY, uniforms: u(t) }), 28, key) : []), ...(spots.p.length ? spots.tiles(t => mat(SPOT_V, SPOT_F, { ...DARKEN, uniforms: u(t) }), 61, key) : [])] }
 export const drawn = (pk, name) => !!pk.head[name + '.d']
 /** все расставленные вещи года (stand в veshchi.js), у которых есть мазки */
-export function strokes (pk, all) { const dabs = new Dabs(); const spots = new Dabs(); for (const o of all) if (drawn(pk, o.name)) pour(pk, o.name, o.m, dabs, spots); return meshes(dabs, spots, new T.Matrix4(), (a, b) => Math.floor(a / 24) + ',' + Math.floor(b / 24)) }
+export function strokes (pk, all) {
+  const out = []; let dabs = new Dabs(); let spots = new Dabs(); const flush = () => { out.push(...meshes(dabs, spots, new T.Matrix4(), (a, b) => Math.floor(a / 24) + ',' + Math.floor(b / 24))); dabs = new Dabs(); spots = new Dabs() }
+  for (const o of all) if (drawn(pk, o.name)) { if (dabs.p.length / 4 + pk.arr(o.name + '.d').length / 12 > FULL) flush(); pour(pk, o.name, o.m, dabs, spots) } flush(); return out      // больше ста тысяч мазков в одну таблицу не помещается (LONG в core.js), остальные идут в следующую
+}
 /** одна подвижная вещь: at её матрица, мазки едут за ней. air: висит, пятна касания нет */
 export function own (pk, name, at, air = false) { if (!drawn(pk, name)) return []; const dabs = new Dabs(); const spots = new Dabs(); pour(pk, name, new T.Matrix4(), dabs, spots); if (air) spots.p.length = 0; const list = meshes(dabs, spots, at, () => 0); for (const m of list) m.frustumCulled = false; return list }
 /** вещь больше не нужна. Список граней мазка общий, его не трогаем */

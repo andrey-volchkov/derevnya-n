@@ -2352,6 +2352,180 @@ def krylya():
         if i == 2: k.pipe(ruka.put([out(z, w - .02 + .03 * math.sin(z * 5)) for z in np.linspace(lo, hi - .2, 15)], M) + (.07, 0, 0), .070 , ('#93886f', '#a0947a', '#857a64'), n=9, wob=.16, **k.how)      # свёрнутый
     return k
 
+# ---------------------------------------------------------------- постоялый двор с 1843 года: побелённый кирпич, над ним деревянная светёлка с балконом. Ставит village.js вместо коробки «двор-2» (INN в src/veshchi.js)
+WHITE_ = ('#cfc7b7', '#c4bbaa', '#d8d1c2', '#bbb1a0'); BRICK = ('#9a5b45', '#8a4f3d', '#a8694f', '#7d4838', '#95614c'); RUBBLE = ('#7f7a70', '#8d877b', '#716b61', '#96907f', '#7a6f61'); TIN = ('#7b4b3d', '#84523f', '#70443a', '#8b5a44', '#6b4740')
+OCHRE = ('#a88a58', '#b0935f', '#9b7e50', '#a2865c'); SHUT = ('#5b7a78', '#64857f', '#527070'); TRIM = ('#ddd6c6', '#d2cab9', '#e4deD0'); DOORS = ('#5f4a38', '#6b5440', '#54412f')
+GLYPHS = {      # буквы вывески ломаными в клетке 1 на 1
+    'П': [[(0, 0), (0, 1), (.8, 1), (.8, 0)]], 'О': [[(.4, 0), (.08, .18), (0, .5), (.08, .82), (.4, 1), (.72, .82), (.8, .5), (.72, .18), (.4, 0)]], 'С': [[(.76, .84), (.42, 1), (.1, .82), (0, .5), (.1, .18), (.42, 0), (.76, .16)]], 'Т': [[(0, 1), (.8, 1)], [(.4, 1), (.4, 0)]],
+    'Я': [[(.72, 0), (.72, 1), (.28, 1), (.04, .86), (.04, .64), (.28, .5), (.72, .5)], [(.36, .5), (0, 0)]], 'Л': [[(0, 0), (.16, .12), (.32, 1), (.76, 1), (.76, 0)]], 'Ы': [[(0, 1), (0, 0), (.32, 0), (.48, .14), (.48, .40), (.32, .54), (0, .54)], [(.76, 1), (.76, 0)]], 'Й': [[(0, 1), (0, 0), (.74, 1), (.74, 0)], [(.2, 1.24), (.38, 1.14), (.56, 1.24)]],
+    'Д': [[(-.04, -.18), (-.04, 0), (.84, 0), (.84, -.18)], [(.12, 0), (.30, 1), (.70, 1), (.70, 0)]], 'В': [[(0, 0), (0, 1), (.46, 1), (.62, .86), (.62, .66), (.46, .54), (0, .54)], [(.46, .54), (.70, .40), (.70, .14), (.50, 0), (0, 0)]], 'Р': [[(0, 0), (0, 1), (.48, 1), (.68, .84), (.68, .60), (.48, .46), (0, .46)]], 'Ъ': [[(-.06, 1), (.18, 1), (.18, 0), (.52, 0), (.70, .14), (.70, .40), (.52, .54), (.18, .54)]]}
+
+
+@thing
+def dvor_belyi():
+    """каменный постоялый двор: x вперёд, к дороге, y вдоль дома. Ноль на земле под серединой"""
+    k = Live(311, .20, .036, 1.15); g = k.g; X, Y, H, C = 3.3, 8.5, 3.42, -.40; B2 = np.array([lin(c) for c in BRICK]); R2 = np.array([lin(c) for c in RUBBLE])
+    noise = ruka.noise
+
+    # ---- стены: побелка, под ней кирпич. Стена описана в своих осях: a вдоль, z вверх, наружу плюс x. holes: [от, до, низ, верх, подъём арки]
+    def wall(M, a0, a1, z0, z1, holes=(), seed=0, peel=.60, x=0.):
+        cuts = sorted({a0, a1, *[q for h in holes for q in h[:2]]}); bare = lambda a, z: noise(np.c_[a * .55, z * .9, 0 * a], seed, 1.) + .55 * np.exp(-z / .55) - .15 * (z > 2.6)
+        def paint(at_):
+            def f(u, v, c):
+                a, z = at_(u, v); d = bare(a, z); c = c * (1 - .26 * np.exp(-z / .5) + .07 * noise(np.c_[a * 1.4, z * .35, 0 * a], seed + 5))[:, None]; damp = np.exp(-z / .35)[:, None]; c = c * (1 - .5 * damp) + np.array(lin('#6d6a50')) * .5 * damp; edge = (d > peel - .13)[:, None]; return np.where(edge, c * .80, c)
+            return f
+        def piece(b0, b1, lo, hi):
+            n = max(3, int((b1 - b0) / .5) + 2); m = max(3, int((z1 - z0) / .5) + 1); A_ = np.linspace(b0, b1, n); P = np.array([[(x, a, lo(a) + (hi - lo(a)) * t) for t in np.linspace(0, 1, m)] for a in A_]); W = ruka.put(P, M); k.grid(W, FLAT, col=k.under(WHITE_, .90), smooth=False)
+            where = lambda u, v: (b0 + (b1 - b0) * u, np.array([lo(a) for a in b0 + (b1 - b0) * u]) + (hi - np.array([lo(a) for a in b0 + (b1 - b0) * u])) * v); k.brush(W, WHITE_, .19, .040, 1.25, 0, .10, paint=paint(where), out=1, clump=1.6)
+            for r in range(int(z0 / .088), int(hi / .088) + 1):      # кирпич там, где побелка отстала
+                z = (r + .5) * .088; a = b0 + (.135 if r % 2 else 0) - (b0 % .27)
+                while a < b1:
+                    if a > b0 + .08 and a < b1 - .08 and lo(a) + .06 < z < hi - .05 and bare(np.array([a]), np.array([z]))[0] > peel: k.stroke(ruka.put((x + .008, a, z), M), M[:3, :3] @ [g.normal(0, .02), 1, g.normal(0, .05)], M[:3, 0], np.clip(B2[g.integers(5)] * g.uniform(.82, 1.15), 0, 1)[None], .122, .034, 0, .04)
+                    a += .27
+        for b0, b1 in zip(cuts, cuts[1:]):
+            mid = (b0 + b1) / 2; h = next((h for h in holes if h[0] <= mid <= h[1]), None)
+            if h is None: piece(b0, b1, lambda a: z0, z1); continue
+            if h[2] > z0 + .02: piece(b0, b1, lambda a: z0, h[2])
+            w = (h[1] - h[0]) / 2; piece(b0, b1, lambda a, h=h, w=w: h[3] + h[4] * math.sqrt(max(0, 1 - ((a - (h[0] + h[1]) / 2) / w) ** 2)), z1)
+
+    def window(M, a, z, w, h, shut=(1, 1), x=0., arch=True, trim=False):
+        """окно в толще стены: стекло в глубине, крашеная рама, над ним кирпичная бровка, по бокам ставни"""
+        q = lambda *p: ruka.put(p, M); y0, y1 = a - w / 2, a + w / 2; k.add([q(x - .15, y0, z), q(x - .15, y1, z), q(x - .15, y1, z + h), q(x - .15, y0, z + h)], [[0, 1, 2, 3]], GLASS, col='#33454a'); side = '#8f8676'
+        for s, y in ((1, y0), (-1, y1)): k.add([q(x, y, z), q(x - .16, y, z), q(x - .16, y, z + h), q(x, y, z + h)], [[0, 1, 2, 3]], FLAT, col=side)
+        k.add([q(x, y0, z + h), q(x - .16, y0, z + h), q(x - .16, y1, z + h), q(x, y1, z + h)], [[0, 1, 2, 3]], FLAT, col='#6f685c'); bar = lambda c, s: Kit.plain(k, c, s, TRIM[int(g.integers(3))], M=M)
+        for y in (y0 + .035, y1 - .035, a): bar((x - .12, y, z + h / 2), (.05, .06, h))
+        for t in (.035 / h, .36, .69, 1 - .035 / h): bar((x - .12, a, z + h * t), (.045, w, .045))
+        k.bar((x + .05, a, z - .05), (.16, w + .26, .09), k.near(TRIM), M, .006, 6., 10, 4, L=.16, W=.03)
+        if arch:
+            n = 9
+            for i in range(n): t = (i - (n - 1) / 2) / (n - 1) * 2; k.bar((x + .035, a + t * (w / 2 + .10), z + h + .13 - .085 * t * t), (.09, (w + .2) / n * .88, .21), k.near(BRICK if g.random() < .8 else WHITE_), M @ at(0, 0, 0), .006, 6., 8, 3, L=.10, W=.034)
+        if trim:
+            for y in (y0 - .06, y1 + .06): k.bar((x + .03, y, z + h / 2), (.05, .12, h + .10), k.near(TRIM), M, .005, 6., 10, 4, L=.22, W=.03)
+            k.bar((x + .05, a, z + h + .10), (.09, w + .36, .15), k.near(TRIM), M, .005, 6., 10, 4, L=.20, W=.03); k.bar((x + .07, a, z + h + .20), (.14, w + .46, .05), k.near(TRIM), M, .005, 6., 10, 4, L=.20, W=.025)
+        for s, on in zip((-1, 1), shut):
+            if not on: continue
+            u = w / 2; lean = g.normal(0, .012) if on == 1 else .085; m = M @ at(x + .060, a + s * (w / 2 + .05), z + h + .02) @ at(0, 0, 0, s * lean, 0, -s * g.uniform(.03, .16)); n = 3; u *= .90
+            for i in range(n): k.bar((0, s * (u / n) * (i + .5), -h / 2 - .02), (.034, u / n * .94, h + g.uniform(-.02, .03)), k.near(SHUT), m, .005, 6., 10, 5, L=.24, W=.034, kind=WOOD)
+            for zz in (-.24, -h + .20): k.bar((.032, s * u / 2, zz), (.028, u * .92, .085), k.near(SHUT), m, .004, 6., 8, 4, L=.16, W=.030)
+
+    F = np.eye(4); F[:3, 3] = (X, 0, 0); BACK = at(-X, 0, 0, 0, 0, math.pi); SOUTH = at(0, Y, 0, 0, 0, math.pi / 2); NORTH = at(0, -Y, 0, 0, 0, -math.pi / 2)
+    WIN = (-7.35, -5.45, -3.55, 2.65); w, h, z = .92, 1.38, 1.22; GATE = (3.72, 6.92, 0, 2.05, .92); hole = lambda a: (a - w / 2, a + w / 2, z, z + h, 0.)
+    wall(F, -Y, Y, .0, H, [*map(hole, WIN), (C - .72, C + .72, .42, 2.62, 0.), GATE], 3)
+    for i, a in enumerate(WIN): window(F, a, z, w, h, (1, 2) if i == 1 else (1, 1))
+    wall(SOUTH, -X, X, 0, H, [hole(-1.45), hole(1.35)], 8, .55); window(SOUTH, -1.45, z, w, h); window(SOUTH, 1.35, z, w, h, (1, 0)); wall(NORTH, -X, X, 0, H, [hole(.2)], 11, .62); window(NORTH, .2, z, w, h); wall(BACK, -Y, Y, 0, H, [hole(-5), hole(0), hole(5)], 14, .55)
+    for a in (-5, 0, 5): window(BACK, a, z, w, h, (0, 0), arch=False)
+    # цоколь из дикого камня, угловые лопатки, карниз с зубчиками
+    def socle(M, a0, a1):
+        P = np.array([[(.085 - .03 * t, a, -.45 + 1.0 * t) for t in np.linspace(0, 1, 4)] for a in np.linspace(a0, a1, max(3, int((a1 - a0) / .5)))])
+        def paint(u, v, c): a, zz = a0 + (a1 - a0) * u, v * 4.; r = zz.astype(int); q = a / .44 + r * .43 + .25 * np.sin(r * 5 + a); i = np.floor(q).astype(int); f = q - i; e = np.minimum(np.minimum(f, 1 - f) * 2.2, np.minimum(zz - r, 1 - zz + r) * 1.3); return R2[(i * 7 + r * 13) % 5] * (.80 + .35 * ((i * 37 + r * 11) % 7) / 7)[:, None] * np.where(e < .16, .52, 1.)[:, None]
+        W = ruka.put(P, M); k.grid(W, FLAT, col=k.under(RUBBLE, .7), smooth=False); k.brush(W, RUBBLE, .10, .040, 1.7, 0, .16, paint=paint, out=1); T = ruka.put(np.array([[(.085 - .03, a, .55), (0, a, .60)] for a in np.linspace(a0, a1, 6)]), M); k.grid(T, FLAT, col='#8d877b', smooth=False)
+    socle(F, -Y - .06, C - .95); socle(F, C + .95, GATE[0]); socle(F, GATE[1], Y + .06); socle(SOUTH, -X - .06, X + .06); socle(NORTH, -X - .06, X + .06); socle(BACK, -Y, Y)
+    for M, a in ((F, -Y + .26), (F, Y - .26), (F, GATE[0] - .30), (F, GATE[1] + .30), (SOUTH, -X + .26), (SOUTH, X - .26), (NORTH, X - .26), (NORTH, -X + .26)): wall(M, a - .26, a + .26, .55, H, (), 60 + int(a * 3), .50, .075); [k.add(ruka.put([(0, a + s * .26, .55), (.075, a + s * .26, .55), (.075, a + s * .26, H), (0, a + s * .26, H)], M), [[0, 1, 2, 3]], FLAT, col='#a89f8f') for s in (-1, 1)]
+    for M, l in ((F, Y), (SOUTH, X), (NORTH, X), (BACK, Y)):
+        for zz, o, hh in ((H + .03, .10, .09), (H + .27, .19, .10)): k.bar((o / 2, 0, zz), (o, 2 * l + 2 * o, hh), k.near(WHITE_), M, .006, 7., 10, 14, L=.26, W=.035)
+        Kit.plain(k, (.02, 0, H + .15), (.06, 2 * l, .16), '#a59c8c', M=M)
+        for a in np.arange(-l + .10, l, .30): Kit.plain(k, (.085, a, H + .150), (.13, .145, .135), WHITE_[int(g.integers(4))], M=M)
+
+    # ---- ворота во двор: арка, внутри темно, одна створка настежь, другая прикрыта. В глубине сено и колесо
+    a, b, _, zc, r = GATE; mid, half = (a + b) / 2, (b - a) / 2; top = lambda y: zc + r * math.sqrt(max(0, 1 - ((y - mid) / half) ** 2)); S = np.linspace(a, b, 13)
+    Kit.plain(k, (X - 2.3, mid, 1.4), (.06, b - a + .1, 3.3), '#1d1814'); k.grid(np.array([[(X - t, y, top(y)) for y in S] for t in (0, 1.1, 2.3)]), FLAT, col='#3b332b', smooth=False)
+    for y in (a, b): k.add([(X, y, -.1), (X - 2.3, y, -.1), (X - 2.3, y, zc), (X, y, zc)], [[0, 1, 2, 3]], FLAT, col=np.array([lin('#a49a89'), lin('#3a322a'), lin('#2f2822'), lin('#8f8676')]))
+    k.add([(X + .1, a, .02), (X + .1, b, .02), (X - 2.3, b, .02), (X - 2.3, a, .02)], [[0, 1, 2, 3]], FLAT, col=np.array([lin('#6f5c45'), lin('#6f5c45'), lin('#2b231c'), lin('#2b231c')]))
+    q = np.linspace(0, math.pi, 400); L_ = np.r_[0, np.cumsum(np.hypot(np.diff(half * np.cos(q)), np.diff(r * np.sin(q))))]; m = 19      # арка выложена клином, кирпич к кирпичу
+    for an in np.interp((np.arange(m) + .5) / m * L_[-1], L_, q): d = nrm(np.array([math.cos(an) / half, math.sin(an) / r])); k.bar((0, 0, .13), (.13, L_[-1] / m * .93, .27), k.near(BRICK), at(X + .02, mid + half * math.cos(an), zc + r * math.sin(an), -math.atan2(d[0], d[1]), 0, 0), .007, 6., 8, 3, L=.10, W=.036)
+    def leaf(M, w_, s):
+        n = 6
+        for i in range(n): y = w_ * (i + .5) / n; hh = 2.10 + .72 * math.sqrt((i + .5) / n); k.bar((0, y, hh / 2 + .06), (.05, w_ / n * .95, hh), k.near(DOORS), M, .006, 6., 10, 6, L=.34, W=.045, kind=WOOD)
+        for zz in (.42, 1.75): k.bar((s * .05, w_ / 2, zz), (.05, w_ * .96, .15), k.near(DOORS), M, .006, 6., 10, 5, L=.30, W=.04, kind=WOOD); k.trail(ruka.put([(s * .080, .05, zz), (s * .080, w_ * .62, zz)], M), np.tile(M[:3, 0] * s, (2, 1)), IRONS, .10, .022, 0)
+        k.log(ruka.put((s * .05, .08, .42), M), ruka.put((s * .05, w_ - .12, 1.72), M), .045, col=DOORS, n=7)
+    leaf(at(X + .02, a + .03, 0, 0, 0, -1.36), 1.52, 1); leaf(at(X + .02, b - .03, 0, 0, 0, math.pi + .34), 1.52, -1)
+    n = 260; k.stems(np.c_[X - g.uniform(.6, 2.1, n), mid + g.uniform(-.2, 1.35, n), g.uniform(.03, 1.0, n) * g.uniform(.3, 1, n)], np.c_[g.normal(0, 1, n), g.normal(0, 1, n), g.uniform(-.1, .5, n)], np.tile([1., 0, .4], (n, 1)), .34, .022, HAY); k.litter(X + .7, mid, 1.7, 150, (*RYE, *HAY), .20, .018)
+
+    # ---- кровля: полосы железа с фальцами, краска выгорела, кое-где ржа и новый лист
+    E, ZR, ZE, O = X + .62, 6.55, H + .24, Y + .55; ns = 26; step = 2 * O / ns
+    for s in (-1, 1):
+        d = np.array([s * E, 0, ZE - ZR]); N = nrm(np.array([s * (ZR - ZE), 0, E]))
+        for i in range(ns):
+            y0, y1 = -O + i * step, -O + (i + 1) * step; d = np.array([s * E, 0, ZE - ZR]) * ((X - .10) / E if s > 0 and abs((y0 + y1) / 2 - C) < 2.0 else 1); P = np.array([[np.array([0, y, ZR]) + d * t + N * .006 * math.sin(i * 3 + t * 9) for y in (y0, y1)] for t in np.linspace(0, 1, 5)]); base = np.array(lin(TIN[int(g.integers(5))])) * g.uniform(.88, 1.12); fresh_ = (s, i) in ((1, 21), (1, 6), (-1, 9)); base = np.array(lin('#7d6158')) if fresh_ else base; k.grid(P, FLAT, col=base * .82, smooth=False)
+            joints = np.sort(g.uniform(.2, .85, 2)); rust = np.array(lin('#9a6238')); f = g.uniform(0, 6)
+            def paint(u, v, c, joints=joints, f=f, fr=fresh_): sh = (u[:, None] > joints).sum(1); c = c * np.array([1., .91, 1.08])[sh][:, None]; q = np.clip(noise(np.c_[u * 3 + f, v * .6, 0 * u], 31 + i, 1.) - .35 + .35 * u, 0, 1)[:, None] * (0 if fr else .75); c = c * (1 - q) + rust * q; return c * np.where(np.abs(u[:, None] - joints).min(1) < .012, .6, 1.)[:, None]
+            k.brush(P, np.array([base * .90, base, base * 1.12]), .34, .052, 1.1, 0, .03, paint=paint, out=s, clump=1.4)
+            q = np.array([[0, y1, ZR], [0, y1, ZR]]) + np.array([d * .0, d]) + N * .03; i < ns - 1 and (k.trail(q, np.tile(N, (2, 1)), (TIN[2], '#5b392f'), .40, .022, 0, .1, .35))
+        k.bar((s * (E + .01), 0, ZE - .05), (.05, 2 * O, .15), k.near(('#7a6c5b', '#867764')), None, .008, 6., 10, 14, L=.30, W=.035, kind=WOOD); k.add([(s * E, -O, ZE - .03), (s * E, O, ZE - .03), (s * (X - .02), O, H + .30), (s * (X - .02), -O, H + .30)], [[0, 1, 2, 3]], FLAT, col='#4c4237')
+    k.log((0, -O, ZR + .03), (0, O, ZR + .03), .075, .075, TIN, n=8)
+    for s, M in ((1, SOUTH), (-1, NORTH)):      # фронтоны зашиты тёсом, посередине слуховое окошко
+        aa = -X - .10; zt = lambda y: ZR - .06 - abs(y) / E * (ZR - ZE)
+        while aa < X + .08:
+            w_ = min(g.uniform(.20, .30), X + .10 - aa); c = aa + w_ / 2; cut = [(H + .30, zt(c))] if abs(c) > .42 else [(H + .30, 4.45), (5.15, zt(c))]
+            for z0, z1 in cut:
+                if z1 - z0 > .1: k.bar((.06 + g.uniform(-.01, .01), c, (z0 + z1) / 2), (.04, w_ - .014, z1 - z0), k.near(WARM if g.random() < .15 else GREY), M, .006, 6., 9, None, L=.30, W=.042, kind=WOOD)
+            aa += w_
+        k.add(ruka.put([(.0, -E + .5, ZE + .12), (.0, E - .5, ZE + .12), (.0, 0, ZR - .25)], M), [[0, 1, 2]], FLAT, col='#1e1814'); k.add(ruka.put([(.02, -.40, 4.45), (.02, .40, 4.45), (.02, .40, 5.15), (.02, -.40, 5.15)], M), [[0, 1, 2, 3]], GLASS, col='#2b3a3f')
+        for y in (-.44, 0, .44): Kit.plain(k, (.085, y, 4.80), (.05, .07, .80), TRIM[0], M=M)
+        for zz in (4.42, 5.18): Kit.plain(k, (.09, 0, zz), (.06, 1.0, .09), TRIM[1], M=M)
+        for sy in (-1, 1): p, q = np.array([.52, 0, ZR + .02]), np.array([.52, sy * E, ZE + .0]); m = (p + q) / 2; k.bar((0, 0, 0), (.045, np.linalg.norm(q - p) + .1, .20), k.near(('#8d7e69', '#9a8b75')), M @ at(*(m - [0, 0, .06]), math.atan2(q[2] - p[2], q[1] - p[1]) if sy > 0 else math.atan2(p[2] - q[2], p[1] - q[1]), 0, 0), .006, 6., 10, 10, L=.30, W=.04, kind=WOOD)
+
+    # ---- светёлка над крыльцом: обшита тёсом, охра выцвела. Перед ней балкон на столбах, под ним крыльцо
+    S2, Z0, Z1, ZT, XF = 2.02, H + .30, 6.10, 7.55, X - .12
+    for i in range(int((Z1 - Z0) / .19) + 1):
+        zz = Z0 + .19 * (i + .5); parts = [(C - S2, C + S2)]
+        for lo, hi in ((C - 1.66, C - .82), (C + .82, C + 1.66)):
+            if 4.55 < zz < 5.62: parts = [q for p in parts for q in ((p[0], min(p[1], lo)), (max(p[0], hi), p[1])) if q[1] - q[0] > .06]
+        if zz < 5.75: parts = [q for p in parts for q in ((p[0], min(p[1], C - .43)), (max(p[0], C + .43), p[1])) if q[1] - q[0] > .06]
+        for y0, y1 in parts: k.bar((XF + g.uniform(-.008, .008), (y0 + y1) / 2, zz), (.045, y1 - y0, .182), k.near(OCHRE), None, .005, 6., 9, None, L=.30, W=.040, kind=WOOD)
+        for s in (-1, 1): k.bar((XF - 1.55, C + s * S2, zz), (3.1, .045, .182), k.near(OCHRE), None, .006, 6., 9, None, L=.30, W=.042, kind=WOOD)
+    Kit.plain(k, (XF - .10, C, (Z0 + Z1) / 2), (.05, 2 * S2 - .1, Z1 - Z0), '#231c17'); M2 = np.eye(4); M2[:3, 3] = (XF, 0, 0)
+    for s in (-1, 1): window(M2, C + s * 1.24, 4.62, .72, .96, (0, 0), .06, False, True); k.bar((XF + .03, C + s * S2, (Z0 + Z1) / 2), (.13, .15, Z1 - Z0 + .1), k.near(TRIM), None, .006, 6., 10, 8, L=.28, W=.036, kind=WOOD)
+    for s in (-1, 1): k.bar((XF + .02, C + s * .205, 4.78), (.05, .39, 1.92), k.near(DOORS), None, .006, 6., 10, 6, L=.30, W=.036, kind=WOOD); k.bar((XF + .06, C + s * .47, 4.80), (.05, .11, 2.05), k.near(TRIM), None, .005, 6., 10, 6, L=.24, W=.030)
+    k.bar((XF + .07, C, 5.86), (.08, 1.16, .14), k.near(TRIM), None, .005, 6., 10, 5, L=.22, W=.030)
+    yy = -S2      # треугольник над балконом
+    while yy < S2 - .02: w_ = min(g.uniform(.18, .24), S2 - yy); c = yy + w_ / 2; t1 = ZT - .08 - abs(c) / (S2 + .5) * (ZT - Z1 + .15); t1 - Z1 > .08 and k.bar((XF + g.uniform(-.006, .006), C + c, (Z1 + t1) / 2), (.045, w_ - .012, t1 - Z1), k.near(OCHRE), None, .005, 6., 9, None, L=.26, W=.038, kind=WOOD); yy += w_
+    k.slab((XF + .035, C, 6.62), (1, 0, 0), .27, '#2d3b40', None, .01, 16, 3, L=.10, W=.03); a_ = np.linspace(0, TAU, 21); k.pipe([(XF + .055, C + .29 * math.cos(t), 6.62 + .29 * math.sin(t)) for t in a_], .040, TRIM, L=.09, W=.022); k.bar((XF + .06, C, 6.62), (.03, .05, .52), k.near(TRIM), None, .003, 6., 8, 3); k.bar((XF + .06, C, 6.62), (.03, .52, .05), k.near(TRIM), None, .003, 6., 8, 3)
+    XT, XB, SR = XF + .72, -1.2, S2 + .50; ze = Z1 - .15
+    for s in (-1, 1):
+        d = np.array([0, s * SR, ze - ZT]); N = np.array([0, s * abs(d[2]), SR]); N = N / np.linalg.norm(N); m = 7
+        for i in range(m): x0, x1 = XB + (XT - XB) * i / m, XB + (XT - XB) * (i + 1) / m; base = np.array(lin(TIN[int(g.integers(5))])) * g.uniform(.9, 1.12); P = np.array([[np.array([xx, C, ZT]) + d * t for xx in (x0, x1)] for t in np.linspace(0, 1, 4)]); k.grid(P, FLAT, col=base * .82, smooth=False); k.brush(P, np.array([base * .9, base, base * 1.12]), .30, .050, 1.15, 0, .03, out=-s, clump=1.4); k.trail(np.array([[x1, C, ZT], [x1, C + d[1], ZT + d[2]]]) + N * .02, np.tile(N, (2, 1)), (TIN[2], '#5b392f'), .34, .020, 0, .1, .3)
+        k.add([(XT, C, ZT - .05), (XT, C + d[1], ze - .05), (XB, C + d[1], ze - .05), (XB, C, ZT - .05)], [[0, 1, 2, 3]], FLAT, col='#4c4237'); mdl = (XT + .02, C + d[1] / 2, (ZT + ze) / 2 - .10); an = math.atan2(d[2], d[1]) if s > 0 else math.atan2(-d[2], -d[1])
+        k.bar((0, 0, 0), (.05, np.linalg.norm(d) + .10, .22), k.near(TRIM), at(*mdl, an, 0, 0), .006, 6., 10, 9, L=.26, W=.036)      # причелина, под ней резные зубцы
+        for j in range(13): t = (j + .5) / 13; p = np.array([XT + .02, C + d[1] * t, ZT + d[2] * t - .27]); k.poly([(-.075, .07), (.075, .07), (.02, -.09), (-.02, -.09)], .028, FLAT, M=at(*p, math.pi / 2, 0, math.pi / 2) @ at(0, 0, 0), col=TRIM[j % 3])
+    k.log((XB, C, ZT + .02), (XT + .06, C, ZT + .02), .055, .055, TIN, n=7); k.log((XT + .05, C, ZT - .5), (XT + .05, C, ZT + .62), .030, .014, TRIM, n=7)      # конёк и шпилёк
+    # балкон: пол, перила с точёными балясинами, вывеска по краю
+    XB2, D = X + 1.62, 1.95; ZB = 3.72
+    for y in np.arange(C - D + .10, C + D, .20): k.bar(((X + XB2) / 2 + .02, y, ZB), (XB2 - X + .10, .19, .05), k.near(GREY), None, .005, 6., 8, 4, L=.28, W=.040, kind=WOOD)
+    for zz, r_ in ((ZB + .95, .10), (ZB + .16, .07)):
+        k.bar((XB2 - .04, C, zz), (.09, 2 * D, r_), k.near(TRIM), None, .005, 6., 10, 9, L=.26, W=.034)
+        for s in (-1, 1): k.bar(((X + XB2) / 2, C + s * (D - .04), zz), (XB2 - X, .09, r_), k.near(TRIM), None, .005, 6., 10, 6, L=.24, W=.034)
+    prof = [(.026, 0), (.030, .10), (.048, .24), (.030, .38), (.024, .52), (.036, .62), (.028, .74)]
+    for y in np.linspace(C - D + .20, C + D - .20, 17): Kit.turn(k, prof, 7, TRIM[int(g.integers(3))], at(XB2 - .04, y, ZB + .19))
+    for s in (-1, 1):
+        for xx in np.linspace(X + .18, XB2 - .22, 6): Kit.turn(k, prof, 7, TRIM[int(g.integers(3))], at(xx, C + s * (D - .04), ZB + .19))
+    for y in (C - D + .06, C - .72, C + .72, C + D - .06):
+        k.pipe([(XB2 - .06, y, t) for t in (.36, .9, 1.5, 2.2, 3.0, ZB - .30)], [.095, .105, .098, .092, .088, .100], ('#8d7d66', '#9a8a72', '#83745f'), None, 10, WOOD, .03, .26, .034); k.bar((XB2 - .06, y, ZB - .22), (.24, .24, .16), k.near(TRIM), None, .006, 6., 10, 3); k.bar((XB2 - .06, y, .40), (.25, .25, .12), k.near(GREY), None, .006, 6., 10, 3)
+        for s in (-1, 1): abs(y + s * .5 - C) < D and k.log((XB2 - .06, y + s * .06, 2.95), (XB2 - .06, y + s * .46, ZB - .10), .040, col=('#8d7d66', '#9a8a72'), n=6)      # подкосы
+    k.bar((XB2 + .02, C, ZB - .10), (.10, 2 * D + .06, .16), k.near(('#7d6e5a', '#8a7a64')), None, .006, 6., 10, 9, L=.26, W=.034, kind=WOOD)
+    k.bar((XB2 + .08, C, ZB + .50), (.045, 3.36, .52), k.near(('#33463f', '#3a4f46', '#2d3f39')), at(0, 0, 0), .006, 7., 12, 9, L=.30, W=.040); word = 'ПОСТОЯЛЫЙ ДВОРЪ'; sz = .265; adv = sz * .80; q = C - (len(word) - 1) * adv / 2 - sz * .26
+    for zz in (ZB + .775, ZB + .225): k.trail([(XB2 + .110, C - 1.62, zz), (XB2 + .110, C + 1.62, zz)], [(1, 0, 0)] * 2, ('#c9ab62', '#b89a55'), .20, .012, .05)
+    for ch in word:
+        for L_ in GLYPHS.get(ch, ()): k.trail([(XB2 + .106, q + u * sz * .72, ZB + .365 + v * sz) for u, v in L_], [(1, 0, 0)] * len(L_), ('#e6ddc4', '#ded3b6'), .055, .0185, 0, .1, .02)
+        q += adv
+    # крыльцо: настил, ступени, двери, фонарь
+    for y in np.arange(C - 1.62, C + 1.62, .21): k.bar(((X + XB2) / 2 + .06, y + .1, .36), (XB2 - X + .06, .20, .055), k.near(GREY), None, .006, 6., 8, 4, L=.28, W=.040, kind=WOOD)
+    Kit.plain(k, ((X + XB2) / 2, C, .16), (XB2 - X - .1, 3.2, .34), '#2c251f')
+    for i, (o, zz) in enumerate(((.22, .22), (.52, .07))): k.bar((XB2 + o, C, zz), (.34, 1.9, .08), k.near(GREY), at(0, 0, 0, g.normal(0, .008)), .008, 6., 9, 7, L=.28, W=.045, kind=WOOD); Kit.plain(k, (XB2 + o - .02, C, zz - .10), (.22, 1.75, .16), '#3a3129')
+    for s in (-1, 1): k.bar((X - .06, C + s * .345, 1.40), (.06, .66, 2.05), k.near(DOORS), None, .006, 6., 10, 8, L=.32, W=.040, kind=WOOD); [k.bar((X - .02, C + s * .345, zz), (.035, .42, hh), k.near(('#745c46', '#7f6650')), None, .004, 6., 10, 4, L=.20, W=.034, kind=WOOD) for zz, hh in ((.82, .52), (1.62, .72))]; k.bar((X + .05, C + s * .80, 1.50), (.10, .17, 2.24), k.near(TRIM), None, .006, 6., 10, 7, L=.26, W=.034)
+    Kit.plain(k, (X - .14, C, 1.5), (.04, 1.5, 2.3), '#231c17'); k.bar((X + .07, C, 2.70), (.16, 1.96, .18), k.near(TRIM), None, .006, 6., 10, 6, L=.24, W=.034); k.lump((X - .01, C + .06, 1.30), (.035, .035, .035), IRONS, None, .03, (6, 8), .03, .012)
+    k.log((XB2 - .1, C + .72, 3.30), (XB2 + .42, C + .72, 3.34), .020, col=IRONS, n=6); Kit.plain(k, (XB2 + .38, C + .72, 3.02), (.17, .17, .26), '#caa95e'); Kit.plain(k, (XB2 + .38, C + .72, 3.17), (.23, .23, .05), IRON); Kit.plain(k, (XB2 + .38, C + .72, 2.88), (.21, .21, .04), IRON); [Kit.plain(k, (XB2 + .38 + u * .085, C + .72 + v * .085, 3.02), (.018, .018, .28), IRON) for u in (-1, 1) for v in (-1, 1)]
+    # лавка под окнами: на ней сидят
+    k.bar((X + .36, -3.45, .45), (.36, 2.5, .06), k.near(GREY), None, .008, 6., 10, 8, L=.30, W=.040, kind=WOOD); [k.log((X + .36, y, 0), (X + .36, y, .43), .085, col=BARK, n=8) for y in (-4.4, -2.5)]
+
+    # ---- трубы, шест с клоком сена: по нему постоялый двор узнавали издалека
+    for (cx, cy, hi) in ((-1.06, -1.80, 8.30), (-.95, 5.6, 7.75)):
+        for i in range(int((hi - 5.6) / .19)): k.bar((cx + g.normal(0, .004), cy + g.normal(0, .004), 5.6 + .19 * (i + .5)), (.62, .74, .186), k.near(WHITE_ if g.random() < .72 else BRICK), None, .006, 7., 12, 3, L=.14, W=.034)
+        k.bar((cx, cy, hi - .06), (.78, .90, .15), k.near(BRICK), None, .008, 7., 12, 3, L=.13, W=.034); Kit.plain(k, (cx, cy, hi + .005), (.38, .50, .03), '#1d1917')
+    P0, P1 = np.array([9.5, -6., -.6]), np.array([9.75, -5.95, 5.6]); k.log(P0, P1, .070, .040, ('#8d7d66', '#9a8a72'), n=9, bend=.03); n = 420; t = g.uniform(0, 1, n); a_ = g.uniform(0, TAU, n); rr = .07 + .20 * np.sin(np.pi * np.clip(t * 1.05, 0, 1)) ** .8; c = P1 + np.array([0, 0, -.05]); k.stems(np.c_[c[0] + rr * np.cos(a_), c[1] + rr * np.sin(a_), c[2] - .62 + 1.0 * t], np.c_[np.cos(a_) * .5, np.sin(a_) * .5, g.uniform(-1.2, -.2, n)], np.c_[np.cos(a_), np.sin(a_), np.zeros(n)], .30, .020, (*HAY, *RYE)); k.lump(c + [0, 0, -.12], (.17, .17, .40), ('#8d8148', '#7b703d'), None, .1, (8, 12), .16, .03); k.pipe([c + [.20 * math.cos(q_), .20 * math.sin(q_), -.10] for q_ in np.linspace(0, TAU, 13)], .022, ROPE, L=.08, W=.016)
+    for s in (-1, 1): k.touch(0, s * 4.4, .02, 3.9, 4.6, dark=.5)
+    return k
+
 
 def finish(k):
     """нормали наружу: где с изнанки неба видно больше, там грань вывернута; мягкая тень по обе стороны"""
