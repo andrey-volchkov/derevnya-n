@@ -34,6 +34,7 @@
     {"id": "deti", "name": "Дети в пруду", "kind": "loop", "files": ["deti"], "gainTo": 0.5, "ref": 26, "far": 240, "at": [[7, -84]]},
     {"id": "koster", "name": "Костёр за прудом", "kind": "loop", "files": ["koster"], "gainTo": 0.6, "ref": 30, "far": 220, "at": [[-6.5, -47.5]]},
     {"id": "gulyanie", "name": "Хоровод за прудом", "kind": "loop", "files": ["gulyanie"], "gainTo": 0.7, "ref": 60, "far": 420, "at": [[-6.5, -47.5]]},
+    {"id": "grom", "name": "Дальний гром", "kind": "vezde", "files": ["grom"], "gainTo": 0.42, "vary": 0.05, "gde": "хоровод перед грозой: once вслед за зарницей, громкость меняет horovod.js"},
     {"id": "rebenok", "name": "Ребёнок плачет в избе", "kind": "event", "files": ["rebenok"], "gainTo": 0.22, "ref": 14, "far": 80, "at": [[0, 0], [24, 28], [66, -31], [-24, -38]], "wait": [30, 60], "first": 14},
     {"id": "chitaet", "name": "На лавочке читают вслух", "kind": "rasskaz", "files": ["chitaet"], "gainTo": 1.5, "ref": 4, "far": 24, "pause": 18, "leave": 8, "hush": 0.4, "at": [], "gde": "лавочка у воды, одна точка [x, y, 1.2]. Пока точки нет, молчит. Монолог Чатского, 1 минута 53 секунды"}
   ]
