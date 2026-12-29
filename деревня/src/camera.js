@@ -107,14 +107,15 @@ export class Rig {
   jump (key) { this.glide = null; const [p, t] = this.spot(key); if (!this.own?.[key]) this.solve(p); this.put(p, t, this.note(key)) }
 
   // плавный переезд в любое место карты: дугой над крышами, высоту дуги подбираем так, чтобы ничего не задеть
-    fly ([x, y, z], [u, v, w], { calm = false, long = 6.5 } = {}) { this.ride(new T.Vector3(x, z, -y), new T.Vector3(u, w, -v), calm, null, long) }
-  ride (p1, t1, calm, key = null, long = 6.5) {
+    fly ([x, y, z], [u, v, w], { calm = false, long = 6.5, ...how } = {}) { this.ride(new T.Vector3(x, z, -y), new T.Vector3(u, w, -v), calm, null, long, how) }
+  // how, чтобы подъёмы к вопросу были разными: swing: на сколько метров дуга уходит вбок, влево по ходу плюс; hold: какую долю пути взгляд ещё держится за прежнее место; crane: 0 ровная дуга, 1 сначала почти отвесно вверх, потом в сторону
+  ride (p1, t1, calm, key = null, long = 6.5, { swing = 0, hold = 0, crane = 0 } = {}) {
     this.solve(p1); const p0 = this.pos.clone(); const t0 = this.target().clone(); if (calm) { this.put(p1, t1); return }
     // у самого начала и конца можно стоять впритык к камышу или ветке, как сам кадр: иначе дуга зря уходит под облака
     const near = [p0, p1].map(q => Math.min(0, this.sdf(q.x, q.y, q.z), q.y - this.floor(q.x, q.z)) - 0.05); const room = (q, i) => q.distanceTo(p0) < 3 ? near[0] : q.distanceTo(p1) < 3 ? near[1] : i < 24 || i > 176 ? 0 : 0.12
-    const p = new T.Vector3(); let arc = 0; const at = k => { const e = ease(k); p.lerpVectors(p0, p1, e); p.y += arc * 4 * e * (1 - e); return p }
+    const side = new T.Vector3(p1.z - p0.z, 0, p0.x - p1.x).normalize().multiplyScalar(swing); const p = new T.Vector3(); let arc = 0; const at = k => { const e = ease(k); const y = e + (ease(Math.min(1, k * 1.45)) - e) * crane; const f = e + (ease(Math.max(0, k * 1.4 - 0.4)) - e) * crane; p.lerpVectors(p0, p1, f).addScaledVector(side, Math.sin(Math.PI * f)); p.y = p0.y + (p1.y - p0.y) * y + arc * 4 * e * (1 - e); return p }
     for (; arc < 48; arc += 1.5) { let ok = true; for (let i = 2; i < 200 && ok; i++) { at(i / 200); const r = room(p, i); ok = this.sdf(p.x, p.y, p.z) > r && p.y > this.floor(p.x, p.z) + Math.min(r, -0.05) } if (ok) break }
-    this.glide = { t: 0, len: clamp(1.4 + p0.distanceTo(p1) / 42, 1.6, long), at, t0, t1, key, fast: p0.distanceTo(p1) }
+    this.glide = { t: 0, hold, len: clamp(1.4 + p0.distanceTo(p1) / 42, 1.6, long), at, t0, t1, key, fast: p0.distanceTo(p1) }
   }
 
   aim () { const { x, y } = this.gaze; const d = this.target().clone().sub(this.pos).normalize(); const yaw = Math.atan2(d.x, d.z) - x; const e = clamp(Math.asin(clamp(d.y, -1, 1)) - y, -1.35, 1.35); this.cam.position.copy(this.pos); this.cam.up.set(0, 1, 0); this.cam.lookAt(this.pos.x + Math.sin(yaw) * Math.cos(e), this.pos.y + Math.sin(e), this.pos.z + Math.cos(yaw) * Math.cos(e)); this.cam.updateMatrixWorld() }
@@ -130,7 +131,7 @@ export class Rig {
     this.free_ = Math.max(0, this.free_ - dt * 9); this.lens(dt, 5); const g = this.gaze
     if (this.glide) {
       // точка едет по дуге, а камера идёт за ней теми же мелкими шагами, поэтому и в переезде ничего не задевает
-      const q = this.glide; q.t += dt / q.len; const k = Math.min(q.t, 1); const to = q.at(k).clone(); this.free_ = 60; this.walk(to, Math.max(dt * (30 + q.fast * 0.9), 0.25)); const t = q.t0.clone().lerp(q.t1, ease(k)); this.tx = t.x; this.tz = t.z; this.th = t.y - this.land.height(t.x, t.z); this.near_ = 1; const f = Math.exp(-dt * 3); g.x *= f; g.y *= f; g.tx = g.x; g.ty = g.y
+      const q = this.glide; q.t += dt / q.len; const k = Math.min(q.t, 1); const to = q.at(k).clone(); this.free_ = 60; this.walk(to, Math.max(dt * (30 + q.fast * 0.9), 0.25)); const t = q.t0.clone().lerp(q.t1, ease(Math.max(0, (k - q.hold) / (1 - q.hold)))); this.tx = t.x; this.tz = t.z; this.th = t.y - this.land.height(t.x, t.z); this.near_ = 1; const f = Math.exp(-dt * 3); g.x *= f; g.y *= f; g.tx = g.x; g.ty = g.y
       if (k === 1 && (this.pos.distanceTo(to) < 0.04 || q.t > 1.6)) { this.glide = null; this.hold(q.key ? this.note(q.key) : {}); this.free_ = Math.max(0, this.pos.y - this.land.height(this.pos.x, this.pos.z) - HIGH) } this.aim(); return
     }
     const b = this.base; if (!b) return; this.idle += dt; if (this.held) this.idle = 0; if (this.idle > HOME) { const f = Math.exp(-dt * 0.35); g.tx *= f; g.ty *= f; this.near_ = this.base.near + (this.near_ - this.base.near) * f }

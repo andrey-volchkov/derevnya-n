@@ -175,7 +175,7 @@ export const LEAVES = {
         moods: [{ ...BLUE(plain), uLamp: 0.12, uHazeB: [0.42, 0.30, 0.36] }, { ...DEEP(plain), uSkyC: [0.060, 0.094, 0.215], uLowC: [0.026, 0.037, 0.076] }], fires: [(t, p) => { const k = p.i < 2 ? 0 : 1; return { at: [...LIGHT, top + 0.115], power: 1.15 * k, soft: 0.09, reach: 0.62, board: [0.14, 0.26], flame: 0.075 * k, halo: 0.8 * k, glow: 0.5 * k, calm: 0.05, color: [1, 0.58, 0.22] } }],
         set: [() => { lesa = page.thing('lesa', ...DOOR, -6.9, { z: FLOOR61 }); tub = page.thing('mel', -28.7, 91.0, 40); page.thing('bukvari', ...TABLE, 172); page.thing('fonar', ...LIGHT, 20, { z: top, size: 0.9 }) }, () => { const [a, ...rest] = story.later; for (const m of rest) m.gone = true; story.put(a, { act: 'pokazyvaet' }, { ...up(1.35, 0.95), az: 350 }) }],
         words: [
-          { cues: [[0.4, 'k-pobelka']], lag: 2.2, say: 'Мелу ушло сорок вёдер. Белили всем миром, за три дня.' },
+          { cues: [[0.4, 'k-pobelka']], lag: 2.2, say: 'Мелу ушло двадцать вёдер. Белили всем миром, за три дня.' },
           { lag: 1.5, say: 'Святые проступали. Закрасят, а наутро опять глядят сквозь белое. Пришлось пройти второй раз.' },
           { leaf: true, cues: [[-0.8, 'k-topor']], lag: 2.8, mood: 1, sec: 0, on: () => { lesa.hide(); tub.hide(); story.crowd() }, shot: { cam: [[-5.45, 121.4, 1.32], [-5.80, 121.5, 1.30]], at: [[-24, 125.4, 13.6, true], [-24, 125.6, 13.6, true]], lens: 48, focus: [5, 30, 1.3] }, say: 'На то, что осталось, купили сруб, печь и двенадцать букварей. На двадцать шесть человек.' },
           { cues: [[-1.6, 'k-deti']], lag: 1.8, say: 'Первую зиму учил отставной солдат. Читал он сам по складам и потому никого не торопил.' },

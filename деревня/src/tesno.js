@@ -46,7 +46,7 @@ export class Tesno {
   wait (left) { return new Promise(done => this.timers.push({ left, done })) }
   pause = () => new Promise(done => this.frames.push(done))
   up ([p, t]) { const h = ([x, y, z]) => [x, y, Math.max(this.app.land.height(x, -y), this.app.land.water) + z]; return [h(p), h(t)] }
-  fly (view, long) { this.app.rig.fly(...this.up(view), { calm: this.app.calm, long }) }
+  fly (view, how) { this.app.rig.fly(...this.up(view), { calm: this.app.calm, ...how }) }
 
   /** времена года для этого ответа: привезти и собрать, по одному делу за кадр */
   async season (key, pause = this.pause) { const p = this.pora[key] ??= new Pora(this.app, key); if (!p.loaded) await (p.coming ??= p.ready(pause)); return p }
@@ -76,7 +76,7 @@ export class Tesno {
       nebo.evening = 0; this.reset(); choice.wait(AT, 7)
       if (!again && !shown) { choice.say('Землю делят по жребию: полоски тянут из шапки'); this.fly(NEAR); await this.wait(this.app.calm ? 3.5 : 6.4); choice.say('Трём семьям достались пустые'); await this.wait(this.app.calm ? 3 : 4.4) }
     }
-    choice.cloud(1); if (!nebo.on) this.fly(OVER); await this.wait(again ? 1.6 : 4.6)
+    choice.cloud(1); if (!nebo.on) this.fly(OVER, { long: 4.8, hold: 0.15 }); /* коротко */ await this.wait(again ? 1.6 : 4.6)
     const { key } = await choice.ask({ line: 'Трём семьям земли не хватило. Куда их селить?', places: places(), from: this.up(OVER), glow: true, byDefault: 'дорога', minute: 60 }); await this.go(key)
   }
   /** зима и весна едут, пока зритель думает: сначала общее, потом своё у каждого ответа */

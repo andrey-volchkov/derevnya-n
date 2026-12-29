@@ -40,7 +40,7 @@ export class Chem {
   // ---------------------------------------------------------------- время рассказа. Начали заново: всё, что ждало, забыто
   wait (left) { return new Promise(done => this.timers.push({ left, done })) }
   up ([p, t]) { const h = ([x, y, z]) => [x, y, Math.max(this.app.land.height(x, -y), this.app.land.water) + z]; return [h(p), h(t)] }      // высоты у видов от земли
-  fly (view, long) { this.app.rig.fly(...this.up(view), { calm: this.app.calm, long }) }
+  fly (view, how) { this.app.rig.fly(...this.up(view), { calm: this.app.calm, ...how }) }
 
   put (m, o, q) { if (!q) { m.gone = true; return } this.led.put(m, { at: q.at, az: q.az, walk: 'idti', stand: q.stand || o.act, lift: q.lift }) }
   /** улица: кто ходит, на странице не виден */
@@ -60,7 +60,7 @@ export class Chem {
       nebo.evening = 0; this.reset(); choice.wait(AT, 7)
       if (!again && !shown) { choice.say('Извоз забрала чугунка, а земли на всех не хватает'); this.fly(NEAR); await this.wait(this.app.calm ? 3.5 : 6.4); choice.say('Сошлись на меже решать, чем жить дальше'); await this.wait(this.app.calm ? 3 : 4.4) }
     }
-    choice.cloud(1); if (!nebo.on) this.fly(over()); await this.wait(again ? 1.6 : 4.6)
+    choice.cloud(1); if (!nebo.on) this.fly(over(), { swing: 48, hold: 0.24, crane: 0.5 }); /* сначала вверх над спорящими, потом стороной вокруг деревни */ await this.wait(again ? 1.6 : 4.6)
     const { key, own } = await choice.ask({ line: 'Дорога кормить перестала. Чем деревне жить дальше?', places: places(), from: this.up(over()), glow: true, byDefault: 'пашня', minute: 60, aim: k => this.turnTo(k) }); await this.go(key, own)
   }
 

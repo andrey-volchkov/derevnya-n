@@ -51,7 +51,7 @@ export class Tserkov {
   // ---------------------------------------------------------------- время рассказа. Начали заново: всё, что ждало, забыто
   wait (left) { return new Promise(done => this.timers.push({ left, done })) }
   up ([p, t]) { const h = ([x, y, z]) => [x, y, Math.max(this.app.land.height(x, -y), this.app.land.water) + z]; return [h(p), h(t)] }      // высоты у видов от земли
-  fly (view, long) { this.app.rig.fly(...this.up(view), { calm: this.app.calm, long }) }
+  fly (view, how) { this.app.rig.fly(...this.up(view), { calm: this.app.calm, ...how }) }
 
   put (m, o, q) { if (!q) { m.gone = true; return } this.led.put(m, { at: q.at, az: q.az, walk: 'idti', stand: q.stand || o.act, lift: q.lift }) }
   /** улица: кто ходит, на странице не виден */
@@ -76,7 +76,7 @@ export class Tserkov {
       nebo.evening = 0; this.reset(); choice.wait(AT, 7)
       if (!again && !shown) { choice.say('Церковь сорок лет никто не чинил'); this.fly(NEAR); await this.wait(this.app.calm ? 3.5 : 6.4); choice.say('Собрали общие деньги. На всё не хватит'); await this.wait(this.app.calm ? 3 : 4.4) }
     }
-    choice.cloud(1); if (!nebo.on) this.fly(OVER); await this.wait(again ? 1.6 : 4.6)
+    choice.cloud(1); if (!nebo.on) this.fly(OVER, { swing: 26 }); /* в облёт храма */ await this.wait(again ? 1.6 : 4.6)
     const { key, own } = await choice.ask({ line: 'Церковь обветшала, а барин больше не платит. На что пустить общие деньги?', places: PLACES, from: this.up(OVER), glow: true, byDefault: 'побелка', minute: 60, aim: k => this.turnTo(k) }); await this.go(key, own)
   }
 

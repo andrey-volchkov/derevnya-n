@@ -55,7 +55,7 @@ export class Snop {
 
   // ---------------------------------------------------------------- время рассказа. Начали заново: всё, что ждало, забыто
   wait (left) { return new Promise(done => this.timers.push({ left, done })) }
-  fly (view) { this.app.rig.fly(...view, { calm: this.app.calm }) }
+  fly (view, how) { this.app.rig.fly(...view, { calm: this.app.calm, ...how }) }
   /** зритель сам взялся за камеру: дальше она без него не ездит, пока он не выберет */
 
   lay ({ at: [x, y], up, lift = 0 }) { this.lying.p.set(x, this.app.land.height(x, -y) + lift + 0.02, -y); this.lying.up.set(up[0], up[1], up[2]).normalize() }
@@ -74,7 +74,7 @@ export class Snop {
     if (this.there) { again = true; this.state = 'назад'; this.fadeSong(); await nebo.go({ to: OVER, swap: [() => this.reset()], evening: 0, pace: 1.35 }).seen } else { nebo.evening = 0; if (!shown || this.state !== 'сноп') this.reset() }
     this.song(1); choice.wait(AT, 7)
     if (!again && !shown) { this.mow(); choice.say('Последний сноп'); this.fly(NEAR); await this.wait(this.app.calm ? 4 : 8.5) }
-    choice.cloud(1); if (!nebo.on) this.fly(OVER); await this.wait(again ? 1.6 : 4.2)
+    choice.cloud(1); if (!nebo.on) this.fly(OVER, { swing: -34, hold: 0.12 }); /* широкой дугой над жнивьём */ await this.wait(again ? 1.6 : 4.2)
     this.chant()
     const { key, own } = await choice.ask({ line: 'Последний сноп. Кому его нести?', places: PLACES, from: OVER, glow: true, byDefault: 'barin', minute: 60, aim: k => this.turnTo(k), hold: (f, k) => { this.first.grip = GRIPS[ANSWERS[k].grip]; this.raise = f } }); await this.go(key, own)
   }

@@ -181,7 +181,8 @@ export class Wattle {
 // ---------------------------------------------------------------- отдельные мазки со своими местами: грядки, дальний лес
 const SET_V = DAB_V + /* glsl */`uniform sampler2D uSet; uniform float uFace, uRoot;
 void main() { ${CORNER}int i = dabId(); ivec2 t = ivec2((i & 255) * 4, i >> 8); vec4 iP = texelFetch(uSet, t, 0), iD = texelFetch(uSet, t + ivec2(1, 0), 0), iN = texelFetch(uSet, t + ivec2(2, 0), 0), iC = texelFetch(uSet, t + ivec2(3, 0), 0); vec3 A = iP.xyz, X = normalize(iD.xyz), N = normalize(iN.xyz), r = h13(iP.w * 531.7 + A.x); float vis = sunAt(A + N * .25 + vec3(0., .1, 0.)) * cloud(A.xz); vec3 n = uFace > .8 ? normalize(vec3(0., .75, 0.) + uSun * .75) : dot(N, uEye - A) < 0. ? -N : N; vC = vec4(paint(iC.rgb * 1.10, n, vis, iC.a, mix(vec2(.5), r.xy, .75), A), uRoot); put(corner, A, X, N, iD.w, iN.w, uFace, .02 + .08 * r.z, r.z, vec3(0.)); }`
-export const setMat = (face, root) => t => mat(SET_V, DAB_F, { ...LAY, uniforms: { uSet: { value: t }, uFace: { value: face }, uRoot: { value: root } } })
+// more: чем ещё умножить цвет мазка, например мокрой дорогой 1837 года
+export const setMat = (face, root, more = null) => t => more ? mat(SET_V.replace('iC.rgb * 1.10', 'iC.rgb * 1.10 * ' + more.k).replace('void main', more.head + ' void main'), DAB_F, { ...LAY, uniforms: { ...more.uniforms, uSet: { value: t }, uFace: { value: face }, uRoot: { value: root } } }) : mat(SET_V, DAB_F, { ...LAY, uniforms: { uSet: { value: t }, uFace: { value: face }, uRoot: { value: root } } })
 export const setShade = face => t => depth(SET_V, { uniforms: { uSet: { value: t }, uFace: { value: face }, uRoot: { value: 0 } }, cut: true })
 
 // ---------------------------------------------------------------- небо: сначала гладкое, поверх него широкие мазки того же неба
