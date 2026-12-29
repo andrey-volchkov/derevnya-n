@@ -190,7 +190,7 @@ export const SKY = /* glsl */`uniform vec3 uSkyD[14], uSkyE[14]; uniform vec2 uC
 // краски неба: у горизонта от солнца и к солнцу (0, 1), выше (2, 3), над головой 4, сияние 5, кучевые: тень 6, свет 7 и 8, перистые 9 и 10, облака над головой: тень 11, свет 12 и 13
 vec3 hue(int i) { return mix(uSkyD[i], uSkyE[i], uEve); }
 // uEve: день или закат. uDrift: облака и мазки плывут вокруг, цвет мазок уносит с собой
-vec3 heaven(vec3 d) {
+vec3 clear(vec3 d) {
   float el = d.y, az = atan(d.x, -d.z), E = uEve; float s = sat(dot(normalize(d.xz), normalize(uDawn.xz)) * .5 + .5);
   // вспышка вдали: её видно за тучами у горизонта, и снизу она подсвечивает сами тучи
   float fl = 0.; if (uFlash.z > .001) { float da = abs(mod(az - uFlash.x + 3.14159, 6.28318) - 3.14159); fl = uFlash.z * exp(-da * da / uFlash.w) * exp(-max(el - uFlash.y, 0.) * uBolt.w); }
@@ -204,6 +204,21 @@ vec3 heaven(vec3 d) {
   // облака над головой: их видно, только когда камера смотрит в небо (nebo.js). Свет от солнца сбоку
   vec2 g = h * 2.1 + 5.3, l = R * normalize(uDawn.xz) * .17; float b = fbm(g) + .20 * (fbm(g * 2.9) - .5) + uCover.y, n = fbm(g + l) + .20 * (fbm((g + l) * 2.9) - .5) + uCover.y, a = smoothstep(.0, .05, b - .50) * smoothstep(.30, .50, el), f = smoothstep(.15, .85, sat(.42 + 3.6 * (b - n)));
   return mix(c, mix(hue(11), mix(hue(12), hue(13), .35 + .65 * s), f) + vec3(1.1, .58, .32) * uBolt.rgb * fl * (.2 + .8 * (1. - f)), a * .92); }
+// гроза вдали (horovod.js): растёт из-за горизонта, верх ещё в закате, низ сизый, под ним полоса дождя. uTucha: азимут середины, высота, полуширина (радианы; ноль: тучи нет), отсвет заката; uTuchaB: где у неё низ, сколько дождя, её время, насколько выше низ у солнца
+uniform vec4 uTucha, uTuchaB;
+vec3 heaven(vec3 d) {
+  vec3 c = clear(d); if (uTucha.z < .001) return c; float el = d.y, az = atan(d.x, -d.z), H0 = uTucha.y, x = (mod(az - uTucha.x + 3.14159, 6.28318) - 3.14159) / uTucha.z, far = abs(x); if (far > 1.5 || el > H0 * 1.7 + .04) return c;
+  float s = sat(dot(normalize(d.xz), normalize(uDawn.xz)) * .5 + .5), side = sign(sin(atan(uDawn.x, -uDawn.z) - az)), size = .10 + .34 * H0, T = uTuchaB.z; vec2 p = vec2(az, el * 1.2) / size + vec2(-.006, -.012) * T; float big = fbm(p * .8 + 3.), fine = fbm(p * 2.4 + 9.), puff = 1. - abs(2. * fine - 1.);
+  // верх клубится: к середине выше, к краям уступами сходит на нет
+  float top = H0 * (1. - .62 * smoothstep(.12, 1.20, far)) * smoothstep(1.50, 1.02, far) * (.62 + .76 * big) + .12 * H0 * (puff - .6), e = top - el, m = smoothstep(0., .008 + .03 * H0, e); if (m < .002) return c;
+  vec2 q = p + vec2(side * .30, .34); float lit = sat(.5 + 3. * (big + .5 * fine - fbm(q * .8 + 3.) - .5 * fbm(q * 2.4 + 9.))), h = sat(el / max(top, .01)), rim = smoothstep(.30 * H0 + .02, 0., e);
+  float fl = 0.; if (uFlash.z > .001) { float da = abs(mod(az - uFlash.x + 3.14159, 6.28318) - 3.14159); fl = uFlash.z * exp(-da * da / uFlash.w) * exp(-abs(el - uFlash.y) * uBolt.w); }
+  // сизая, почти чёрная внизу. Закат достаёт только до верхних клубов, со своей стороны, а пока туча далеко, её голубит воздух
+  vec3 low = mix(vec3(.012, .019, .046), vec3(.040, .030, .050), s * s), body = mix(low, mix(vec3(.048, .062, .125), vec3(.095, .070, .105), s * s), smoothstep(.10, .95, h) * (.25 + 1.05 * lit)), sun = mix(vec3(.60, .33, .30), vec3(1.50, .66, .26), s * s);
+  body = mix(body, sun, uTucha.w * (.18 * smoothstep(.45, 1., h) + .82 * rim * smoothstep(.38, .75, lit)) * .85); body = mix(body, mix(vec3(.20, .20, .33), vec3(.62, .36, .30), s * s), uTucha.w * uTucha.w * smoothstep(.34, .13, H0) * .62); body += vec3(1.05, .85, .62) * uBolt.rgb * fl * (.20 + 1.2 * puff * puff);
+  // под низом тучи видно небо за ней, у солнца последняя щель света. Правее её закрывает дождь
+  float base = uTuchaB.x * (.80 + .4 * fbm(vec2(az * 9., 2.))) + uTuchaB.w * smoothstep(.930, .995, s), under = smoothstep(base + .014, base - .010, el), wet = uTuchaB.y * smoothstep(.95, .25, abs(x - .12)) * (.55 + .45 * fbm(vec2(az * 60. + el * 26., el * 5. + T * .05))); vec3 rain = mix(low * 1.6, c, .22);
+  return mix(c, mix(body, mix(c * .90, rain, sat(wet)), under), m * .97); }
 `
 const SKY_V = SKY + DAB_V + /* glsl */`uniform sampler2D uSet;
 void main() { ${CORNER}int i = dabId(); vec4 iA = texelFetch(uSet, ivec2(i & 255, i >> 8), 0); float az = iA.x + uDrift, el = iA.y; vec3 d = vec3(sin(az) * cos(el), sin(el), -cos(az) * cos(el)), X = vec3(cos(az), 0., sin(az)), Y = cross(X, d); float a = (iA.z - .5) * .7; vec3 r = h13(iA.z * 917.); vec3 u = X * cos(a) + Y * sin(a), v = Y * cos(a) - X * sin(a); vec3 q = d + u * (corner.x * iA.w) + v * (corner.y * iA.w * .27);

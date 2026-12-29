@@ -9,7 +9,7 @@ const $ = s => document.querySelector(s); const LICENSE = { CC0: 'https://creati
 const link = (href, text) => Object.assign(document.createElement('a'), { href, textContent: text, target: '_blank', rel: 'noopener' })
 
 const SONGS = { 1800: 'nachalo', 1812: 'plennye', 1837: 'kizhe-1', 1898: 'snop' }      // музыка внутри года, ключи PIECES в muzyka.js
-const PARTS = { 1837: ['kizhe-2', 'kizhe-3'] }                                       // у фильма этого года музыка меняется по ходу
+const PARTS = { 1837: ['kizhe-2', 'kizhe-3'], 1898: ['groza-1898'] }                                       // у фильма этого года музыка меняется по ходу
 const after = year => `posle-${year}`                                                // и после ответа, когда зритель просто смотрит на деревню
 
 export function sound (app) {
@@ -38,7 +38,7 @@ export function sound (app) {
     if (!tune.now?.p.where || tune.now.trial) return; if (step === 'down') tune.down(); else { tune.out(more ?? 1); next() }
   }
   // ответ показан: вступает музыка после ответа. Задают вопрос снова: стихает
-  app.rest = on => { if (on) app.chant('in', undefined, after(app.year)); else if (tune.now?.key === after(app.year) && !tune.now.trial) app.chant('out', 2) }
+  app.rest = on => { if (app.story?.shot?.live) return; if (on) app.chant('in', undefined, after(app.year)); else if (tune.now?.key === after(app.year) && !tune.now.trial) app.chant('out', 2) }
   const when = ([key, p]) => +(p.where || key).match(/\d{4}/)[0] + (p.where ? 0 : 0.5)      // по годам: сначала песня года, потом переход из него
   const list = (playing = null) => {
     $('#mineList').replaceChildren(...Object.entries(PIECES).sort((a, b) => when(a) - when(b)).map(([key, p]) => { const li = document.createElement('li'); const [a, b] = key.split('-'); li.append(`${p.where || `Из ${a} в ${b}`}: ${p.name}`)
