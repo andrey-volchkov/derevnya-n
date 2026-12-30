@@ -34,7 +34,17 @@
     {"id": "deti", "name": "Дети в пруду", "kind": "loop", "files": ["deti"], "gainTo": 0.5, "ref": 26, "far": 240, "at": [[7, -84]]},
     {"id": "koster", "name": "Костёр за прудом", "kind": "loop", "files": ["koster"], "gainTo": 0.6, "ref": 30, "far": 220, "at": [[-6.5, -47.5]]},
     {"id": "gulyanie", "name": "Хоровод за прудом", "kind": "loop", "files": ["gulyanie"], "gainTo": 0.7, "ref": 60, "far": 420, "at": [[-6.5, -47.5]]},
-    {"id": "grom", "name": "Дальний гром", "kind": "vezde", "files": ["grom"], "gainTo": 0.42, "vary": 0.05, "gde": "хоровод перед грозой: once вслед за зарницей, громкость меняет horovod.js"},
+    {"id": "grom", "name": "Дальний гром", "kind": "vezde", "files": ["grom"], "gainTo": 0.9, "vary": 0.05, "gde": "хоровод перед грозой: once вслед за зарницей, громкость меняет horovod.js"},
+    {"id": "horovod-govor", "name": "Народ у костра", "kind": "loop", "files": ["shodka"], "gainTo": 1.1, "ref": 46, "far": 300, "at": [[-3, -52]]},
+    {"id": "horovod-smeh", "name": "Смех у костра", "kind": "loop", "files": ["smeh"], "gainTo": 1.9, "ref": 46, "far": 300, "at": [[-12, -53]]},
+    {"id": "horovod-deti", "name": "Дети у воды", "kind": "loop", "files": ["deti"], "gainTo": 0.8, "ref": 40, "far": 260, "at": [[-11, -56]]},
+    {"id": "horovod-zvon", "name": "Звон на Успенье", "kind": "loop", "files": ["trezvon"], "gainTo": 1.6, "ref": 60, "far": 700, "at": [[-24, 101, 20]]},
+    {"id": "horovod-dozhd", "name": "Дождь на пруду", "kind": "loop", "files": ["liven"], "gainTo": 0.6, "ref": 60, "far": 400, "at": [[-27, -66]]},
+    {"id": "horovod-rzhet", "name": "Лошадь за избой", "kind": "vezde", "files": ["l-rzhet"], "gainTo": 0.22, "gde": "хоровод: звучит один раз, время в horovod.js, ONCE"},
+    {"id": "horovod-galki", "name": "Галки взлетели", "kind": "vezde", "files": ["galki"], "gainTo": 0.6, "gde": "хоровод: сразу за первым громом"},
+    {"id": "horovod-laj", "name": "Собаки на гром", "kind": "vezde", "files": ["sobaka-4", "sobaka-6"], "gainTo": 0.3, "gde": "хоровод: после грома"},
+    {"id": "horovod-vorota", "name": "Ворота закрыли", "kind": "vezde", "files": ["vorota"], "gainTo": 0.4, "gde": "хоровод: люди расходятся по домам"},
+    {"id": "horovod-raskat", "name": "Гром уходит", "kind": "vezde", "files": ["raskat"], "gainTo": 0.75, "vary": 0, "gde": "хоровод: за третьим ударом оркестра, катится в тишину"},
     {"id": "rebenok", "name": "Ребёнок плачет в избе", "kind": "event", "files": ["rebenok"], "gainTo": 0.22, "ref": 14, "far": 80, "at": [[0, 0], [24, 28], [66, -31], [-24, -38]], "wait": [30, 60], "first": 14},
     {"id": "chitaet", "name": "На лавочке читают вслух", "kind": "rasskaz", "files": ["chitaet"], "gainTo": 1.5, "ref": 4, "far": 24, "pause": 18, "leave": 8, "hush": 0.4, "at": [], "gde": "лавочка у воды, одна точка [x, y, 1.2]. Пока точки нет, молчит. Монолог Чатского, 1 минута 53 секунды"}
   ]

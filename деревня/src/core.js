@@ -41,6 +41,7 @@ export const U = {
   uEve: { value: 0 }, uDrift: { value: 0 },      // закат на небе от 0 до 1 и на сколько радиан уплыли облака (nebo.js)
   uSkyD: { value: Array.from({ length: 14 }, () => new T.Vector3()) }, uSkyE: { value: Array.from({ length: 14 }, () => new T.Vector3()) }, uCover: { value: new T.Vector2() },      // краски неба днём и вечером, сколько туч прибавить у горизонта и над головой (years.js)
   uFlash: { value: new T.Vector4() }, uBolt: { value: new T.Vector4(1, 1, 1, 5.5) }, uDawn: { value: V(0, 1, 0) },      // вспышка за тучами: азимут, высота, сила, ширина; uBolt: её оттенок (единицы это отсвет пушек, зарницы холоднее) и как быстро она слабеет вверх; где солнце на небе: обычно там же, где uSun, но между годами идёт своим ходом (perehod.js)
+  uSumrak: { value: new T.Vector4(0, 1, 0, 0) }, uVeter: { value: 0 },      // край тени от тучи, которая наползает на деревню: куда идёт (x, z), докуда дошёл, насколько размыт, метры (ноль: тени нет); порыв ветра перед грозой в траве, листве и дыме (horovod.js)
   uTucha: { value: new T.Vector4(0, 0, 0, 0) }, uTuchaB: { value: new T.Vector4(0, 0, 0, 0) },      // гроза вдали (strokes.js, heaven)
   // зима: 1 снег лежит, uLamp свет в окнах, uFall густота снегопада, uDrop насколько снег уже снесло и насколько он упал. uPetal: 1, это уже не снег, а лепестки; uJump: на сколько метров переставили камеру, чтобы летящее не дёрнулось; uGust: ветер метели, на нём хлопья вытягиваются в штрихи (sad.js)
   uSnow: { value: 0 }, uLamp: { value: 0 }, uFall: { value: 0 }, uDrop: { value: new T.Vector3() }, uPetal: { value: 0 }, uJump: { value: new T.Vector3() }, uGust: { value: new T.Vector3() }, uEarth: { value: new T.Vector3(1.36, 1.10, 1.14) },
@@ -74,7 +75,7 @@ vec3 tip(vec3 P, vec3 B) { for (int i = 0; i < 8; i++) { if (i >= uFells) break;
 
 export const HEAD = /* glsl */`
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
-uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uEye, uSun, uSunC, uSkyC, uLowC, uHazeA, uHazeB, uHaze; uniform vec2 uSail; uniform float uTime, uPx, uShade, uClip, uFine, uGloom, uBeam, uEve, uDrift, uSnow, uLamp, uFall, uPetal, uClear; uniform vec3 uDrop, uJump, uGust, uEarth, uDawn; uniform vec4 uAsk[5], uAskY, uFireP[4], uAura; uniform float uThru, uMurk, uMoist, uCalm; uniform vec3 uFireC[4]; uniform vec4 uFireK[4]; uniform int uFires; uniform vec4 uGate, uMist, uWall, uWallN; uniform vec3 uRay; uniform sampler2DShadow uSh; uniform mat4 uShM; uniform vec2 uShR; uniform sampler2D uBrush, uDaub, uFluff, uDome;
+uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uEye, uSun, uSunC, uSkyC, uLowC, uHazeA, uHazeB, uHaze; uniform vec2 uSail; uniform float uTime, uPx, uShade, uClip, uFine, uGloom, uBeam, uEve, uDrift, uSnow, uLamp, uFall, uPetal, uClear; uniform vec3 uDrop, uJump, uGust, uEarth, uDawn; uniform vec4 uAsk[5], uAskY, uFireP[4], uAura; uniform float uThru, uMurk, uMoist, uCalm, uVeter; uniform vec4 uSumrak; uniform vec3 uFireC[4]; uniform vec4 uFireK[4]; uniform int uFires; uniform vec4 uGate, uMist, uWall, uWallN; uniform vec3 uRay; uniform sampler2DShadow uSh; uniform mat4 uShM; uniform vec2 uShR; uniform sampler2D uBrush, uDaub, uFluff, uDome;
 #define sat(x) clamp(x, 0., 1.)
 vec3 toLin(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(vec3(.04045), c)); }
 vec3 toS(vec3 c) { c = sat(c); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(vec3(.0031308), c)); }
@@ -112,7 +113,7 @@ float cloud(vec2 p) {
 #ifdef IZBA
   return 1.;
 #endif
-  float n = textureLod(uFluff, p / 540. + vec2(uTime * -.0016, uTime * .0005) + uSail, 0.).r, c = mix(1., uShade, smoothstep(.52 - uMurk, .62 - uMurk, n)); if (uGloom < .001) return c;
+  float n = textureLod(uFluff, p / 540. + vec2(uTime * -.0016, uTime * .0005) + uSail, 0.).r, c = mix(1., uShade, smoothstep(.52 - uMurk, .62 - uMurk, n)); if (uSumrak.w > 0.) c *= mix(1., .10, smoothstep(-uSumrak.w, uSumrak.w, uSumrak.z - dot(p, uSumrak.xy) + 46. * (textureLod(uFluff, p / 210., 0.).g - .5))); if (uGloom < .001) return c;
   vec2 q = p + (textureLod(uFluff, p / 70., 0.).rg - .5) * 10.; gLit = 0.; for (int i = 0; i < 5; i++) { vec4 a = uAsk[i]; gLit = max(gLit, a.w * (1. - smoothstep(a.z * .70, a.z * 1.12, length(q - a.xy)))); } return mix(mix(c, .07, uGloom), 1.30, sat(gLit * uGloom)); }
 vec3 haze(vec3 c, vec3 P) { vec3 v = P - uEye; float d = length(v), h = (1. - exp(-max(d - uHaze.x, 0.) / uHaze.y)) * uHaze.z; if (uMist.z > 1e-5) h = 1. - (1. - h) * (1. - mistTo(v / d, d) * (uClear > 0. ? 1. : (.80 + .40 * textureLod(uFluff, P.xz / 46. + uTime * .004, 0.).r) * (1. - .10 * uMoist))); return mix(c, airy(v), sat(h)); }
 const vec3 SNOW = vec3(.76, .81, .89);

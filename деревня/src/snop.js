@@ -70,7 +70,7 @@ export class Snop {
   last () { this.reset(); this.mow(); this.song(1) }
 
   async begin (again = false, shown = false) {
-    const { choice, stage, nebo, chas } = this.app; choice.close(true); choice.say(''); stage('ask'); chas.ready().catch(e => console.error(e)); this.fest.ready().catch(e => console.error(e))
+    const { choice, stage, nebo, chas } = this.app; choice.close(true); choice.say(''); stage('ask'); chas.ready().catch(e => console.error(e)); this.fest.ready().then(() => this.shot.ready()).catch(e => console.error(e))
     // сноп уже отнесли: возвращаемся в поле так же, через небо
     if (this.there) { again = true; this.state = 'назад'; this.fadeSong(); await nebo.go({ to: OVER, swap: [() => this.reset()], evening: 0, pace: 1.35 }).seen } else { nebo.evening = 0; if (!shown || this.state !== 'сноп') this.reset() }
     this.song(1); choice.wait(AT, 7)

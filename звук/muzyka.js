@@ -29,7 +29,8 @@ export const RECORDS = {
 // rec: из какого файла. from, to: секунды записи. gain: во сколько раз громче. in: за сколько секунд нарастает. down: до какой доли стихает на спуске и за сколько секунд
 // far: 0 рядом (обычно), 1 издалека (без верха, с отзвуком). tail: за сколько секунд стихает в конце куска, обычно 2.5
 // Дальше секунды считаются от начала куска, вместе с lag. lag: столько тишины перед первой нотой. ride: громкость меняется по ходу, [секунда, громкость], тогда gain и in не нужны, а down это доля от неё. mark: сюда переход ставит свой звук
-// jump: [откуда, куда], секунды записи: доиграли до первой, продолжаем со второй. Место для шва выбирать в паузе и сводить к нему ride до нуля. blend: шов без паузы, две секунды записи наплывают друг на друга за столько секунд
+// jump: [откуда, куда], секунды записи: доиграли до первой, продолжаем со второй. Место для шва выбирать в паузе и сводить к нему ride до нуля.
+// seams: швы без паузы, их может быть сколько угодно: [доиграли до, продолжаем с, за сколько секунд одно место записи наплывает на другое]. Два проигрывателя по очереди: следующий пускаем заранее и беззвучно, чтобы к шву он шёл секунда в секунду
 // over: за сколько секунд стихает музыка, которая играла до этой, обычно 0,4
 export const PIECES = {
   // тихая половина молитвы, вершина хора над пушками, спуск на последних словах
@@ -60,7 +61,8 @@ export const PIECES = {
   snop: { rec: 'metel', where: 'Август и последний сноп, 1898 год', name: 'Свиридов, «Метель», «Вальс»', from: 187.4, to: 449, ride: [[0, 1], [104, 1], [107, 2.8], [151, 2.8], [152.6, 1], [262, 1]], down: [0.45, 5] },
   'posle-1898': { rec: 'horovod', where: 'Хоровод вечером, 1898 год', name: 'Хороводная плясовая', from: 4.6, to: 203, gain: 0.55, in: 3, far: 0.55 },
   // последний кадр века (деревня/src/horovod.js, SONG, SEAM, TOP). Первые такты прячутся под плясовой, её over гасит 46 секунд. На 28-й секунде, под первый гром, то же качание с 3:48 записи, где оно уже не остановится: оба шва на сильной доле, у обоих в басу ля и ми. Вершина на 85-й, дальше тихий аккорд. Громкость выровнена: начало записано на двадцать децибел тише вершины
-  'groza-1898': { rec: 'ostrov', where: 'Хоровод перед грозой, 1898 год', name: 'Рахманинов, «Остров мёртвых»', from: 4.29, jump: [32.3, 227.93], blend: 1.3, to: 293.6, over: 46, ride: [[0, 0], [4, 2.2], [12, 5.5], [20, 7.5], [28, 7], [34, 6], [46, 4.4], [60, 3.2], [70, 2.9], [78, 3.6], [85.2, 3.7], [89, 4.2], [94, 5]], tail: 1.2 }
+  // праздник → нарастание → три удара всего оркестра (1103,95, 1107,35, 1110,07) и обвал в тишину → настоящие последние такты пьесы. С 1472-й секунды в записи хлопают, туда не заходить
+  'groza-1898': { rec: 'ostrov', where: 'Хоровод перед грозой, 1898 год', name: 'Рахманинов, «Остров мёртвых»', from: 4.29, seams: [[32.3, 1005.3, 1.2], [1060.0, 1085.873, 0.35], [1114.7, 1445.1, 2.2]], to: 1471.7, over: 56, ride: [[0, 0], [4, 1.8], [12, 4.6], [20, 5.8], [27.4, 5.8], [28.6, 3.4], [38, 1.9], [64, 1.5], [82.7, 1.25], [95, 1.3], [99.6, 2.3], [109.4, 2.2], [112.4, 6]], tail: 1.4 },
 }
 
 const plain = s => s.normalize('NFC').toLowerCase().replaceAll('ё', 'е').replace(/[_\s]+/g, ' ')
@@ -75,11 +77,14 @@ const rate = (id, name, long) => { const r = RECORDS[id]; const d = Math.abs(r.l
 
 // громкость на этой секунде куска
 const ride = (points, sec) => { const i = points.findIndex(q => q[0] > sec); if (i < 1) return points.at(i)[1]; const [a, b] = [points[i - 1], points[i]]; return a[1] + (b[1] - a[1]) * (sec - a[0]) / (b[0] - a[0]) }
-const span = p => (p.lag || 0) + (p.jump ? p.jump[0] - p.from + p.to - p.jump[1] : p.to - p.from)
+const cuts = p => p.seams || (p.jump ? [p.jump] : []); const ROLL = 1.6      // за сколько секунд до шва пускаем следующий проигрыватель
+// из каких частей записи сложен кусок: [с какой секунды записи, до какой, с какой секунды куска]
+const parts = p => { let s = 0; return [...cuts(p), [p.to]].map(([b], i, all) => { const a = i ? all[i - 1][1] : p.from; const q = [a, b, s]; s += b - a; return q }) }
+const span = p => (p.lag || 0) + parts(p).reduce((k, [a, b]) => k + b - a, 0)
 const dull = far => 18000 * (1700 / 18000) ** far
 
 export class Muzyka {
-  constructor () { this.files = {}; this.set = {}; this.now = null; document.addEventListener('visibilitychange', () => { const el = this.now?.el; if (!el) return; if (document.hidden) el.pause(); else if (!(this.now.lag > 0)) el.play().catch(() => {}) }) }
+  constructor () { this.files = {}; this.set = {}; this.now = null; document.addEventListener('visibilitychange', () => { const n = this.now; if (!n) return; for (const el of n.rolls ? [n.el, n.fresh] : [n.el]) if (document.hidden) el.pause(); else if (!(n.lag > 0)) el.play().catch(() => {}) }) }
 
   // ---- записи в браузере
   async open () { const r = indexedDB.open('derevnya-muzyka', 1); r.onupgradeneeded = () => r.result.createObjectStore('zapisi'); this.db = await done(r); const s = this.store(); const [keys, all] = await Promise.all([done(s.getAllKeys()), done(s.getAll())]); keys.forEach((k, i) => { if (RECORDS[k]) this.files[k] = all[i] }) }      // под другими ключами лежат записи прежнего списка, их не трогаем: уберёт clear
@@ -106,26 +111,33 @@ export class Muzyka {
     const p = PIECES[key]; this.fading?.(); this.out(this.has(key) && ctx && p.over || 0.4); const el = this.prepare(key); if (!el || !ctx) return false; delete this.set[key]
     const src = ctx.createMediaElementSource(el); const tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = dull(p.far || 0); const gain = ctx.createGain(); const level = ctx.createGain(); level.gain.value = volume; const guard = ctx.createDynamicsCompressor(); guard.threshold.value = -5; guard.knee.value = 4; guard.ratio.value = 12; guard.attack.value = 0.003
     let wet = null; let fresh = null; const first = ctx.createGain(); src.connect(first); first.connect(tone); tone.connect(gain);
-    // вторая половина куска с blend ждёт своей секунды в отдельном проигрывателе
-    if (p.blend) { fresh = new Audio(); fresh.preload = 'auto'; fresh.url = fresh.src = el.url; fresh.currentTime = p.jump[1] - p.blend / 2; fresh.fade = ctx.createGain(); fresh.fade.gain.value = 0; ctx.createMediaElementSource(fresh).connect(fresh.fade); fresh.fade.connect(tone) }
+    // следующая часть куска с seams ждёт своей секунды в отдельном проигрывателе
+    el.fade = first; const rack = (i, a) => { const [, to, melt] = p.seams[i]; a.currentTime = to - melt / 2 - ROLL }; if (p.seams) { fresh = new Audio(); fresh.preload = 'auto'; fresh.url = fresh.src = el.url; fresh.preservesPitch = false; rack(0, fresh); fresh.fade = ctx.createGain(); fresh.fade.gain.value = 0; ctx.createMediaElementSource(fresh).connect(fresh.fade); fresh.fade.connect(tone) }
     if (p.far) { const hall = ctx.createConvolver(); hall.buffer = this.hall(ctx); wet = ctx.createGain(); wet.gain.value = p.far * 0.7; tone.connect(hall); hall.connect(wet); wet.connect(gain) } gain.connect(level); level.connect(guard); guard.connect(ctx.destination)
     const start = () => el.play().catch(e => { console.warn('Музыка не включилась:', e.message); this.free(n) })
     const t = ctx.currentTime; gain.gain.setValueAtTime(p.ride ? ride(p.ride, 0) : p.in ? 0 : p.gain, t); if (p.in) gain.gain.linearRampToValueAtTime(p.gain, t + p.in)
-    const n = this.now = { key, p, el, fresh, ctx, gain, level, guard, on, ends: Infinity, lag, was: performance.now(), share: 1 }; n.watch = setInterval(() => {
+    const n = this.now = { key, p, el, fresh, part: 0, ctx, gain, level, guard, on, ends: Infinity, lag, was: performance.now(), share: 1 }; n.watch = setInterval(() => {
       const time = performance.now(); const dt = Math.min(1, (time - n.was) / 1000); n.was = time; if (n.lag > 0) { if (document.hidden) return; n.lag -= dt; if (n.lag <= 0) start() }
-      if (p.jump && !n.over && el.currentTime >= p.jump[0] - (p.blend || 0) / 2) { n.over = true; if (fresh) { n.el = fresh; n.was_ = el; fresh.play().catch(() => {}); const c = Array.from({ length: 33 }, (_, i) => Math.sin(i / 64 * Math.PI)); fresh.fade.gain.setValueCurveAtTime(Float32Array.from(c), ctx.currentTime + 0.02, p.blend); first.gain.setValueCurveAtTime(Float32Array.from(c).reverse(), ctx.currentTime + 0.02, p.blend) } else el.currentTime = p.jump[1] }
+      const cut = cuts(p)[n.part]; if (cut && !p.seams) { if (el.currentTime >= cut[0]) { n.part++; el.currentTime = cut[1] } } else if (cut) this.seam(n, cut, rack)
       const at = this.at(n); const left = span(p) - at; if (left <= (p.tail ?? 2.5) || n.el.ended) { this.out(Math.max(0.3, left)); return }
       if (p.ride) { if (n.low) n.share = Math.max(p.down[0], n.share - dt * (1 - p.down[0]) / p.down[1]); gain.gain.setTargetAtTime(ride(p.ride, at) * n.share, ctx.currentTime, 0.05) }
     }, 40)
     if (Math.abs(el.currentTime - p.from) > 0.05) el.currentTime = p.from; if (!(lag > 0)) start(); return true
   }
   show (key, ctx, volume, on) { const yes = this.play(key, ctx, volume, on, 0); if (yes) this.now.trial = true; return yes }
-  at (n = this.now) { if (!n) return null; const { p, el } = n; return n.lag > 0 ? (p.lag || 0) - n.lag : (p.lag || 0) + (n.over ? p.jump[0] - p.from + el.currentTime - p.jump[1] : Math.max(0, el.currentTime - p.from)) }
+  /** шов: следующий проигрыватель идёт рядом беззвучно и подстраивается под этот, потом одно место записи тает в другом */
+  seam (n, [till, from, melt], rack) {
+    const { el, fresh, ctx } = n; const left = till - melt / 2 - el.currentTime; if (left > ROLL || document.hidden) return; if (!n.rolls) { n.rolls = true; fresh.play().catch(() => {}); return }
+    if (left > 0.03) { n.late = fresh.currentTime - from - (el.currentTime - till); fresh.playbackRate = fresh.seeking ? 1 : Math.min(1.25, Math.max(0.8, 1 - n.late * 3)); return }
+    const t = ctx.currentTime + 0.02; const c = Array.from({ length: 33 }, (_, i) => Math.sin(i / 64 * Math.PI)); fresh.playbackRate = 1; fresh.fade.gain.setValueCurveAtTime(Float32Array.from(c), t, melt); el.fade.gain.setValueCurveAtTime(Float32Array.from(c).reverse(), t, melt); n.rolls = false; n.part++; n.el = fresh; n.fresh = el
+    setTimeout(() => { if (n.freed) return; el.pause(); el.preservesPitch = false; if (n.p.seams[n.part]) rack(n.part, el) }, melt * 1000 + 160)
+  }
+  at (n = this.now) { if (!n) return null; const { p, el } = n; if (n.lag > 0) return (p.lag || 0) - n.lag; const [a, , s] = parts(p)[n.part]; return (p.lag || 0) + (n.part ? s + el.currentTime - a : Math.max(0, el.currentTime - a)) }
   setVolume (v) { const n = this.now; if (n) n.level.gain.setTargetAtTime(v, n.ctx.currentTime, 0.05) }
   hold (n) { const g = n.gain.gain; const t = n.ctx.currentTime; const v = g.value; g.cancelScheduledValues(t); g.setValueAtTime(v, t); return t }
   down () { const n = this.now; if (!n?.p.down || n.ends !== Infinity || n.low) return; n.low = true; if (n.p.ride) return; const t = this.hold(n); n.gain.gain.linearRampToValueAtTime(n.p.gain * n.p.down[0], t + n.p.down[1]) }
   out (sec = 5) { const n = this.now; if (!n) return; this.now = null; n.ends = sec; const t = this.hold(n); n.gain.gain.linearRampToValueAtTime(0, t + sec); clearInterval(n.watch); setTimeout(() => this.free(n), sec * 1000 + 80); if (sec > 6) this.fading = (quick = 0.4) => { this.fading = null; if (n.freed) return; const t = this.hold(n); n.gain.gain.linearRampToValueAtTime(0, t + quick); setTimeout(() => this.free(n), quick * 1000 + 80) } }
-  free (n) { if (n.freed) return; n.freed = true; if (this.now === n) this.now = null; clearInterval(n.watch); for (const a of [n.el, n.was_, n.fresh]) if (a) { a.pause(); if (a !== n.el) a.removeAttribute('src') } n.guard.disconnect(); n.gain.disconnect(); n.el.removeAttribute('src'); URL.revokeObjectURL(n.el.url); n.on() }
+  free (n) { if (n.freed) return; n.freed = true; if (this.now === n) this.now = null; clearInterval(n.watch); for (const a of [n.el, n.fresh]) if (a) { a.pause(); if (a !== n.el) a.removeAttribute('src') } n.guard.disconnect(); n.gain.disconnect(); n.el.removeAttribute('src'); URL.revokeObjectURL(n.el.url); n.on() }
 
   // отзвук для «издалека»: короткий шум, который гаснет
   hall (ctx) { const n = Math.floor(ctx.sampleRate * 1.6); const b = ctx.createBuffer(2, n, ctx.sampleRate); let e = 0; for (const c of [0, 1]) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / ctx.sampleRate * 4.2) * Math.min(1, i / 600); if (!c) e = Math.sqrt(d.reduce((a, q) => a + q * q, 0)); for (let i = 0; i < n; i++) d[i] /= e } return b }

@@ -1,6 +1,6 @@
 # Звук праздника 1898 года: дети плещутся в пруду днём, вечером на том берегу костёр и хоровод. Собирает его sobrat.py, как и всё остальное.
 import numpy as np
-from lib import SR, band, bed, clean, fade, level, pitch, put, read, rng, slow
+from lib import SR, band, bed, clean, fade, gate, level, pitch, put, read, rng, slow
 from sobrat import IA, esc, one
 from stranicy import far, flat, yard
 
@@ -32,4 +32,12 @@ def deti(dur=20.0):
     return fade(mono(yard(np.tanh(out / 5), 0.45))[: int(dur * SR)], 1.2, 1.2)
 
 
-MAKE = {'gulyanie': (gulyanie, -20, 88), 'koster': (koster, -22, 80), 'deti': (deti, -22, 80)}
+def smeh(dur=26.0):
+    """Смех у костра, с того берега: взрывы общего смеха, между ними смеются по одному. Записи разных людей, вблизи они слишком чистые, поэтому через отзвук открытого места."""
+    n = int(dur * SR); out = np.zeros(n + 3 * SR); one_ = lambda k, a=0.0, d=None: one(gate(band(esc(k, a, d), 220, 4200), 26))
+    # [секунда, чья запись, насколько громко, чуть выше или ниже голос]
+    for t, k, g, up in ((0.6, '1-30039-A', 1.0, 1.0), (3.9, '3-152912-A', 0.55, 0.97), (6.2, '3-119459-A', 0.55, 1.0), (8.6, '1-30043-A', 0.9, 1.03), (12.1, '1-72695-A', 0.5, 1.0), (13.0, '5-263775-A', 0.45, 0.96), (16.4, '3-152997-A', 0.55, 1.02), (17.6, '1-30039-A', 0.7, 0.94), (21.0, '3-118487-A', 0.45, 1.0), (22.2, '1-30043-A', 0.75, 0.96)): put(out, fade(pitch(one_(k), up), 0.04, 0.4), t, g)
+    return fade(mono(far(out, 2600, 0.6))[:n], 0.8, 1.6)
+
+
+MAKE = {'smeh': (smeh, -24, 80), 'gulyanie': (gulyanie, -20, 88), 'koster': (koster, -22, 80), 'deti': (deti, -22, 80)}
