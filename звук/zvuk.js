@@ -134,6 +134,9 @@ export class Zvuk {
     if (solo !== this.solo) { this.solo = solo; for (const n of [this.dry, this.far]) this.ramp(n.gain, solo ? 0 : 1, sec) }
   }
 
+  // вся деревня глохнет, как под водой: hz, выше чего ничего не слышно; 18000 это обычный звук. Фильтр появляется с первым вызовом, страницы (page) он не трогает
+  muffle (hz) { if (!this.hush || (!this.deep && hz > 17000)) return; const c = this.ctx; if (!this.deep) { this.deep = new BiquadFilterNode(c, { type: 'lowpass', frequency: 18000, Q: 0.3 }); this.hush.disconnect(this.out); this.hush.connect(this.deep).connect(this.out) } if (hz !== this.deepAt) { this.deepAt = hz; this.deep.frequency.setTargetAtTime(hz, c.currentTime, 0.15) } }
+
   // фон страницы до доли k за sec секунд: bed(0.2, 4) это тишина перед последней фразой. Третьим можно назвать один звук: bed(0, 12, 'v-kostry'). Новая сцена возвращает всё как было
   bed (k, sec = 3, id = '') { const t = this.ctx?.currentTime || 0; const was = this.beds[id]; this.beds[id] = { from: was ? this.along(was, t) : 1, to: k, t, sec } }
   along (b, t) { return b.from + (b.to - b.from) * soft((t - b.t) / Math.max(0.01, b.sec)) }

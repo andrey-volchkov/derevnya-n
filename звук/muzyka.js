@@ -32,6 +32,7 @@ export const RECORDS = {
 // jump: [откуда, куда], секунды записи: доиграли до первой, продолжаем со второй. Место для шва выбирать в паузе и сводить к нему ride до нуля.
 // seams: швы без паузы, их может быть сколько угодно: [доиграли до, продолжаем с, за сколько секунд одно место записи наплывает на другое]. Два проигрывателя по очереди: следующий пускаем заранее и беззвучно, чтобы к шву он шёл секунда в секунду
 // over: за сколько секунд стихает музыка, которая играла до этой, обычно 0,4
+// sink: пока этот кусок долго стихает под следующим, он уходит как под воду: [до скольких герц срезать верх, во сколько раз замедлить]
 export const PIECES = {
   // тихая половина молитвы, вершина хора над пушками, спуск на последних словах
   '1800-1812': { rec: 'bogorodice', name: 'Рахманинов, «Богородице Дево, радуйся»', from: 68.6, to: 112, gain: 0.62, in: 0.8, down: [0.8, 6] },
@@ -59,10 +60,11 @@ export const PIECES = {
   'posle-1873': { rec: 'metel', where: 'После ответа, 1873 год', name: 'Свиридов, «Метель», «Тройка»', from: 20.6, to: 118, ride: [[0, 0], [1.5, 6], [8, 4], [66, 3.4], [76, 1.8], [90, 1.4]] },
   // светло и беззаботно: с середины фильма до ответа
   snop: { rec: 'metel', where: 'Август и последний сноп, 1898 год', name: 'Свиридов, «Метель», «Вальс»', from: 187.4, to: 449, ride: [[0, 1], [104, 1], [107, 2.8], [151, 2.8], [152.6, 1], [262, 1]], down: [0.45, 5] },
-  'posle-1898': { rec: 'horovod', where: 'Хоровод вечером, 1898 год', name: 'Хороводная плясовая', from: 4.6, to: 203, gain: 0.55, in: 3, far: 0.55 },
-  // последний кадр века (деревня/src/horovod.js, SONG, SEAM, TOP). Первые такты прячутся под плясовой, её over гасит 46 секунд. На 28-й секунде, под первый гром, то же качание с 3:48 записи, где оно уже не остановится: оба шва на сильной доле, у обоих в басу ля и ми. Вершина на 85-й, дальше тихий аккорд. Громкость выровнена: начало записано на двадцать децибел тише вершины
-  // праздник → нарастание → три удара всего оркестра (1103,95, 1107,35, 1110,07) и обвал в тишину → настоящие последние такты пьесы. С 1472-й секунды в записи хлопают, туда не заходить
-  'groza-1898': { rec: 'ostrov', where: 'Хоровод перед грозой, 1898 год', name: 'Рахманинов, «Остров мёртвых»', from: 4.29, seams: [[32.3, 1005.3, 1.2], [1060.0, 1085.873, 0.35], [1114.7, 1445.1, 2.2]], to: 1471.7, over: 56, ride: [[0, 0], [4, 1.8], [12, 4.6], [20, 5.8], [27.4, 5.8], [28.6, 3.4], [38, 1.9], [64, 1.5], [82.7, 1.25], [95, 1.3], [99.6, 2.3], [109.4, 2.2], [112.4, 6]], tail: 1.4 },
+  'posle-1898': { rec: 'horovod', where: 'Хоровод вечером, 1898 год', name: 'Хороводная плясовая', from: 4.6, to: 203, gain: 0.55, in: 3, far: 0.55, sink: [380, 0.93] },
+  // последний кадр века (деревня/src/horovod.js: SONG, SEAM, WAVE, HUSH, LAST). Только тихие места пьесы, без вершин: первая минута, где в басах качается вода, и последняя, где это качание возвращается и замирает.
+  // Шов один, на 48-й секунде: то же качание, та же громкость. Последняя тихая волна на 58-й, затишье с 63-й, последний аккорд держится до 1468,4 записи. С 1472-й секунды в записи хлопают, туда не заходить
+  // Плясовая под музыкой не просто стихает: over ведёт её 59 секунд, а sink топит, глуше и чуть ниже
+  'groza-1898': { rec: 'ostrov', where: 'Хоровод перед грозой, 1898 год', name: 'Рахманинов, «Остров мёртвых»', from: 4.29, seams: [[52.4, 1415.04, 1.4]], to: 1469.6, over: 59, ride: [[0, 0], [4, 1.8], [15, 3.2], [30, 3.4], [38, 3.0], [48, 3.3], [55, 3.3], [58, 2.8], [61, 3], [66, 4.4], [78, 5.4], [94, 6.4], [101, 7]], tail: 1.1 },
 }
 
 const plain = s => s.normalize('NFC').toLowerCase().replaceAll('ё', 'е').replace(/[_\s]+/g, ' ')
@@ -116,7 +118,7 @@ export class Muzyka {
     if (p.far) { const hall = ctx.createConvolver(); hall.buffer = this.hall(ctx); wet = ctx.createGain(); wet.gain.value = p.far * 0.7; tone.connect(hall); hall.connect(wet); wet.connect(gain) } gain.connect(level); level.connect(guard); guard.connect(ctx.destination)
     const start = () => el.play().catch(e => { console.warn('Музыка не включилась:', e.message); this.free(n) })
     const t = ctx.currentTime; gain.gain.setValueAtTime(p.ride ? ride(p.ride, 0) : p.in ? 0 : p.gain, t); if (p.in) gain.gain.linearRampToValueAtTime(p.gain, t + p.in)
-    const n = this.now = { key, p, el, fresh, part: 0, ctx, gain, level, guard, on, ends: Infinity, lag, was: performance.now(), share: 1 }; n.watch = setInterval(() => {
+    const n = this.now = { key, p, el, fresh, tone, part: 0, ctx, gain, level, guard, on, ends: Infinity, lag, was: performance.now(), share: 1 }; n.watch = setInterval(() => {
       const time = performance.now(); const dt = Math.min(1, (time - n.was) / 1000); n.was = time; if (n.lag > 0) { if (document.hidden) return; n.lag -= dt; if (n.lag <= 0) start() }
       const cut = cuts(p)[n.part]; if (cut && !p.seams) { if (el.currentTime >= cut[0]) { n.part++; el.currentTime = cut[1] } } else if (cut) this.seam(n, cut, rack)
       const at = this.at(n); const left = span(p) - at; if (left <= (p.tail ?? 2.5) || n.el.ended) { this.out(Math.max(0.3, left)); return }
@@ -136,7 +138,8 @@ export class Muzyka {
   setVolume (v) { const n = this.now; if (n) n.level.gain.setTargetAtTime(v, n.ctx.currentTime, 0.05) }
   hold (n) { const g = n.gain.gain; const t = n.ctx.currentTime; const v = g.value; g.cancelScheduledValues(t); g.setValueAtTime(v, t); return t }
   down () { const n = this.now; if (!n?.p.down || n.ends !== Infinity || n.low) return; n.low = true; if (n.p.ride) return; const t = this.hold(n); n.gain.gain.linearRampToValueAtTime(n.p.gain * n.p.down[0], t + n.p.down[1]) }
-  out (sec = 5) { const n = this.now; if (!n) return; this.now = null; n.ends = sec; const t = this.hold(n); n.gain.gain.linearRampToValueAtTime(0, t + sec); clearInterval(n.watch); setTimeout(() => this.free(n), sec * 1000 + 80); if (sec > 6) this.fading = (quick = 0.4) => { this.fading = null; if (n.freed) return; const t = this.hold(n); n.gain.gain.linearRampToValueAtTime(0, t + quick); setTimeout(() => this.free(n), quick * 1000 + 80) } }
+  out (sec = 5) { const n = this.now; if (!n) return; this.now = null; n.ends = sec; const t = this.hold(n); n.gain.gain.linearRampToValueAtTime(0, t + sec); clearInterval(n.watch); if (n.p.sink && sec > 6) this.sink(n, t, sec); setTimeout(() => this.free(n), sec * 1000 + 80); if (sec > 6) this.fading = (quick = 0.4) => { this.fading = null; if (n.freed) return; const t = this.hold(n); n.gain.gain.linearRampToValueAtTime(0, t + quick); setTimeout(() => this.free(n), quick * 1000 + 80) } }
+  sink (n, t, sec) { const [hz, slow] = n.p.sink; const f = n.tone.frequency; f.setValueAtTime(f.value, t); f.exponentialRampToValueAtTime(hz, t + sec * 0.85); n.el.preservesPitch = false; n.watch = setInterval(() => { n.el.playbackRate = 1 + (slow - 1) * Math.min(1, (n.ctx.currentTime - t) / sec) }, 200) }
   free (n) { if (n.freed) return; n.freed = true; if (this.now === n) this.now = null; clearInterval(n.watch); for (const a of [n.el, n.fresh]) if (a) { a.pause(); if (a !== n.el) a.removeAttribute('src') } n.guard.disconnect(); n.gain.disconnect(); n.el.removeAttribute('src'); URL.revokeObjectURL(n.el.url); n.on() }
 
   // отзвук для «издалека»: короткий шум, который гаснет

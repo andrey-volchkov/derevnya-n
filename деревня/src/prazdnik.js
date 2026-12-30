@@ -1,12 +1,12 @@
 // Праздник последнего снопа, вечер августа 1898 года. Придумал Андрей 28 декабря 2026: «какой-нибудь праздник, хороводы, вечером костёр». Людей вблизи показывать нельзя, поэтому костёр горит на том берегу пруда, а хоровод виден тёмными фигурками против огня.
 // Здесь только люди и костёр. Весь кадр, от заката до тучи, ведёт horovod.js: он меняет k (сила огня, 0…1), breeze (ветер), pace (как быстро идёт круг) и voice (что слышно).
 //   const p = new Prazdnik(app); await p.ready(); p.light(true); p.k = 0.4; p.step(dt)      // шаг нужен каждый кадр, и пока не горит: он же ведёт звуки
-import { DAB_F, DAB_V, LAY, T, U, clamp, lin, mat, mirror, programs, quads, rng, still, table } from './core.js'
+import { DAB_F, DAB_V, LAY, T, U, V, clamp, lin, mat, mirror, programs, quads, rng, still, table } from './core.js'
 import { Fires } from './ogon.js'
 import { SOLID_F } from './village.js'
 import { Krug, N } from './krug.js'
 
-export const FIRE = [-6.5, -47.5]                   // где костёр, метры карты: луг над прудом, до плетней и дворов больше десяти метров
+export const FIRE = [0.5, -45.5]                   // где костёр, метры карты: открытый луг над прудом. До угла плетня у избы девять метров, до бани двенадцать: кругу и зрителям хватает (расстояния: ХОРОВОД.md)
 const SPARKS = 90; const TONGUES = 5; const DABS = 34      // искры; языки пламени и мазков в каждом
 
 // Фигуры свои, без лиц: на них смотрят с шестидесяти метров, против заката. Каждая собрана дважды: тёмное тело, оно даёт силуэт, и мазки поверх него, теми же краской и кистью, что трава и крыши.
@@ -87,25 +87,24 @@ function people (ground) {
   const log = (long, thick) => who => { const from = p.length / 4; const first = dabs.length; const wood = '#4b382b'; body(who, [[-long / 2, thick * 0.9, thick * 0.9, '#8a6a48'], [-long / 2 + 0.02, thick, thick, wood], [long / 2, thick * 0.92, thick * 0.92, wood]], { ...rest, seg: 8 }); const lay = (v, i, up) => { const x = v[i]; v[i] = v[i + 1]; v[i + 1] = x + up }; for (let i = from; i < p.length / 4; i++) { lay(p, i * 4, thick); lay(n, i * 4, 0) } for (const d of dabs.slice(first)) { lay(d.at, 0, thick); lay(d.dir, 0, 0); lay(d.n, 0, 0) } }
   // дрова шатром, пламя между ними
   put(0, 0, 0, who => { for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + 0.2 * Math.sin(i * 5); const from = p.length / 4; const first = dabs.length; const w = 0.055 + 0.03 * r(); body(who, [[0, w, w, '#2a1d17'], [1.25 + 0.4 * r(), w * 0.8, w * 0.8, '#4a3122']], { ...rest, seg: 6 }); const C = Math.cos(0.62); const S = Math.sin(0.62); const tip = (v, j, far) => { const [x, y, z] = [v[j], v[j + 1], v[j + 2]]; const u = far - y * S + x * C; v[j] = u * Math.cos(a) - z * Math.sin(a); v[j + 1] = y * C + x * S; v[j + 2] = u * Math.sin(a) + z * Math.cos(a) }; for (let j = from; j < p.length / 4; j++) { tip(p, j * 4, 0.86); tip(n, j * 4, 0) } for (const d of dabs.slice(first)) { tip(d.at, 0, 0.86); tip(d.dir, 0, 0); tip(d.n, 0, 0) } } })
-  put(-8.6, 0.6, 0.3, log(2.6, 0.17)); put(8.9, 0.6, -0.3, log(2.4, 0.16)); const crowd = []
+  put(-7.2, 1.7, 1.45, log(2.6, 0.17)); put(8.45, 0.9, 1.5, log(2.4, 0.16)); put(-1.5, 8.75, 0.1, log(2.2, 0.15)); const crowd = []
   // az у зрителя та же, что в krug.js: от севера по солнцу. rise: кем он станет, когда встанет с бревна
   for (const { rise, ...m } of around({ M, W, garmon, sits, scarf, cap })) { const az = Math.atan2(-m.dx, m.dy); const add = (make, o) => { make(N + crowd.length); crowd.push({ az, ...m, make: null, ...o }) }; add(m.make, { sits: !!rise }); if (rise) add(rise, { rises: true }) }
 
   const g = new T.BufferGeometry(); const set = (k, a) => g.setAttribute(k, new T.BufferAttribute(new Float32Array(a), 4)); set('position', p); set('aN', n); set('aC', c); g.setIndex(ix)
   const t = new Float32Array(dabs.length * 20); dabs.forEach((d, i) => t.set([d.who, d.w, d.rnd, d.ao, ...d.at, d.len, ...d.dir, d.wid, ...d.n, d.face, ...d.col, 0], i * 20)); return { g, wear: table(t, 1024), count: dabs.length, crowd }
 }
-// кто стоит и сидит вокруг, метры от костра: dx на восток, dy на юг. Кучками, как на гулянье: гармонист на бревне, старики, девушки, у самой воды спиной к нам. late: на какой секунде уходит, way: куда, v: как быстро
-const UPHILL = [[4.5, -47], [8.4, -40], [8.6, -30], [7, -16]]; const LEFT = [[-20, -39.5], [-19.5, -33], [-19, -20]]; const HOME = [[-1.2, -36], [1.5, -29], [2.5, -18]]
+// кто стоит и сидит вокруг, метры от костра: dx на восток, dy на юг. Кучками, как на гулянье: гармонист на бревне, старики, девушки, ребятишки у самой воды. look: на какой секунде увидел тучу и повернулся к ней, up: когда встал с бревна, late и way: когда и куда побежал
 const around = ({ M, W, garmon, sits, scarf, cap }) => [
-  // с воды уходят первыми, ребятишки бегом
-  { dx: 6.6, dy: 7.6, make: W(2), late: 44, way: UPHILL }, { dx: 7.3, dy: 7.9, make: W(6), late: 44.6, way: UPHILL }, { dx: -4.6, dy: 8.0, make: M(3, 0.62), late: 47, v: 1.9, way: [[0.5, -54], ...UPHILL] }, { dx: -5.3, dy: 7.7, make: M(5, 0.58), late: 48, v: 1.8, way: [[0, -54], ...UPHILL] },
-  { dx: 1.9, dy: 8.6, make: sits('#5a3344', '#efe2c8', scarf, ['#d8a848']), rise: W(3), late: 50, way: UPHILL }, { dx: 2.6, dy: 8.5, make: sits('#2f3140', '#c9553a', cap, ['#2e2a2c']), rise: M(4), late: 50.6, way: UPHILL },
-  { dx: 13.6, dy: -4.6, make: M(5), late: 55, way: [[8.8, -34], [8, -18]] }, { dx: 14.4, dy: -4.2, make: W(4), late: 55.5, way: [[9.4, -34], [8.6, -18]] },
-  { dx: 9.6, dy: 2.3, make: M(6, 0.66), late: 57, v: 1.3, way: UPHILL.slice(1) }, { dx: 8.8, dy: 0.1, make: sits('#38435c', '#f2ead8', scarf, ['#c23a2c']), rise: W(1), late: 58, way: UPHILL.slice(1) }, { dx: 8.9, dy: 1.2, make: sits('#3a3238', '#d9c49a', cap, ['#54453a']), rise: M(2), late: 60, v: 0.85, way: UPHILL.slice(1) },
-  { dx: 8.3, dy: -2.6, make: M(0, 1.03), late: 64, way: UPHILL.slice(1) }, { dx: 8.9, dy: -1.9, make: W(1), late: 64.6, way: UPHILL.slice(1) }, { dx: 9.4, dy: -2.8, make: W(5), late: 65.4, way: UPHILL.slice(1) },
-  { dx: 3.2, dy: -9.4, make: M(2), late: 67, way: HOME }, { dx: 4.0, dy: -8.9, make: M(7), late: 67.8, way: HOME }, { dx: 4.9, dy: -9.6, make: W(6), late: 68.4, way: HOME }, { dx: -3.4, dy: -9.0, make: W(0), late: 70, way: HOME }, { dx: -2.6, dy: -9.5, make: M(4), late: 70.7, way: HOME }, { dx: -1.7, dy: -9.1, make: W(3), late: 71.3, way: HOME },
-  { dx: -14.2, dy: -3.4, make: W(1), late: 61, way: LEFT }, { dx: -13.4, dy: -3.9, make: M(0), late: 61.7, way: LEFT }, { dx: -14.9, dy: -4.4, make: W(5, 0.7), late: 61.4, v: 1.1, way: LEFT }, { dx: -8.2, dy: -1.7, make: M(1), late: 73, way: LEFT }, { dx: -9.1, dy: -2.3, make: M(3), late: 73.6, way: LEFT }, { dx: -9.6, dy: -0.9, make: W(2), late: 74.5, way: LEFT },
-  { dx: -8.7, dy: 1.35, make: sits('#7a3a4c', '#efe6d4', scarf, ['#d9b15a']), rise: W(4), late: 76, way: LEFT }, { dx: -8.5, dy: 0.1, make: sits('#33303a', '#e9e0cc', cap, ['#2e2a2c', garmon]), rise: M(0, 1, garmon), late: 79, way: LEFT }
+  // ребятишки играют у воды, первыми срываются к своим
+  { dx: -3.2, dy: 10.4, make: M(3, 0.62), late: 43.0, look: 50.5, way: [[-0.6, 10.2], [3.1, 9.0]] }, { dx: -4.1, dy: 10.1, make: M(5, 0.58), late: 43.9, look: 52.5, way: [[-1.0, 10.9], [3.6, 9.9]] }, { dx: 4.7, dy: 8.3, make: W(2), look: 47.5 }, { dx: 5.5, dy: 8.7, make: W(6), look: 49 },
+  { dx: -1.9, dy: 8.7, make: sits('#5a3344', '#efe2c8', scarf, ['#d8a848']) }, { dx: -1.1, dy: 8.6, make: sits('#2f3140', '#c9553a', cap, ['#2e2a2c']), rise: M(4), up: 58, look: 58.6 },
+  { dx: 12.6, dy: -4.4, make: M(5), look: 54 }, { dx: 13.4, dy: -4.0, make: W(4), look: 55.4 },
+  { dx: 9.4, dy: 2.9, make: M(6, 0.66), look: 57 }, { dx: 8.3, dy: 0.3, make: sits('#38435c', '#f2ead8', scarf, ['#c23a2c']), rise: W(1), up: 62, look: 62.8 }, { dx: 8.4, dy: 1.5, make: sits('#3a3238', '#d9c49a', cap, ['#54453a']), rise: M(2), up: 45.5, look: 46.2 },
+  { dx: 8.0, dy: -2.8, make: M(0, 1.03), look: 51.5 }, { dx: 8.7, dy: -2.0, make: W(1), look: 53 }, { dx: 9.3, dy: -3.1, make: W(5), look: 56 },
+  { dx: 3.0, dy: -8.9, make: M(2), look: 60 }, { dx: 3.8, dy: -8.4, make: M(7), look: 61.5 }, { dx: 4.7, dy: -9.1, make: W(6), look: 59 }, { dx: -2.4, dy: -8.6, make: W(0), look: 63 }, { dx: -1.6, dy: -9.1, make: M(4), look: 64.5 }, { dx: -0.7, dy: -8.7, make: W(3), look: 66 },
+  { dx: -13.0, dy: 2.2, make: W(1), look: 55 }, { dx: -12.2, dy: 1.7, make: M(0), look: 56.5 }, { dx: -13.7, dy: 1.4, make: W(5, 0.7), look: 53.5 }, { dx: -8.8, dy: 0.9, make: M(1), look: 60.5 }, { dx: -9.4, dy: 2.1, make: M(3), look: 62 }, { dx: -8.9, dy: 3.2, make: W(2), look: 65 },
+  { dx: -7.2, dy: 2.4, make: sits('#7a3a4c', '#efe6d4', scarf, ['#d9b15a']), rise: W(4), up: 67, look: 67.8 }, { dx: -7.0, dy: 1.1, make: sits('#33303a', '#e9e0cc', cap, ['#2e2a2c', garmon]) }
 ]
 
 const FAR = /^(kuznica|valek|kolodec|pesnya|voz|brichka|melnica|chitaet|rebenok)$/      // в праздник не работают, а бабушку у воды и песню с поля сейчас не слышно
@@ -127,8 +126,9 @@ export class Prazdnik {
   async ready () { if (this.warm) return; this.warm = true; await programs(this.app.renderer, [...this.meshes, ...this.wet, ...this.fire.meshes], this.app.scene, this.app.camera) }
   /** собрать людей у пруда или убрать. Звать, когда кадр всё равно меняется */
   light (on) {
-    if (on === this.on) return; const { app } = this; this.t = 0; this.show(on); for (const b of this.away.splice(0)) b.off = false
-    if (on) { for (const b of app.view.zoo?.list || []) if (/^(cow|sheep|horse|goose|calf)/.test(b.kind) && !b.off && Math.hypot(b.x - FIRE[0], b.z + FIRE[1]) < 26) { b.off = true; this.away.push(b) } this.burn() } else { this.k = 0; this.breeze.value = 0; this.voice = { ...STILL }; this.fire.set(0, { power: 0 }); this.fire.step(U.uTime.value) }
+    if (on === this.on) return; const { app } = this; this.t = 0; this.show(on); for (const [b, key] of this.away.splice(0)) b[key] = false
+    // скот пасётся дальше, гуси и бабы с вёдрами через хоровод к пруду не ходят
+    if (on) { const [x, y] = FIRE; const hide = (b, key) => { b[key] = true; this.away.push([b, key]) }; for (const b of app.view.zoo?.list || []) if (b.march) hide(b, 'away'); else if (/^(cow|sheep|horse|goose|calf)/.test(b.kind) && !b.off && Math.hypot(b.x - x, b.z + y) < 26) hide(b, 'off'); const spare = V(0, 0, 0); for (const m of app.folk?.men || []) { if (!m.way || m.off || m.led) continue; for (let d = 0; d < m.way.long; d += 0.8) { m.way.at(d, spare); if (Math.hypot(spare.x - x, spare.z + y) < 15) { hide(m, 'off'); break } } } this.burn() } else { this.k = 0; this.breeze.value = 0; this.voice = { ...STILL }; this.fire.set(0, { power: 0 }); this.fire.step(U.uTime.value) }
   }
   burn () { const [x, y] = FIRE; const { k } = this; this.fire.set(0, { at: [x, y, this.y + 0.1], power: 46 * k * k, flame: 0, lamp: [0, 0, 2.1], halo: 5.5 + 5 * k, glow: 0.40 * k * k, color: [1, 0.44, 0.13], calm: 0.14 }) }
 
@@ -139,5 +139,5 @@ export class Prazdnik {
   }
 
   /** at: секунда кадра, от неё зависит, кто где (krug.js) */
-  step (dt, at = this.now ?? this.t) { this.sound(); if (!this.on) return; this.t += dt; this.burn(); this.fire.step(U.uTime.value); this.heart.value.w = this.k; this.krug.place(at, this.t, this.spots); this.where.needsUpdate = true }
+  step (dt, at = this.now ?? this.t) { this.sound(); if (!this.on) return; for (const [b, key] of this.away) b[key] = true; this.t += dt; this.burn(); this.fire.step(U.uTime.value); this.heart.value.w = this.k; this.krug.place(at, this.t, this.spots); this.where.needsUpdate = true }
 }
